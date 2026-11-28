@@ -134,21 +134,23 @@ func probeNetwork() {
     let ports = readHardwarePorts()
     let portByName = Dictionary(ports.map { ($0.bsdName, $0) }, uniquingKeysWith: { a, _ in a })
     let primary = readPrimaryInterface()
-    print("  SCDynamicStore State:/Network/Global/IPv4 → PrimaryInterface=\(primary.interface ?? "nil") PrimaryService=\(primary.service ?? "nil") Router=\(primary.router == nil ? "nil" : "<present>")")
+    print("  SCDynamicStore State:/Network/Global/IPv4 → PrimaryInterface=\(primary.interface ?? "nil") PrimaryService=\(primary.service == nil ? "nil" : "<uuid present>") Router=\(primary.router == nil ? "nil" : "<present>")")
     print("  SCNetworkInterfaceCopyAll: " + ports.map { "\($0.bsdName)=\"\($0.displayName)\"(\($0.type))" }.joined(separator: ", "))
 
     let by32 = Dictionary(a32.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
-    print("  name      idx flags(up,run,loop,p2p) type               rx64            tx64            rx32         tx32         64≠32  port name")
+    print("  " + pad("name", 9) + pad("idx", 4) + pad("flags up/run/loop/p2p", 23) + pad("type", 19) + pad("rxBytes64", 14) + pad("txBytes64", 14) + pad("rxBytes32", 12) + pad("txBytes32", 12) + pad("rxPkts", 10) + pad("64vs32", 7) + pad("rx%1024", 8) + "port name")
     for i in a64 {
         let o = by32[i.name]
         let differs = o.map { $0.rxBytes != i.rxBytes || $0.txBytes != i.txBytes } ?? false
         let wrapOK = o.map { UInt64(UInt32(truncatingIfNeeded: i.rxBytes)) == $0.rxBytes } ?? false
-        print(String(format: "  %-9@ %3d 0x%04x(%d,%d,%d,%d)        %-18@ %-15llu %-15llu %-12llu %-12llu %@ %@",
-                     i.name, i.index, i.flags, i.isUp ? 1 : 0, i.isRunning ? 1 : 0, i.isLoopback ? 1 : 0, i.isPointToPoint ? 1 : 0,
-                     ifTypeName(i.type), i.rxBytes, i.txBytes, o?.rxBytes ?? 0, o?.txBytes ?? 0,
-                     differs ? (wrapOK ? "wrap " : "DIFF ") : "same ",
-                     portByName[i.name].map { "\"\($0.displayName)\"" } ?? "-"))
+        let flags = String(format: "0x%04x %d/%d/%d/%d", i.flags, i.isUp ? 1 : 0, i.isRunning ? 1 : 0, i.isLoopback ? 1 : 0, i.isPointToPoint ? 1 : 0)
+        print("  " + pad(i.name, 9) + pad("\(i.index)", 4) + pad(flags, 23) + pad(ifTypeName(i.type), 19) + pad("\(i.rxBytes)", 14) + pad("\(i.txBytes)", 14)
+              + pad("\(o?.rxBytes ?? 0)", 12) + pad("\(o?.txBytes ?? 0)", 12) + pad("\(i.rxPackets)", 10)
+              + pad(differs ? (wrapOK ? "wrap" : "DIFF") : "same", 7) + pad("\(i.rxBytes % 1024)", 8)
+              + (portByName[i.name].map { "\"\($0.displayName)\"" } ?? "-"))
     }
+    let quantised = a64.filter { $0.rxBytes > 0 }.allSatisfy { $0.rxBytes % 1024 == 0 && $0.txBytes % 1024 == 0 }
+    print("  every non-zero byte counter is a multiple of 1024: \(quantised)")
 
     // Throughput over 1 s for the primary interface.
     if let p = primary.interface, let before = a64.first(where: { $0.name == p }) {

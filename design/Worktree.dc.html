@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass main window: Worktree in detail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div class="{{root}}" style="min-height: 1060px">
+
+  <nav class="glass flat win-side" aria-label="Areas">
+    <div class="row sp" style="height: 28px; padding: 0 4px"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm t3">Sightglass</span></div>
+    <label class="row in" style="gap: 7px; height: 30px; border-radius: 9px"><svg class="ic s14 t3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input aria-label="Search apps, containers, ports, worktrees" placeholder="Search" style="border: 0; background: transparent; color: inherit; font: inherit; outline: 0; width: 100%; min-width: 0"><span class="kbd">⌘K</span></label>
+    <div class="col" style="gap: 2px">
+      <a class="nav" href="Overview.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 16.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13 3.5-4.5"/><circle class="f" cx="12" cy="13" r="1.2"/></svg>Overview</a>
+      <a class="nav" href="Timeline.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M3 12h18M3 18h7M15 3.5v17"/><circle class="f" cx="15" cy="12" r="1.8"/></svg>Timeline</a>
+      <a class="nav" href="Apps.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Apps</a>
+      <a class="nav" href="Insights.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7h5.4c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3.5Z"/></svg>Insights<span class="badge c-warn">2</span></a>
+    </div>
+    <div class="col" style="gap: 2px">
+      <div class="cap" style="padding: 0 10px 4px 10px">Work</div>
+      <a class="nav on" href="Developer.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Developer<span class="badge">5</span></a>
+      <a class="nav" href="AI.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 2-5.7 2L12 18.5 10.2 13l-5.7-2 5.7-2L12 3.5ZM19 16.5v4M17 18.5h4"/></svg>AI</a>
+      <a class="nav" href="Network.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.8 2.3 2.8 14.7 0 17M12 3.5c-2.8 2.3-2.8 14.7 0 17"/></svg>Network</a>
+    </div>
+    <div class="col" style="gap: 2px; margin-top: auto">
+      <a class="nav" href="Alerts.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>Alerts</a>
+      <a class="nav" href="Settings.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>Settings</a>
+      <div class="card pad sm t2" style="margin-top: 8px; padding: 10px 12px"><div class="row" style="gap: 6px; color: var(--ok)"><span class="dot live"></span><span style="color: var(--t1); font-weight: 600">Recording</span></div><div style="margin-top: 3px">Own cost 0.3% CPU · 64 MB</div><div class="t3">History 41 of 200 MB</div></div>
+    </div>
+  </nav>
+
+  <main class="win-main">
+    <div class="win-bar">
+      <a class="btn ghost icon" href="Developer.dc.html" aria-label="Back to Developer"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+      <h1 class="h2 grow"><span class="t3" style="font-weight: 500">Developer › Worktrees ›</span> api / feat-search</h1>
+      <button class="btn"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5l-8 8M10 6.5H6.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V14"/></svg>Editor</button>
+      <button class="btn"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h3.5"/></svg>Terminal</button>
+      <button class="btn"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/></svg>Finder</button>
+    </div>
+
+    <div class="win-body">
+      <section class="card pad col" style="gap: 14px" aria-label="Summary">
+        <div class="row" style="gap: 10px; flex-wrap: wrap"><span class="mono t2">~/code/api.worktrees/feat-search</span><span class="chip line">branch feat-search</span><span class="chip line">base main · ↑2</span><span class="chip warn">4 files changed</span><span class="chip acc"><span class="dot live"></span>2 agents working</span></div>
+        <div class="row" style="gap: 34px; flex-wrap: wrap">
+          <div><div class="cap">CPU</div><div class="big">41<span class="unit">%</span></div></div>
+          <div><div class="cap">Memory</div><div class="big">3.9<span class="unit">GB</span></div></div>
+          <div><div class="cap">Energy</div><div class="big">9.2<span class="unit">W</span></div></div>
+          <div><div class="cap">On disk</div><div class="big">6.2<span class="unit">GB</span></div></div>
+          <div><div class="cap">Ports</div><div class="big">1</div></div>
+          <div><div class="cap">Containers</div><div class="big">2</div></div>
+          <div style="margin-left: auto; align-self: flex-end"><a class="btn" href="Timeline.dc.html">Show on Timeline</a></div>
+        </div>
+      </section>
+
+      <div class="split">
+        <section class="card wide" aria-label="Running inside this worktree">
+          <div class="row sp pad" style="padding-bottom: 6px"><h2 class="h3">Running inside</h2><span class="sm t2">Every process whose working folder is in this worktree</span></div>
+          <div class="scrollx">
+            <table class="tbl">
+              <thead><tr><th>Process</th><th style="width: 22%">CPU</th><th class="r">Memory</th><th class="r">Energy</th><th class="r">Running</th><th><span style="position: absolute; left: -9999px">Actions</span></th></tr></thead>
+              <tbody>
+                <sc-for list="{{procs}}" as="p" hint-placeholder-count="10">
+                  <tr>
+                    <td style="padding-left: {{p.pad}}"><span class="row" style="gap: 8px"><sc-if value="{{p.group}}" hint-placeholder-val="{{ true }}"><span class="tile"><span style="font-size: 11px; font-weight: 700; color: var(--t1)">{{p.mark}}</span></span></sc-if><span class="{{p.cls}}">{{p.name}}</span><span class="sm t3">{{p.note}}</span></span></td>
+                    <td><span class="row" style="gap: 8px"><span class="r" style="width: 34px">{{p.cpu}}%</span><span class="bar grow" style="color: var(--cpu)"><i style="width: {{p.w}}"></i></span></span></td>
+                    <td class="r">{{p.mem}}</td><td class="r t2">{{p.pwr}}</td><td class="r t2">{{p.up}}</td>
+                    <td class="r"><button class="btn icon ghost hov" aria-label="Quit {{p.name}}"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <div class="narrow col" style="gap: 14px; flex-basis: 340px">
+          <section class="card pad col" style="gap: 10px" aria-label="Disk">
+            <div class="row sp"><h2 class="h3">On disk</h2><span class="sm t2">6.2 GB · measured 3 min ago</span></div>
+            <div role="img" aria-label="Disk use: dependencies 3.1 GB, git history 1.4 GB, build output 0.9 GB, source 0.5 GB, other 0.3 GB" style="display: flex; height: 18px; border-radius: 6px; overflow: hidden; gap: 2px"><span style="flex: 3.1 1 0; background: var(--disk)"></span><span style="flex: 1.4 1 0; background: var(--gpu)"></span><span style="flex: .9 1 0; background: var(--pwr)"></span><span style="flex: .5 1 0; background: var(--cpu)"></span><span style="flex: .3 1 0; background: var(--card-2)"></span></div>
+            <div class="row sp sm"><span><span class="dot" style="color: var(--disk); margin-right: 6px"></span>node_modules</span><span>3.1 GB <span class="t3">· can be rebuilt</span></span></div>
+            <div class="row sp sm"><span><span class="dot" style="color: var(--gpu); margin-right: 6px"></span>Git history, shared with the repository</span><span>1.4 GB</span></div>
+            <div class="row sp sm"><span><span class="dot" style="color: var(--pwr); margin-right: 6px"></span>Build output</span><span>0.9 GB <span class="t3">· can be rebuilt</span></span></div>
+            <div class="row sp sm"><span><span class="dot" style="color: var(--cpu); margin-right: 6px"></span>Source</span><span>0.5 GB</span></div>
+            <div class="row sp sm"><span><span class="dot hollow" style="color: var(--t3); margin-right: 6px"></span>Other</span><span>0.3 GB</span></div>
+            <button class="btn" style="align-self: flex-start">Clear 4.0 GB of rebuildable files…</button>
+          </section>
+
+          <section class="card pad col" style="gap: 8px" aria-label="Linked">
+            <h2 class="h3">Linked to this worktree</h2>
+            <a class="row lift" href="Developer.dc.html" style="gap: 8px; text-decoration: none; padding: 5px 6px; margin: 0 -6px; border-radius: 8px"><svg class="ic s14 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0V8ZM12 17v4"/></svg><span class="mono grow">:3000</span><span class="sm t2">node · this Mac only</span></a>
+            <a class="row lift" href="Container.dc.html" style="gap: 8px; text-decoration: none; padding: 5px 6px; margin: 0 -6px; border-radius: 8px"><svg class="ic s14 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3ZM4 7.2l8 4.3 8-4.3M12 11.5V21"/></svg><span class="grow">search · node</span><span class="chip warn">90% of memory limit</span></a>
+            <a class="row lift" href="Container.dc.html" style="gap: 8px; text-decoration: none; padding: 5px 6px; margin: 0 -6px; border-radius: 8px"><svg class="ic s14 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3ZM4 7.2l8 4.3 8-4.3M12 11.5V21"/></svg><span class="grow">search · worker</span><span class="sm t2">11% · 380 MB</span></a>
+          </section>
+
+          <section class="pad col" style="gap: 8px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line-2)" aria-label="Remove this worktree">
+            <div class="row" style="gap: 8px"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></svg><h2 class="h3">Remove this worktree</h2></div>
+            <p class="sm t2">Not available now: 4 files have changes that are not committed, and 3 processes are running here. Commit or stash, stop the processes, then remove.</p>
+            <div class="row" style="gap: 8px"><button class="btn" disabled style="opacity: .5; cursor: not-allowed">Remove…</button><button class="btn ghost danger">Remove anyway…</button></div>
+            <p class="sm t3">Removing deletes the folder and its branch checkout. The confirmation lists exactly what will be deleted.</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1360,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const g = (mark, name, note, cpu, mem, pwr, up) => ({ group: true, mark, name, note, cls: 'h3', pad: '10px', cpu, w: Math.min(100, cpu * 2.4) + '%', mem, pwr, up });
+    const p = (depth, name, note, cpu, mem, pwr, up) => ({ group: false, mark: '', name, note, cls: 'mono', pad: (28 + depth * 22) + 'px', cpu, w: Math.min(100, cpu * 2.4) + '%', mem, pwr, up });
+    const procs = [
+      g('Cc', 'Claude Code', 'session 1 · working', 5, '0.8 GB', '1.4 W', '48 min'),
+      p(1, 'node', 'agent runtime', 2, '520 MB', '0.6 W', '48 min'),
+      p(1, 'npm test', 'started by the agent', 3, '260 MB', '0.8 W', '40 s'),
+      p(2, 'node --test', '', 3, '240 MB', '0.8 W', '38 s'),
+      g('Cc', 'Claude Code', 'session 2 · reading files', 2, '0.6 GB', '0.7 W', '21 min'),
+      p(1, 'rg', 'search', 1, '18 MB', '0.2 W', '2 s'),
+      g('Sv', 'Dev server', 'npm run dev', 9, '1.4 GB', '2.1 W', '48 min'),
+      p(1, 'node', 'listening on :3000', 9, '1.4 GB', '2.1 W', '48 min'),
+      g('Do', 'docker compose', 'project search · 2 containers', 25, '1.1 GB', '5.0 W', '2 h'),
+      p(1, 'search · node', 'container', 20, '3.6 GB in runtime', '4.0 W', '2 h'),
+      p(1, 'search · worker', 'container', 5, '380 MB in runtime', '1.0 W', '2 h')
+    ];
+    return { root: 'mz win wall ' + (this.props.theme ?? 'dark'), procs };
+  }
+}
+</script>
+</body>
+</html>

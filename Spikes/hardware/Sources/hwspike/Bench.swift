@@ -73,3 +73,7 @@ func machError(_ kr: kern_return_t) -> String {
     let s = String(cString: mach_error_string(kr))
     return String(format: "0x%08x (%@)", UInt32(bitPattern: kr), s)
 }
+
+func pad(_ s: String, _ width: Int) -> String {
+    s.count >= width ? s : s + String(repeating: " ", count: width - s.count)
+}

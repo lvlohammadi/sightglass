@@ -38,8 +38,12 @@ struct SMCValue {
             return Double(Int16(bitPattern: UInt16(bytes[0]) << 8 | UInt16(bytes[1]))) / 256.0
         case "ui8 ", "flag":
             return size >= 1 ? Double(bytes[0]) : nil
+        case "si8 ":
+            return size >= 1 ? Double(Int8(bitPattern: bytes[0])) : nil
         case "ui16":
             return size == 2 ? Double(UInt16(bytes[0]) | UInt16(bytes[1]) << 8) : nil
+        case "si16":
+            return size == 2 ? Double(Int16(bitPattern: UInt16(bytes[0]) | UInt16(bytes[1]) << 8)) : nil
         case "ui32":
             guard size == 4 else { return nil }
             return Double(UInt32(bytes[0]) | UInt32(bytes[1]) << 8 | UInt32(bytes[2]) << 16 | UInt32(bytes[3]) << 24)

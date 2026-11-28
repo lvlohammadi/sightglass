@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass main window: Memory in detail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div class="{{root}}" style="min-height: 1060px">
+
+  <nav class="glass flat win-side" aria-label="Areas">
+    <div class="row sp" style="height: 28px; padding: 0 4px"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm t3">Sightglass</span></div>
+    <label class="row in" style="gap: 7px; height: 30px; border-radius: 9px"><svg class="ic s14 t3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input aria-label="Search apps, containers, ports, worktrees" placeholder="Search" style="border: 0; background: transparent; color: inherit; font: inherit; outline: 0; width: 100%; min-width: 0"><span class="kbd">⌘K</span></label>
+    <div class="col" style="gap: 2px">
+      <a class="nav on" href="Overview.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 16.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13 3.5-4.5"/><circle class="f" cx="12" cy="13" r="1.2"/></svg>Overview</a>
+      <a class="nav" href="Timeline.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M3 12h18M3 18h7M15 3.5v17"/><circle class="f" cx="15" cy="12" r="1.8"/></svg>Timeline</a>
+      <a class="nav" href="Apps.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Apps</a>
+      <a class="nav" href="Insights.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7h5.4c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3.5Z"/></svg>Insights<span class="badge c-warn">2</span></a>
+    </div>
+    <div class="col" style="gap: 2px">
+      <div class="cap" style="padding: 0 10px 4px 10px">Work</div>
+      <a class="nav" href="Developer.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Developer<span class="badge">5</span></a>
+      <a class="nav" href="AI.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 2-5.7 2L12 18.5 10.2 13l-5.7-2 5.7-2L12 3.5ZM19 16.5v4M17 18.5h4"/></svg>AI</a>
+      <a class="nav" href="Network.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.8 2.3 2.8 14.7 0 17M12 3.5c-2.8 2.3-2.8 14.7 0 17"/></svg>Network</a>
+    </div>
+    <div class="col" style="gap: 2px; margin-top: auto">
+      <a class="nav" href="Alerts.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>Alerts</a>
+      <a class="nav" href="Settings.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>Settings</a>
+      <div class="card pad sm t2" style="margin-top: 8px; padding: 10px 12px"><div class="row" style="gap: 6px; color: var(--ok)"><span class="dot live"></span><span style="color: var(--t1); font-weight: 600">Recording</span></div><div style="margin-top: 3px">Own cost 0.3% CPU · 64 MB</div><div class="t3">History 41 of 200 MB</div></div>
+    </div>
+  </nav>
+
+  <main class="win-main">
+    <div class="win-bar">
+      <a class="btn ghost icon" href="Overview.dc.html" aria-label="Back to Overview"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+      <h1 class="h2 grow"><span class="t3" style="font-weight: 500">Overview ›</span> Memory</h1>
+      <div class="seg" role="group" aria-label="Range"><button aria-pressed="false">Live</button><button class="on" aria-pressed="true">1 h</button><button aria-pressed="false">24 h</button><button aria-pressed="false">7 d</button></div>
+      <span class="chip line">18 GB unified memory</span>
+    </div>
+
+    <div class="win-body">
+      <section class="card pad col" style="gap: 16px" aria-label="Memory in use">
+        <div class="row" style="gap: 30px; flex-wrap: wrap">
+          <div><div class="cap">In use</div><div class="big c-mem" style="font-size: 40px">12.8<span class="unit">of 18 GB</span></div></div>
+          <div><div class="cap">Pressure</div><div class="row" style="gap: 8px; margin-top: 3px"><span class="chip warn" style="height: 24px; font-size: 12px"><svg class="ic s12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5"/></svg>Warning</span><span class="sm t2">twice in the last hour</span></div></div>
+          <div style="margin-left: auto"><div class="cap">Swap used</div><div class="mid">6.1<span class="unit">GB</span></div></div>
+          <div><div class="cap">Swap activity</div><div class="mid">14<span class="unit">MB/s in</span></div></div>
+          <div><div class="cap">Compression</div><div class="mid">2.6<span class="unit">× · 6.4 GB packed into 2.5</span></div></div>
+        </div>
+        <div class="col" style="gap: 8px">
+          <div role="img" aria-label="Memory composition: app 7.9 GB, wired 2.4 GB, compressed 2.5 GB, cached files 3.1 GB, free 2.1 GB" style="display: flex; height: 26px; border-radius: 8px; overflow: hidden; gap: 2px">
+            <span style="flex: 7.9 1 0; background: var(--mem)"></span><span style="flex: 2.4 1 0; background: var(--cpu)"></span><span style="flex: 2.5 1 0; background: var(--gpu)"></span><span style="flex: 3.1 1 0; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line-2)"></span><span style="flex: 2.1 1 0; background: var(--card)"></span>
+          </div>
+          <div class="row" style="gap: 22px; flex-wrap: wrap">
+            <span><span class="dot" style="color: var(--mem); margin-right: 6px"></span><span class="h3">App</span> <span class="t2">7.9 GB</span><span class="sm t3" style="display: block; margin-left: 13px">what apps asked for</span></span>
+            <span><span class="dot" style="color: var(--cpu); margin-right: 6px"></span><span class="h3">Wired</span> <span class="t2">2.4 GB</span><span class="sm t3" style="display: block; margin-left: 13px">system, cannot move</span></span>
+            <span><span class="dot" style="color: var(--gpu); margin-right: 6px"></span><span class="h3">Compressed</span> <span class="t2">2.5 GB</span><span class="sm t3" style="display: block; margin-left: 13px">packed to save space</span></span>
+            <span><span class="dot hollow" style="color: var(--t2); margin-right: 6px"></span><span class="h3">Cached files</span> <span class="t2">3.1 GB</span><span class="sm t3" style="display: block; margin-left: 13px">freed when needed</span></span>
+            <span><span class="dot hollow" style="color: var(--t3); margin-right: 6px"></span><span class="h3">Free</span> <span class="t2">2.1 GB</span></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card col" style="gap: 0; overflow: hidden" aria-label="Memory history">
+        <div class="row sp pad" style="padding-bottom: 4px"><h2 class="h3">Last hour</h2><span class="row sm t2" style="gap: 14px"><span><span class="dot" style="color: var(--mem); margin-right: 5px"></span>In use</span><span><span class="dot" style="color: var(--gpu); margin-right: 5px"></span>Swap</span><span><span class="dot" style="color: var(--warn); margin-right: 5px"></span>Pressure warning</span></span></div>
+        <div style="position: relative">
+          <svg viewBox="0 0 1000 150" preserveAspectRatio="none" role="img" aria-label="Memory in use and swap over the last hour" style="display: block; width: 100%; height: 150px">
+            <path d="M0 37.5H1000M0 75H1000M0 112.5H1000" stroke="var(--line)" stroke-width="1" vector-effect="non-scaling-stroke"/>
+            <rect x="502" y="0" width="62" height="150" fill="var(--warn)" opacity=".13"/><rect x="690" y="0" width="38" height="150" fill="var(--warn)" opacity=".13"/>
+            <path d="{{useArea}}" fill="var(--mem)" opacity=".16"/><path d="{{useLine}}" fill="none" stroke="var(--mem)" stroke-width="1.7" vector-effect="non-scaling-stroke"/>
+            <path d="{{swapLine}}" fill="none" stroke="var(--gpu)" stroke-width="1.5" stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <span class="chip line" style="position: absolute; left: 50%; top: 8px; background: var(--surface)">14:20 · Simulator launched</span>
+        </div>
+        <div class="row sp spec pad" style="padding-top: 6px; padding-bottom: 10px"><span>13:50</span><span>14:00</span><span>14:10</span><span>14:20</span><span>14:30</span><span>14:40</span><span>14:50</span></div>
+      </section>
+
+      <div class="split">
+        <section class="card wide" aria-label="Top owners by memory">
+          <div class="row sp pad" style="padding-bottom: 6px"><h2 class="h3">Who is holding memory</h2><span class="sm t2">Footprint, the figure macOS itself charges to an app</span></div>
+          <div class="scrollx">
+            <table class="tbl">
+              <thead><tr><th>Owner</th><th style="width: 26%">Footprint</th><th class="r">Change in 1 h</th><th>Trend</th><th class="r">Compressed</th><th class="r">Peak today</th></tr></thead>
+              <tbody>
+                <sc-for list="{{owners}}" as="o" hint-placeholder-count="6">
+                  <tr><td><span class="row" style="gap: 9px"><span class="tile"><span style="font-size: 11px; font-weight: 700; color: var(--t1)">{{o.mark}}</span></span><span><span class="h3" style="display: block">{{o.name}}</span><span class="sm t3">{{o.kind}}</span></span><sc-if value="{{o.leak}}" hint-placeholder-val="{{ false }}"><span class="chip warn">leak suspect</span></sc-if></span></td>
+                  <td><span class="row" style="gap: 8px"><span class="r" style="width: 54px">{{o.mem}} GB</span><span class="bar grow" style="color: var(--mem)"><i style="width: {{o.w}}"></i></span></span></td>
+                  <td class="r"><span class="{{o.dCls}}">{{o.delta}}</span></td>
+                  <td><svg viewBox="0 0 90 22" preserveAspectRatio="none" aria-hidden="true" style="display: block; width: 90px; height: 22px; color: var(--mem)"><path d="{{o.line}}" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg></td>
+                  <td class="r t2">{{o.comp}}</td><td class="r t2">{{o.peak}}</td></tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card narrow col" style="gap: 0" aria-label="What would free memory">
+          <div class="pad" style="padding-bottom: 8px"><h2 class="h3">What would free memory</h2><p class="sm t2" style="margin-top: 2px">Ranked by how much comes back and how little you lose.</p></div>
+          <div class="row" style="gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line)"><span class="grow"><span style="display: block; font-weight: 600">Unload qwen3 in Ollama</span><span class="sm t2">Idle for 40 minutes</span></span><span class="h3">14.0 GB</span><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">Unload</button></div>
+          <div class="row" style="gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line)"><span class="grow"><span style="display: block; font-weight: 600">Quit Simulator</span><span class="sm t2">No app installed since 14:25</span></span><span class="h3">3.2 GB</span><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">Quit…</button></div>
+          <div class="row" style="gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line)"><span class="grow"><span style="display: block; font-weight: 600">Stop container search · node</span><span class="sm t2">At 90% of its 4 GB limit</span></span><span class="h3">3.6 GB</span><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">Stop…</button></div>
+          <p class="pad sm t3" style="border-top: 1px solid var(--line)">Sightglass never frees memory by itself and has no "clean memory" button: macOS already reuses cached memory when it is needed.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1360,"height":1060}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const rnd = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return x - Math.floor(x); };
+    const bump = (i, at, rise) => i < at ? 0 : Math.min(1, (i - at) / rise);
+    const N = 121, W = 1000, H = 150;
+    const use = (i) => 58 + 14 * bump(i, 60, 12) + (rnd(i) - 0.5) * 2.4;
+    const swap = (i) => 4 + 30 * bump(i, 62, 44);
+    const path = (f) => { let d = ''; for (let i = 0; i < N; i++) d += (i ? ' L' : 'M') + (i * W / (N - 1)).toFixed(1) + ' ' + (H - 2 - f(i) / 100 * (H - 4)).toFixed(1); return d; };
+    const useLine = path(use);
+    const trend = (kind, seed) => {
+      let d = '';
+      for (let i = 0; i < 24; i++) {
+        const t = i / 23; let v = 50;
+        if (kind === 'up') v = 20 + 60 * t; if (kind === 'step') v = 25 + (t > 0.5 ? 50 : 0); if (kind === 'flat') v = 55; if (kind === 'down') v = 70 - 30 * t;
+        v += (rnd(i + seed * 9) - 0.5) * 8;
+        d += (i ? ' L' : 'M') + (i * 90 / 23).toFixed(1) + ' ' + (21 - v / 100 * 20).toFixed(1);
+      }
+      return d;
+    };
+    const owners = [
+      ['Ol', 'Ollama', 'Model server · qwen3', 14.0, '0.0 GB', 't3', 'flat', '—', '14.0 GB', false],
+      ['Do', 'Docker', 'Container runtime', 6.1, '+0.4 GB', 't2', 'up', '0.6 GB', '6.3 GB', false],
+      ['Xc', 'Xcode', 'App · 14 processes', 4.8, '+1.9 GB', 'c-warn', 'step', '0.9 GB', '4.9 GB', false],
+      ['Sa', 'Safari', 'App · 23 processes', 3.4, '−0.3 GB', 't2', 'down', '0.5 GB', '4.1 GB', false],
+      ['Si', 'Simulator', 'App · 31 processes', 3.2, '+3.2 GB', 'c-warn', 'step', '0.3 GB', '3.2 GB', false],
+      ['No', 'node :3000', 'In worktree api / feat-search', 1.4, '+0.9 GB', 'c-warn', 'up', '0.1 GB', '1.4 GB', true]
+    ].map((r, i) => ({ mark: r[0], name: r[1], kind: r[2], mem: r[3].toFixed(1), w: Math.min(100, r[3] * 6.5) + '%', delta: r[4], dCls: r[5], line: trend(r[6], i + 1), comp: r[7], peak: r[8], leak: r[9] }));
+    return { root: 'mz win wall ' + (this.props.theme ?? 'dark'), useLine, useArea: useLine + ' L' + W + ' ' + H + ' L0 ' + H + ' Z', swapLine: path(swap), owners };
+  }
+}
+</script>
+</body>
+</html>

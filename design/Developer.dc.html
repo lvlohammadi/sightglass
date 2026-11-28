@@ -56,7 +56,7 @@ a{color:inherit}a:hover{color:inherit}
             <tbody>
               <sc-for list="{{trees}}" as="t" hint-placeholder-count="5">
                 <tr>
-                  <td><span class="row" style="gap: 9px"><span class="dot {{t.dot}}" style="color: {{t.dotColor}}"></span><span><span class="h3" style="display: block">{{t.repo}} <span class="t3" style="font-weight: 500">/</span> {{t.branch}}</span><span class="sm t3 mono">{{t.path}}</span></span></span></td>
+                  <td><span class="row" style="gap: 9px"><span class="dot {{t.dot}}" style="color: {{t.dotColor}}"></span><span><a class="h3" href="Worktree.dc.html" style="display: block; text-decoration: none">{{t.repo}} <span class="t3" style="font-weight: 500">/</span> {{t.branch}}</a><span class="sm t3 mono">{{t.path}}</span></span></span></td>
                   <td><span class="row" style="gap: 5px"><span class="chip line">{{t.git}}</span><sc-if value="{{t.merged}}" hint-placeholder-val="{{ false }}"><span class="chip ok">merged</span></sc-if></span></td>
                   <td class="t2">{{t.inside}}</td>
                   <td class="r">{{t.cpu}}</td><td class="r">{{t.mem}}</td><td class="r">{{t.disk}}</td><td class="r t2">{{t.commit}}</td>
@@ -95,7 +95,7 @@ a{color:inherit}a:hover{color:inherit}
             <tbody>
               <sc-for list="{{boxes}}" as="c" hint-placeholder-count="6">
                 <tr>
-                  <td><span class="h3" style="display: block">{{c.name}}</span><span class="sm t3 mono">{{c.image}}</span></td>
+                  <td><a class="h3" href="Container.dc.html" style="display: block; text-decoration: none">{{c.name}}</a><span class="sm t3 mono">{{c.image}}</span></td>
                   <td><span class="row sm" style="gap: 6px; color: {{c.stateColor}}"><span class="dot {{c.dot}}"></span><span style="color: var(--t2)">{{c.state}}</span></span></td>
                   <td><span class="row" style="gap: 8px"><span class="r" style="width: 34px">{{c.cpu}}</span><span class="bar grow" style="color: var(--cpu)"><i style="width: {{c.cpuW}}"></i></span></span></td>
                   <td><span class="row" style="gap: 8px"><span class="r" style="width: 62px">{{c.mem}}</span><span class="bar grow" style="color: var(--mem)"><i style="width: {{c.memW}}"></i></span></span></td>

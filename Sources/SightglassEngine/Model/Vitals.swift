@@ -1,0 +1,233 @@
+import Foundation
+
+// MARK: CPU
+
+public enum CoreKind: String, Sendable, Codable, Equatable {
+    case performance, efficiency
+}
+
+public struct CoreUsage: Sendable, Codable, Equatable, Identifiable {
+    public var index: Int
+    public var kind: CoreKind
+    /// Busy share of this core, 0...1.
+    public var usage: Reading<Double>
+    public var id: Int { index }
+
+    public init(index: Int, kind: CoreKind, usage: Reading<Double>) {
+        self.index = index; self.kind = kind; self.usage = usage
+    }
+
+    /// "P1", "E3": numbered within its own cluster, as the design shows them.
+    public func label(among cores: [CoreUsage]) -> String {
+        let position = cores.filter { $0.kind == kind && $0.index < index }.count + 1
+        return (kind == .performance ? "P" : "E") + String(position)
+    }
+}
+
+public struct CPUVitals: Sendable, Codable, Equatable {
+    /// Share of all cores, 0...1. 1.0 means every core is busy.
+    public var total: Reading<Double>
+    public var user: Reading<Double>
+    public var system: Reading<Double>
+    public var cores: [CoreUsage]
+    public var performanceAverage: Reading<Double>
+    public var efficiencyAverage: Reading<Double>
+    /// 1, 5 and 15 minute load averages; empty when the call failed.
+    public var loadAverage: [Double]
+    /// Average frequency per cluster in hertz, where the chip reports it.
+    public var performanceFrequencyHz: Reading<Double>
+    public var efficiencyFrequencyHz: Reading<Double>
+
+    public var idle: Reading<Double> { total.map { max(0, 1 - $0) } }
+
+    public static func unavailable(_ reason: String) -> CPUVitals {
+        CPUVitals(total: .unavailable(reason), user: .unavailable(reason), system: .unavailable(reason),
+                  cores: [], performanceAverage: .unavailable(reason), efficiencyAverage: .unavailable(reason),
+                  loadAverage: [], performanceFrequencyHz: .unavailable(reason), efficiencyFrequencyHz: .unavailable(reason))
+    }
+}
+
+// MARK: Memory
+
+public enum MemoryPressure: String, Sendable, Codable, Equatable {
+    case normal, warning, critical
+}
+
+public struct MemoryVitals: Sendable, Codable, Equatable {
+    public var totalBytes: UInt64
+    /// App + wired + compressed, the figure Activity Monitor calls "Memory Used".
+    public var usedBytes: Reading<UInt64>
+    public var appBytes: Reading<UInt64>
+    public var wiredBytes: Reading<UInt64>
+    public var compressedBytes: Reading<UInt64>
+    public var cachedBytes: Reading<UInt64>
+    public var freeBytes: Reading<UInt64>
+    public var usedFraction: Reading<Double>
+    public var pressure: Reading<MemoryPressure>
+    public var swapUsedBytes: Reading<UInt64>
+    public var swapTotalBytes: Reading<UInt64>
+    public var swapGrowthBytesPerSecond: Reading<Double>
+
+    public static func unavailable(_ reason: String, totalBytes: UInt64 = 0) -> MemoryVitals {
+        MemoryVitals(totalBytes: totalBytes, usedBytes: .unavailable(reason), appBytes: .unavailable(reason),
+                     wiredBytes: .unavailable(reason), compressedBytes: .unavailable(reason),
+                     cachedBytes: .unavailable(reason), freeBytes: .unavailable(reason),
+                     usedFraction: .unavailable(reason), pressure: .unavailable(reason),
+                     swapUsedBytes: .unavailable(reason), swapTotalBytes: .unavailable(reason),
+                     swapGrowthBytesPerSecond: .unavailable(reason))
+    }
+}
+
+// MARK: Network
+
+public struct InterfaceRate: Sendable, Codable, Equatable, Identifiable {
+    public var name: String            // "en0"
+    public var displayName: String     // "Wi-Fi"
+    public var isPrimary: Bool
+    public var downBytesPerSecond: Reading<Double>
+    public var upBytesPerSecond: Reading<Double>
+    public var totalReceivedBytes: UInt64
+    public var totalSentBytes: UInt64
+    public var id: String { name }
+}
+
+public struct NetworkVitals: Sendable, Codable, Equatable {
+    public var interfaces: [InterfaceRate]
+    /// Sum over physical and tunnel interfaces; loopback is left out.
+    public var downBytesPerSecond: Reading<Double>
+    public var upBytesPerSecond: Reading<Double>
+    public var primaryName: String?
+    public var primaryDisplayName: String?
+
+    public static func unavailable(_ reason: String) -> NetworkVitals {
+        NetworkVitals(interfaces: [], downBytesPerSecond: .unavailable(reason),
+                      upBytesPerSecond: .unavailable(reason), primaryName: nil, primaryDisplayName: nil)
+    }
+}
+
+// MARK: GPU
+
+public struct GPUVitals: Sendable, Codable, Equatable {
+    /// Device utilisation, 0...1.
+    public var utilization: Reading<Double>
+    public var memoryInUseBytes: Reading<UInt64>
+    public var name: String?
+
+    public static func unavailable(_ reason: String) -> GPUVitals {
+        GPUVitals(utilization: .unavailable(reason), memoryInUseBytes: .unavailable(reason), name: nil)
+    }
+}
+
+// MARK: Disk
+
+public struct VolumeSpace: Sendable, Codable, Equatable, Identifiable {
+    public var name: String
+    public var mountPoint: String
+    public var totalBytes: UInt64
+    /// Free space the way Finder reports it: includes space the system can purge.
+    public var availableBytes: UInt64
+    /// Part of `availableBytes` that is purgeable, not free right now.
+    public var purgeableBytes: Reading<UInt64>
+    public var isBoot: Bool
+    public var id: String { mountPoint }
+}
+
+public struct DiskVitals: Sendable, Codable, Equatable {
+    public var volumes: [VolumeSpace]
+    public var readBytesPerSecond: Reading<Double>
+    public var writeBytesPerSecond: Reading<Double>
+
+    public var bootVolume: VolumeSpace? { volumes.first(where: \.isBoot) ?? volumes.first }
+
+    public static func unavailable(_ reason: String) -> DiskVitals {
+        DiskVitals(volumes: [], readBytesPerSecond: .unavailable(reason), writeBytesPerSecond: .unavailable(reason))
+    }
+}
+
+// MARK: Battery and power
+
+public struct BatteryVitals: Sendable, Codable, Equatable {
+    public var isPresent: Bool
+    public var chargeFraction: Reading<Double>
+    public var isCharging: Reading<Bool>
+    public var isOnACPower: Reading<Bool>
+    public var timeRemainingSeconds: Reading<Double>
+    public var cycleCount: Reading<Int>
+    public var healthFraction: Reading<Double>
+    public var adapterWatts: Reading<Double>
+    /// Total power the whole machine draws right now.
+    public var systemPowerWatts: Reading<Double>
+
+    public static func unavailable(_ reason: String) -> BatteryVitals {
+        BatteryVitals(isPresent: false, chargeFraction: .unavailable(reason), isCharging: .unavailable(reason),
+                      isOnACPower: .unavailable(reason), timeRemainingSeconds: .unavailable(reason),
+                      cycleCount: .unavailable(reason), healthFraction: .unavailable(reason),
+                      adapterWatts: .unavailable(reason), systemPowerWatts: .unavailable(reason))
+    }
+}
+
+// MARK: Thermal
+
+public enum ThermalPressure: String, Sendable, Codable, Equatable {
+    case nominal, fair, serious, critical
+}
+
+public struct TemperatureSensor: Sendable, Codable, Equatable, Identifiable {
+    public var name: String
+    public var celsius: Double
+    public var id: String { name }
+}
+
+public struct Fan: Sendable, Codable, Equatable, Identifiable {
+    public var index: Int
+    public var rpm: Double
+    public var minimumRPM: Double?
+    public var maximumRPM: Double?
+    public var id: Int { index }
+}
+
+public struct ThermalVitals: Sendable, Codable, Equatable {
+    /// Hottest CPU die sensor.
+    public var cpuTemperatureCelsius: Reading<Double>
+    public var gpuTemperatureCelsius: Reading<Double>
+    public var sensors: [TemperatureSensor]
+    public var fans: Reading<[Fan]>
+    public var pressure: Reading<ThermalPressure>
+
+    public static func unavailable(_ reason: String) -> ThermalVitals {
+        ThermalVitals(cpuTemperatureCelsius: .unavailable(reason), gpuTemperatureCelsius: .unavailable(reason),
+                      sensors: [], fans: .unavailable(reason), pressure: .unavailable(reason))
+    }
+}
+
+// MARK: Machine
+
+public struct MachineInfo: Sendable, Codable, Equatable {
+    public var modelIdentifier: String      // "Mac15,6"
+    public var modelName: String            // "MacBook Pro"
+    public var chip: String                 // "Apple M3 Pro"
+    public var osVersion: String            // "27.2.1"
+    public var memoryBytes: UInt64
+    public var performanceCores: Int
+    public var efficiencyCores: Int
+    public var bootTime: Date?
+
+    public var coreCount: Int { performanceCores + efficiencyCores }
+
+    /// "M3 Pro": the chip name without the vendor, for tight places.
+    public var shortChip: String {
+        chip.hasPrefix("Apple ") ? String(chip.dropFirst(6)) : chip
+    }
+}
+
+/// What the monitor itself costs, measured the same way as any other process.
+public struct SelfCost: Sendable, Codable, Equatable {
+    /// Share of ONE core, 0...n.
+    public var cpu: Reading<Double>
+    public var footprintBytes: Reading<UInt64>
+    public var energyWatts: Reading<Double>
+
+    public static let unknown = SelfCost(cpu: .unavailable("Waiting for a second sample"),
+                                         footprintBytes: .unavailable("Not read yet"),
+                                         energyWatts: .unavailable("Waiting for a second sample"))
+}

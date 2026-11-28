@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass alert rules</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.al-pick{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--line-2);background:var(--card);font:inherit;font-weight:600;color:var(--t1);cursor:pointer}
+</style>
+</helmet>
+<div class="{{root}}" style="min-height: 820px">
+
+  <nav class="glass flat win-side" aria-label="Settings sections" style="flex-basis: 208px">
+    <div class="row sp" style="height: 28px; padding: 0 4px"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm t3">Settings</span></div>
+    <div class="col" style="gap: 2px">
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>General</a>
+      <a class="nav" href="/MenuBar.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9.5h18M14 7.3h4"/></svg>Menu bar</a>
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Modules</a>
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>History</a>
+      <a class="nav" href="Settings.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 2.9 8.1 7 9.8 4.1-1.7 7-5.4 7-9.8V5.8L12 3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg>Privacy</a>
+      <a class="nav on" href="Alerts.dc.html" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>Alerts</a>
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Integrations</a>
+      <a class="nav" href="/Onboarding.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Helper</a>
+    </div>
+    <div class="sm t3" style="margin-top: auto; padding: 0 10px">Sightglass 0.1 · MIT licence<br>No account, no analytics</div>
+  </nav>
+
+  <main class="win-main">
+    <div class="win-bar"><h1 class="h2 grow">Alerts</h1><button class="btn primary"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New rule</button></div>
+    <div class="win-body">
+      <div class="split">
+        <section class="card narrow col" style="gap: 0; flex: 1 1 320px" aria-label="Rules">
+          <div class="row sp pad" style="padding-bottom: 8px"><h2 class="h3">Rules</h2><span class="sm t3">4 of 5 on</span></div>
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="5">
+            <div class="row" style="gap: 10px; padding: 10px 16px; border-top: 1px solid var(--line); background: {{r.bg}}"><span class="grow"><span style="display: block; font-weight: 600">{{r.name}}</span><span class="sm t2">{{r.when}}</span><span class="sm t3" style="display: block">{{r.last}}</span></span><button class="{{r.sw}}" role="switch" aria-checked="{{r.on}}" aria-label="{{r.name}}"></button></div>
+          </sc-for>
+        </section>
+
+        <section class="card wide col" style="gap: 0; flex: 2 1 460px" aria-label="Edit rule">
+          <div class="row sp pad" style="padding-bottom: 10px"><label class="grow"><span class="cap" style="display: block; margin-bottom: 4px">Name</span><input class="in" value="Memory under pressure" style="width: 100%; max-width: 340px; font-weight: 600"></label><button class="btn ghost danger">Delete rule…</button></div>
+
+          <div class="pad col" style="gap: 12px; border-top: 1px solid var(--line)">
+            <span class="cap">When</span>
+            <div class="row" style="gap: 8px; flex-wrap: wrap; line-height: 2.4"><button class="al-pick">Memory pressure <svg class="ic s12 t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button><span class="t2">of</span><button class="al-pick">This Mac <svg class="ic s12 t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button><span class="t2">is</span><button class="al-pick">warning or worse <svg class="ic s12 t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button><span class="t2">for at least</span><button class="al-pick">2 minutes <svg class="ic s12 t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></div>
+            <div class="row sm t2" style="gap: 6px"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle class="f" cx="12" cy="7.8" r=".9"/></svg>Over the last 7 days this rule would have fired 3 times.</div>
+            <svg viewBox="0 0 600 46" preserveAspectRatio="none" role="img" aria-label="Seven-day history of memory pressure with three periods above the threshold" style="display: block; width: 100%; height: 46px"><path d="M0 34 L60 32 L120 35 L150 14 L175 12 L190 33 L270 31 L330 34 L352 10 L372 13 L384 32 L470 33 L520 30 L545 15 L560 12 L572 31 L600 33" fill="none" stroke="var(--mem)" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M0 20H600" stroke="var(--warn)" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>
+          </div>
+
+          <div class="pad col" style="gap: 10px; border-top: 1px solid var(--line)">
+            <span class="cap">Then</span>
+            <div class="row sp"><span><span style="display: block; font-weight: 600">Send a notification</span><span class="sm t2">Names the owner that grew the most</span></span><button class="sw on" role="switch" aria-checked="true" aria-label="Send a notification"></button></div>
+            <div class="row sp"><span><span style="display: block; font-weight: 600">Mark the menu bar glyph</span><span class="sm t2">Amber dot until you open the panel</span></span><button class="sw on" role="switch" aria-checked="true" aria-label="Mark the menu bar glyph"></button></div>
+            <div class="row sp"><span><span style="display: block; font-weight: 600">Add a marker to the Timeline</span><span class="sm t2">Always on, so the evidence is kept</span></span><span class="chip line">Always</span></div>
+          </div>
+
+          <div class="pad col" style="gap: 10px; border-top: 1px solid var(--line)">
+            <span class="cap">But not</span>
+            <div class="row sp" style="flex-wrap: wrap; gap: 8px"><span style="font-weight: 600">During quiet hours</span><span class="row" style="gap: 6px"><button class="al-pick">22:00</button><span class="t2">to</span><button class="al-pick">08:00</button><button class="sw on" role="switch" aria-checked="true" aria-label="Quiet hours"></button></span></div>
+            <div class="row sp" style="flex-wrap: wrap; gap: 8px"><span style="font-weight: 600">More than once every</span><button class="al-pick">15 minutes <svg class="ic s12 t3" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button></div>
+          </div>
+
+          <div class="pad col" style="gap: 8px; border-top: 1px solid var(--line)">
+            <span class="cap">Preview</span>
+            <div style="border-radius: 16px; overflow: hidden; background: var(--wall); padding: 14px">
+              <div class="glass row" style="gap: 12px; padding: 12px 14px; border-radius: 18px; max-width: 380px; margin-left: auto; align-items: flex-start"><span class="tile" style="border-radius: 9px; color: var(--t1)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M4 13.5c2.7-2.2 5.3-2.2 8 0s5.3 2.2 8 0"/></svg></span><span class="grow"><span class="row sp"><span class="h3">Memory under pressure</span><span class="sm t3">now</span></span><span class="sm t2" style="display: block">Warning for 2 minutes. Simulator grew 3.2 GB since 14:20.</span></span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1100,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const r = (name, when, last, on, sel) => ({ name, when, last, on: on ? 'true' : 'false', sw: on ? 'sw on' : 'sw', bg: sel ? 'color-mix(in srgb, var(--accent) 13%, transparent)' : 'transparent' });
+    const rules = [
+      r('Memory under pressure', 'Warning or worse for 2 min', 'Fired today at 14:22', true, true),
+      r('CPU hot for long', 'Any owner above 300% for 10 min', 'Fired yesterday', true, false),
+      r('Disk nearly full', 'Less than 20 GB free', 'Never fired', true, false),
+      r('Internet down', 'No route for 30 s', 'Fired 3 times today', true, false),
+      r('Agent finished', 'An agent session ends or waits for you', 'Off', false, false)
+    ];
+    return { root: 'mz win wall ' + (this.props.theme ?? 'dark'), rules };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+import Foundation
+
+public enum CPUCalculator {
+    static let waiting = "Waiting for a second sample"
+
+    public static func vitals(previous: [CoreTicks]?, current: [CoreTicks], kinds: [CoreKind], load: [Double]) -> CPUVitals {
+        func kind(_ i: Int) -> CoreKind { i < kinds.count ? kinds[i] : .performance }
+
+        guard let previous, previous.count == current.count else {
+            let reason = previous == nil ? waiting : "The number of cores changed"
+            var v = CPUVitals.unavailable(reason)
+            v.cores = current.indices.map { CoreUsage(index: $0, kind: kind($0), usage: .unavailable(reason)) }
+            v.loadAverage = load
+            return v
+        }
+
+        var cores: [CoreUsage] = []
+        var busyAll = 0.0, userAll = 0.0, systemAll = 0.0, ticksAll = 0.0
+        var sums: [CoreKind: (busy: Double, count: Int)] = [:]
+
+        for i in current.indices {
+            let a = previous[i], b = current[i]
+            guard b.user >= a.user, b.system >= a.system, b.idle >= a.idle, b.nice >= a.nice else {
+                cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable("The counter was reset during this interval")))
+                continue
+            }
+            let user = Double(b.user - a.user) + Double(b.nice - a.nice)
+            let system = Double(b.system - a.system)
+            let idle = Double(b.idle - a.idle)
+            let all = user + system + idle
+            guard all > 0 else {
+                cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable("No time passed between samples")))
+                continue
+            }
+            let usage = (user + system) / all
+            cores.append(CoreUsage(index: i, kind: kind(i), usage: .measured(usage)))
+            busyAll += user + system; userAll += user; systemAll += system; ticksAll += all
+            let s = sums[kind(i)] ?? (0, 0)
+            sums[kind(i)] = (s.busy + usage, s.count + 1)
+        }
+
+        func average(_ k: CoreKind) -> Reading<Double> {
+            guard let s = sums[k], s.count > 0 else { return .unavailable("No readable cores in this cluster") }
+            return .measured(s.busy / Double(s.count))
+        }
+
+        let noTicks = "No time passed between samples"
+        return CPUVitals(
+            total: ticksAll > 0 ? .measured(busyAll / ticksAll) : .unavailable(noTicks),
+            user: ticksAll > 0 ? .measured(userAll / ticksAll) : .unavailable(noTicks),
+            system: ticksAll > 0 ? .measured(systemAll / ticksAll) : .unavailable(noTicks),
+            cores: cores,
+            performanceAverage: average(.performance),
+            efficiencyAverage: average(.efficiency),
+            loadAverage: load,
+            performanceFrequencyHz: .unavailable("Not read yet"),
+            efficiencyFrequencyHz: .unavailable("Not read yet"))
+    }
+}
+
+public enum MemoryCalculator {
+    /// Composition as Activity Monitor shows it:
+    /// App Memory = internal − purgeable, Cached Files = external + purgeable,
+    /// Memory Used = App + Wired + Compressed.
+    public static func vitals(current c: MemoryCounters, previousSwapUsed: UInt64?, elapsedSeconds: Double) -> MemoryVitals {
+        let page = c.pageSize
+        let app = (c.internalPages > c.purgeablePages ? c.internalPages - c.purgeablePages : 0) * page
+        let wired = c.wiredPages * page
+        let compressed = c.compressorPages * page
+        let used = app + wired + compressed
+        let cached = (c.externalPages + c.purgeablePages) * page
+        let free = c.totalBytes > used + cached ? c.totalBytes - used - cached : 0
+
+        let pressure: Reading<MemoryPressure> = switch c.pressureLevel {
+        case 1: .measured(.normal)
+        case 2: .measured(.warning)
+        case 4: .measured(.critical)
+        case nil: .unavailable("macOS did not report a memory pressure level")
+        default: .unavailable("Unknown memory pressure level")
+        }
+
+        let growth: Reading<Double>
+        if let previousSwapUsed {
+            if elapsedSeconds.isFinite, elapsedSeconds > 0 {
+                growth = .measured((Double(c.swapUsedBytes) - Double(previousSwapUsed)) / elapsedSeconds)
+            } else {
+                growth = .unavailable("No time passed between samples")
+            }
+        } else {
+            growth = .unavailable(CPUCalculator.waiting)
+        }
+
+        return MemoryVitals(
+            totalBytes: c.totalBytes,
+            usedBytes: .measured(used), appBytes: .measured(app), wiredBytes: .measured(wired),
+            compressedBytes: .measured(compressed), cachedBytes: .measured(cached), freeBytes: .measured(free),
+            usedFraction: c.totalBytes > 0 ? .measured(Double(used) / Double(c.totalBytes)) : .unavailable("Total memory is unknown"),
+            pressure: pressure,
+            swapUsedBytes: .measured(c.swapUsedBytes), swapTotalBytes: .measured(c.swapTotalBytes),
+            swapGrowthBytesPerSecond: growth)
+    }
+}
+
+public enum NetworkCalculator {
+    public static func vitals(previous: [InterfaceCounters]?, current: [InterfaceCounters], elapsedSeconds: Double) -> NetworkVitals {
+        let before = Dictionary((previous ?? []).map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+        var rates: [InterfaceRate] = []
+        var down = 0.0, up = 0.0
+        var measuredPhysical = 0, resetPhysical = 0
+
+        for c in current {
+            let p = before[c.name]
+            let rx = CounterRate.reading(previous: p?.receivedBytes, current: c.receivedBytes, elapsedSeconds: elapsedSeconds)
+            let tx = CounterRate.reading(previous: p?.sentBytes, current: c.sentBytes, elapsedSeconds: elapsedSeconds)
+            rates.append(InterfaceRate(name: c.name, displayName: c.displayName, isPrimary: c.isPrimary,
+                                       downBytesPerSecond: rx, upBytesPerSecond: tx,
+                                       totalReceivedBytes: c.receivedBytes, totalSentBytes: c.sentBytes))
+            guard c.kind == .physical else { continue }
+            if let r = rx.value, let t = tx.value {
+                down += r; up += t; measuredPhysical += 1
+            } else if p != nil {
+                resetPhysical += 1   // existed before but has no honest rate now
+            }
+        }
+
+        let primary = current.first(where: \.isPrimary)
+        let downReading: Reading<Double>, upReading: Reading<Double>
+        if previous == nil {
+            downReading = .unavailable(CPUCalculator.waiting); upReading = downReading
+        } else if measuredPhysical == 0 {
+            let reason = current.contains { $0.kind == .physical } ? "No interface has two samples yet" : "No network interface is active"
+            downReading = .unavailable(reason); upReading = downReading
+        } else if resetPhysical > 0 {
+            downReading = .estimated(down); upReading = .estimated(up)
+        } else {
+            downReading = .measured(down); upReading = .measured(up)
+        }
+
+        return NetworkVitals(interfaces: rates, downBytesPerSecond: downReading, upBytesPerSecond: upReading,
+                             primaryName: primary?.name, primaryDisplayName: primary?.displayName)
+    }
+}

@@ -8,7 +8,8 @@ final class IOReportSubscription {
     let subscribed: CFMutableDictionary
     let channelCount: Int
 
-    init?(groups: [(String, String?)]) {
+    /// `keep` filters individual channels (by name) so the kernel only fills what we will read.
+    init?(groups: [(String, String?)], keep: ((_ group: String, _ subgroup: String, _ name: String) -> Bool)? = nil) {
         var merged: CFMutableDictionary?
         for (group, subgroup) in groups {
             guard let chans = IOReportCopyChannelsInGroup(group as CFString, subgroup as CFString?, 0, 0, 0) else { continue }
@@ -19,7 +20,18 @@ final class IOReportSubscription {
             }
         }
         guard let desired = merged else { return nil }
+        if let keep {
+            // The dictionary is {"IOReportChannels": [channel dict, ...]}: replace the array with a filtered one.
+            let dict = desired as NSMutableDictionary
+            let all = (dict["IOReportChannels"] as? [NSDictionary]) ?? []
+            dict["IOReportChannels"] = all.filter { ch in
+                keep((IOReportChannelGetGroup(ch as CFDictionary) as String?) ?? "",
+                     (IOReportChannelGetSubGroup(ch as CFDictionary) as String?) ?? "",
+                     (IOReportChannelGetChannelName(ch as CFDictionary) as String?) ?? "")
+            }
+        }
         channelCount = ((desired as NSDictionary)["IOReportChannels"] as? [Any])?.count ?? 0
+        guard channelCount > 0 else { return nil }
         var subbed: Unmanaged<CFMutableDictionary>?
         guard let sub = IOReportCreateSubscription(nil, desired, &subbed, 0, nil), let subbedDict = subbed?.takeRetainedValue() else {
             return nil
@@ -179,19 +191,19 @@ func probeIOReport() {
         let a = decodeIOReport(s0), b = decodeIOReport(s1), d = decodeIOReport(delta)
         print(String(format: "  -- Energy Model, %@, dt=%.3f s (raw t0 → raw t1, delta, watts)", label, dt))
         var frozen: [String] = [], advancing: [String] = []
+        let headline: Set<String> = ["CPU Energy", "GPU Energy", "GPU", "ANE", "DRAM", "ECPU", "PCPU", "ECPU0", "PCPU0", "GPU SRAM", "DISP", "DCS", "AMCC"]
         for i in d.indices {
             let ch = d[i]
             let raw0 = i < a.count ? a[i].value : -1, raw1 = i < b.count ? b[i].value : -1
             let watts = energyToJoules(ch.value, unit: ch.unit).map { $0 / dt }
-            let show = ch.value != 0 || ["CPU Energy", "GPU Energy", "GPU"].contains(ch.name) || ch.name.hasPrefix("ANE") || ch.name.hasPrefix("DRAM") || ch.name.hasPrefix("ECPU") || ch.name.hasPrefix("PCPU")
-            if show {
-                print(String(format: "    %-22@ [%@] %lld → %lld  Δ=%lld  %@", ch.name, ch.unit, raw0, raw1, ch.value,
-                             watts.map { String(format: "%.3f W", $0) } ?? "-"))
+            if ch.value != 0 || headline.contains(ch.name) {
+                print("    " + pad(ch.name, 14) + pad("[\(ch.unit)]", 6) + "\(raw0) → \(raw1)  Δ=\(ch.value)  " + (watts.map { String(format: "%.3f W", $0) } ?? "-"))
             }
             if ch.value == 0 { frozen.append(ch.name) } else { advancing.append(ch.name) }
         }
+        let nonZeroRaw = b.filter { $0.value != 0 }.count
         print("    ADVANCING (\(advancing.count)): \(advancing.joined(separator: ", "))")
-        print("    ZERO DELTA (\(frozen.count)): \(frozen.joined(separator: ", "))")
+        print("    ZERO DELTA: \(frozen.count) of \(d.count) channels (\(nonZeroRaw) channels hold a non-zero absolute value, so they were counted once and then stopped)")
     }
     energyRun(label: "idle", busyThreads: 0)
     energyRun(label: "4 busy threads (userInteractive)", busyThreads: 4)
@@ -241,19 +253,20 @@ func probeIOReport() {
                 if round == 0 {
                     print("    channel \(ch.name) unit='\(ch.unit)' states=\(ch.states.count) (\(ch.states.map(\.0).joined(separator: ","))) total=\(total)")
                 }
-                // Non-OFF states map 1:1 onto the non-zero entries of voltage-states9.
+                // P1...P13 map onto the 13 non-zero entries of voltage-states9 (sgx "gpu-num-perf-states" = 13).
+                // IOReport lists P14 and P15 as well; they stay at zero residency on this machine.
                 var extra = ""
                 if let t = tables["voltage-states9"] {
                     let table = t.filter { $0.hz > 0 }
                     let active = ch.states.filter { $0.0 != "OFF" && $0.0 != "IDLE" }
                     let activeTotal = active.reduce(Int64(0)) { $0 + $1.1 }
-                    if active.count == table.count, total > 0 {
-                        var hz = 0.0
-                        if activeTotal > 0 { for (i, s) in active.enumerated() { hz += Double(table[i].hz) * Double(s.1) / Double(activeTotal) } }
-                        extra = String(format: " → GPU active %.1f%%, avg active freq %.0f MHz", 100 * Double(activeTotal) / Double(total), hz / 1e6)
-                    } else {
-                        extra = " (state count \(active.count) ≠ table \(table.count))"
+                    var hz = 0.0
+                    if activeTotal > 0 {
+                        for (i, s) in active.enumerated() where i < table.count { hz += Double(table[i].hz) * Double(s.1) / Double(activeTotal) }
                     }
+                    let beyond = active.dropFirst(table.count).reduce(Int64(0)) { $0 + $1.1 }
+                    extra = String(format: " → GPU active %.1f%%, avg active freq %.0f MHz (residency in states beyond the table: %lld)",
+                                   total > 0 ? 100 * Double(activeTotal) / Double(total) : 0, hz / 1e6, beyond)
                 }
                 print("    1 s delta \(ch.name): \(line)\(extra)")
             }
@@ -287,5 +300,36 @@ func probeIOReport() {
             prev = cur
         }
     }
-    bench("IOReport subscription setup, Energy Model (one-off)", iterations: 200) { _ = IOReportSubscription(groups: [("Energy Model", nil)]) }
+    // What the engine actually needs once the frozen channels are dropped.
+    if let lean = IOReportSubscription(
+        groups: [("Energy Model", nil), ("CPU Stats", "CPU Core Performance States"), ("CPU Stats", "CPU Complex Performance States"), ("GPU Stats", "GPU Performance States")],
+        keep: { group, _, name in group != "Energy Model" || name == "GPU Energy" }) {
+        var prev = lean.sample()
+        bench("IOReport LEAN (GPU Energy + CPU residency + GPUPH, \(lean.channelCount) ch): sample + delta + decode") {
+            guard let cur = lean.sample() else { return }
+            if let p = prev, let d = IOReportCreateSamplesDelta(p, cur, nil) { _ = decodeIOReport(d) }
+            prev = cur
+        }
+        bench("IOReport LEAN: sample + delta + decode", iterations: 200, gapMs: 50) {
+            guard let cur = lean.sample() else { return }
+            if let p = prev, let d = IOReportCreateSamplesDelta(p, cur, nil) { _ = decodeIOReport(d) }
+            prev = cur
+        }
+    }
+    if let tiny = IOReportSubscription(
+        groups: [("Energy Model", nil), ("CPU Stats", "CPU Complex Performance States"), ("GPU Stats", "GPU Performance States")],
+        keep: { group, _, name in group == "Energy Model" ? name == "GPU Energy" : (name == "ECPU" || name == "PCPU" || name == "GPUPH") }) {
+        var prev = tiny.sample()
+        bench("IOReport TINY (GPU Energy + ECPU + PCPU + GPUPH, \(tiny.channelCount) ch): sample + delta + decode") {
+            guard let cur = tiny.sample() else { return }
+            if let p = prev, let d = IOReportCreateSamplesDelta(p, cur, nil) { _ = decodeIOReport(d) }
+            prev = cur
+        }
+        bench("IOReport TINY: sample + delta + decode", iterations: 200, gapMs: 50) {
+            guard let cur = tiny.sample() else { return }
+            if let p = prev, let d = IOReportCreateSamplesDelta(p, cur, nil) { _ = decodeIOReport(d) }
+            prev = cur
+        }
+    }
+    bench("IOReport subscription setup, Energy Model (one-off)", iterations: 50) { _ = IOReportSubscription(groups: [("Energy Model", nil)]) }
 }

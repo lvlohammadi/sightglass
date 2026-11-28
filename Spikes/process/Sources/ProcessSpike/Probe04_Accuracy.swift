@@ -35,16 +35,16 @@ private func parseTopMem(_ s: String) -> Double? {
     return Double(t).map { $0 * mult }
 }
 
-/// Last row for `pid` in `top -l 2 ... -stats pid,cpu,mem` output.
-private func parseTop(_ out: String, pid: pid_t) -> (cpu: Double, mem: Double, memText: String)? {
-    var last: (Double, Double, String)?
+/// Every row for `pid` in `top -l N ... -stats pid,cpu,mem` output (one per sample).
+private func parseTop(_ out: String, pid: pid_t) -> [(cpu: Double, mem: Double, memText: String)] {
+    var rows: [(Double, Double, String)] = []
     for line in out.split(separator: "\n") {
         let cols = line.split(separator: " ", omittingEmptySubsequences: true)
         if cols.count >= 3, cols[0] == "\(pid)", let cpu = Double(cols[1]), let mem = parseTopMem(String(cols[2])) {
-            last = (cpu, mem, String(cols[2]))
+            rows.append((cpu, mem, String(cols[2])))
         }
     }
-    return last
+    return rows
 }
 
 private func compare(label: String, child: Process) {
@@ -53,8 +53,10 @@ private func compare(label: String, child: Process) {
     let clock = ContinuousClock()
     guard let a = rusageV6(pid) else { unavailable("accuracy \(label)", "rusage failed: \(errnoString())"); return }
     let ta = clock.now
-    // top blocks ~3 s: sample 1 at launch (CPU invalid), sample 2 three seconds later.
-    let top = run("/usr/bin/top", ["-l", "2", "-s", "3", "-pid", "\(pid)", "-stats", "pid,cpu,mem"])
+    // top -l 4 -s 3: sample 1 at launch (CPU column invalid), then one sample every 3 s.
+    // NOTE top's 2nd sample is biased low (it divides by the time since top started, which
+    // includes ~0.4 s of its own first collection); samples 3+ are the fair reference.
+    let top = run("/usr/bin/top", ["-l", "4", "-s", "3", "-pid", "\(pid)", "-stats", "pid,cpu,mem"])
     guard let b = rusageV6(pid) else { unavailable("accuracy \(label)", "rusage failed: \(errnoString())"); return }
     let tb = clock.now
     let wallNs = ms(tb - ta) * 1e6
@@ -62,15 +64,19 @@ private func compare(label: String, child: Process) {
     let ours = cpuNs / wallNs * 100
     print("[\(label)] pid \(pid), our window \(f(wallNs / 1e6, 0)) ms")
     print("  rusage delta CPU = \(f(ours, 2))%   footprint = \(b.ri_phys_footprint) B (\(f(Double(b.ri_phys_footprint) / 1048576, 2)) MiB)  resident = \(f(Double(b.ri_resident_size) / 1048576, 2)) MiB")
-    if let top, let t = parseTop(top.out, pid: pid) {
-        print("  top 2nd sample   = \(f(t.cpu, 2))%   MEM = \(t.memText) (\(f(t.mem / 1048576, 2)) MiB)   [top took \(f(top.wallMs, 0)) ms]")
-        print("  DIFF cpu = \(f(ours - t.cpu, 2)) percentage points; mem = \(f((Double(b.ri_phys_footprint) - t.mem) / 1048576, 3)) MiB (\(f((Double(b.ri_phys_footprint) - t.mem) / max(t.mem, 1) * 100, 2))%)")
+    if let top, case let rows = parseTop(top.out, pid: pid), rows.count >= 4 {
+        let steady = (rows[2].cpu + rows[3].cpu) / 2
+        let mem = rows[3].mem
+        print("  top samples CPU%: \(rows.map { f($0.cpu, 1) }.joined(separator: ", "))   MEM = \(rows[3].memText)   [top took \(f(top.wallMs, 0)) ms]")
+        print("  DIFF cpu vs top 2nd sample   = \(f(ours - rows[1].cpu, 2)) percentage points")
+        print("  DIFF cpu vs top samples 3-4  = \(f(ours - steady, 2)) percentage points")
+        print("  DIFF mem (ri_phys_footprint - top MEM) = \(f((Double(b.ri_phys_footprint) - mem) / 1048576, 3)) MiB (\(f((Double(b.ri_phys_footprint) - mem) / max(mem, 1) * 100, 2))%; top rounds to 3-4 digits)")
     } else {
         unavailable("top comparison", "could not run or parse /usr/bin/top")
     }
     if let fp = run("/usr/bin/footprint", ["\(pid)"]) {
-        let lines = fp.out.split(separator: "\n").filter { $0.contains("phys_footprint") || $0.contains("Footprint:") || $0.hasPrefix("TOTAL") || $0.contains("TOTAL") }
-        print("  footprint(1) [exit \(fp.status), \(f(fp.wallMs, 0)) ms]: " + (lines.isEmpty ? "(no footprint lines; first 200 chars) \(fp.out.prefix(200))" : lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")))
+        let lines = fp.out.split(separator: "\n").filter { $0.contains("phys_footprint") }
+        print("  footprint(1) [exit \(fp.status), \(f(fp.wallMs, 0)) ms]: " + (lines.isEmpty ? "(no phys_footprint line) \(fp.out.prefix(200))" : lines.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")))
     } else {
         unavailable("footprint(1)", "/usr/bin/footprint not present")
     }
@@ -86,7 +92,7 @@ func probeAccuracy() {
 
     let me = CommandLine.arguments[0]
     let exe = me.hasPrefix("/") ? me : FileManager.default.currentDirectoryPath + "/" + me
-    if let burn = spawnChild(exe, ["--burn", "35", "12", "200"]) {
+    if let burn = spawnChild(exe, ["--burn", "35", "25", "200"]) {
         compare(label: "duty-cycle child 35% + 200 MiB dirty", child: burn)
         burn.terminate(); burn.waitUntilExit()
     } else { unavailable("burn child", "spawn failed for \(exe)") }

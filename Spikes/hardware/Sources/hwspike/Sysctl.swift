@@ -20,7 +20,7 @@ func sysctlInt(_ name: String) -> Int64? {
 }
 
 /// Fixed-layout struct sysctl (timeval, xsw_usage ...).
-func sysctlStruct<T>(_ name: String, _ zero: T) -> T? {
+func sysctlStruct<T: BitwiseCopyable>(_ name: String, _ zero: T) -> T? {
     var value = zero
     var size = MemoryLayout<T>.size
     guard sysctlbyname(name, &value, &size, nil, 0) == 0 else { return nil }

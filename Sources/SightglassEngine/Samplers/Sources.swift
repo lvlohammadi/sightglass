@@ -1,0 +1,108 @@
+import Foundation
+
+/// A source could not produce a value. The message is shown to the user as
+/// the reason behind a dash, so it is written for a person.
+public struct SourceError: Error, Sendable, Equatable, CustomStringConvertible {
+    public var message: String
+    public init(_ message: String) { self.message = message }
+    public var description: String { message }
+}
+
+// Raw, cumulative counters as the system reports them. Calculators turn two
+// of these into rates; sources never compute rates themselves.
+
+public struct CoreTicks: Sendable, Equatable {
+    public var user, system, idle, nice: UInt64
+    public init(user: UInt64, system: UInt64, idle: UInt64, nice: UInt64) {
+        self.user = user; self.system = system; self.idle = idle; self.nice = nice
+    }
+}
+
+public struct MemoryCounters: Sendable, Equatable {
+    public var pageSize: UInt64
+    public var totalBytes: UInt64
+    public var freePages, activePages, inactivePages, wiredPages, compressorPages: UInt64
+    public var purgeablePages, externalPages, internalPages, speculativePages: UInt64
+    public var swapUsedBytes, swapTotalBytes: UInt64
+    /// kern.memorystatus_vm_pressure_level: 1 normal, 2 warning, 4 critical.
+    public var pressureLevel: Int?
+
+    public init(pageSize: UInt64, totalBytes: UInt64, freePages: UInt64, activePages: UInt64,
+                inactivePages: UInt64, wiredPages: UInt64, compressorPages: UInt64, purgeablePages: UInt64,
+                externalPages: UInt64, internalPages: UInt64, speculativePages: UInt64,
+                swapUsedBytes: UInt64, swapTotalBytes: UInt64, pressureLevel: Int?) {
+        self.pageSize = pageSize; self.totalBytes = totalBytes; self.freePages = freePages
+        self.activePages = activePages; self.inactivePages = inactivePages; self.wiredPages = wiredPages
+        self.compressorPages = compressorPages; self.purgeablePages = purgeablePages
+        self.externalPages = externalPages; self.internalPages = internalPages
+        self.speculativePages = speculativePages; self.swapUsedBytes = swapUsedBytes
+        self.swapTotalBytes = swapTotalBytes; self.pressureLevel = pressureLevel
+    }
+}
+
+public enum InterfaceKind: String, Sendable, Codable, Equatable {
+    /// Ethernet, Wi-Fi, a tethered phone: traffic that leaves the machine.
+    case physical
+    /// VPN and other tunnels. Their bytes also cross a physical interface.
+    case tunnel
+    case loopback
+    /// Bridges, AirDrop and other internal links.
+    case other
+}
+
+public struct InterfaceCounters: Sendable, Equatable {
+    public var name: String
+    public var displayName: String
+    public var kind: InterfaceKind
+    public var isPrimary: Bool
+    public var receivedBytes, sentBytes: UInt64
+
+    public init(name: String, displayName: String, kind: InterfaceKind, isPrimary: Bool,
+                receivedBytes: UInt64, sentBytes: UInt64) {
+        self.name = name; self.displayName = displayName; self.kind = kind; self.isPrimary = isPrimary
+        self.receivedBytes = receivedBytes; self.sentBytes = sentBytes
+    }
+}
+
+public struct DiskIOCounters: Sendable, Equatable {
+    public var bytesRead, bytesWritten: UInt64
+    public init(bytesRead: UInt64, bytesWritten: UInt64) { self.bytesRead = bytesRead; self.bytesWritten = bytesWritten }
+}
+
+// One protocol per source, so a test can replace any of them and a new chip
+// or macOS release can swap one implementation without touching the rest.
+
+public protocol CPUSource: Sendable {
+    /// Cluster of each logical core, in the same order as `readCoreTicks()`.
+    var coreKinds: [CoreKind] { get }
+    func readCoreTicks() throws -> [CoreTicks]
+    func loadAverage() -> [Double]
+}
+
+public protocol MemorySource: Sendable {
+    func readMemory() throws -> MemoryCounters
+}
+
+public protocol NetworkSource: Sendable {
+    func readInterfaces() throws -> [InterfaceCounters]
+}
+
+public protocol GPUSource: Sendable {
+    func readGPU() -> GPUVitals
+}
+
+public protocol DiskSpaceSource: Sendable {
+    func readVolumes() -> [VolumeSpace]
+}
+
+public protocol DiskIOSource: Sendable {
+    func readDiskIO() throws -> DiskIOCounters
+}
+
+public protocol BatterySource: Sendable {
+    func readBattery() -> BatteryVitals
+}
+
+public protocol ThermalSource: Sendable {
+    func readThermal() -> ThermalVitals
+}

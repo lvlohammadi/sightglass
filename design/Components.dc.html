@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass components</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.cg{display:flex;flex-direction:column;gap:10px;min-width:0}
+</style>
+</helmet>
+<div class="{{root}}" style="width: 1440px; height: 1400px; padding: 44px 52px; display: flex; flex-direction: column; gap: 22px">
+
+  <header class="row sp" style="align-items: flex-end">
+    <div><div class="cap">Components</div><h1 class="h1" style="margin-top: 6px">The parts every screen is built from</h1></div>
+    <p class="t2" style="max-width: 440px">One set, shown in both appearances. Hover and press states are live; focus shows a 2 pt accent ring offset by 2 pt.</p>
+  </header>
+
+  <sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+    <section class="{{t.cls}}" style="border-radius: 22px; padding: 22px; border: 1px solid var(--line-2); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; flex: 1 1 0; min-height: 0">
+
+      <div class="cg">
+        <span class="cap">{{t.name}} · Buttons</span>
+        <div class="row" style="flex-wrap: wrap"><button class="btn primary">Primary</button><button class="btn">Default</button><button class="btn ghost">Quiet</button></div>
+        <div class="row" style="flex-wrap: wrap"><button class="btn danger">Remove…</button><button class="btn icon" aria-label="Restart"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4v4.5H15"/></svg></button><button class="btn" disabled style="opacity: .45; cursor: not-allowed">Disabled</button></div>
+        <button class="btn primary lg" style="align-self: flex-start"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5-12-7.5Z"/></svg>Run test</button>
+        <span class="cap" style="margin-top: 6px">Selection</span>
+        <div class="seg" role="group" aria-label="Range"><button class="on" aria-pressed="true">Live</button><button aria-pressed="false">1 h</button><button aria-pressed="false">24 h</button></div>
+        <div class="row" style="gap: 12px"><button class="sw on" role="switch" aria-checked="true" aria-label="Example on"></button><button class="sw" role="switch" aria-checked="false" aria-label="Example off"></button><span class="sm t2">switch</span></div>
+        <label class="row in" style="gap: 7px; height: 30px; border-radius: 9px"><svg class="ic s14 t3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input aria-label="Search" placeholder="Search" style="border: 0; background: transparent; color: inherit; font: inherit; outline: 0; width: 100%; min-width: 0"><span class="kbd">⌘K</span></label>
+      </div>
+
+      <div class="cg">
+        <span class="cap">Status</span>
+        <div class="row" style="flex-wrap: wrap; gap: 6px"><span class="chip">neutral</span><span class="chip line">outline</span><span class="chip acc"><span class="dot live"></span>3 agents</span></div>
+        <div class="row" style="flex-wrap: wrap; gap: 6px"><span class="chip ok">Good</span><span class="chip warn">90% of limit</span><span class="chip crit">Failed</span></div>
+        <div class="row sm t2" style="gap: 14px"><span class="row" style="gap: 6px; color: var(--ok)"><span class="dot live"></span><span style="color: var(--t2)">running</span></span><span class="row" style="gap: 6px; color: var(--warn)"><span class="dot"></span><span style="color: var(--t2)">idle</span></span><span class="row" style="gap: 6px; color: var(--t3)"><span class="dot hollow"></span><span>stopped</span></span></div>
+        <span class="cap" style="margin-top: 6px">Three value states</span>
+        <div class="row" style="gap: 18px; align-items: baseline"><span class="mid">23<span class="unit">%</span></span><span class="mid est">≈ 14<span class="unit">W</span></span><span class="mid na">—</span></div>
+        <span class="cap" style="margin-top: 6px">Bars</span>
+        <div class="row" style="gap: 8px"><span class="r" style="width: 34px">41%</span><span class="bar grow" style="color: var(--cpu)"><i style="width: 41%"></i></span></div>
+        <div class="row" style="gap: 8px"><span class="r" style="width: 34px">90%</span><span class="bar grow" style="color: var(--warn)"><i style="width: 90%"></i></span></div>
+        <span class="bar thick" style="color: var(--accent)"><i style="width: 62%"></i></span>
+        <div role="img" aria-label="Composition bar" style="display: flex; height: 16px; border-radius: 6px; overflow: hidden; gap: 2px"><span style="flex: 5 1 0; background: var(--mem)"></span><span style="flex: 2 1 0; background: var(--cpu)"></span><span style="flex: 2 1 0; background: var(--gpu)"></span><span style="flex: 3 1 0; background: var(--card-2)"></span></div>
+      </div>
+
+      <div class="cg">
+        <span class="cap">Vital card</span>
+        <div class="card vcard"><div class="row sp"><span class="cap">CPU</span><span class="sm t3">load 2.31</span></div><div class="row" style="align-items: baseline; gap: 6px"><span class="big">47<span class="unit">%</span></span></div><svg class="sparkline" viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true" style="color: var(--cpu)"><path d="M0 30 L12 26 L24 29 L36 20 L48 24 L60 14 L72 19 L84 12 L96 22 L108 17 L120 25 L132 15 L144 20 L156 10 L168 18 L180 13 L192 21 L200 16 L200 44 L0 44 Z" fill="currentColor" opacity=".15"/><path d="M0 30 L12 26 L24 29 L36 20 L48 24 L60 14 L72 19 L84 12 L96 22 L108 17 L120 25 L132 15 L144 20 L156 10 L168 18 L180 13 L192 21 L200 16" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg></div>
+        <span class="cap" style="margin-top: 6px">Owner row</span>
+        <div class="row lift" style="gap: 10px; padding: 6px; border-radius: 10px"><span class="tile"><span style="font-size: 11px; font-weight: 700; color: var(--t1)">Do</span></span><span class="grow"><span class="row sp"><span class="h3">Docker<span class="t3" style="font-weight: 500"> · 5 containers</span></span><span class="sm t2">18% · 6.1 GB</span></span><span class="bar" style="margin-top: 5px; color: var(--cpu)"><i style="width: 46%"></i></span></span></div>
+        <span class="cap" style="margin-top: 6px">Navigation</span>
+        <div class="col" style="gap: 2px"><a class="nav on" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 16.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13 3.5-4.5"/></svg>Overview</a><a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7h5.4c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3.5Z"/></svg>Insights<span class="badge c-warn">2</span></a></div>
+      </div>
+
+      <div class="cg">
+        <span class="cap">Finding</span>
+        <div class="row" style="gap: 10px; padding: 11px 12px; border-radius: 14px; align-items: flex-start; background: color-mix(in srgb, var(--warn) 11%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 32%, transparent)"><svg class="ic s20 c-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5"/><circle class="f" cx="12" cy="17" r=".9"/></svg><span class="grow"><span class="h3" style="display: block">Swap grew 6 GB since Simulator launched</span><span class="sm t2">14:20 to now</span></span></div>
+        <div class="card row" style="gap: 10px; padding: 11px 12px; align-items: flex-start"><svg class="ic s20 t2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle class="f" cx="12" cy="7.8" r=".9"/></svg><span class="grow"><span class="h3" style="display: block">qwen3 is loaded and idle</span><span class="sm t2">14 GB held for 40 minutes</span></span></div>
+        <span class="cap" style="margin-top: 6px">Notification</span>
+        <div style="border-radius: 16px; overflow: hidden; background: var(--wall); padding: 12px"><div class="glass row" style="gap: 10px; padding: 10px 12px; border-radius: 16px; align-items: flex-start"><span class="tile" style="border-radius: 9px; color: var(--t1)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M4 13.5c2.7-2.2 5.3-2.2 8 0s5.3 2.2 8 0"/></svg></span><span class="grow"><span class="row sp"><span class="h3">Internet is back</span><span class="sm t3">now</span></span><span class="sm t2" style="display: block">Down for 19 seconds. Router stayed reachable.</span></span></div></div>
+        <span class="cap" style="margin-top: 6px">Loading</span>
+        <div class="row" style="gap: 10px"><span class="sk" style="width: 26px; height: 26px; border-radius: 7px"></span><span class="col grow" style="gap: 6px"><span class="sk" style="height: 10px; width: 62%"></span><span class="sk" style="height: 8px; width: 38%"></span></span></div>
+      </div>
+    </section>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const themes = [{ cls: 'mz sheet dark', name: 'Dark' }, { cls: 'mz sheet light', name: 'Light' }];
+    return { root: 'mz sheet ' + (this.props.theme ?? 'dark'), themes };
+  }
+}
+</script>
+</body>
+</html>

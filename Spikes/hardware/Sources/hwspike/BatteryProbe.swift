@@ -13,7 +13,7 @@ let smartBatteryKeys = [
     "CycleCount", "DesignCycleCount9C", "AppleRawMaxCapacity", "AppleRawCurrentCapacity", "DesignCapacity",
     "NominalChargeCapacity", "MaxCapacity", "CurrentCapacity", "Voltage", "AppleRawBatteryVoltage", "Amperage",
     "InstantAmperage", "Temperature", "VirtualTemperature", "IsCharging", "FullyCharged", "ExternalConnected",
-    "TimeRemaining", "AvgTimeToEmpty", "AvgTimeToFull", "BatteryCellDisconnectCount", "Serial", "DeviceName",
+    "TimeRemaining", "AvgTimeToEmpty", "AvgTimeToFull", "UpdateTime", "DeviceName",
 ]
 
 func probeBattery() {
@@ -24,7 +24,7 @@ func probeBattery() {
         unavailable("IOPSCopyPowerSourcesInfo", "no power sources returned")
     }
     for s in sources {
-        print("  IOPS power source: " + s.keys.sorted().map { "\($0)=\(s[$0]!)" }.joined(separator: "; "))
+        print("  IOPS power source: " + s.keys.sorted().filter { !$0.contains("Serial") }.map { "\($0)=\(s[$0]!)" }.joined(separator: "; "))
     }
     let est = IOPSGetTimeRemainingEstimate()
     print("  IOPSGetTimeRemainingEstimate=\(est) (−1 unknown, −2 unlimited/on AC, else seconds)")
@@ -32,7 +32,7 @@ func probeBattery() {
         print("  IOPSGetProvidingPowerSourceType=\(type)")
     }
     if let adapter = IOPSCopyExternalPowerAdapterDetails()?.takeRetainedValue() as? [String: Any] {
-        print("  IOPSCopyExternalPowerAdapterDetails: " + adapter.keys.sorted().map { "\($0)=\(adapter[$0]!)" }.joined(separator: "; "))
+        print("  IOPSCopyExternalPowerAdapterDetails: " + adapter.keys.sorted().filter { !$0.contains("Serial") && $0 != "UsbHvcMenu" }.map { "\($0)=\(adapter[$0]!)" }.joined(separator: "; "))
     } else {
         print("  IOPSCopyExternalPowerAdapterDetails: nil (no adapter)")
     }

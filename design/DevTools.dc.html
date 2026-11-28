@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass developer tools: search, command line, quick panel</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.dt-scene{border-radius:20px;overflow:hidden;background:var(--wall);border:1px solid var(--line);padding:22px;display:flex;flex-direction:column;justify-content:center}
+.dt-res{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px}
+.dt-res.on{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+</style>
+</helmet>
+<div class="{{root}}" style="width: 1440px; height: 940px; padding: 44px 52px; display: flex; flex-direction: column; gap: 26px">
+
+  <header class="row sp" style="align-items: flex-end">
+    <div><div class="cap">Developer tools</div><h1 class="h1" style="margin-top: 6px">Find it, act on it, script it</h1></div>
+    <p class="t2" style="max-width: 460px">Three fast paths for people who live in the terminal: search across everything, the same data from the command line, and a quick developer section in the menu bar panel.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.15fr) minmax(0, .85fr); gap: 22px; flex: 1 1 0; min-height: 0">
+
+    <!-- Search -->
+    <section class="col" style="gap: 12px; min-height: 0">
+      <div class="dt-scene" style="flex: 1 1 0">
+        <div class="glass" role="dialog" aria-label="Search" style="border-radius: 20px; overflow: hidden">
+          <div class="row" style="gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line)"><svg class="ic s20 t2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span style="font-size: 17px; font-weight: 500">30<span class="a-blink" style="display: inline-block; width: 2px; height: 19px; background: var(--accent); margin-left: 2px; vertical-align: -3px"></span></span><span class="kbd" style="margin-left: auto">esc</span></div>
+          <div class="col" style="gap: 2px; padding: 8px">
+            <div class="cap" style="padding: 6px 10px 2px 10px">Ports</div>
+            <div class="dt-res on"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0V8ZM12 17v4"/></svg><span class="grow"><span class="h3 mono" style="font-size: 13px">:3000</span> <span class="t2">node · api / feat-search</span></span><span class="row sm t2" style="gap: 6px"><span class="kbd">↵</span>open<span class="kbd">⌘⌫</span>quit</span></div>
+            <div class="dt-res"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0V8ZM12 17v4"/></svg><span class="grow"><span class="h3 mono" style="font-size: 13px">:3001</span> <span class="t2">container api · web</span></span></div>
+            <div class="cap" style="padding: 8px 10px 2px 10px">Containers</div>
+            <div class="dt-res"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3ZM4 7.2l8 4.3 8-4.3M12 11.5V21"/></svg><span class="grow"><span class="h3">api · web</span> <span class="t2">31% · 412 MB · publishes 3001→3000</span></span></div>
+            <div class="cap" style="padding: 8px 10px 2px 10px">Processes</div>
+            <div class="dt-res"><span class="tile" style="width: 20px; height: 20px; border-radius: 6px"><span style="font-size: 9px; font-weight: 700">No</span></span><span class="grow"><span class="h3 mono" style="font-size: 13px">node</span> <span class="t2">pid 30412 · 9% · 1.4 GB</span></span></div>
+            <div class="cap" style="padding: 8px 10px 2px 10px">Actions</div>
+            <div class="dt-res"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M3 12h18M3 18h7M15 3.5v17"/></svg><span class="grow"><span class="h3">Go to 30 minutes ago</span> <span class="t2">on the Timeline</span></span></div>
+          </div>
+          <div class="row sp sm t3" style="padding: 9px 16px; border-top: 1px solid var(--line)"><span>Apps · containers · ports · worktrees · models · findings</span><span class="row" style="gap: 6px"><span class="kbd">↑↓</span>move<span class="kbd">⌘K</span>anywhere</span></div>
+        </div>
+      </div>
+      <div><h2 class="h3">Search across everything</h2><p class="sm t2" style="margin-top: 2px">⌘K in the window, ⌥Space from anywhere. Type a port, a name or a branch; each result carries its two most useful actions.</p></div>
+    </section>
+
+    <!-- CLI -->
+    <section class="col" style="gap: 12px; min-height: 0">
+      <div style="flex: 1 1 0; border-radius: 20px; overflow: hidden; border: 1px solid var(--line-2); background: #0D0F14; color: rgba(255,255,255,.88); display: flex; flex-direction: column; box-shadow: var(--shadow)">
+        <div class="row" style="height: 36px; padding: 0 14px; gap: 12px; background: rgba(255,255,255,.05); border-bottom: 1px solid rgba(255,255,255,.08)"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm" style="color: rgba(255,255,255,.55)">zsh · api / feat-search</span></div>
+        <pre class="mono" style="margin: 0; padding: 16px 18px; line-height: 1.7; white-space: pre; overflow: hidden; flex: 1 1 0"><span style="color: #7FD992">❯</span> sightglass top --by owner -n 5
+<span style="color: rgba(255,255,255,.5)">OWNER            CPU    MEM      ENERGY   NET</span>
+Docker           18%    6.1 GB   12.0 W   1.2 MB/s
+Xcode            12%    4.8 GB    7.1 W   —
+Claude Code       6%    2.2 GB    3.0 W   0.3 MB/s
+Safari            4%    3.4 GB    1.9 W   2.6 MB/s
+Simulator         3%    3.2 GB    1.6 W   0.1 MB/s
+<span style="color: rgba(255,255,255,.5)">92% attributed · sampled over 2.0 s</span>
+
+<span style="color: #7FD992">❯</span> sightglass ports
+<span style="color: rgba(255,255,255,.5)">PORT    PROCESS   BELONGS TO                 SCOPE</span>
+:3000   node      worktree api/feat-search   this Mac
+:5432   docker    container api·db           <span style="color: #FFB647">local network</span>
+:11434  ollama    model server               this Mac
+
+<span style="color: #7FD992">❯</span> sightglass worktrees --json | jq '.[] | select(.merged)'
+{
+  <span style="color: #8CC0FF">"repo"</span>: "web", <span style="color: #8CC0FF">"branch"</span>: "redesign",
+  <span style="color: #8CC0FF">"disk_bytes"</span>: 12240656793, <span style="color: #8CC0FF">"idle_days"</span>: 4,
+  <span style="color: #8CC0FF">"merged"</span>: true
+}
+
+<span style="color: #7FD992">❯</span> sightglass why --at 14:20
+Swap grew 6 GB after Simulator launched at 14:19:58.
+Top growth: Simulator +3.2 GB, Xcode +1.9 GB.<span class="a-blink" style="display: inline-block; width: 8px; height: 14px; background: rgba(255,255,255,.7); margin-left: 6px; vertical-align: -2px"></span></pre>
+      </div>
+      <div><h2 class="h3">The same data from the command line</h2><p class="sm t2" style="margin-top: 2px">Reads from the running app, so it costs nothing extra. Every command takes <span class="mono">--json</span>; a dash means unavailable, never zero.</p></div>
+    </section>
+
+    <!-- Quick panel -->
+    <section class="col" style="gap: 12px; min-height: 0">
+      <div class="dt-scene" style="flex: 1 1 0; padding: 18px">
+        <div class="glass" aria-label="Developer section of the panel" style="border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+          <div class="row sp" style="padding: 0 4px"><span class="row h3" style="gap: 7px"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Developer</span><span class="chip acc"><span class="dot live"></span>3 agents</span></div>
+          <div class="card col" style="gap: 0">
+            <div class="row" style="gap: 8px; padding: 8px 10px"><span class="dot live c-ok"></span><span class="grow clip"><span class="h3">api / feat-search</span><span class="sm t2" style="display: block">2 agents · node :3000</span></span><span class="sm">41%</span></div>
+            <hr class="hair">
+            <div class="row" style="gap: 8px; padding: 8px 10px"><span class="dot live c-ok"></span><span class="grow clip"><span class="h3">api / fix-login</span><span class="sm c-warn" style="display: block">agent is waiting for you</span></span><span class="sm">6%</span></div>
+            <hr class="hair">
+            <div class="row" style="gap: 8px; padding: 8px 10px"><span class="dot hollow t3"></span><span class="grow clip"><span class="h3">web / redesign</span><span class="sm t2" style="display: block">idle 4 days · 11.4 GB</span></span><button class="btn" style="height: 22px; font-size: 11px; padding: 0 8px">Remove…</button></div>
+          </div>
+          <div class="card col" style="gap: 0">
+            <div class="row" style="gap: 8px; padding: 8px 10px"><svg class="ic s14 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3ZM4 7.2l8 4.3 8-4.3M12 11.5V21"/></svg><span class="grow clip"><span class="h3">search · node</span><span class="sm c-warn" style="display: block">90% of memory limit</span></span><button class="btn icon ghost hov" style="width: 24px; height: 24px" aria-label="Restart search node"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4v4.5H15"/></svg></button></div>
+            <hr class="hair">
+            <div class="row" style="gap: 8px; padding: 8px 10px"><svg class="ic s14 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3ZM4 7.2l8 4.3 8-4.3M12 11.5V21"/></svg><span class="grow sm t2">4 more containers running</span><span class="sm t3">›</span></div>
+          </div>
+          <div class="row" style="gap: 6px; flex-wrap: wrap; padding: 0 2px"><span class="chip line mono">:3000</span><span class="chip line mono">:3001</span><span class="chip warn mono">:5432</span><span class="chip line mono">:6379</span><span class="chip line mono">+3</span></div>
+        </div>
+      </div>
+      <div><h2 class="h3">Quick section in the menu bar panel</h2><p class="sm t2" style="margin-top: 2px">Live worktrees first, anything needing attention in amber, ports as chips. A port reachable from the local network is marked.</p></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { root: 'mz sheet ' + (this.props.theme ?? 'dark') };
+  }
+}
+</script>
+</body>
+</html>

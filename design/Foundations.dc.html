@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass foundations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+.fs{width:100%;height:44px;border-radius:10px;border:1px solid var(--line-2)}
+.fsw{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--t2);min-width:0}
+</style>
+</helmet>
+<div class="{{root}}" style="width: 1440px; height: 1500px; padding: 44px 52px; display: flex; flex-direction: column; gap: 26px">
+
+  <header class="row sp" style="align-items: flex-end">
+    <div><div class="cap">Foundations</div><h1 class="h1" style="margin-top: 6px">Neutral glass, one accent, colour only where it means something</h1></div>
+    <p class="t2" style="max-width: 440px">Navigation floats as Liquid Glass. Numbers sit on a solid surface. Each resource has one hue used in graphs only; amber and red are reserved for attention.</p>
+  </header>
+
+  <!-- Colour, both themes -->
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+    <sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+      <section class="{{t.cls}}" style="border-radius: 20px; padding: 20px; border: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 14px">
+        <div class="row sp"><h2 class="h2">{{t.name}}</h2><span class="spec">{{t.note}}</span></div>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
+          <div class="fsw"><span class="fs" style="background: var(--win)"></span>win</div>
+          <div class="fsw"><span class="fs" style="background: var(--surface)"></span>surface</div>
+          <div class="fsw"><span class="fs" style="background: var(--card)"></span>card</div>
+          <div class="fsw"><span class="fs" style="background: var(--card-2)"></span>card-2</div>
+          <div class="fsw"><span class="fs" style="background: var(--wall)"></span>desktop behind glass</div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px">
+          <div class="fsw"><span class="fs" style="background: var(--accent)"></span>accent</div>
+          <div class="fsw"><span class="fs" style="background: var(--accent-t)"></span>accent text</div>
+          <div class="fsw"><span class="fs" style="background: var(--ok)"></span>ok</div>
+          <div class="fsw"><span class="fs" style="background: var(--warn)"></span>warn</div>
+          <div class="fsw"><span class="fs" style="background: var(--crit)"></span>critical</div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px">
+          <div class="fsw"><span class="fs" style="background: var(--cpu)"></span>CPU</div>
+          <div class="fsw"><span class="fs" style="background: var(--gpu)"></span>GPU</div>
+          <div class="fsw"><span class="fs" style="background: var(--mem)"></span>memory</div>
+          <div class="fsw"><span class="fs" style="background: var(--disk)"></span>disk</div>
+          <div class="fsw"><span class="fs" style="background: var(--net)"></span>network</div>
+          <div class="fsw"><span class="fs" style="background: var(--pwr)"></span>power</div>
+          <div class="fsw"><span class="fs" style="background: var(--tmp)"></span>heat</div>
+        </div>
+        <div class="row" style="gap: 18px; flex-wrap: wrap"><span style="color: var(--t1); font-weight: 600">Text 1 · values and titles</span><span style="color: var(--t2)">Text 2 · supporting</span><span style="color: var(--t3)">Text 3 · labels, 4.5:1 or better</span></div>
+      </section>
+    </sc-for>
+  </div>
+
+  <!-- Token table -->
+  <section class="card" aria-label="Colour tokens">
+    <div class="scrollx">
+      <table class="tbl">
+        <thead><tr><th>Token</th><th>Dark</th><th>Light</th><th>Used for</th></tr></thead>
+        <tbody>
+          <sc-for list="{{tokens}}" as="k" hint-placeholder-count="12">
+            <tr><td class="mono" style="font-weight: 600">{{k.name}}</td><td class="mono t2">{{k.dark}}</td><td class="mono t2">{{k.light}}</td><td class="t2">{{k.use}}</td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px">
+    <!-- Materials -->
+    <section class="col" style="gap: 10px" aria-label="Materials">
+      <h2 class="h2">Materials</h2>
+      <div style="border-radius: 20px; overflow: hidden; background: var(--wall); padding: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; border: 1px solid var(--line)">
+        <div class="glass" style="border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px; min-height: 150px"><span class="h3">Glass</span><span class="sm t2">Panel, sidebar, toolbar, menus, notifications.</span><span class="spec" style="margin-top: auto">blur 38 · saturate 185%<br>fill 58 to 64% · 1 pt edge<br>top highlight, soft shadow</span></div>
+        <div class="glass" style="border-radius: 20px; padding: 6px; display: flex; min-height: 150px"><div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1 1 0"><span class="h3">Card on glass</span><span class="sm t2">Groups inside a glass surface.</span><span class="spec" style="margin-top: auto">fill 4.5% of text colour<br>1 pt line · radius 14</span></div></div>
+        <div class="surface" style="border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 6px; min-height: 150px; border: 1px solid var(--line)"><span class="h3">Solid surface</span><span class="sm t2">Tables, charts and anything with many numbers.</span><span class="spec" style="margin-top: auto">opaque · no blur<br>keeps contrast fixed</span></div>
+      </div>
+      <p class="sm t2">Glass is never stacked on glass, and never placed behind dense figures. Reduce Transparency swaps glass for the solid surface with the same edge.</p>
+    </section>
+
+    <!-- Type -->
+    <section class="col" style="gap: 10px" aria-label="Type">
+      <h2 class="h2">Type</h2>
+      <div class="card pad col" style="gap: 12px">
+        <div class="row sp"><span class="big">47<span class="unit">%</span></span><span class="spec">30 / 650 · tabular · primary value</span></div>
+        <div class="row sp"><span class="mid">12.8<span class="unit">GB</span></span><span class="spec">20 / 650 · secondary value</span></div>
+        <div class="row sp"><span class="h1">Area title</span><span class="spec">26 / 700 · −2.2%</span></div>
+        <div class="row sp"><span class="h2">Section title</span><span class="spec">17 / 650</span></div>
+        <div class="row sp"><span class="h3">Row title</span><span class="spec">13 / 600</span></div>
+        <div class="row sp"><span>Body text and table cells</span><span class="spec">13 / 400 · line 1.38</span></div>
+        <div class="row sp"><span class="sm t2">Supporting text</span><span class="spec">11.5 / 400</span></div>
+        <div class="row sp"><span class="cap">Label</span><span class="spec">11 / 600 · caps · +4.5%</span></div>
+        <div class="row sp"><span class="mono">~/code/api :3000</span><span class="spec">12 mono · paths, ports, logs</span></div>
+      </div>
+      <p class="sm t2">System font throughout, so the app follows the user's text size. All digits are tabular; units are 58% of the value size.</p>
+    </section>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+    <section class="card pad col" style="gap: 12px" aria-label="Spacing and shape">
+      <h2 class="h3">Spacing and shape</h2>
+      <div class="row" style="gap: 10px; align-items: flex-end"><span style="width: 4px; height: 4px; background: var(--accent)"></span><span style="width: 8px; height: 8px; background: var(--accent)"></span><span style="width: 12px; height: 12px; background: var(--accent)"></span><span style="width: 16px; height: 16px; background: var(--accent)"></span><span style="width: 22px; height: 22px; background: var(--accent)"></span><span style="width: 32px; height: 32px; background: var(--accent)"></span><span class="spec">4 · 8 · 12 · 16 · 22 · 32</span></div>
+      <div class="row" style="gap: 10px"><span style="width: 40px; height: 40px; border-radius: 6px; border: 1.5px solid var(--t2)"></span><span style="width: 40px; height: 40px; border-radius: 9px; border: 1.5px solid var(--t2)"></span><span style="width: 40px; height: 40px; border-radius: 14px; border: 1.5px solid var(--t2)"></span><span style="width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid var(--t2)"></span><span class="spec">radius 6 · 9 · 14 · 20 · 26</span></div>
+      <p class="sm t2">Inner radius equals outer radius minus the gap, so nested corners stay concentric. Controls are capsules: 22 in the menu bar, 24 in rows, 28 standard, 36 primary.</p>
+    </section>
+
+    <section class="card pad col" style="gap: 8px" aria-label="Motion">
+      <h2 class="h3">Motion</h2>
+      <div class="row sp sm"><span>Value changes</span><span class="spec">180 ms cross-fade</span></div>
+      <div class="row sp sm"><span>Bars and gauges</span><span class="spec">900 ms · cubic-bezier(.3,.7,.3,1)</span></div>
+      <div class="row sp sm"><span>Hover lift</span><span class="spec">200 ms · 2 pt</span></div>
+      <div class="row sp sm"><span>Panel opens</span><span class="spec">220 ms · scale .96 to 1 from the item</span></div>
+      <div class="row sp sm"><span>Playhead</span><span class="spec">250 ms</span></div>
+      <div class="row sp sm"><span>Live pulse</span><span class="spec">1.8 s loop</span></div>
+      <p class="sm t2" style="margin-top: 4px">Graphs advance one sample per second; they never tween between samples, so a shape on screen is always real data. Reduce Motion removes every loop and transition.</p>
+    </section>
+
+    <section class="card pad col" style="gap: 8px" aria-label="Data rules">
+      <h2 class="h3">Rules for data</h2>
+      <div class="row sm" style="gap: 8px; align-items: flex-start"><svg class="ic s14 c-ok" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>One hue per resource, in graphs only. Chrome stays neutral.</span></div>
+      <div class="row sm" style="gap: 8px; align-items: flex-start"><svg class="ic s14 c-ok" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Stacked parts of one resource use the same hue at 60, 34 and 16%.</span></div>
+      <div class="row sm" style="gap: 8px; align-items: flex-start"><svg class="ic s14 c-ok" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Attention is amber or red plus a shape: triangle, filled dot, or label.</span></div>
+      <div class="row sm" style="gap: 8px; align-items: flex-start"><svg class="ic s14 c-ok" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Estimates carry ≈ and second-level text. Missing readings are a dash.</span></div>
+      <div class="row sm" style="gap: 8px; align-items: flex-start"><svg class="ic s14 c-ok" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Lists keep their order until a rank holds for several samples.</span></div>
+      <div class="row sm" style="gap: 8px; align-items: flex-start"><svg class="ic s14 c-ok" viewBox="0 0 24 24" aria-hidden="true" style="margin-top: 2px"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Every chart has a text equivalent for VoiceOver.</span></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const themes = [
+      { cls: 'mz sheet dark', name: 'Dark', note: 'default for a monitor: graphs read best' },
+      { cls: 'mz sheet light', name: 'Light', note: 'hues darkened to keep 4.5:1 on white' }
+    ];
+    const tokens = [
+      ['surface', '#1B1D22', '#FFFFFF', 'Content area behind tables and charts'],
+      ['glass', 'rgba(30,32,38,.58)', 'rgba(250,251,254,.64)', 'Panel, sidebar, toolbar'],
+      ['t1 · t2 · t3', 'white 95 · 70 · 54%', 'ink 92 · 68 · 58%', 'Values, supporting text, labels'],
+      ['accent', '#4C9BFF', '#0A6CFF', 'Selection, primary button, playhead, links'],
+      ['ok', '#62D9A6', '#0C7548', 'Healthy, running, permission granted'],
+      ['warn', '#FFB647', '#955800', 'Look when convenient: findings, near a limit, stale'],
+      ['crit', '#FF7468', '#C2281C', 'Act now, errors, destructive actions'],
+      ['cpu · gpu', '#5AA9FF · #B9A0FF', '#1B67D6 · #6748D0', 'CPU and performance cores · GPU and models'],
+      ['mem · disk', '#4FD1C5 · #F2C14E', '#0B837B · #8F6400', 'Memory and efficiency cores · disk'],
+      ['net · pwr · tmp', '#7FD992 · #FF9F5A · #FF8076', '#197C36 · #B54F0C · #C23428', 'Network · energy · heat']
+    ].map((r) => ({ name: r[0], dark: r[1], light: r[2], use: r[3] }));
+    return { root: 'mz sheet ' + (this.props.theme ?? 'dark'), themes, tokens };
+  }
+}
+</script>
+</body>
+</html>
