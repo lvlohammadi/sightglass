@@ -15,6 +15,8 @@ public struct Snapshot: Sendable, Codable {
     public var thermal: ThermalVitals
     /// Nil until two process sweeps have been taken.
     public var attribution: Attribution?
+    /// Counts process sweeps, so a reader can tell a new attribution from one carried over.
+    public var attributionSequence: UInt64 = 0
     public var selfCost: SelfCost
 
     public var uptimeSeconds: Double? {

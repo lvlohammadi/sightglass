@@ -54,6 +54,7 @@ public actor Sampler {
     private var battery = BatteryVitals.unavailable("Not read yet")
     private var thermal = ThermalVitals.unavailable("Not read yet")
     private var attribution: Attribution?
+    private var attributionSequence: UInt64 = 0
     private var selfCost = SelfCost.unknown
 
     private var rings = HistoryRings()
@@ -152,7 +153,8 @@ public actor Sampler {
             sequence: sequence, timestamp: Date(), machine: sources.machine,
             cpu: cpu, memory: memory, network: network, gpu: gpu,
             disk: DiskVitals(volumes: volumes, readBytesPerSecond: diskRead, writeBytesPerSecond: diskWrite),
-            battery: battery, thermal: thermal, attribution: attribution, selfCost: selfCost)
+            battery: battery, thermal: thermal, attribution: attribution, attributionSequence: attributionSequence,
+            selfCost: selfCost)
         latest = snapshot
         return snapshot
     }
@@ -249,6 +251,7 @@ public actor Sampler {
 
         let sweep = source.sweep()
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
+        attributionSequence += 1
     }
 
     private func sampleSensors(now: MonotonicTime) {

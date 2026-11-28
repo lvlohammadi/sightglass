@@ -27,6 +27,7 @@ final class AppModel {
     private var rankings = (cpu: StableRanking<OwnerID>(), memory: StableRanking<OwnerID>(),
                             energy: StableRanking<OwnerID>(), disk: StableRanking<OwnerID>())
     private var memoryMarks: [(time: Date, memory: [OwnerID: UInt64])] = []
+    private var rankedSequence: UInt64 = 0
 
     init(settings: AppSettings, sampler: Sampler) {
         self.settings = settings
@@ -81,7 +82,11 @@ final class AppModel {
 
     private func apply(_ snapshot: Snapshot) async {
         self.snapshot = snapshot
-        if let attribution = snapshot.attribution { rank(attribution) }
+        // Owners change only when the process tier runs, every 2 to 5 s.
+        if let attribution = snapshot.attribution, snapshot.attributionSequence != rankedSequence {
+            rankedSequence = snapshot.attributionSequence
+            rank(attribution)
+        }
         if viewers > 0 {
             history = await sampler.history()
         }
