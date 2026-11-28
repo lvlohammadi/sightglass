@@ -23,7 +23,8 @@ public enum PackagesCLI {
       --cache-file <path> Reuse and update measurements saved in this file
       --count <n>         Rows to show in tables (default: all)
 
-    Sizes are allocated size, each file once: the figure `du -sk` prints for the same folder.
+    Sizes are allocated size, each file once. The KiB column is exactly what `du -sk` prints for the
+    same folder; the readable column uses decimal units, as Finder does (1 GB = 1,000,000,000 bytes).
     "Exclusive" is what removing the folder alone would free (APFS clones and outside hard links excluded).
     A leading ≈ marks an estimate; a dash means unknown, never zero.
     """
@@ -130,12 +131,12 @@ public enum PackagesCLI {
             }
             print("")
         }
-        var table = Table(["KIND", "SIZE", "KB (du)", "EXCLUSIVE", "TOOL", "REBUILD FROM", "LAST USED", "PATH"],
+        var table = Table(["KIND", "SIZE", "KiB (du -k)", "EXCLUSIVE", "TOOL", "REBUILD FROM", "LAST USED", "PATH"],
                           right: [1, 2, 3])
         let home = NSHomeDirectory()
         for f in report.folders.prefix(o.count ?? Int.max) {
             let rebuild = f.rebuildSource.map { s in (s.lockfile ?? s.manifest).map { ($0 as NSString).lastPathComponent } ?? "—" } ?? "nothing"
-            table.add([f.kind.rawValue, f.size.map { Format.bytes($0.allocatedBytes).text } ?? "—", f.size.map { String($0.kilobytes) } ?? "—",
+            table.add([f.kind.rawValue, f.size.map { Format.diskBytes($0.allocatedBytes).text } ?? "—", f.size.map { String($0.kilobytes) } ?? "—",
                        f.size.map { text($0.exclusiveBytes) } ?? "—", f.rebuildSource?.toolID ?? f.installedBy ?? "—", rebuild,
                        text(f.lastUsed), shortened(f.path, home: home)])
         }
@@ -145,9 +146,9 @@ public enum PackagesCLI {
               + "\(report.directoriesVisited) directories searched in \(String(format: "%.1f", report.searchSeconds)) s"
               + (report.unreadableDirectories > 0 ? ", \(report.unreadableDirectories) unreadable" : ""))
         if o.measure {
-            print("Total \(Format.bytes(total).text) allocated (sum of folders), \(Format.bytes(exclusive).text) exclusive.")
+            print("Total \(Format.diskBytes(total).text) allocated (sum of folders), \(Format.diskBytes(exclusive).text) exclusive.")
             if let c = report.combined {
-                print("Counted together, each file once: \(c.kilobytes) KB (\(Format.bytes(c.allocatedBytes).text))"
+                print("Counted together, each file once: \(c.kilobytes) KiB (\(Format.diskBytes(c.allocatedBytes).text))"
                       + (o.withStores ? ", including linked stores" : ""))
             }
         }
@@ -172,20 +173,20 @@ public enum PackagesCLI {
         if o.json {
             return try printJSON(CachesOutput(byEcosystem: summary, caches: caches, tools: tools, runningJobs: jobs, metrics: metrics))
         }
-        var table = Table(["ECOSYSTEM", "CACHE", "SIZE", "KB (du)", "PATH", "CLEAN-UP"], right: [2, 3])
+        var table = Table(["ECOSYSTEM", "CACHE", "SIZE", "KiB (du -k)", "PATH", "CLEAN-UP"], right: [2, 3])
         let home = NSHomeDirectory()
         let sorted = caches.sorted { ($0.ecosystem, $1.size?.allocatedBytes ?? 0) < ($1.ecosystem, $0.size?.allocatedBytes ?? 0) }
         for c in sorted.prefix(o.count ?? Int.max) {
-            table.add([c.ecosystem.displayName, c.name, c.size.map { Format.bytes($0.allocatedBytes).text } ?? "—",
+            table.add([c.ecosystem.displayName, c.name, c.size.map { Format.diskBytes($0.allocatedBytes).text } ?? "—",
                        c.size.map { String($0.kilobytes) } ?? "—", shortened(c.path, home: home),
                        c.cleanCommand.map { shortened($0.displayString, home: home) } ?? "none: \(c.noCommandReason ?? "")"])
         }
         print(table.render())
         let total = caches.reduce(UInt64(0)) { $0 + ($1.size?.allocatedBytes ?? 0) }
-        print("\n\(caches.count) caches, \(Format.bytes(total).text) in total. Clean-up commands are shown, never run, by this command.")
+        print("\n\(caches.count) caches, \(Format.diskBytes(total).text) in total. Clean-up commands are shown, never run, by this command.")
         if o.measure {
             print("By ecosystem: " + summary.filter { $0.cacheBytes > 0 }.sorted { $0.cacheBytes > $1.cacheBytes }
-                .map { "\($0.ecosystem.displayName) \(Format.bytes($0.cacheBytes).text)" }.joined(separator: ", "))
+                .map { "\($0.ecosystem.displayName) \(Format.diskBytes($0.cacheBytes).text)" }.joined(separator: ", "))
         }
         if !jobs.isEmpty { print("Running now: " + jobs.map { "\($0.toolID) \($0.action) (pid \($0.pid))" }.joined(separator: ", ")) }
         if let metrics { print(metricsLine(metrics, validation: nil)) }
@@ -211,9 +212,9 @@ public enum PackagesCLI {
         }
         print(toolTable.render())
         print("")
-        var table = Table(["MANAGER", "RUNTIME", "VERSION", "DEFAULT", "SIZE", "KB (du)", "LAST USED", "PATH"], right: [4, 5])
+        var table = Table(["MANAGER", "RUNTIME", "VERSION", "DEFAULT", "SIZE", "KiB (du -k)", "LAST USED", "PATH"], right: [4, 5])
         for t in toolchains.sorted(by: { ($0.ecosystem, $0.managerID, $0.runtime) < ($1.ecosystem, $1.managerID, $1.runtime) }).prefix(o.count ?? Int.max) {
-            table.add([t.managerID, t.runtime, t.version.version, t.isDefault ? "yes" : "", t.size.map { Format.bytes($0.allocatedBytes).text } ?? "—",
+            table.add([t.managerID, t.runtime, t.version.version, t.isDefault ? "yes" : "", t.size.map { Format.diskBytes($0.allocatedBytes).text } ?? "—",
                        t.size.map { String($0.kilobytes) } ?? "—", text(t.lastUsed), shortened(t.path, home: home)])
         }
         print(table.render())
@@ -240,8 +241,8 @@ public enum PackagesCLI {
 
     static func text(_ reading: Reading<UInt64>) -> String {
         switch reading {
-        case .measured(let v): Format.bytes(v).text
-        case .estimated(let v): "≈" + Format.bytes(v).text
+        case .measured(let v): Format.diskBytes(v).text
+        case .estimated(let v): "≈" + Format.diskBytes(v).text
         case .unavailable: "—"
         }
     }
