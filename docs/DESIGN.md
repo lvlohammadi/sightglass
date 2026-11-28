@@ -242,6 +242,12 @@ Hero: used of total; a pressure chip (normal, warning, critical). Breakdown: a c
 
 ### 7.5 Network
 
+The panel answers three questions without leaving the menu bar: how fast is it now, who is using it, and where is it going.
+
+Under the owners list, a segmented switch changes the list between **Apps** (each app's down and up rate, its total in the selected range, and a share bar) and **Sites** (each remote site by name, its rate and total, and the apps talking to it as small icons). A row opens to the other dimension: an app shows its sites, a site shows its apps. Ranges, playhead, selection and activity strips work as in section 7.1.1, so "what used the connection between 14:00 and 15:00" is two gestures. A **Usage** line gives totals for today, this week and this month, split by interface (Wi-Fi, Ethernet, hotspot). A **Speed** card keeps the last tests as a small history and shows the current link rate beside the measured speed.
+
+Site names are shown only where the system reports them; an address without a name is shown as the address, never guessed. Site history stays on this Mac, is kept for 24 hours by default, and can be switched off, shortened, cleared, or excluded per app in Settings.
+
 Hero: down and up rates. Graph: download above a centre line, upload below. A quality card: rating chip; latency, jitter, loss; a small latency line; last speed test and a Run test button. Facts: signal and noise; channel and link rate; router and DNS; public address (only when the user turned the lookup on); VPN (labelled a best guess). Owners by traffic. Footer: drops today.
 
 ### 7.6 Disk
@@ -279,7 +285,7 @@ Header adds a search button. Sections, each compact: **Agents** (tool, worktree,
 | Developer | Worktrees table; agent session cards; containers table with runtime host cost; listening ports table. |
 | Packages and toolchains | Summary with a by-language bar and any running install; package managers and shared caches table; dependency folders table with selection; toolchain versions; suggestion switches. |
 | AI | Coding-tool cards; local models table; provider status grid. |
-| Network | Quality card with latency graph; speed test card; traffic by owner; drops; Wi-Fi, addresses and public address cards. |
+| Network | Quality card with latency graph; speed card with test history; a traffic explorer with three views of the same data (by app, by site, by connection), each row expandable into the other dimension, with rate now, total in range, share, first and last seen, protocol and port; usage totals per day, week and month by interface and by app; drops; Wi-Fi, addresses and public address cards. |
 | Detail: CPU, Memory, Network connections, Worktree, Container | Larger versions of the panel content with tables and history. |
 | Settings | Sections in a sidebar. Privacy lists every outbound connection with its own switch, permissions with their reasons, and the user's data. |
 | Alerts | Rule list and an editor built as a sentence: When … of … is … for at least …; Then …; But not …; with a preview. |
@@ -350,3 +356,39 @@ The app should look like a precise instrument, not a dashboard. What that means 
 6. Keyboard and VoiceOver work.
 7. Reduce Motion, Reduce Transparency and Increase Contrast were tried.
 8. Spacing, radii and type sizes come from the tokens.
+
+## 15. Signature features
+
+These are what make Sightglass more than a set of gauges. Each one answers a question instead of showing a number, and each rests on data the engine already records. Anything that is a forecast is labelled an estimate.
+
+### 15.1 The living glyph
+
+The menu bar glyph is itself a gauge. The liquid line sits low when the Mac is idle and rises with overall pressure (the highest of CPU, memory pressure and thermal state, each scaled 0 to 1). Its wave is flat when nothing is happening and livelier under load. Colour appears only for attention. A glance at the menu bar tells the state of the machine with no digits at all. Under Reduce Motion the level still moves; the wave does not.
+
+### 15.2 Rewind
+
+Every graph has the playhead of section 7.1.1. Rewind goes further: a play control in the Overview panel and the Timeline replays the last hour of the whole machine at speed (×30, ×120), with every figure, owner list and strip moving together, like scrubbing a recording. Space plays and pauses; the arrow keys step.
+
+### 15.3 Why
+
+One control in the Overview panel and one command, `sightglass why`: "Why is it slow?", "Why is it hot?", "Why is the battery draining?", "Why is the disk filling?". The answer is a short cause chain drawn as linked chips, read left to right, each chip a measured fact with its number and time, for example: fans 4,100 rpm ← 91 °C ← Spotify 114% of a core for 12 minutes. The chain is built by fixed rules over recorded history; every chip opens its evidence. When the data does not support an answer, it says so.
+
+### 15.4 Normal for this Mac
+
+Sightglass learns each app's own usual range from its history on this machine (median and spread by hour of day). Values outside it are marked quietly: "2.1× its usual memory", "first time above 80% for 10 minutes". The baseline is shown as a soft band behind an owner's line. This is arithmetic on local history, not a model, and each mark shows the numbers behind it.
+
+### 15.5 Receipts
+
+When a piece of work ends, Sightglass can say what it cost: a build, a test run, a container pull, an agent session, or a whole day in one worktree. A receipt lists duration, core-time, peak memory, energy, data transferred and bytes written, with the same figures for the previous similar run beside them. Receipts appear in the Developer panel, in the worktree and agent views, and from `sightglass receipt`. Agent sessions get one automatically when they end.
+
+### 15.6 Lens
+
+A global shortcut opens a small glass card for the app in front: its CPU, memory, energy and network now, its last hour as four small lines, whether that is normal for it, and what it belongs to (worktree, container, agent). It closes on Esc. Nothing needs to be found in a list.
+
+### 15.7 Battery impact
+
+On battery, each owner's row in the Power panel can show the estimated time its current draw is costing ("≈ 38 min"), from its share of measured system power. It is an estimate, marked as one, and hidden when system power is unavailable.
+
+### 15.8 Share a moment
+
+Any selected stretch of the Timeline, or any receipt, can be exported as one clean image or a JSON file: the graph, the top owners, the numbers and the time range. It is meant for bug reports and pull requests. App names can be hidden before export; nothing is uploaded.

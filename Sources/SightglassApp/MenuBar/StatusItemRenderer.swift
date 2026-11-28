@@ -48,9 +48,15 @@ enum StatusItemRenderer {
         else { return NSImage(size: size) }
         rep.size = size
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        context.cgContext.translateBy(x: 0, y: size.height)
-        context.cgContext.scaleBy(x: 1, y: -1)        // draw top-down, as the design measures
+        let cg = context.cgContext
+        // A bitmap context starts in pixels. Work in points, top-down, as the design measures:
+        // without this scale the item is drawn at half size in a corner on a Retina display.
+        cg.concatenate(cg.ctm.inverted())
+        cg.scaleBy(x: CGFloat(pixelsWide) / size.width, y: CGFloat(pixelsHigh) / size.height)
+        cg.translateBy(x: 0, y: size.height)
+        cg.scaleBy(x: 1, y: -1)
+        // Text and images must know the context is flipped, or AppKit draws every glyph upside down.
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
         let palette: Palette = needsColour ? .colour : .template
         if needsColour {
             appearance.performAsCurrentDrawingAppearance { draw(content, layout: layout, size: size, palette: palette) }

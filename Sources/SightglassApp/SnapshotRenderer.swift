@@ -27,6 +27,7 @@ enum SnapshotRenderer {
                           to: directory.appendingPathComponent("panel-\(module.rawValue)-\(scheme == .dark ? "dark" : "light").png"))
                 }
             }
+            writeStatusItems(model: model, to: directory)
             print("Rendered panels to \(directory.path)")
             exit(0)
         }
@@ -62,6 +63,59 @@ enum SnapshotRenderer {
             guard let flat = context.makeImage() else { return }
             let rep = NSBitmapImageRep(cgImage: flat)
             try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        }
+    }
+
+    /// The menu bar items, drawn by the renderer the status bar itself uses, laid out on a plain
+    /// bar. A wrong orientation, a clipped value or a wrong width shows here at once.
+    private static func writeStatusItems(model: AppModel, to directory: URL) {
+        let snapshot = model.snapshot
+        for dark in [true, false] {
+            guard let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) else { continue }
+            var parts: [(image: NSImage, width: CGFloat)] = []
+            let combined = StatusContentBuilder.combined(snapshot, values: model.settings.combinedValues, health: model.health, isOpen: false)
+            parts.append((StatusItemRenderer.image(combined, layout: .combined, width: Tokens.MenuBar.combinedWidth, appearance: appearance, scale: 2),
+                          Tokens.MenuBar.combinedWidth))
+            for module in Module.allCases where module != .overview {
+                let width = StatusItemRenderer.moduleWidth(label: module.menuLabel, widestValue: StatusContentBuilder.widestValue(for: module))
+                let content = StatusContentBuilder.module(module, snapshot, isOpen: module == .cpu)
+                parts.append((StatusItemRenderer.image(content, layout: .module(width: width), width: width, appearance: appearance, scale: 2), width))
+            }
+            let gap: CGFloat = 10, pad: CGFloat = 16, barHeight: CGFloat = 30, scale: CGFloat = 3
+            let total = parts.reduce(pad * 2) { $0 + $1.width } + gap * CGFloat(parts.count - 1)
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total * scale), pixelsHigh: Int(barHeight * scale),
+                                             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                  let context = NSGraphicsContext(bitmapImageRep: rep)
+            else { continue }
+            rep.size = NSSize(width: total, height: barHeight)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            context.cgContext.concatenate(context.cgContext.ctm.inverted())
+            context.cgContext.scaleBy(x: scale, y: scale)
+            (dark ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
+            NSRect(x: 0, y: 0, width: total, height: barHeight).fill()
+            var x = pad
+            for part in parts {
+                let rect = NSRect(x: x, y: (barHeight - Tokens.MenuBar.height) / 2, width: part.width, height: Tokens.MenuBar.height)
+                if part.image.isTemplate {
+                    // Tint the template as the menu bar would.
+                    let source = part.image
+                    let tinted = NSImage(size: source.size, flipped: false) { bounds in
+                        source.draw(in: bounds)
+                        (dark ? NSColor.white : NSColor.black).set()
+                        bounds.fill(using: .sourceAtop)
+                        return true
+                    }
+                    tinted.draw(in: rect)
+                } else {
+                    part.image.draw(in: rect)
+                }
+                x += part.width + gap
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            try? rep.representation(using: .png, properties: [:])?
+                .write(to: directory.appendingPathComponent("menubar-\(dark ? "dark" : "light").png"))
         }
     }
 
