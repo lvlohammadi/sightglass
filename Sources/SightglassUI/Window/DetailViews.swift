@@ -67,7 +67,8 @@ struct CPUDetailView: View {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Who is using the CPU").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-                    OwnersTable(owners: Array(model.cpuOwners.prefix(12)), columns: [.cpu, .threads, .cpuTime, .wakeups])
+                    OwnersTable(owners: Array(model.cpuOwners.prefix(12)), columns: [.cpu, .threads, .cpuTime, .wakeups],
+                                cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
                 }
                 .card()
                 .frame(minWidth: 520)
@@ -129,7 +130,8 @@ struct MemoryDetailView: View {
                 .frame(width: 420)
             VStack(alignment: .leading, spacing: 0) {
                 Text("Holding memory").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
-                OwnersTable(owners: Array(model.memoryOwners.prefix(14)), columns: [.memory, .cpu, .energy], barColor: Tokens.Palette.memory)
+                OwnersTable(owners: Array(model.memoryOwners.prefix(14)), columns: [.memory, .cpu, .energy], barColor: Tokens.Palette.memory,
+                            cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
             }
             .card()
         }

@@ -15,7 +15,9 @@ func proc(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, uid: UInt3
 
 struct FakeBundleNames: BundleNameResolving {
     var names: [String: String] = [:]
+    var identifiers: [String: String] = [:]
     func displayName(forBundleAt path: String) -> String? { names[path] }
+    func identifier(forBundleAt path: String) -> String? { identifiers[path] }
 }
 
 @Suite struct OwnerClassifierTests {
@@ -82,6 +84,44 @@ struct FakeBundleNames: BundleNameResolving {
         #expect(c.sessionRoots[agent.id] == [20])
     }
 
+    /// `exec claude` in a shell keeps the pid and start time; the owner must follow the new program.
+    @Test mutating func execIsReclassified() {
+        let shell = proc(400, name: "zsh", path: "/bin/zsh", args: ["-zsh"])
+        #expect(classifier.classify([shell]).owners[400]?.id.kind != .agentSession)
+        var agent = shell
+        agent.name = "claude"
+        agent.executablePath = "/Users/me/.local/share/claude/versions/2.1.0"
+        agent.arguments = ["claude"]
+        #expect(classifier.classify([agent]).owners[400]?.name == "Claude Code")
+    }
+
+    /// Safari's cache extension alive while Safari is closed must not show Safari as open.
+    @Test func extensionsOfClosedAppsAreNotShownAsTheApp() {
+        var c = OwnerClassifier(bundleNames: FakeBundleNames(
+            names: ["/Applications/Safari.app": "Safari", "/Applications/Figma.app": "Figma"],
+            identifiers: ["/Applications/Safari.app": "com.apple.Safari", "/Applications/Figma.app": "com.figma.Desktop"]))
+        let ps = [
+            proc(70, name: "CacheDeleteExtension", path: "/Applications/Safari.app/Contents/PlugIns/CacheDeleteExtension.appex/Contents/MacOS/CacheDeleteExtension"),
+            proc(71, name: "figma_agent", path: "/Applications/Figma.app/Contents/Library/LoginItems/figma_agent.app/Contents/MacOS/figma_agent"),
+        ]
+        let owners = c.classify(ps).owners
+        #expect(owners[70]?.name == "macOS")
+        #expect(owners[71]?.name == "Figma (background)")
+        #expect(owners[71]?.id.kind == .app)
+    }
+
+    @Test func extensionsFoldIntoTheirAppWhileItRuns() {
+        var c = OwnerClassifier(bundleNames: FakeBundleNames(names: ["/Applications/Safari.app": "Safari"],
+                                                             identifiers: ["/Applications/Safari.app": "com.apple.Safari"]))
+        let ps = [
+            proc(69, name: "Safari", path: "/Applications/Safari.app/Contents/MacOS/Safari"),
+            proc(70, name: "CacheDeleteExtension", path: "/Applications/Safari.app/Contents/PlugIns/CacheDeleteExtension.appex/Contents/MacOS/CacheDeleteExtension"),
+        ]
+        let owners = c.classify(ps).owners
+        #expect(owners[69]?.name == "Safari")
+        #expect(owners[70]?.name == "Safari")
+    }
+
     @Test mutating func helpersFoldIntoTheirApp() {
         let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/1/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"
@@ -100,7 +140,8 @@ struct FakeBundleNames: BundleNameResolving {
 
     @Test mutating func helperWithoutResponsiblePidStillFoldsByBundlePath() {
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/X.framework/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper"
-        let c = classifier.classify([proc(41, name: "Google Chrome Helper", path: helper)])
+        let main = proc(40, name: "Google Chrome", path: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        let c = classifier.classify([main, proc(41, name: "Google Chrome Helper", path: helper)])
         #expect(c.owners[41]?.id.key == "/Applications/Google Chrome.app")
     }
 
@@ -125,6 +166,7 @@ struct FakeBundleNames: BundleNameResolving {
         ]
         let c = classifier.classify(ps)
         #expect(c.owners[50]?.id == OwnerID(kind: .system, key: "system"))
+        #expect(c.owners[50]?.name == "macOS")
         #expect(c.owners[51]?.id.kind == .system)
         #expect(c.owners[52]?.id.kind == .process)
         #expect(c.owners[52]?.name == "nginx")
@@ -141,6 +183,8 @@ struct FakeBundleNames: BundleNameResolving {
 
     @Test mutating func bundleNameFallsBackToTheFolderName() {
         let c = classifier.classify([proc(70, name: "Foo", path: "/Applications/Foo Bar.app/Contents/MacOS/Foo")])
+        #expect(OwnerClassifier.isMainExecutable("/Applications/Foo Bar.app/Contents/MacOS/Foo", of: "/Applications/Foo Bar.app"))
+        #expect(!OwnerClassifier.isMainExecutable("/Applications/Foo Bar.app/Contents/MacOS/Helper.app/Contents/MacOS/H", of: "/Applications/Foo Bar.app"))
         #expect(c.owners[70]?.name == "Foo Bar")
     }
 }
@@ -375,28 +419,141 @@ final class CountingFiles: FileProbing, @unchecked Sendable {
     }
 }
 
-@Suite struct StableRankingTests {
-    @Test func aSwapMustPersistBeforeRowsMove() {
-        var ranking = StableRanking<String>(patience: 3)
-        #expect(ranking.order(["a", "b", "c"]) == ["a", "b", "c"])
-        #expect(ranking.order(["b", "a", "c"]) == ["a", "b", "c"])
-        #expect(ranking.order(["b", "a", "c"]) == ["a", "b", "c"])
-        #expect(ranking.order(["b", "a", "c"]) == ["b", "a", "c"])
+@Suite struct BandedRankingTests {
+    @Test func ordersByValue() {
+        var r = BandedRanking<String>(floor: 0.02)
+        #expect(r.order([("a", 0.1), ("b", 1.2), ("c", 0.4)]) == ["b", "c", "a"])
     }
 
-    @Test func aFlickerResetsThePatience() {
-        var ranking = StableRanking<String>(patience: 3)
-        _ = ranking.order(["a", "b"])
-        _ = ranking.order(["b", "a"])
-        _ = ranking.order(["b", "a"])
-        #expect(ranking.order(["a", "b"]) == ["a", "b"])
-        #expect(ranking.order(["b", "a"]) == ["a", "b"])
+    @Test func smallChangesKeepTheOrder() {
+        var r = BandedRanking<String>(floor: 0.02)
+        _ = r.order([("a", 1.00), ("b", 0.95)])
+        // b edges past a by 4%: not enough to swap rows.
+        #expect(r.order([("a", 0.97), ("b", 1.01)]) == ["a", "b"])
     }
 
-    @Test func newKeysAppearAtTheirRankAndRemovedKeysLeaveAtOnce() {
-        var ranking = StableRanking<String>(patience: 3)
-        _ = ranking.order(["a", "b", "c"])
-        #expect(ranking.order(["a", "c"]) == ["a", "c"])
-        #expect(ranking.order(["a", "x", "c"]) == ["a", "x", "c"])
+    @Test func clearChangesReorderAtOnce() {
+        var r = BandedRanking<String>(floor: 0.02)
+        _ = r.order([("System", 0.06), ("Docker", 0.12), ("Claude Code", 0.13)])
+        // The order the owner saw upside down: System 6%, Docker 12%, Claude Code 13%.
+        let order = r.order([("System", 0.06), ("Docker", 0.12), ("Claude Code", 0.13)])
+        #expect(order.last == "System")
+        let flipped = r.order([("System", 0.9), ("Docker", 0.12), ("Claude Code", 0.13)])
+        #expect(flipped.first == "System")
+    }
+
+    @Test func newAndRemovedRows() {
+        var r = BandedRanking<String>(floor: 0.02)
+        _ = r.order([("a", 1), ("b", 0.5)])
+        #expect(r.order([("b", 0.5), ("c", 0.7)]) == ["c", "b"])
+    }
+
+    /// Random walks, fixed seed: whatever happened before, a row is never shown above one
+    /// more than 1.5 bands larger (about 1.3× near each other on the default scale).
+    @Test func neverUpsideDownByMoreThanABandAndAHalf() {
+        var rng = UInt64(0x5EED)
+        func next() -> Double {
+            rng = rng &* 6364136223846793005 &+ 1442695040888963407
+            return Double(rng >> 11) / Double(1 << 53)
+        }
+        var r = BandedRanking<Int>(floor: 0.02)
+        var values = (0..<12).map { _ in next() * 2 }
+        for _ in 0..<5_000 {
+            for i in values.indices {
+                values[i] = max(0, values[i] * (0.8 + next() * 0.4) + (next() - 0.5) * 0.05)
+                if next() < 0.02 { values[i] = next() * 3 }
+            }
+            let order = r.order(values.enumerated().map { ($0.offset, $0.element) })
+            for (i, upper) in order.enumerated() {
+                for lower in order[(i + 1)...] {
+                    let gap = (r.scaled(values[lower]) - r.scaled(values[upper])) / r.width
+                    #expect(gap < 1.5, "\(values[upper]) above \(values[lower])")
+                }
+            }
+        }
+    }
+
+    @Test func jitterDoesNotReshuffle() {
+        var r = BandedRanking<Int>(floor: 0.02)
+        let base = [2.0, 1.0, 0.5, 0.25, 0.12]
+        let first = r.order(base.enumerated().map { ($0.offset, $0.element) })
+        var rng = UInt64(7)
+        for _ in 0..<200 {
+            rng = rng &* 6364136223846793005 &+ 1442695040888963407
+            let wobble = 1 + (Double(rng >> 11) / Double(1 << 53) - 0.5) * 0.04   // ±2%
+            #expect(r.order(base.enumerated().map { ($0.offset, $0.element * wobble) }) == first)
+        }
+    }
+}
+
+@Suite struct RemainderTests {
+    func usage(_ cpu: Double, _ mem: UInt64, _ watts: Double) -> OwnerUsage {
+        var u = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: .app, key: "\(cpu)-\(mem)"), name: "x"))
+        u.cpu = .measured(cpu); u.memoryBytes = mem; u.energyWatts = .measured(watts)
+        return u
+    }
+
+    @Test func rowsPlusRemainderEqualTheTotals() throws {
+        let owners = [usage(1.2, 4 << 30, 4.4), usage(0.7, 2 << 30, 1.5), usage(0.2, 1 << 30, 0.02)]
+        let r = Remainder.compute(owners: owners, busyCores: .measured(6.4), memoryUsed: .measured(14 << 30), systemPower: .measured(14.8))
+        let cpu = try #require(r.cpu.value), mem = try #require(r.memoryBytes.value), watts = try #require(r.energyWatts.value)
+        #expect(abs(cpu + 2.1 - 6.4) < 1e-9)
+        #expect(mem + (7 << 30) == 14 << 30)
+        #expect(abs(watts + 5.92 - 14.8) < 1e-9)
+        #expect(r.cpu.isEstimated && r.memoryBytes.isEstimated && r.energyWatts.isEstimated)
+    }
+
+    @Test func unknownTotalsGiveUnavailableNotZero() {
+        let r = Remainder.compute(owners: [usage(1, 1, 1)], busyCores: .unavailable("a"), memoryUsed: .unavailable("b"), systemPower: .unavailable("c"))
+        #expect(!r.cpu.isAvailable && !r.memoryBytes.isAvailable && !r.energyWatts.isAvailable)
+    }
+
+    @Test func rowsAboveTheTotalAreHandledHonestly() {
+        let r = Remainder.compute(owners: [usage(2.05, 9 << 30, 3)], busyCores: .measured(2.0), memoryUsed: .measured(8 << 30), systemPower: .measured(2))
+        #expect(r.cpu == .estimated(0))              // jitter between two reads of the same window
+        #expect(!r.memoryBytes.isAvailable)          // shared memory counted twice: no false number
+        #expect(r.energyWatts == .estimated(0))
+    }
+
+    /// Random owners and totals, fixed seed: whenever the totals cover the rows, rows plus
+    /// remainder equal the total exactly.
+    @Test func invariantHoldsForRandomInputs() throws {
+        var state = UInt64(99)
+        func next() -> Double { state = state &* 6364136223846793005 &+ 1442695040888963407; return Double(state >> 11) / Double(1 << 53) }
+        for _ in 0..<1_000 {
+            let owners = (0..<Int(next() * 40)).map { _ in usage(next() * 2, UInt64(next() * 2e9), next() * 3) }
+            let rows = owners.compactMap(\.cpu.value).reduce(0, +)
+            let busy = rows + next() * 4
+            let r = Remainder.compute(owners: owners, busyCores: .measured(busy), memoryUsed: .unavailable(""), systemPower: .unavailable(""))
+            #expect(abs(try #require(r.cpu.value) + rows - busy) < 1e-9)
+        }
+    }
+}
+
+@Suite struct DiskIOCalculatorTests {
+    @Test func attachingADiskDoesNotFakeASpike() {
+        let before: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 1_000, bytesWritten: 500)]
+        let after: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 3_000, bytesWritten: 900),
+                                     2: DiskIOCounters(bytesRead: 3_000_000_000, bytesWritten: 0)]   // new disk with history
+        let r = DiskIOCalculator.rates(previous: before, current: after, elapsedSeconds: 1)
+        #expect(r.read == .estimated(2_000))
+        #expect(r.write == .estimated(400))
+        // Next interval both disks have a baseline again: measured.
+        let later: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 4_000, bytesWritten: 900),
+                                     2: DiskIOCounters(bytesRead: 3_000_001_000, bytesWritten: 0)]
+        #expect(DiskIOCalculator.rates(previous: after, current: later, elapsedSeconds: 2).read == .measured(1_000))
+    }
+
+    @Test func removingOrResettingADiskLeavesOnlyHonestRates() {
+        let before: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 1_000, bytesWritten: 0), 2: DiskIOCounters(bytesRead: 9_000, bytesWritten: 0)]
+        let removed = DiskIOCalculator.rates(previous: before, current: [1: DiskIOCounters(bytesRead: 2_000, bytesWritten: 0)], elapsedSeconds: 1)
+        #expect(removed.read == .estimated(1_000))
+        let reset = DiskIOCalculator.rates(previous: before, current: [2: DiskIOCounters(bytesRead: 10, bytesWritten: 0)], elapsedSeconds: 1)
+        #expect(!reset.read.isAvailable)
+    }
+
+    @Test func firstSampleAndNoDisks() {
+        #expect(!DiskIOCalculator.rates(previous: nil, current: [1: DiskIOCounters(bytesRead: 1, bytesWritten: 1)], elapsedSeconds: 1).read.isAvailable)
+        #expect(!DiskIOCalculator.rates(previous: [:], current: [:], elapsedSeconds: 1).read.isAvailable)
     }
 }

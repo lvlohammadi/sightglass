@@ -28,6 +28,16 @@ public enum Format {
         return Quantity(value: String(bytes), unit: "B")
     }
 
+    /// Storage capacity, decimal units as Finder reports them (1 GB = 10⁹ bytes).
+    public static func diskBytes(_ bytes: UInt64) -> Quantity {
+        let b = Double(bytes)
+        if b >= 1e12 { return Quantity(value: trimmed(b / 1e12), unit: "TB") }
+        if b >= 1e9 { return Quantity(value: trimmed(b / 1e9), unit: "GB") }
+        if b >= 1e6 { return Quantity(value: String(Int((b / 1e6).rounded())), unit: "MB") }
+        if b >= 1e3 { return Quantity(value: String(Int((b / 1e3).rounded())), unit: "KB") }
+        return Quantity(value: String(bytes), unit: "B")
+    }
+
     /// Throughput, decimal units as network tools report them.
     public static func rate(bytesPerSecond: Double) -> Quantity {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return Quantity(value: "—", unit: "") }
@@ -58,6 +68,15 @@ public enum Format {
         if value >= 100 { return String(Int(value.rounded())) }
         let text = String(format: "%.1f", value)
         return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+    }
+
+    /// Power: one decimal in watts from 1 W, whole milliwatts below (a busy efficiency core
+    /// draws a few hundredths of a watt, which one decimal would round to a false 0.0 W).
+    public static func power(_ watts: Double) -> Quantity {
+        guard watts.isFinite, watts >= 0 else { return Quantity(value: "—", unit: "") }
+        if watts >= 100 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }
+        if watts >= 1 { return Quantity(value: String(format: "%.1f", watts), unit: "W") }
+        return Quantity(value: String(Int((watts * 1000).rounded())), unit: "mW")
     }
 
     public static func watts(_ watts: Double) -> String { String(format: "%.1f", watts) }

@@ -13,6 +13,12 @@ public struct OwnerAggregator: Sendable {
         self.worktrees = worktrees
     }
 
+    /// Sizes of everything the aggregator keeps between sweeps, for the bounded-memory tests.
+    var retained: (baseline: Int, direct: Int, apps: Int, bundles: Int, worktrees: Int) {
+        let c = classifier.cacheSizes
+        return (previous.count, c.direct, c.apps, c.bundles, worktrees.cacheCount)
+    }
+
     /// Forgets the baseline, so the next sweep starts a fresh window.
     public mutating func reset() {
         previous.removeAll(keepingCapacity: true)

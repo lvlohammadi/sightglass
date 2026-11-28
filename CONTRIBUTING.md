@@ -18,24 +18,27 @@ Thanks for looking. The project is young, so the rules are short.
 
 ```bash
 swift build
-swift test
+./scripts/test.sh
 make run
 ```
+
+The full guide, including the rules every change must keep and how to add a metric, an
+integration or a panel, is [AGENTS.md](AGENTS.md).
 
 Xcode is not required. Tests use Swift Testing (`import Testing`).
 
 ## Adding a metric
 
 1. Add a reader under `Sources/SightglassEngine/Samplers/` behind the matching
-   sampler protocol, returning `Reading` values.
+   sampler protocol, returning raw counters; a calculator turns them into `Reading` values.
 2. Add a row to `docs/capabilities.md` saying where the number comes from and on
    which hardware it was checked.
 3. Add a unit test with a stub source. Tests must not depend on the live machine
    state beyond "the call succeeds".
 
-## Changes to `design/`
+## Design
 
-`design/` holds exported design sources. Do not edit it by hand in a code change.
+`docs/DESIGN.md` is the design specification. Change it first when a design changes.
 
 ## Commits and pull requests
 

@@ -81,8 +81,9 @@ enum StatusContentBuilder {
 
     private static func diskCell(_ s: Snapshot?) -> Cell {
         guard let boot = s?.disk.bootVolume else { return Cell(label: "", value: "—", tone: .unavailable) }
-        let gb = Double(boot.availableBytes) / 1_073_741_824
-        let text = gb >= 1_000 ? String(format: "%.1f T", gb / 1024) : "\(Int(gb.rounded())) G"
+        // Decimal units, as Finder shows free space.
+        let gb = Double(boot.availableBytes) / 1e9
+        let text = gb >= 1_000 ? String(format: "%.1f T", gb / 1000) : "\(Int(gb.rounded())) G"
         let freeFraction = Double(boot.availableBytes) / Double(max(boot.totalBytes, 1))
         return Cell(label: "", value: text, tone: freeFraction < 0.05 ? .crit : (freeFraction < 0.10 ? .warn : .normal))
     }
@@ -114,7 +115,7 @@ enum StatusContentBuilder {
         case .power: return "Sightglass power and heat: " + phrase(.temperature) + ", " + phrase(.power)
         case .disk:
             guard let boot = s.disk.bootVolume else { return "Sightglass disk: unavailable" }
-            return "Sightglass disk: \(Format.bytes(boot.availableBytes).text) free on \(boot.name)"
+            return "Sightglass disk: \(Format.diskBytes(boot.availableBytes).text) free on \(boot.name)"
         }
     }
 }

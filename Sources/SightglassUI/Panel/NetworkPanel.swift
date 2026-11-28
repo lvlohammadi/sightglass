@@ -34,10 +34,6 @@ struct NetworkPanel: View {
 
             interfaces(n)
 
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle("Using the network")
-                QuietNote(text: "Per-app traffic is not measured yet. It is possible for your own apps through a private system framework and is planned for the Network milestone.")
-            }
         } footer: {
             HStack {
                 RangeControl(range: $range)
@@ -62,14 +58,13 @@ struct NetworkPanel: View {
     }
 
     private func interfaces(_ n: NetworkVitals?) -> some View {
+        // Interfaces carrying traffic now, the primary one first.
         let active = (n?.interfaces ?? []).filter {
-            ($0.downBytesPerSecond.value ?? 0) + ($0.upBytesPerSecond.value ?? 0) > 0 && $0.name != "lo0"
-        }
+            $0.name != "lo0" && ($0.isPrimary || ($0.downBytesPerSecond.value ?? 0) + ($0.upBytesPerSecond.value ?? 0) > 0)
+        }.sorted { $0.isPrimary && !$1.isPrimary }
         return VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Interfaces")
-            if active.isEmpty {
-                QuietNote(text: "No interface is moving data right now.")
-            } else {
+            if !active.isEmpty {
                 ForEach(active.prefix(5)) { i in
                     HStack {
                         Text(i.displayName == i.name ? i.name : "\(i.displayName) (\(i.name))").foregroundStyle(Tokens.Palette.text1)

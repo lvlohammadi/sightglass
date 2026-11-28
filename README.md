@@ -38,7 +38,7 @@ Activity Monitor.
 
 - Apple silicon Mac
 - macOS 27 or later
-- Swift 6.4 toolchain (the Xcode Command Line Tools are enough; Xcode 27.2 also works)
+- Swift 6.4 toolchain: the Xcode Command Line Tools are enough; Xcode 27.2 also works
 
 ## Build and run
 
@@ -50,9 +50,9 @@ make run                    # builds the bundle and launches it
 make render                 # renders every panel to docs/screenshots from live data
 ```
 
-The bundle is signed ad hoc, not with a Developer ID. A copy built on your own Mac
-opens normally; a copy downloaded from elsewhere has to be approved once in System
-Settings › Privacy & Security.
+The bundle is signed ad hoc; Sightglass has no Developer ID and is not notarised, by
+choice. A copy built on your own Mac opens normally; a copy downloaded from elsewhere has
+to be approved once in System Settings › Privacy & Security.
 
 If your menu bar is full, macOS may hide new items behind the notch or the overflow
 control. Hold ⌘ and drag other items out of the way, or launch with a panel open:
@@ -82,12 +82,11 @@ apart). Reading from the running app over a local socket is planned.
 | `Sources/sightglass` | Command-line tool on the same engine. |
 | `Sources/CSightglassPrivate` | C declarations for the few private system interfaces used (read-only SMC, HID sensors, responsible process). |
 | `Sources/SightglassCLI` | Argument parsing and text output for the tool, testable apart from it. |
-| `Sources/SightglassApp` | Menu bar items, panels and main window (SwiftUI + AppKit). |
+| `Sources/SightglassUI` | Menu bar items, panels, main window and their view models (SwiftUI + AppKit). |
+| `Sources/SightglassApp` | The app's entry point. |
 | `Tests/` | Unit tests. |
-| `design/` | Design canvas sources and tokens. Read-only for code changes. |
-| `docs/` | Requirements, plans, capability table, overhead measurements. |
+| `docs/` | Requirements, design, architecture, capabilities, benchmarks, overhead, coverage. |
 | `scripts/` | Bundle, test, overhead and accuracy scripts. |
-| `Spikes/` | Throwaway M0 hardware-spike code, kept as evidence; never built by the package. |
 
 ## Principles
 

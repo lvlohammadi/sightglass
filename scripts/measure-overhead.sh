@@ -7,8 +7,11 @@
 set -euo pipefail
 SECONDS_TO_RUN="${1:-300}"
 LABEL="${2:-run}"
-PID="$(pgrep -x Sightglass || true)"
-[ -n "$PID" ] || { echo "Sightglass is not running" >&2; exit 1; }
+[ "$SECONDS_TO_RUN" -gt 0 ] 2>/dev/null || { echo "usage: $0 <seconds> [label]" >&2; exit 64; }
+PIDS="$(pgrep -x Sightglass || true)"
+[ -n "$PIDS" ] || { echo "Sightglass is not running" >&2; exit 1; }
+[ "$(echo "$PIDS" | wc -l | tr -d ' ')" -eq 1 ] || { echo "More than one Sightglass is running: $PIDS" >&2; exit 1; }
+PID="$PIDS"
 
 cputime() {  # ps TIME as seconds, "M:SS.ss" or "H:MM:SS.ss"
     ps -o time= -p "$PID" | awk -F: '{ if (NF == 3) print $1 * 3600 + $2 * 60 + $3; else print $1 * 60 + $2 }'

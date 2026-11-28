@@ -57,7 +57,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             window.delegate = self
             self.window = window
         }
-        if window?.isVisible == false || window?.isMiniaturized == true { model.viewerAppeared() }
+        if window?.isVisible == false { model.viewerAppeared() }
+        if window?.isMiniaturized == true { window?.deminiaturize(nil) }
         // Shown in the Dock and the app switcher only while the window is open.
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
@@ -80,9 +81,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     // MARK: NSWindowDelegate
 
-    public func windowWillClose(_ notification: Notification) {
+    // A minimised window shows nothing: it stops counting as a viewer until it comes back.
+    public func windowDidMiniaturize(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
         model.viewerDisappeared()
+    }
+
+    public func windowDidDeminiaturize(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === window else { return }
+        model.viewerAppeared()
+    }
+
+    public func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        // A window closed while minimised was already uncounted.
+        if !closing.isMiniaturized { model.viewerDisappeared() }
         NSApp.setActivationPolicy(.accessory)
     }
 }

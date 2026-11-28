@@ -82,6 +82,8 @@ import SightglassEngine
         #expect(Text.rate(.measured(4_204_019)) == "4.2 MB/s")
         #expect(Text.rate(.estimated(4_204_019)) == "≈4.2 MB/s")
         #expect(Text.watts(.measured(14.23)) == "14.2 W")
+        #expect(Text.watts(.measured(0.0213)) == "21 mW")
+        #expect(Text.watts(.measured(0)) == "0 mW")
         #expect(Text.watts(.unavailable("x")) == "—")
     }
 }

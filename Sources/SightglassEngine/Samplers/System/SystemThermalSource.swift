@@ -15,7 +15,8 @@ public final class SystemThermalSource: ThermalSource {
         var efficiency: [String] = []
         var gpu: [String] = []
         var battery: [String] = []
-        var fanCount = 0
+        /// Nil when the controller did not answer for `FNum`: unknown is not "no fans".
+        var fanCount: Int?
         var fanLimits: [(min: Double?, max: Double?)] = []
     }
 
@@ -57,7 +58,7 @@ public final class SystemThermalSource: ThermalSource {
             vitals.fans = .unavailable("The fan controller could not be opened")
             return vitals
         }
-        let fanKeys = (0..<g.fanCount).map { "F\($0)Ac" }
+        let fanKeys = (0..<(g.fanCount ?? 0)).map { "F\($0)Ac" }
         let values = smc.numbers(g.performance + g.efficiency + g.gpu + g.battery + fanKeys)
         func plausible(_ keys: [String]) -> [Double] {
             keys.compactMap { values[$0] }.filter { $0 > 10 && $0 < 120 }
@@ -87,10 +88,12 @@ public final class SystemThermalSource: ThermalSource {
         if let hottest = battery.max() { sensors.append(TemperatureSensor(name: "Battery", celsius: hottest)) }
         vitals.sensors = sensors
 
-        if g.fanCount == 0 {
+        if g.fanCount == nil {
+            vitals.fans = .unavailable("The fan controller did not report how many fans this Mac has")
+        } else if g.fanCount == 0 {
             vitals.fans = reading([])     // a fanless Mac: known, and empty
         } else {
-            let fans: [Fan] = (0..<g.fanCount).compactMap { index in
+            let fans: [Fan] = (0..<(g.fanCount ?? 0)).compactMap { index in
                 guard let rpm = values["F\(index)Ac"], rpm >= 0, rpm < 20_000 else { return nil }
                 let limits = index < g.fanLimits.count ? g.fanLimits[index] : (nil, nil)
                 return Fan(index: index, rpm: rpm, minimumRPM: limits.0, maximumRPM: limits.1)
@@ -115,8 +118,8 @@ public final class SystemThermalSource: ThermalSource {
         // Every sensor is read: a subset of eight per group averaged 3 to 5 °C cooler than
         // all of them on an M3 Pro (checked 2026-11-28), so the cost (about 3 ms of CPU every
         // 5 s) buys a correct number.
-        g.fanCount = min(Int(smc.number("FNum") ?? 0), 8)
-        g.fanLimits = (0..<g.fanCount).map { (smc.number("F\($0)Mn"), smc.number("F\($0)Mx")) }
+        g.fanCount = smc.number("FNum").map { min(Int($0), 8) }
+        g.fanLimits = (0..<(g.fanCount ?? 0)).map { (smc.number("F\($0)Mn"), smc.number("F\($0)Mx")) }
         groups.withLock { $0 = g }
         return g
     }
