@@ -39,7 +39,10 @@ struct OverviewPanel: View {
     private var header: some View {
         let status = model.statusLine
         return HStack(spacing: 9) {
-            GlyphView(health: model.health, size: 18)
+            GlyphView(health: model.health, size: 18,
+                      level: Double(GlyphLevel.step(GlyphLevel.pressure(cpu: model.snapshot?.cpu.total.value, memory: model.snapshot?.memory.pressure.value,
+                                                                         thermal: model.snapshot?.thermal.pressure.value))) / Double(GlyphLevel.steps),
+                      wave: GlyphLevel.wave(cpu: model.snapshot?.cpu.total.value))
                 .frame(width: 26, height: 26)
                 .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
@@ -64,9 +67,9 @@ struct OverviewPanel: View {
 
     private func pressureChip(_ p: Reading<MemoryPressure>?) -> Chip? {
         switch p?.value {
-        case .normal: Chip(text: "Pressure normal", style: .ok, height: 17)
-        case .warning: Chip(text: "Pressure warning", style: .warn, height: 17)
-        case .critical: Chip(text: "Pressure critical", style: .crit, height: 17)
+        case .normal: Chip(text: "Normal", style: .ok, height: 17)
+        case .warning: Chip(text: "Pressure", style: .warn, height: 17)
+        case .critical: Chip(text: "Critical", style: .crit, height: 17)
         case nil: nil
         }
     }
@@ -145,10 +148,10 @@ struct VitalCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(title).capStyle()
-                Spacer()
-                if let chip { chip } else { Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1) }
+            HStack(spacing: 6) {
+                Text(title).capStyle().lineLimit(1).fixedSize()
+                Spacer(minLength: 4)
+                if let chip { chip.help("Memory pressure") } else { Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1) }
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if !prefix.isEmpty { Text(prefix.trimmingCharacters(in: .whitespaces)).font(Tokens.Typography.mid).accessibilityHidden(true) }

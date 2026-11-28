@@ -25,7 +25,7 @@ public struct SystemMemorySource: MemorySource {
             throw SourceError("macOS did not return memory statistics (host_statistics64 error \(result))")
         }
         let swap = Sysctl.structure("vm.swapusage", xsw_usage())
-        let pressure = Sysctl.integer("kern.memorystatus_vm_pressure_level").map(Int.init)
+        let pressure = Sysctl.integer("kern.memorystatus_vm_pressure_level").map { Int($0) }
         var counters = MemoryCounters(
             pageSize: pageSize, totalBytes: totalBytes,
             freePages: UInt64(stats.free_count), activePages: UInt64(stats.active_count),

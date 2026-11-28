@@ -78,11 +78,15 @@ struct PanelFrame<Content: View, Footer: View>: View {
     private var header: some View {
         HStack(spacing: 9) {
             Image(systemName: module.symbol)
+                .symbolRenderingMode(.hierarchical)
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(module.color)
                 .frame(width: 26, height: 26)
                 .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+                // The module hue's only appearance outside graphs: a soft glow behind the tile.
+                .background(RadialGradient(colors: [module.color.opacity(0.28), module.color.opacity(0)], center: .center,
+                                           startRadius: 2, endRadius: 26).frame(width: 52, height: 52))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(module.title).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
@@ -180,8 +184,8 @@ struct RangeControl: View {
     @Binding var range: GraphRange
 
     var body: some View {
-        Segmented(options: GraphRange.allCases.map { ($0, $0.label, $0.isAvailable) }, selection: $range, label: "Range")
-            .help("24 h needs the on-disk history, which is not built yet. The last hour is kept in memory.")
+        // A range with no data behind it is not offered.
+        Segmented(options: GraphRange.allCases.filter(\.isAvailable).map { ($0, $0.label, true) }, selection: $range, label: "Range")
     }
 }
 
@@ -198,8 +202,38 @@ struct OwnerIcon: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {
-            Tile(mark: owner.mark, size: size)
+            SymbolTile(symbol: OwnerIcon.symbol(for: owner.id.kind), size: size)
         }
+    }
+
+    /// An SF Symbol for owners without an app bundle. Letters are never used.
+    static func symbol(for kind: OwnerKind) -> String {
+        switch kind {
+        case .containerRuntime: "shippingbox"
+        case .modelServer: "square.stack.3d.up"
+        case .agentSession: "sparkles"
+        case .app: "app.dashed"
+        case .process: "terminal"
+        case .system: "apple.logo"
+        case .other: "ellipsis"
+        }
+    }
+}
+
+/// A 26 pt tile with an SF Symbol in hierarchical rendering.
+struct SymbolTile: View {
+    var symbol: String
+    var size: CGFloat = 26
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolRenderingMode(.hierarchical)
+            .font(.system(size: size * 0.5, weight: .medium))
+            .foregroundStyle(Tokens.Palette.text2)
+            .frame(width: size, height: size)
+            .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.tile, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.tile, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+            .accessibilityHidden(true)
     }
 }
 
@@ -208,10 +242,26 @@ final class IconCache {
     static let shared = IconCache()
     private var icons: [String: NSImage] = [:]
 
+    private var missing = Set<String>()
+
+    /// The bundle's icon rasterised once at 64 × 64 pixels, so a large multi-size icon is
+    /// not kept in memory. Nil when the bundle does not exist (no generic icon).
     func icon(for bundlePath: String) -> NSImage? {
         if let hit = icons[bundlePath] { return hit }
-        let image = NSWorkspace.shared.icon(forFile: bundlePath)
-        image.size = NSSize(width: 32, height: 32)
+        if missing.contains(bundlePath) { return nil }
+        guard FileManager.default.fileExists(atPath: bundlePath) else { missing.insert(bundlePath); return nil }
+        let source = NSWorkspace.shared.icon(forFile: bundlePath)
+        let size = NSSize(width: 32, height: 32)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64, bitsPerSample: 8,
+                                         samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                         bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+        rep.size = size
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        source.draw(in: NSRect(origin: .zero, size: size))
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: size)
+        image.addRepresentation(rep)
         icons[bundlePath] = image
         return image
     }
@@ -249,6 +299,35 @@ struct OwnerRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(owner.owner.name), \(owner.kindDescription), \(value.spoken())")
+    }
+}
+
+/// The last row of an owner list: what no row accounts for, so the list adds up to the
+/// machine's total. Always an estimate; the reason it exists is in the tooltip.
+struct RemainderRow: View {
+    var title: String = "System (not readable)"
+    var value: Shown
+    var fraction: Double
+    var color: Color
+    var help: String
+
+    var body: some View {
+        HStack(spacing: 9) {
+            SymbolTile(symbol: "lock.shield")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text(title).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+                    Spacer(minLength: 6)
+                    InlineValue(shown: value).font(Tokens.Typography.small)
+                }
+                UsageBar(fraction: fraction, color: color.opacity(0.45))
+            }
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 6)
+        .help(help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value.spoken()). \(help)")
     }
 }
 

@@ -28,7 +28,7 @@ swift build                              # debug build of everything
 swift build -c release                   # release build
 ./scripts/test.sh                        # all tests (retries one known toolchain flake)
 ./scripts/test.sh --filter Attribution   # one suite
-swift test --sanitize=thread             # Thread Sanitizer run
+./scripts/test.sh --tsan                 # Thread Sanitizer run (144 tests, no races on 2026-11-29)
 make app                                 # build/Sightglass.app, ad-hoc signed
 open build/Sightglass.app --args --open cpu --pin   # launch with a panel open and pinned
 swift build --product SightglassApp && .build/debug/SightglassApp --render /tmp/shots  # PNGs of every panel and the menu bar items

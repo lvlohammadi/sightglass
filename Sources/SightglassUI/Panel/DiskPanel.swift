@@ -36,9 +36,9 @@ struct DiskPanel: View {
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
                 let rows = model.diskOwners.filter { total($0) > 0 }.prefix(4)
-                if rows.isEmpty {
-                    QuietNote(text: model.diskOwners.isEmpty ? "Measuring who is reading and writing…" : "No app is reading or writing right now.")
-                } else {
+                if rows.isEmpty, model.diskOwners.isEmpty {
+                    QuietNote(text: "Measuring…")
+                } else if !rows.isEmpty {
                     let top = max(rows.map(total).max() ?? 1, 1)
                     ForEach(Array(rows)) { o in
                         OwnerRow(owner: o, value: Shown.rate(.measured(total(o))), detail: ownerDetail(o),

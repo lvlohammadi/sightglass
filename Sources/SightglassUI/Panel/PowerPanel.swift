@@ -21,13 +21,17 @@ struct PowerPanel: View {
                 }
                 PanelGraph(values: model.history.systemPowerWatts, color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
                            label: "System power over \(range.spokenSpan)")
-                KeyValueRow(key: "CPU · GPU · memory power",
-                            value: .dash("This Mac does not report component power to apps on macOS 27; total system power and per-app energy still work"))
+                KeyValueCard {
+                    KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
+                    KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
+                    KeyValueRow(key: "Memory power", value: .dash("macOS 27 does not report memory power to apps on this chip"))
+                }
             }
 
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(title: "Temperatures") {
                     Text(fanText(t)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+                        .help("Fan speed is read only; Sightglass never changes it.")
                 }
                 let sensors = t?.sensors ?? []
                 if sensors.isEmpty {
@@ -36,7 +40,8 @@ struct PowerPanel: View {
                     ForEach(sensors) { sensor in
                         HStack(spacing: 10) {
                             Text(sensor.name).frame(width: 130, alignment: .leading).lineLimit(1)
-                            UsageBar(fraction: (sensor.celsius - 20) / 80, color: sensor.celsius >= 95 ? Tokens.Palette.crit : Tokens.Palette.temperature)
+                            // DESIGN.md 7.7: at or above 60 °C a reading takes the power hue.
+                            UsageBar(fraction: (sensor.celsius - 20) / 80, color: sensor.celsius >= 60 ? Tokens.Palette.power : Tokens.Palette.temperature)
                             Text((t?.cpuTemperatureCelsius.isEstimated ?? false ? "≈ " : "") + "\(Int(sensor.celsius.rounded())) °C")
                                 .frame(width: 52, alignment: .trailing).monospacedDigit()
                         }
@@ -45,9 +50,6 @@ struct PowerPanel: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(sensor.name) \(Int(sensor.celsius.rounded())) degrees")
                     }
-                    QuietNote(text: (t?.cpuTemperatureCelsius.isEstimated ?? false)
-                              ? "Sensor names on this chip are not verified yet, so readings are estimates. Fan speed is shown, never changed."
-                              : "Sensors verified on this chip under load. Fan speed is shown, never changed.")
                 }
             }
 
@@ -66,6 +68,12 @@ struct PowerPanel: View {
                         OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
                                  fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
                                  trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum))
+                            .help("CPU energy of this owner's processes")
+                    }
+                    if let r = model.snapshot?.attribution?.remainder {
+                        RemainderRow(title: "Rest of the system", value: .watts(r.energyWatts),
+                                     fraction: min(1, (r.energyWatts.value ?? 0) / max(top, 0.001)), color: Tokens.Palette.power,
+                                     help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
                     }
                 }
             }

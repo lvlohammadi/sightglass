@@ -101,16 +101,17 @@ struct CPUPanel: View {
                     OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
                              detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)
                 }
-                coverage(s)
+                remainder(s, top: top)
             }
         }
     }
 
-    private func coverage(_ s: Snapshot?) -> some View {
-        let a = s?.attribution
-        let share = a?.attributedCPUFraction.value.map { "\(Format.percent($0))% of CPU activity is attributed. " } ?? ""
-        return QuietNote(text: share + "100% is one core fully busy. System and other users' processes need the optional helper.")
-            .padding(.top, 2)
+    @ViewBuilder private func remainder(_ s: Snapshot?, top: Double) -> some View {
+        if let s, let r = s.attribution?.remainder {
+            RemainderRow(value: CPUFigures.owner(r.cpu, cores: s.machine.coreCount, scale: model.settings.cpuScale),
+                         fraction: (r.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
+                         help: "CPU used by processes Sightglass cannot read without elevated access (macOS services, the kernel, other users): the measured total minus the rows above.")
+        }
     }
 
     private func gpu(_ s: Snapshot?) -> some View {
@@ -118,6 +119,7 @@ struct CPUPanel: View {
             HStack {
                 Label("GPU", systemImage: "rectangle.3.group").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                     .labelStyle(TintedIconLabel(color: Tokens.Palette.gpu))
+                    .help("macOS reports GPU use for the whole machine, not per app.")
                 Spacer()
                 InlineValue(shown: .percent(s?.gpu.utilization ?? .unavailable(""))).font(Tokens.Typography.h3)
                 Text("· \(Shown.bytes(s?.gpu.memoryInUseBytes ?? .unavailable("")).inline) in use")
@@ -126,8 +128,6 @@ struct CPUPanel: View {
             Sparkline(values: range.slice(model.history.gpu), color: Tokens.Palette.gpu, slots: range.slots, lineWidth: 1.4, fillOpacity: 0.18)
                 .frame(height: 30)
                 .accessibilityLabel("GPU use over \(range.spokenSpan)")
-            Text("No exact per-app GPU figure exists on macOS; compare the apps using energy at the same time.")
-                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
         .card(radius: 12)

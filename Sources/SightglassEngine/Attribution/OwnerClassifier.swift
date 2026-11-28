@@ -36,17 +36,23 @@ struct OwnerSignature: Sendable {
     let kind: OwnerKind
     let key: String
     let name: String
+    /// Where the product's app bundle usually lives, for its icon. Used only if it exists.
+    let bundle: String?
     let matches: @Sendable (ProcessFacts) -> Bool
+
+    init(kind: OwnerKind, key: String, name: String, bundle: String? = nil, matches: @escaping @Sendable (ProcessFacts) -> Bool) {
+        self.kind = kind; self.key = key; self.name = name; self.bundle = bundle; self.matches = matches
+    }
 
     static let all: [OwnerSignature] = [
         // Container runtimes.
-        .init(kind: .containerRuntime, key: "docker", name: "Docker") {
+        .init(kind: .containerRuntime, key: "docker", name: "Docker", bundle: "/Applications/Docker.app") {
             $0.path.contains("/Docker.app/") || $0.exe.hasPrefix("com.docker.")
         },
-        .init(kind: .containerRuntime, key: "orbstack", name: "OrbStack") {
+        .init(kind: .containerRuntime, key: "orbstack", name: "OrbStack", bundle: "/Applications/OrbStack.app") {
             $0.path.contains("/OrbStack.app/")
         },
-        .init(kind: .containerRuntime, key: "rancher-desktop", name: "Rancher Desktop") {
+        .init(kind: .containerRuntime, key: "rancher-desktop", name: "Rancher Desktop", bundle: "/Applications/Rancher Desktop.app") {
             $0.path.contains("/Rancher Desktop.app/")
         },
         .init(kind: .containerRuntime, key: "colima", name: "Colima") {
@@ -61,11 +67,11 @@ struct OwnerSignature: Sendable {
         },
 
         // Local model servers.
-        .init(kind: .modelServer, key: "ollama", name: "Ollama") {
+        .init(kind: .modelServer, key: "ollama", name: "Ollama", bundle: "/Applications/Ollama.app") {
             ["ollama", "ollama_llama_server", "Ollama"].contains($0.exe)
                 || $0.path.contains("/Ollama.app/") || $0.path.contains("/lib/ollama/")
         },
-        .init(kind: .modelServer, key: "lm-studio", name: "LM Studio") {
+        .init(kind: .modelServer, key: "lm-studio", name: "LM Studio", bundle: "/Applications/LM Studio.app") {
             $0.path.contains("/LM Studio.app/") || $0.path.contains("/.lmstudio/") || $0.exe == "lms"
         },
         .init(kind: .modelServer, key: "mlx", name: "MLX server") {
@@ -258,7 +264,7 @@ public struct OwnerClassifier: Sendable {
             }
             if let match {
                 let s = OwnerSignature.all[match]
-                owners[p.pid] = Owner(id: OwnerID(kind: s.kind, key: s.key), name: s.name)
+                owners[p.pid] = Owner(id: OwnerID(kind: s.kind, key: s.key), name: s.name, bundlePath: s.bundle)
             } else {
                 let key = AppOwnerKey(process: ImageKey(process: p.key, path: p.executablePath), responsible: p.responsiblePid)
                 if let cached = appOwnerCache[key] {

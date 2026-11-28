@@ -331,7 +331,8 @@ struct HistoryRings: Sendable {
         }
         for (i, core) in cpu.cores.enumerated() { cores[i].append(core.usage.value) }
         memory.append(m.usedFraction.value)
-        swap.append(m.swapUsedBytes.value.map(Double.init))
+        // Not `.map(Double.init)`: on a UInt64 that resolves to Double(bitPattern:).
+        swap.append(m.swapUsedBytes.value.map { Double($0) })
         gpu.append(g.utilization.value)
         netDown.append(network.downBytesPerSecond.value)
         netUp.append(network.upBytesPerSecond.value)

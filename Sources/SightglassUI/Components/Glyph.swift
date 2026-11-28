@@ -91,7 +91,7 @@ struct GlyphView: View {
                 .stroke(color, style: stroke)
             } else {
                 GlyphPart { GlyphGeometry.liquid(in: $0, level: level, wave: wave).fill }
-                    .fill(color.opacity(0.35))
+                    .fill(color.opacity(0.22))
                     .clipShape(GlyphPart { GlyphGeometry.inner(in: $0) })
                 GlyphPart { GlyphGeometry.liquid(in: $0, level: level, wave: wave).line }.stroke(color, style: stroke)
                 GlyphPart { GlyphGeometry.ring(in: $0) }.stroke(color, style: stroke)
