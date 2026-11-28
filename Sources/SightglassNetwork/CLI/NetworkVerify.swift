@@ -24,6 +24,7 @@ enum NetworkVerify {
         var cpuPerSampleMilliseconds: [Double]
         var pollCPUMilliseconds: [Double]
         var pollFlows: Int
+        var statisticsReceiveBuffer: Int?
     }
 
     struct WindowRow: Codable {
@@ -43,6 +44,7 @@ enum NetworkVerify {
         var inside: Bool
     }
 
+    nonisolated(unsafe) static var receiveBuffer: Int?
     nonisolated(unsafe) static var pollCost: (median: Double, max: Double, flows: Int) = (0, 0, 0)
 
     static func run(windows: Int, interval: Double, json: Bool, target: String? = nil) async throws {
@@ -75,6 +77,7 @@ enum NetworkVerify {
             usleep(200_000)
         }
         pollCost = (median(pollCPU), pollCPU.max() ?? 0, pollFlows)
+        receiveBuffer = lone.receiveBufferBytes
 
         // 1. Per-app + remainder against netstat -ib, bracketed: netstat runs right before and
         //    right after each of our reads, so the true value over our window lies between
@@ -142,7 +145,8 @@ enum NetworkVerify {
 
         if json {
             return try NetworkCLI.printJSON(Output(checks: checks, windows: rows, cpuPerSampleMilliseconds: cpu,
-                                                   pollCPUMilliseconds: [pollCost.median, pollCost.max], pollFlows: pollCost.flows))
+                                                   pollCPUMilliseconds: [pollCost.median, pollCost.max], pollFlows: pollCost.flows,
+                                                   statisticsReceiveBuffer: receiveBuffer))
         }
         var table = NetworkText.Table(["CHECK", "REFERENCE", "N", "MEDIAN Δ", "WORST Δ", "TOLERANCE", "RESULT"], right: [2, 3, 4])
         table.maxWidth = 52
@@ -155,6 +159,7 @@ enum NetworkVerify {
             print(String(format: "\nCPU per sample at 1 s, idle phase (process rusage over the whole sample): median %.2f ms, max %.2f ms over %d samples",
                          median(sortedCPU), sortedCPU.last ?? 0, sortedCPU.count))
             print(String(format: "Statistics query alone: median %.2f ms, max %.2f ms CPU for %d flows", pollCost.median, pollCost.max, pollCost.flows))
+            print("Statistics socket receive buffer: \(receiveBuffer.map { "\($0) bytes" } ?? "not found") (the kernel default is net.stats.recvspace)")
         }
     }
 
@@ -264,28 +269,47 @@ enum NetworkVerify {
         var payloadDiffs: [Double] = []
         var overheads: [Double] = []
         var overheadOK = 0
+        var lateCount = 0
         var exact = 0
         var details: [String] = []
         for _ in 0..<repetitions {
             _ = await monitor.sample(scope: .all)
             guard let result = LoopbackTransfer.run(bytes: size) else { details.append("transfer could not run"); continue }
             let sample = await monitor.sample(scope: .all)
-            guard let flows = sample.connections.value else { continue }
-            let sent = flows.filter { $0.pid == getpid() && $0.interface == "lo0" && $0.remote.port == result.port }.reduce(0) { $0 + $1.window.txBytes }
-            let received = flows.filter { $0.pid == result.childPid && $0.interface == "lo0" }.reduce(0) { $0 + $1.window.rxBytes }
+            guard var flows = sample.connections.value else { continue }
+            func sentBytes(_ f: [ConnectionTraffic]) -> UInt64 {
+                f.filter { $0.pid == getpid() && $0.interface == "lo0" && $0.remote.port == result.port }.reduce(0) { $0 + $1.window.txBytes }
+            }
+            func receivedBytes(_ f: [ConnectionTraffic]) -> UInt64 {
+                f.filter { $0.pid == result.childPid && $0.interface == "lo0" }.reduce(0) { $0 + $1.window.rxBytes }
+            }
+            // A flow that just ended can reach the statistics client after the poll that follows it
+            // (seen under the Thread Sanitizer's slowdown). Its bytes then arrive in the next sample:
+            // late, not lost. Count that sample too and say so.
+            var late = false
+            if sentBytes(flows) != UInt64(size) || receivedBytes(flows) != UInt64(size) {
+                try? await Task.sleep(for: .seconds(1))
+                if let next = await monitor.sample(scope: .all).connections.value { flows += next; late = true }
+            }
+            let sent = sentBytes(flows)
+            let received = receivedBytes(flows)
             let closed = flows.contains { $0.pid == result.childPid && $0.isClosed }
+            if late { lateCount += 1 }
             payloadDiffs.append(abs(Double(sent) - Double(size)) + abs(Double(received) - Double(size)))
             if sent == UInt64(size) && received == UInt64(size) { exact += 1 }
-            if let lo = sample.reconciliation.first(where: { $0.interface == "lo0" }) {
+            if !late, let lo = sample.reconciliation.first(where: { $0.interface == "lo0" }) {
                 overheads.append(Double(lo.remainderRx))
                 if lo.remainderRx >= 0 && lo.remainderRx <= 2 * Int64(lo.estimatedHeadersRx) + 65_536 { overheadOK += 1 }
                 details.append("sent \(sent) B by pid \(getpid()), received \(received) B by child pid \(result.childPid) (it read \(result.childRead) B) (flow closed inside the window: \(closed)); lo0 remainder \(lo.remainderRx) B, ≈headers of counted packets \(lo.estimatedHeadersRx) B")
+            } else if late {
+                details.append("sent \(sent) B, received \(received) B (child read \(result.childRead) B), counted over this window and the next")
             }
         }
         return [
             Check(name: "Known 50,000,000 B loopback transfer, payload", reference: "bytes written by the sender and read by the receiver",
                   repetitions: payloadDiffs.count, medianDifference: bytesText(median(payloadDiffs)), worstDifference: bytesText(payloadDiffs.max() ?? 0),
-                  tolerance: "exact", passed: exact == repetitions && repetitions > 0, detail: details.joined(separator: " | ")),
+                  tolerance: "exact", passed: exact == repetitions && repetitions > 0,
+                  detail: "\(lateCount) of \(repetitions) arrived one sample late. " + details.joined(separator: " | ")),
             Check(name: "Same transfer, lo0 bytes beyond payload", reference: "lo0 interface counter", repetitions: overheads.count,
                   medianDifference: bytesText(median(overheads)), worstDifference: bytesText(overheads.max() ?? 0),
                   tolerance: "0 … 2 × estimated headers + 64 KB", passed: !overheads.isEmpty && overheadOK == overheads.count,

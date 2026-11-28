@@ -100,6 +100,8 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
         var counters: FlowCounters = .zero
         var medium: FlowMedium?
         var closed = false
+        /// Polls since the flow closed without anything to charge it to yet.
+        var closedPollsWithoutMetadata = 0
 
         var metadata: FlowMetadata? {
             guard let pid, let transport else { return nil }
@@ -113,7 +115,9 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
     }
 
     private struct State {
-        var entries: [UInt: Entry] = [:]
+        /// Keyed by flow id, never by the source's address: the framework frees a closed source and can
+        /// hand the same address to a new one before the next poll.
+        var entries: [UInt64: Entry] = [:]
         var nextID: UInt64 = 1
         var interfaceNames: [UInt32: String] = [:]
         var polls = 0
@@ -157,8 +161,45 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
         }
         // The closure above captured self, so the manager's address is stored through a lock.
         managerBox.withLock { $0 = UInt(bitPattern: created) }
+        receiveBufferBytes = Self.enlargeReceiveBuffer()
         api.addTCP(created)
         api.addUDP(created)
+    }
+
+    /// The statistics socket's receive buffer after enlarging it, in bytes; nil when it was not found.
+    public private(set) var receiveBufferBytes: Int?
+
+    /// The kernel gives a statistics client an 8 KB receive buffer (`net.stats.recvspace`). A poll
+    /// answers with one message per flow, and a "flow added" or "flow ended" message that arrives
+    /// while the buffer is full can be dropped, with that flow's bytes. So the client's own socket is
+    /// found among this process's descriptors and its buffer raised, as Apple's newer manager does
+    /// (`setRcvBufsize:`). A hardening step: no drop was attributed to the small buffer in testing.
+    static func enlargeReceiveBuffer() -> Int? {
+        let pid = getpid()
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        let needed = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard needed > 0 else { return nil }
+        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / stride + 32)
+        let got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, Int32(fds.count * stride))
+        guard got > 0 else { return nil }
+        var info = socket_fdinfo()
+        let size = Int32(MemoryLayout<socket_fdinfo>.size)
+        var result: Int?
+        for f in 0..<(Int(got) / stride) where fds[f].proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
+            guard proc_pidfdinfo(pid, fds[f].proc_fd, PROC_PIDFDSOCKETINFO, &info, size) == size,
+                  info.psi.soi_kind == Int32(SOCKINFO_KERN_CTL) else { continue }
+            let name = withUnsafeBytes(of: info.psi.soi_proto.pri_kern_ctl.kcsi_name) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+            guard name == "com.apple.network.statistics" else { continue }
+            let fd = fds[f].proc_fd
+            for wanted: Int32 in [4 << 20, 2 << 20, 1 << 20, 512 << 10, 256 << 10] {
+                var value = wanted
+                if setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &value, socklen_t(MemoryLayout<Int32>.size)) == 0 { break }
+            }
+            var current: Int32 = 0
+            var length = socklen_t(MemoryLayout<Int32>.size)
+            if getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &current, &length) == 0 { result = max(result ?? 0, Int(current)) }
+        }
+        return result
     }
 
 
@@ -171,12 +212,11 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
 
     private func attach(_ source: UnsafeMutableRawPointer) {
         guard let api else { return }
-        let key = UInt(bitPattern: source)
-        state.withLock { s in
-            if s.entries[key] == nil {
-                s.entries[key] = Entry(id: FlowID(s.nextID))
-                s.nextID += 1
-            }
+        let key = state.withLock { s -> UInt64 in
+            let id = s.nextID
+            s.nextID += 1
+            s.entries[id] = Entry(id: FlowID(id))
+            return id
         }
         api.setDescription(source) { [weak self] dictionary in
             guard let self, let dictionary else { return }
@@ -192,7 +232,7 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
         api.queryDescription(source)
     }
 
-    private func update(key: UInt, with d: NSDictionary, counts: Bool) {
+    private func update(key: UInt64, with d: NSDictionary, counts: Bool) {
         func number(_ name: String) -> NSNumber? { d[name] as? NSNumber }
         func endpoint(_ name: String) -> FlowEndpoint? { (d[name] as? Data).flatMap { FlowEndpoint(sockaddr: Array($0)) } }
         let provider = (d["provider"] as? String)?.lowercased()
@@ -275,10 +315,18 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
         let observations: [FlowObservation] = state.withLock { s in
             var out: [FlowObservation] = []
             out.reserveCapacity(s.entries.count)
-            var closedKeys: [UInt] = []
+            var closedKeys: [UInt64] = []
             for (key, entry) in s.entries {
+                guard let metadata = entry.metadata else {
+                    // A flow that closed before its first counts arrived: wait a few polls for them
+                    // rather than dropping its bytes.
+                    if entry.closed {
+                        s.entries[key]?.closedPollsWithoutMetadata += 1
+                        if entry.closedPollsWithoutMetadata >= 3 { closedKeys.append(key) }
+                    }
+                    continue
+                }
                 if entry.closed { closedKeys.append(key) }
-                guard let metadata = entry.metadata else { continue }
                 out.append(FlowObservation(id: entry.id, metadata: metadata, counters: entry.counters, isClosed: entry.closed))
             }
             for key in closedKeys { s.entries[key] = nil }

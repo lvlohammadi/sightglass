@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import SightglassEngine
 @testable import SightglassNetwork
@@ -132,5 +133,126 @@ import Testing
         let result = source.poll()
         #expect(result.value == nil)
         #expect(result.reason?.isEmpty == false)
+    }
+}
+
+/// The real statistics interface on this Mac: callbacks arrive on the source's queue while `poll()`
+/// reads, so this also exercises the locking under the Thread Sanitizer.
+@Suite struct LiveFlowSourceTests {
+    @Test func loopbackTransferBetweenPollsIsCountedExactly() async throws {
+        let source = NStatFlowSource()
+        var accountant = FlowAccountant()
+        let first = try #require(source.poll().value, "statistics interface unavailable")
+        _ = accountant.ingest(first.observations)
+
+        // 1,000,000 bytes over a loopback TCP connection that opens and closes between two polls.
+        let size = 1_000_000
+        let server = socket(AF_INET, SOCK_STREAM, 0)
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        #expect(withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } == 0)
+        listen(server, 1)
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(server, $0, &length) } }
+        let port = UInt16(bigEndian: addr.sin_port)
+        let reader = Task.detached { () -> Int in
+            let c = accept(server, nil, nil)
+            var buffer = [UInt8](repeating: 0, count: 1 << 16)
+            var total = 0
+            while true {
+                let n = recv(c, &buffer, buffer.count, 0)
+                if n <= 0 { break }
+                total += n
+            }
+            close(c)
+            return total
+        }
+        let client = socket(AF_INET, SOCK_STREAM, 0)
+        var to = addr
+        to.sin_port = port.bigEndian
+        #expect(withUnsafePointer(to: &to) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(client, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } } == 0)
+        let chunk = [UInt8](repeating: 7, count: 1 << 16)
+        var left = size
+        while left > 0 {
+            let n = send(client, chunk, min(chunk.count, left), 0)
+            if n <= 0 { break }
+            left -= n
+        }
+        close(client)
+        let read = await reader.value
+        close(server)
+        #expect(read == size)
+        try await Task.sleep(for: .milliseconds(200))
+
+        let second = try #require(source.poll().value)
+        let deltas = accountant.ingest(second.observations)
+        let mine = deltas.filter { $0.metadata.pid == getpid() && $0.metadata.interfaceName == "lo0" }
+        let sent = mine.filter { $0.metadata.remote.port == port }.reduce(UInt64(0)) { $0 + $1.delta.txBytes }
+        let received = mine.filter { $0.metadata.local.port == port }.reduce(UInt64(0)) { $0 + $1.delta.rxBytes }
+        #expect(sent == UInt64(size))
+        #expect(received == UInt64(size))
+        #expect(mine.contains { $0.metadata.remote.port == port && $0.isNew })
+        #expect(mine.allSatisfy { $0.metadata.transport == .tcp })
+    }
+
+    /// Hundreds of short connections between two polls: the framework frees closed sources and reuses
+    /// their addresses for new ones. Every byte must still be counted once.
+    @Test func manyShortConnectionsBetweenPollsAreAllCounted() async throws {
+        let source = NStatFlowSource()
+        var accountant = FlowAccountant()
+        _ = accountant.ingest(try #require(source.poll().value).observations)
+
+        let server = socket(AF_INET, SOCK_STREAM, 0)
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        _ = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+        listen(server, 64)
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(server, $0, &length) } }
+        let port = UInt16(bigEndian: addr.sin_port)
+        let connections = 200, each = 10_000
+        let reader = Task.detached { () -> Int in
+            var total = 0
+            var buffer = [UInt8](repeating: 0, count: 1 << 16)
+            for _ in 0..<connections {
+                let c = accept(server, nil, nil)
+                while true {
+                    let n = recv(c, &buffer, buffer.count, 0)
+                    if n <= 0 { break }
+                    total += n
+                }
+                close(c)
+            }
+            return total
+        }
+        let chunk = [UInt8](repeating: 1, count: each)
+        for _ in 0..<connections {
+            let c = socket(AF_INET, SOCK_STREAM, 0)
+            var to = addr
+            to.sin_port = port.bigEndian
+            _ = withUnsafePointer(to: &to) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(c, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+            var sentHere = 0
+            while sentHere < each {
+                let n = send(c, Array(chunk[sentHere...]), each - sentHere, 0)
+                if n <= 0 { break }
+                sentHere += n
+            }
+            close(c)
+        }
+        let read = await reader.value
+        close(server)
+        #expect(read == connections * each)
+        try await Task.sleep(for: .milliseconds(300))
+
+        let deltas = accountant.ingest(try #require(source.poll().value).observations)
+        let mine = deltas.filter { $0.metadata.pid == getpid() && $0.metadata.interfaceName == "lo0" }
+        let sent = mine.filter { $0.metadata.remote.port == port }.reduce(UInt64(0)) { $0 + $1.delta.txBytes }
+        let received = mine.filter { $0.metadata.local.port == port }.reduce(UInt64(0)) { $0 + $1.delta.rxBytes }
+        #expect(sent == UInt64(connections * each))
+        #expect(received == UInt64(connections * each))
     }
 }
