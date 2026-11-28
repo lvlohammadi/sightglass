@@ -1,0 +1,175 @@
+import SightglassEngine
+import SwiftUI
+
+/// The combined item's panel: `design/Main.dc.html`.
+struct OverviewPanel: View {
+    var model: AppModel
+    var coordinator: PanelCoordinator
+
+    var body: some View {
+        let s = model.snapshot
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                VitalCard(module: .cpu, title: "CPU", note: s.map { "\($0.machine.performanceCores)P + \($0.machine.efficiencyCores)E" } ?? "",
+                          shown: .percent(s?.cpu.total ?? .unavailable("Starting")),
+                          sub: s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) },
+                          values: model.history.cpuTotal, color: Tokens.Palette.cpu, coordinator: coordinator)
+                VitalCard(module: .memory, title: "Memory", chip: pressureChip(s?.memory.pressure),
+                          shown: .percent(s?.memory.usedFraction ?? .unavailable("Starting")),
+                          sub: s.flatMap { snap in snap.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(snap.memory.totalBytes).text)" } },
+                          values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, coordinator: coordinator)
+                VitalCard(module: .cpu, title: "GPU", note: s.flatMap { $0.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } } ?? "",
+                          shown: .percent(s?.gpu.utilization ?? .unavailable("Starting")), sub: nil,
+                          values: model.history.gpu, color: Tokens.Palette.gpu, coordinator: coordinator)
+                VitalCard(module: .network, title: "Network", note: s?.network.primaryDisplayName ?? "",
+                          shown: .rate(s?.network.downBytesPerSecond ?? .unavailable("Starting")),
+                          sub: s.map { "↑ \(Shown.rate($0.network.upBytesPerSecond).inline)" },
+                          values: model.history.networkDown, ceiling: nil, color: Tokens.Palette.network, prefix: "↓ ", coordinator: coordinator)
+            }
+            secondary(s)
+            Hairline()
+            owners
+            footer(s)
+        }
+        .padding(14)
+        .frame(width: coordinator.panelWidth(.overview), alignment: .topLeading)
+    }
+
+    private var header: some View {
+        let status = model.statusLine
+        return HStack(spacing: 9) {
+            GlyphView(health: model.health, size: 18)
+                .frame(width: 26, height: 26)
+                .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("This Mac").font(Tokens.Typography.h3)
+                HStack(spacing: 5) {
+                    if status.tone == .warn || status.tone == .crit { PulseDot(color: status.tone == .crit ? Tokens.Palette.crit : Tokens.Palette.warn) }
+                    Text(status.text)
+                }
+                .font(Tokens.Typography.small)
+                .foregroundStyle(status.tone == .warn ? Tokens.Palette.warn : status.tone == .crit ? Tokens.Palette.crit : Tokens.Palette.text2)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            IconButton(symbol: "macwindow", label: "Open the main window") { coordinator.openInWindow(.overview) }
+            IconButton(symbol: "gearshape", label: "Settings") {
+                coordinator.closeAll()
+                coordinator.actions?.openSettings()
+            }
+        }
+    }
+
+    private func pressureChip(_ p: Reading<MemoryPressure>?) -> Chip? {
+        switch p?.value {
+        case .normal: Chip(text: "Pressure normal", style: .ok, height: 17)
+        case .warning: Chip(text: "Pressure warning", style: .warn, height: 17)
+        case .critical: Chip(text: "Pressure critical", style: .crit, height: 17)
+        case nil: nil
+        }
+    }
+
+    private func secondary(_ s: Snapshot?) -> some View {
+        HStack {
+            item("thermometer.medium", Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, "CPU temperature")
+            Spacer()
+            item("bolt", Shown.watts(s?.battery.systemPowerWatts ?? .unavailable("")).inline, "System power")
+            Spacer()
+            if let b = s?.battery, b.isPresent {
+                item(b.isCharging.value == true ? "battery.100percent.bolt" : "battery.75percent",
+                     Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + Format.duration(seconds: $0) } ?? ""), "Battery")
+                Spacer()
+            }
+            item("internaldrive", s?.disk.bootVolume.map { "\(Format.bytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
+        }
+        .font(Tokens.Typography.small)
+        .foregroundStyle(Tokens.Palette.text1)
+        .padding(.horizontal, 4)
+    }
+
+    private func item(_ symbol: String, _ text: String, _ spoken: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).foregroundStyle(Tokens.Palette.text3).font(.system(size: 11))
+            Text(text).monospacedDigit()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(spoken): \(text)")
+    }
+
+    private var owners: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SectionTitle(title: "Using your Mac now") {
+                Button("All ›") { coordinator.openInWindow(.overview) }
+                    .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            }
+            let rows = Array(model.cpuOwners.prefix(3))
+            if rows.isEmpty {
+                QuietNote(text: "Measuring who is using the Mac…")
+            } else {
+                let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
+                ForEach(rows) { o in
+                    let cpu = Shown.from(o.cpu, unit: "%") { String(format: "%.0f", $0 * 100) }
+                    let text = "\(cpu.inline) · \(Format.bytes(o.memoryBytes).text) · \(Shown.watts(o.energyWatts).inline)"
+                    OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
+                             fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)
+                }
+            }
+        }
+    }
+
+    private func footer(_ s: Snapshot?) -> some View {
+        HStack {
+            SelfCostLine(cost: s?.selfCost)
+            Spacer()
+            if model.isPaused { Chip(text: "Paused", style: .plain) }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+/// One of the four vitals cards in the overview panel, with its own sparkline. Opens that module's panel.
+struct VitalCard: View {
+    var module: Module
+    var title: String
+    var note: String = ""
+    var chip: Chip? = nil
+    var shown: Shown
+    var sub: String?
+    var values: [Double?]
+    var ceiling: Double? = 1
+    var color: Color
+    var prefix: String = ""
+    var coordinator: PanelCoordinator
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).capStyle()
+                Spacer()
+                if let chip { chip } else { Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1) }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if !prefix.isEmpty { Text(prefix.trimmingCharacters(in: .whitespaces)).font(Tokens.Typography.mid).accessibilityHidden(true) }
+                ValueText(shown: shown, font: prefix.isEmpty ? Tokens.Typography.big : Tokens.Typography.mid,
+                          size: prefix.isEmpty ? 30 : 20, tracking: prefix.isEmpty ? Tokens.Typography.bigTracking : Tokens.Typography.midTracking)
+                if let sub { Text(sub).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1) }
+            }
+            .frame(height: 36, alignment: .bottomLeading)
+            Sparkline(values: Array(values.suffix(60)), color: color, ceiling: ceiling, slots: 60)
+                .frame(height: 38)
+                .padding(.horizontal, -12)
+                .padding(.top, 2)
+        }
+        .padding(.top, 10)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(radius: 12)
+        .contentShape(Rectangle())
+        .onTapGesture { coordinator.replace(.overview, with: module) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title): \(shown.spoken())" + (sub.map { ", \($0)" } ?? ""))
+        .accessibilityAddTraits(.isButton)
+    }
+}

@@ -12,5 +12,9 @@ app:
 run: app
 	open build/Sightglass.app
 
+render:
+	swift build --product SightglassApp
+	.build/debug/SightglassApp --render docs/screenshots
+
 clean:
 	rm -rf .build build

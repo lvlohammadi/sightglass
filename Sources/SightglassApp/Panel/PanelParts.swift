@@ -1,0 +1,288 @@
+import AppKit
+import SightglassEngine
+import SwiftUI
+
+/// The time span a panel's graphs show.
+enum GraphRange: String, CaseIterable, Hashable {
+    case live, hour, day
+
+    var label: String {
+        switch self {
+        case .live: "Live"
+        case .hour: "1 h"
+        case .day: "24 h"
+        }
+    }
+
+    /// Samples kept in memory cover the last hour; a day needs the on-disk history.
+    var isAvailable: Bool { self != .day }
+
+    /// Picks the part of a one-second series this range shows, sized for drawing.
+    func slice(_ values: [Double?]) -> [Double?] {
+        switch self {
+        case .live: Array(values.suffix(120))
+        case .hour, .day: Downsample.buckets(values, count: 180)
+        }
+    }
+
+    var slots: Int { self == .live ? 120 : 180 }
+
+    var spokenSpan: String { self == .live ? "the last two minutes" : "the last hour" }
+}
+
+/// Environment flag: the panel content is shown inside the main window, not in a panel.
+private struct InWindowKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var isInWindow: Bool {
+        get { self[InWindowKey.self] }
+        set { self[InWindowKey.self] = newValue }
+    }
+}
+
+/// Environment flag: drawing for a PNG snapshot, where the window's glass is not available.
+private struct SnapshotKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var isSnapshot: Bool {
+        get { self[SnapshotKey.self] }
+        set { self[SnapshotKey.self] = newValue }
+    }
+}
+
+/// The frame every module panel shares: header, content, footer.
+struct PanelFrame<Content: View, Footer: View>: View {
+    var module: Module
+    var subtitle: String
+    @Bindable var coordinator: PanelCoordinator
+    @ViewBuilder var content: Content
+    @ViewBuilder var footer: Footer
+    @Environment(\.isInWindow) private var inWindow
+
+    var body: some View {
+        if inWindow {
+            VStack(alignment: .leading, spacing: 14) {
+                content
+                footer
+            }
+            .frame(maxWidth: 640, alignment: .topLeading)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                content
+                footer
+            }
+            .padding(14)
+            .frame(width: coordinator.panelWidth(module), alignment: .topLeading)
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 9) {
+            Image(systemName: module.symbol)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(module.color)
+                .frame(width: 26, height: 26)
+                .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(module.title).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                Text(subtitle).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            let pinned = coordinator.isPinned(module)
+            IconButton(symbol: pinned ? "pin.fill" : "pin",
+                       label: pinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window") {
+                coordinator.setPinned(module, !pinned)
+            }
+            IconButton(symbol: "macwindow", label: "Open \(module.title) in the main window") {
+                coordinator.openInWindow(module)
+            }
+        }
+    }
+}
+
+/// The capitalised section title with an optional trailing note or link.
+struct SectionTitle<Trailing: View>: View {
+    var title: String
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack {
+            Text(title).capStyle().accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+extension SectionTitle where Trailing == EmptyView {
+    init(_ title: String) { self.init(title: title) { EmptyView() } }
+}
+
+/// A label and value on one line (`.pn-kv`).
+struct KeyValueRow: View {
+    var key: String
+    var value: Shown
+    var note: String? = nil
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(key).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+            Spacer(minLength: 8)
+            HStack(spacing: 5) {
+                InlineValue(shown: value)
+                if let note { Text(note).foregroundStyle(Tokens.Palette.text3) }
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A card of key-value rows.
+struct KeyValueCard<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) { content }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(radius: 12)
+    }
+}
+
+/// A live graph in its rounded well (`.pn svg.chart`), with a spoken summary.
+struct PanelGraph: View {
+    var values: [Double?]
+    var color: Color
+    var range: GraphRange
+    var ceiling: Double? = 1
+    var height: CGFloat = 64
+    var label: String
+
+    var body: some View {
+        Sparkline(values: range.slice(values), color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.18)
+            .frame(height: height)
+            .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// Live, 1 h and 24 h. A range whose data does not exist yet is shown but cannot be chosen.
+struct RangeControl: View {
+    @Binding var range: GraphRange
+
+    var body: some View {
+        Segmented(options: GraphRange.allCases.map { ($0, $0.label, $0.isAvailable) }, selection: $range, label: "Range")
+            .help("24 h needs the on-disk history, which is not built yet. The last hour is kept in memory.")
+    }
+}
+
+// MARK: Owners
+
+/// An owner's icon: the app's own icon when it has a bundle, otherwise its two-letter tile.
+struct OwnerIcon: View {
+    var owner: Owner
+    var size: CGFloat = 26
+
+    var body: some View {
+        if let path = owner.bundlePath, let image = IconCache.shared.icon(for: path) {
+            Image(nsImage: image).resizable().interpolation(.high)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else {
+            Tile(mark: owner.mark, size: size)
+        }
+    }
+}
+
+@MainActor
+final class IconCache {
+    static let shared = IconCache()
+    private var icons: [String: NSImage] = [:]
+
+    func icon(for bundlePath: String) -> NSImage? {
+        if let hit = icons[bundlePath] { return hit }
+        let image = NSWorkspace.shared.icon(forFile: bundlePath)
+        image.size = NSSize(width: 32, height: 32)
+        icons[bundlePath] = image
+        return image
+    }
+}
+
+/// One row of "who is using it": icon, name with a quiet detail, value, and a bar.
+struct OwnerRow: View {
+    var owner: OwnerUsage
+    var value: Shown
+    var detail: String? = nil
+    var fraction: Double
+    var color: Color
+    var trailingNote: (text: String, style: Chip.Style)? = nil
+
+    var body: some View {
+        HStack(spacing: 9) {
+            OwnerIcon(owner: owner.owner)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    (Text(owner.owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                        + Text(detail.map { " · \($0)" } ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(Tokens.Palette.text3))
+                        .lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 6)
+                    if let note = trailingNote {
+                        Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.style == .warn ? Tokens.Palette.warn : Tokens.Palette.text3)
+                    }
+                    InlineValue(shown: value).font(Tokens.Typography.small)
+                }
+                UsageBar(fraction: fraction, color: color)
+            }
+        }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 6)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(owner.owner.name), \(owner.kindDescription), \(value.spoken())")
+    }
+}
+
+/// The short description under an owner's name in a panel.
+func ownerDetail(_ o: OwnerUsage) -> String? {
+    switch o.owner.id.kind {
+    case .agentSession: return o.sessionCount > 1 ? "\(o.sessionCount) sessions" : "1 session"
+    case .containerRuntime: return "container runtime"
+    case .modelServer: return "model server"
+    case .system: return "\(o.processCount) services"
+    case .app, .process, .other: return o.processCount > 1 ? "\(o.processCount) processes" : nil
+    }
+}
+
+/// A short message in place of a section that has no data yet.
+struct QuietNote: View {
+    var text: String
+    var body: some View {
+        Text(text)
+            .font(Tokens.Typography.small)
+            .foregroundStyle(Tokens.Palette.text3)
+            .padding(.horizontal, 4)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The footer line with the monitor's own cost.
+struct SelfCostLine: View {
+    var cost: SelfCost?
+    var body: some View {
+        let cpu = cost.map { Shown.from($0.cpu, unit: "%") { String(format: "%.1f", $0 * 100) } } ?? .dash("")
+        let memory = cost.map { Shown.bytes($0.footprintBytes) } ?? .dash("")
+        Text("Sightglass itself: \(cpu.inline) CPU · \(memory.inline)")
+            .font(Tokens.Typography.small)
+            .foregroundStyle(Tokens.Palette.text3)
+            .accessibilityLabel("Sightglass itself uses \(cpu.spoken("percent of one core")) and \(memory.spoken()) of memory")
+    }
+}

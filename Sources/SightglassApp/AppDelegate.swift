@@ -1,0 +1,87 @@
+import AppKit
+import SightglassEngine
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
+    private var model: AppModel!
+    private var panels: PanelCoordinator!
+    private var statusBar: StatusBarController!
+    private var window: NSWindow?
+    private var settingsWindow: NSWindow?
+    private let windowState = WindowState()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let settings = AppSettings()
+        model = AppModel(settings: settings, sampler: Sampler(sources: .system()))
+        panels = PanelCoordinator(model: model)
+        panels.actions = self
+        statusBar = StatusBarController(model: model, panels: panels, actions: self)
+        model.start()
+
+        let arguments = ProcessInfo.processInfo.arguments
+        if let i = arguments.firstIndex(of: "--open"), i + 1 < arguments.count, let module = Module(rawValue: arguments[i + 1]) {
+            // For testing and screenshots: open a panel at launch.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                self.panels.show(module, anchor: self.statusBar.anchor(for: module))
+                if arguments.contains("--pin") { self.panels.setPinned(module, true) }
+            }
+        }
+        if arguments.contains("--window") { openWindow(.overview) }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openWindow(.overview)
+        return true
+    }
+
+    // MARK: AppActions
+
+    func openWindow(_ area: WindowArea) {
+        windowState.area = area.isAvailable ? area : .overview
+        if window == nil {
+            let view = MainWindowView(model: model, coordinator: panels, state: windowState)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.title = "Sightglass"
+            window.contentView = NSHostingView(rootView: view)
+            window.minSize = NSSize(width: 980, height: 640)
+            window.setFrameAutosaveName("SightglassMain")
+            if !window.setFrameUsingName("SightglassMain") { window.center() }
+            window.isReleasedWhenClosed = false
+            window.delegate = self
+            self.window = window
+        }
+        if window?.isVisible == false || window?.isMiniaturized == true { model.viewerAppeared() }
+        // Shown in the Dock and the app switcher only while the window is open.
+        NSApp.setActivationPolicy(.regular)
+        window?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    func openSettings() {
+        if settingsWindow == nil {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = "Sightglass Settings"
+            window.contentView = NSHostingView(rootView: SettingsView(settings: model.settings))
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    // MARK: NSWindowDelegate
+
+    func windowWillClose(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === window else { return }
+        model.viewerDisappeared()
+        NSApp.setActivationPolicy(.accessory)
+    }
+}

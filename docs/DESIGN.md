@@ -184,9 +184,49 @@ While its panel is open, the wave may bob 1.5 pt every 1.6 s.
 5. **Key facts:** a card of label and value rows, 12 pt, label in `text2`.
 6. **Who is using it:** up to five owner rows.
 7. **Action or finding,** when there is one.
-8. **Footer:** a range control (Live, 1 h, 24 h) on the left, a link to Timeline or the area on the right.
+8. **Footer:** the range control (Live, 1 h, 6 h, 24 h, 7 d) on the left, a link to Timeline or the area on the right.
 
-Hovering a graph shows the value and time under the pointer. Every row is a link to its detail.
+Every row is a link to its detail.
+
+### 7.1.1 History and time travel, in every panel
+
+A panel is not only "now". The user can go back on any graph and see who was using the resource then.
+
+**Ranges.** The range control offers Live, 1 h, 6 h, 24 h and 7 d. It applies to the graph, the owner list and the key figures together.
+
+| Range | Window | One step on the graph | Owner detail |
+|---|---|---|---|
+| Live | last 2 minutes | 1 s | live sample |
+| 1 h | last hour | 10 s | 5 s samples, bucketed to 10 s |
+| 6 h | last 6 hours | 1 min | 1 min |
+| 24 h | last day | 5 min | 1 min, bucketed to 5 min |
+| 7 d | last week | 30 min | 5 min, bucketed to 30 min |
+
+**The hero graph is stacked by owner.** Outside Live, the graph is a stacked area: the top four owners in the range as layers, the rest as "other". The total is the top edge. Each layer keeps one tint for the whole range, taken from the module hue at stepped opacities, and the same tint marks that owner in the list below. In Live the graph may be a single line for calm.
+
+**Buckets are honest.** When one step covers many samples, draw the average as the line and the minimum-to-maximum as a soft band behind it. Never draw only the average of a long bucket.
+
+**Playhead.** Moving the pointer over the graph shows a vertical playhead with a time label. While it is on the graph:
+
+- the hero figure shows the value at that time;
+- the owner list re-ranks to that moment, and each row shows that owner's value then;
+- a small "Now" button appears; clicking the graph pins the playhead, Esc or "Now" releases it.
+
+Left and right arrows step one bucket. Scrolling sideways pans; pinching zooms between ranges.
+
+**Selecting a stretch.** Dragging across the graph selects a window. The panel then answers "who used it in this stretch":
+
+- one summary line: average, peak with its time, and the leading owner;
+- each owner row shows its share of the total in the window, its average and its peak;
+- for CPU also core-time (for example "14 core-minutes"), for network bytes, for energy watt-hours.
+
+**Activity strips.** Under the hero graph, each top owner has a thin strip on the same time axis: one rounded cell per bucket, its opacity following that owner's use in that bucket. Five strips show at a glance who was active when, without reading a single number. Strips and playhead move together.
+
+**Markers.** Small ticks on the time axis mark moments worth a look: a spike, an app launch, a thermal change, a finding. Hover names it; click moves the playhead there.
+
+**Compare.** A faint dotted line shows the same range one period earlier (the previous hour for 1 h, yesterday for 24 h). It can be switched off.
+
+**Gaps.** Where nothing was recorded (asleep, paused, not running), leave the graph empty with a hatched gap. Never join across a gap.
 
 ### 7.2 Overview (combined item)
 
@@ -194,7 +234,7 @@ Vitals as four small cards in a 2 × 2 grid (CPU, Memory, GPU, Network), each wi
 
 ### 7.3 CPU
 
-Hero: total percent; user, system, idle. Graph: last two minutes. Breakdown: one bar per core, performance cores in the CPU hue and efficiency cores in the memory hue, with cluster averages and frequencies above. Facts: load 1, 5, 15 min; processes and threads; temperature and thermal state; CPU power (a dash where the chip does not report it); uptime. Owners by CPU. A GPU card at the bottom: utilisation, memory in use, a 30 pt graph.
+Hero: total percent; user, system, idle. Graph: stacked by owner with playhead, selection and five activity strips (section 7.1.1); in Live, user and system as two layers. The key question this panel must answer in two gestures: "which process used the CPU in the last hour, and when?" Breakdown: one bar per core, performance cores in the CPU hue and efficiency cores in the memory hue, with cluster averages and frequencies above. Facts: load 1, 5, 15 min; processes and threads; temperature and thermal state; CPU power (a dash where the chip does not report it); uptime. Owners by CPU. A GPU card at the bottom: utilisation, memory in use, a 30 pt graph.
 
 ### 7.4 Memory
 
@@ -279,12 +319,28 @@ Header adds a search button. Sections, each compact: **Agents** (tool, worktree,
 
 ## 12. Writing
 
+- **Less text.** The interface speaks in labels and numbers. A panel carries at most one sentence of prose, and that sentence is the finding. No explanatory lines under tables, no captions that restate a title, no instructions. An explanation that is still needed goes into a tooltip or a small information popover.
+- Labels are one or two words. A supporting line is a fact ("5 containers"), never a description.
 - Sentence case. Plain words. Say what happened and what the user can do.
 - Give the entity and the numbers: "Swap grew 6 GB since Simulator launched."
 - Units always shown: `%`, `GB`, `MB/s`, `W`, `°C`, `ms`. Durations as `2 h 14 m`.
 - A destructive action ends with an ellipsis and opens a confirmation that lists exactly what will be removed.
 
-## 13. Checklist before a screen is called done
+## 13. Visual quality bar
+
+The app should look like a precise instrument, not a dashboard. What that means in practice:
+
+- **Light and depth.** Glass has a bright top edge and a faint lower edge. Cards are barely there. One soft shadow under a panel, none inside it.
+- **Graphs are the decoration.** No ornament elsewhere. An area fill is a vertical gradient from the hue at about 30% to clear. The newest point of a live line carries a small dot with a halo in the same hue. Lines have round joins.
+- **Scale contrast.** One large figure per panel, in the module hue, then everything else small and quiet. Units are small and close to the value.
+- **Rhythm.** Everything sits on the 4-point scale. Edges align across sections; a row's figure column lines up with the rows above and below it.
+- **Tinted identity.** Each panel's header tile sits on a very soft glow of its module hue, the only place the hue appears outside graphs.
+- **Rings and bars.** Rings have round caps and a subtle gradient along the stroke. Bars animate from their previous width.
+- **Living details.** Running dots pulse, the glyph's liquid line moves, numbers roll. Each motion is small, and each stops under Reduce Motion.
+- **Symbols.** SF Symbols in hierarchical rendering, medium weight, sized to the text beside them.
+- **Empty space is fine.** Do not fill a quiet panel with text.
+
+## 14. Checklist before a screen is called done
 
 1. Looked at in light and dark, with a screenshot saved.
 2. Widest possible values do not wrap, clip or shift the layout.

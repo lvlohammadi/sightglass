@@ -196,7 +196,6 @@ struct UsageBar: View {
                 Capsule().fill(Tokens.Palette.card2)
                 Capsule().fill(color)
                     .frame(width: max(0, min(1, fraction.isFinite ? fraction : 0)) * proxy.size.width)
-                    .motion(Tokens.Motion.bar, value: fraction)
             }
         }
         .frame(height: height)

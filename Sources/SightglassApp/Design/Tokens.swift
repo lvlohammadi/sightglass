@@ -43,9 +43,11 @@ enum Tokens {
     }
 
     /// The same colours for AppKit drawing (the menu bar item).
-    enum NSPalette {
+    @MainActor enum NSPalette {
         static let warn = nsDynamic(dark: nsRGB(0xFFB647), light: nsRGB(0x955800))
         static let crit = nsDynamic(dark: nsRGB(0xFF7468), light: nsRGB(0xC2281C))
+        static let card2 = nsDynamic(dark: NSColor(white: 1, alpha: 0.085), light: NSColor(srgbRed: 10 / 255, green: 20 / 255, blue: 40 / 255, alpha: 0.075))
+        static let line = nsDynamic(dark: NSColor(white: 1, alpha: 0.09), light: NSColor(srgbRed: 10 / 255, green: 20 / 255, blue: 40 / 255, alpha: 0.10))
     }
 
     // MARK: Shape
@@ -101,7 +103,10 @@ enum Tokens {
     enum Motion {
         /// cubic-bezier(.3, .7, .3, 1), the curve every eased transition uses.
         static func ease(_ duration: Double) -> Animation { .timingCurve(0.3, 0.7, 0.3, 1, duration: duration) }
-        static let bar = ease(0.9)              // .bar > i width
+        /// `.bar > i` eases its width over 0.9 s in the design. Not used: on a 120 Hz display a
+        /// 0.9 s animation every 1 s sample redraws the panel nearly continuously, which broke
+        /// the 2% panel-open budget (PRD §9: the budget wins). Bars move without animation.
+        static let bar = ease(0.9)
         static let hover = ease(0.2)            // .lift
         static let crossfade = Animation.easeInOut(duration: 0.18)   // menu bar and value changes
         static let crossfadeDuration = 0.18
@@ -120,8 +125,6 @@ enum Tokens {
         static let rateColumn: CGFloat = 58
         static let glyphSize: CGFloat = 14
         static let glyphStroke: CGFloat = 1.75
-        static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        static let labelFont = NSFont.systemFont(ofSize: 10, weight: .medium)
         /// 8 + 16 + 6 + 40 + 6 + 40 + 6 + 58 + 8
         static let combinedWidth: CGFloat = 188
     }

@@ -1,0 +1,137 @@
+import SightglassEngine
+import SwiftUI
+
+/// CPU in detail: `design/CPU.dc.html`.
+struct CPUDetailView: View {
+    var model: AppModel
+    @State private var range: GraphRange = .live
+
+    var body: some View {
+        let s = model.snapshot
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 30) {
+                    stat("Total", .percent(s?.cpu.total ?? .unavailable("")), hero: true)
+                    stat("User", .percent(s?.cpu.user ?? .unavailable("")))
+                    stat("System", .percent(s?.cpu.system ?? .unavailable("")))
+                    stat("Idle", .percent(s?.cpu.idle ?? .unavailable("")))
+                    Spacer()
+                    stat("Load 1 · 5 · 15 min", Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
+                    stat("Processes · threads", s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
+                    stat("Uptime", s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                StackedAreaGraph(total: range.slice(model.history.cpuTotal), lower: range.slice(model.history.cpuSystem),
+                                 color: Tokens.Palette.cpu, slots: range.slots)
+                    .frame(height: 150)
+                    .accessibilityElement()
+                    .accessibilityLabel("CPU use over \(range.spokenSpan), user and system stacked")
+                HStack {
+                    RangeControl(range: $range)
+                    Spacer()
+                    Text("Sampled every second over the true elapsed time · 100% means all \(s?.machine.coreCount ?? 0) cores busy")
+                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
+                .padding(.horizontal, 16).padding(.vertical, 10)
+            }
+            .card()
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Cores").font(Tokens.Typography.h3)
+                    Spacer()
+                    Text("Performance cluster \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline) · Efficiency cluster \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)")
+                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                    let cores = s?.cpu.cores ?? []
+                    let ordered = cores.filter { $0.kind == .performance } + cores.filter { $0.kind == .efficiency }
+                    ForEach(ordered) { core in
+                        let color = core.kind == .performance ? Tokens.Palette.cpu : Tokens.Palette.memory
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(core.label(among: cores)).capStyle()
+                            ValueText.mid(.percent(core.usage))
+                            Sparkline(values: Array((core.index < model.history.cores.count ? model.history.cores[core.index] : []).suffix(30)),
+                                      color: color, slots: 30, lineWidth: 1.4, fillOpacity: 0.17)
+                                .frame(height: 26)
+                                .padding(.horizontal, -12)
+                        }
+                        .padding(.top, 10).padding(.horizontal, 12)
+                        .card(radius: 12)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores)): \(Shown.percent(core.usage).spoken())")
+                    }
+                }
+            }
+
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Who is using the CPU").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+                    OwnersTable(owners: Array(model.cpuOwners.prefix(12)), columns: [.cpu, .threads, .cpuTime, .wakeups])
+                }
+                .card()
+                .frame(minWidth: 520)
+                powerAndHeat(s).frame(width: 300)
+            }
+        }
+    }
+
+    private func stat(_ title: String, _ shown: Shown, hero: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).capStyle()
+            if hero { ValueText.hero(shown, color: Tokens.Palette.cpu) } else { ValueText.mid(shown) }
+        }
+    }
+
+    private func powerAndHeat(_ s: Snapshot?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Power and heat").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+            row("CPU temperature", .celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")))
+            row("Thermal pressure", Shown(text: s?.thermal.pressure.value?.rawValue.capitalized ?? "—"))
+            row("System power", .watts(s?.battery.systemPowerWatts ?? .unavailable("")))
+            row("CPU power", .dash("This Mac does not report CPU power to apps on macOS 27"))
+            row("Fans", fans(s))
+            Text("CPU power shows a dash because macOS 27 stopped reporting it to apps on this chip. Energy per app still works.")
+                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                .padding(16)
+                .overlay(alignment: .top) { Hairline() }
+        }
+        .card()
+    }
+
+    private func fans(_ s: Snapshot?) -> Shown {
+        switch s?.thermal.fans {
+        case .measured(let f), .estimated(let f):
+            return Shown(text: f.isEmpty ? "None" : f.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm")
+        default: return .dash("")
+        }
+    }
+
+    private func row(_ key: String, _ value: Shown) -> some View {
+        HStack {
+            Text(key).foregroundStyle(Tokens.Palette.text2)
+            Spacer()
+            InlineValue(shown: value)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 9)
+        .overlay(alignment: .top) { Hairline() }
+    }
+}
+
+/// Memory in detail: the panel's composition and figures, with every owner by footprint.
+struct MemoryDetailView: View {
+    var model: AppModel
+    var coordinator: PanelCoordinator
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 16) {
+            MemoryPanel(model: model, coordinator: coordinator)
+                .frame(width: 420)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Holding memory").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+                OwnersTable(owners: Array(model.memoryOwners.prefix(14)), columns: [.memory, .cpu, .energy], barColor: Tokens.Palette.memory)
+            }
+            .card()
+        }
+    }
+}
