@@ -132,7 +132,7 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
     @Test func historyIsBoundedAndEndsAtTheLatestValue() async {
         let sampler = makeSampler()
         var last: Snapshot?
-        for _ in 0..<320 {
+        for _ in 0..<(VitalsHistory.capacity + 20) {
             clock.advance(1)
             burn(user: 20, idle: 80)
             last = await sampler.sampleOnce()

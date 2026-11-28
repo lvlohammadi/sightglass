@@ -11,6 +11,8 @@ public final class SystemNetworkSource: NetworkSource {
     private struct Names: Sendable {
         var display: [String: String] = [:]
         var primary: String?
+        var router: String?
+        var dns: [String] = []
         var namesReadAt: UInt64 = 0
         var primaryReadAt: UInt64 = 0
     }
@@ -69,7 +71,10 @@ public final class SystemNetworkSource: NetworkSource {
                 cache.namesReadAt = now
             }
             if cache.primaryReadAt == 0 || now - cache.primaryReadAt > Self.primaryMaxAge {
-                cache.primary = Self.readPrimaryInterface()
+                let route = Self.readRoute()
+                cache.primary = route.interface
+                cache.router = route.router
+                cache.dns = route.dns
                 cache.primaryReadAt = now
             }
             return (cache.display, cache.primary)
@@ -88,11 +93,17 @@ public final class SystemNetworkSource: NetworkSource {
         return names
     }
 
-    /// The interface the default route uses, or nil when offline.
-    static func readPrimaryInterface() -> String? {
-        guard let store = SCDynamicStoreCreate(nil, "sightglass" as CFString, nil, nil),
-              let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
-        else { return nil }
-        return global["PrimaryInterface"] as? String
+    /// The router and DNS servers the default route uses, from the same cache as the primary interface.
+    public func routeDetails() -> (router: String?, dns: [String]) {
+        names.withLock { ($0.router, $0.dns) }
+    }
+
+    /// The interface and router the default route uses, and the DNS servers. Nil when offline.
+    static func readRoute() -> (interface: String?, router: String?, dns: [String]) {
+        guard let store = SCDynamicStoreCreate(nil, "sightglass" as CFString, nil, nil) else { return (nil, nil, []) }
+        let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
+        let dns = SCDynamicStoreCopyValue(store, "State:/Network/Global/DNS" as CFString) as? [String: Any]
+        return (global?["PrimaryInterface"] as? String, global?["Router"] as? String,
+                (dns?["ServerAddresses"] as? [String]) ?? [])
     }
 }

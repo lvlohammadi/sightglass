@@ -26,6 +26,10 @@ public struct MemoryCounters: Sendable, Equatable {
     public var swapUsedBytes, swapTotalBytes: UInt64
     /// kern.memorystatus_vm_pressure_level: 1 normal, 2 warning, 4 critical.
     public var pressureLevel: Int?
+    /// Pages the compressor holds, counted before compression.
+    public var uncompressedPagesInCompressor: UInt64 = 0
+    /// Cumulative page-ins and page-outs (to disk), and swap-ins and swap-outs.
+    public var pageins: UInt64 = 0, pageouts: UInt64 = 0, swapins: UInt64 = 0, swapouts: UInt64 = 0
 
     public init(pageSize: UInt64, totalBytes: UInt64, freePages: UInt64, activePages: UInt64,
                 inactivePages: UInt64, wiredPages: UInt64, compressorPages: UInt64, purgeablePages: UInt64,

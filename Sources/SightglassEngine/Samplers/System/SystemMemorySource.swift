@@ -26,7 +26,7 @@ public struct SystemMemorySource: MemorySource {
         }
         let swap = Sysctl.structure("vm.swapusage", xsw_usage())
         let pressure = Sysctl.integer("kern.memorystatus_vm_pressure_level").map(Int.init)
-        return MemoryCounters(
+        var counters = MemoryCounters(
             pageSize: pageSize, totalBytes: totalBytes,
             freePages: UInt64(stats.free_count), activePages: UInt64(stats.active_count),
             inactivePages: UInt64(stats.inactive_count), wiredPages: UInt64(stats.wire_count),
@@ -35,5 +35,11 @@ public struct SystemMemorySource: MemorySource {
             speculativePages: UInt64(stats.speculative_count),
             swapUsedBytes: swap?.xsu_used ?? 0, swapTotalBytes: swap?.xsu_total ?? 0,
             pressureLevel: pressure)
+        counters.uncompressedPagesInCompressor = UInt64(stats.total_uncompressed_pages_in_compressor)
+        counters.pageins = UInt64(stats.pageins)
+        counters.pageouts = UInt64(stats.pageouts)
+        counters.swapins = UInt64(stats.swapins)
+        counters.swapouts = UInt64(stats.swapouts)
+        return counters
     }
 }

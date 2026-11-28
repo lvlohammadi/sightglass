@@ -67,6 +67,18 @@ public struct MemoryVitals: Sendable, Codable, Equatable {
     public var swapUsedBytes: Reading<UInt64>
     public var swapTotalBytes: Reading<UInt64>
     public var swapGrowthBytesPerSecond: Reading<Double>
+    /// What the compressed pages would take uncompressed, and the ratio.
+    public var compressedOriginalBytes: Reading<UInt64> = .unavailable("Not read yet")
+    public var pageinsPerSecond: Reading<Double> = .unavailable("Not read yet")
+    public var pageoutsPerSecond: Reading<Double> = .unavailable("Not read yet")
+    public var swapinsPerSecond: Reading<Double> = .unavailable("Not read yet")
+    public var swapoutsPerSecond: Reading<Double> = .unavailable("Not read yet")
+
+    public var compressionRatio: Reading<Double> {
+        compressedOriginalBytes.combined(with: compressedBytes) { original, packed in
+            packed > 0 ? Double(original) / Double(packed) : 1
+        }
+    }
 
     public static func unavailable(_ reason: String, totalBytes: UInt64 = 0) -> MemoryVitals {
         MemoryVitals(totalBytes: totalBytes, usedBytes: .unavailable(reason), appBytes: .unavailable(reason),
@@ -98,6 +110,11 @@ public struct NetworkVitals: Sendable, Codable, Equatable {
     public var upBytesPerSecond: Reading<Double>
     public var primaryName: String?
     public var primaryDisplayName: String?
+    /// The default router and DNS servers, when the system reports them.
+    public var router: String? = nil
+    public var dnsServers: [String] = []
+    /// A tunnel interface is carrying traffic. A guess, labelled as one in the UI.
+    public var tunnelActive: Bool = false
 
     public static func unavailable(_ reason: String) -> NetworkVitals {
         NetworkVitals(interfaces: [], downBytesPerSecond: .unavailable(reason),

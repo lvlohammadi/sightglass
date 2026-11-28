@@ -37,7 +37,7 @@ public actor Sampler {
     // Baselines for rates.
     private var previousTicks: [CoreTicks]?
     private var previousInterfaces: [InterfaceCounters]?
-    private var previousSwapUsed: UInt64?
+    private var previousMemory: MemoryCounters?
     private var previousDiskIO: DiskIOCounters?
     private var processWindowTicks: [CoreTicks]?
     private var previousSelf: (counters: ProcessCounters, time: MonotonicTime)?
@@ -87,6 +87,16 @@ public actor Sampler {
     }
 
     public var isRunning: Bool { loop != nil }
+
+    /// Stops sampling and forgets every baseline, so the first values after a
+    /// resume are not averaged across the pause.
+    public func pause() {
+        stop()
+        previousTicks = nil; previousInterfaces = nil; previousMemory = nil; previousDiskIO = nil
+        processWindowTicks = nil; previousSelf = nil
+        aggregator.reset()
+        last = SamplingPlan.TierTimes()
+    }
 
     public func setPlan(_ plan: SamplingPlan) { self.plan = plan }
 
@@ -152,7 +162,7 @@ public actor Sampler {
         // After a stall the old baseline would average over the gap; start a new window instead.
         let stale = (elapsed ?? 0) > plan.vitalsInterval * 5
         if stale {
-            previousTicks = nil; previousInterfaces = nil; previousSwapUsed = nil; previousDiskIO = nil
+            previousTicks = nil; previousInterfaces = nil; previousMemory = nil; previousDiskIO = nil
         }
         let seconds = elapsed ?? 0
         last.vitals = now
@@ -175,10 +185,10 @@ public actor Sampler {
         if let source = sources.memory {
             do {
                 let counters = try source.readMemory()
-                memory = MemoryCalculator.vitals(current: counters, previousSwapUsed: previousSwapUsed, elapsedSeconds: seconds)
-                previousSwapUsed = counters.swapUsedBytes
+                memory = MemoryCalculator.vitals(current: counters, previous: previousMemory, elapsedSeconds: seconds)
+                previousMemory = counters
             } catch {
-                memory = .unavailable(Self.reason(error), totalBytes: sources.machine.memoryBytes); previousSwapUsed = nil
+                memory = .unavailable(Self.reason(error), totalBytes: sources.machine.memoryBytes); previousMemory = nil
             }
         } else {
             memory = .unavailable("No memory source", totalBytes: sources.machine.memoryBytes)
@@ -188,6 +198,10 @@ public actor Sampler {
             do {
                 let interfaces = try source.readInterfaces()
                 network = NetworkCalculator.vitals(previous: previousInterfaces, current: interfaces, elapsedSeconds: seconds)
+                if let details = (source as? SystemNetworkSource)?.routeDetails() {
+                    network.router = details.router
+                    network.dnsServers = details.dns
+                }
                 previousInterfaces = interfaces
             } catch {
                 network = .unavailable(Self.reason(error)); previousInterfaces = nil

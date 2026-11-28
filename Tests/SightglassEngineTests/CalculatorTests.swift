@@ -160,3 +160,39 @@ import Testing
         #expect(!v.downBytesPerSecond.isAvailable)
     }
 }
+
+@Suite struct DownsampleTests {
+    @Test func averagesBucketsAndKeepsGaps() {
+        let values: [Double?] = [1, 3, nil, nil, 5, 7]
+        #expect(Downsample.buckets(values, count: 3) == [2, nil, 6])
+    }
+
+    @Test func shortSeriesAreUntouched() {
+        #expect(Downsample.buckets([1, nil, 2], count: 10) == [1, nil, 2])
+        #expect(Downsample.buckets([1, 2], count: 0) == [1, 2])
+    }
+
+    @Test func unevenBucketsCoverEverySample() {
+        let values: [Double?] = (0..<10).map { Double($0) }
+        let out = Downsample.buckets(values, count: 3)
+        #expect(out.count == 3)
+        #expect(out.first == 1)    // 0, 1, 2
+        #expect(out.last == 7.5)   // 6, 7, 8, 9
+    }
+}
+
+@Suite struct MemoryRatesTests {
+    @Test func pagingRatesAndCompressionRatio() {
+        var before = MemoryCalculatorTests.counters()
+        before.pageins = 1_000; before.pageouts = 10
+        var after = before
+        after.pageins = 3_000; after.pageouts = 30
+        after.uncompressedPagesInCompressor = 250_000      // 100,000 pages hold 250,000
+        let v = MemoryCalculator.vitals(current: after, previous: before, elapsedSeconds: 2)
+        #expect(v.pageinsPerSecond == .measured(1_000))
+        #expect(v.pageoutsPerSecond == .measured(10))
+        #expect(v.compressionRatio == .measured(2.5))
+        let first = MemoryCalculator.vitals(current: after, previous: nil, elapsedSeconds: 0)
+        #expect(!first.pageinsPerSecond.isAvailable)
+    }
+}

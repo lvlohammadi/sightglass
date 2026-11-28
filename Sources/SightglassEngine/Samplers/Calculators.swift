@@ -62,6 +62,19 @@ public enum MemoryCalculator {
     /// Composition as Activity Monitor shows it:
     /// App Memory = internal − purgeable, Cached Files = external + purgeable,
     /// Memory Used = App + Wired + Compressed.
+    public static func vitals(current c: MemoryCounters, previous: MemoryCounters?, elapsedSeconds: Double) -> MemoryVitals {
+        var v = vitals(current: c, previousSwapUsed: previous?.swapUsedBytes, elapsedSeconds: elapsedSeconds)
+        v.compressedOriginalBytes = .measured(c.uncompressedPagesInCompressor * c.pageSize)
+        func rate(_ a: UInt64?, _ b: UInt64) -> Reading<Double> {
+            CounterRate.reading(previous: a, current: b, elapsedSeconds: elapsedSeconds)
+        }
+        v.pageinsPerSecond = rate(previous?.pageins, c.pageins)
+        v.pageoutsPerSecond = rate(previous?.pageouts, c.pageouts)
+        v.swapinsPerSecond = rate(previous?.swapins, c.swapins)
+        v.swapoutsPerSecond = rate(previous?.swapouts, c.swapouts)
+        return v
+    }
+
     public static func vitals(current c: MemoryCounters, previousSwapUsed: UInt64?, elapsedSeconds: Double) -> MemoryVitals {
         let page = c.pageSize
         let app = (c.internalPages > c.purgeablePages ? c.internalPages - c.purgeablePages : 0) * page
@@ -124,6 +137,9 @@ public enum NetworkCalculator {
         }
 
         let primary = current.first(where: \.isPrimary)
+        let tunnelActive = rates.contains { rate in
+            current.first { $0.name == rate.name }?.kind == .tunnel && (rate.downBytesPerSecond.value ?? 0) + (rate.upBytesPerSecond.value ?? 0) > 1_000
+        }
         let downReading: Reading<Double>, upReading: Reading<Double>
         if previous == nil {
             downReading = .unavailable(CPUCalculator.waiting); upReading = downReading
@@ -137,6 +153,6 @@ public enum NetworkCalculator {
         }
 
         return NetworkVitals(interfaces: rates, downBytesPerSecond: downReading, upBytesPerSecond: upReading,
-                             primaryName: primary?.name, primaryDisplayName: primary?.displayName)
+                             primaryName: primary?.name, primaryDisplayName: primary?.displayName, tunnelActive: tunnelActive)
     }
 }

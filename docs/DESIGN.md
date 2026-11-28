@@ -1,0 +1,296 @@
+# Sightglass design specification
+
+This document is the source of truth for how Sightglass looks and behaves. It is written for whoever implements a screen, human or AI agent. Scope and requirements live in `docs/PRD.md`; this file covers design only. Where the two disagree, raise it rather than guess.
+
+## 1. Principles
+
+1. **Menu bar first.** Every module is fully usable from its own menu bar item and panel. The main window is a larger view of the same things, never a requirement.
+2. **Three value states, everywhere.** A value is measured, estimated, or unavailable. Unavailable is a dash, never a zero.
+3. **Colour means something.** The interface is neutral. Each resource has one hue, used in graphs only. Amber and red are reserved for attention and always come with a shape or a word.
+4. **Numbers sit still.** Tabular digits, fixed widths, no layout shift when a value changes.
+5. **Evidence is one step away.** Every total opens what it is made of. Every finding opens the stretch of history that supports it.
+6. **Native.** System font, system materials, standard window behaviour, SF Symbols. Nothing should look like a web page in a window.
+7. **Honest motion.** Graphs advance one real sample at a time. They never tween between samples.
+
+## 2. Surfaces
+
+| Surface | What it is |
+|---|---|
+| Menu bar item | One per enabled module, plus a combined item. Fixed width. |
+| Panel | Opens under an item. Glass, 400 pt wide. One per module, plus the combined overview panel. |
+| Pinned panel | A panel kept open as a small floating window (always on top, movable). Same content. |
+| Main window | Sidebar plus content. Larger versions of the panels, with history and tables. |
+| Notification | System notification from an alert rule or a high-severity finding. |
+| Command line | `sightglass` reads the same data as text or JSON. |
+
+## 3. Tokens
+
+Implement these once as a Swift token file. Do not hard-code values in views.
+
+### 3.1 Colour
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `window` | `#15161A` | `#F2F3F6` | Window background behind glass |
+| `surface` | `#1B1D22` | `#FFFFFF` | Content area behind tables and charts |
+| `card` | text colour at 4.5% | ink at 4% | Grouped content |
+| `cardStrong` | text colour at 8.5% | ink at 7.5% | Selected segment, tracks, tiles |
+| `line` | white 9% | ink 10% | Hairlines |
+| `lineStrong` | white 17% | ink 17% | Control and glass edges |
+| `text1` | white 95% | `#080C14` 92% | Values and titles |
+| `text2` | white 70% | `#080C14` 68% | Supporting text |
+| `text3` | white 54% | `#080C14` 58% | Labels (keep 4.5:1 or better) |
+| `accent` | `#4C9BFF` | `#0A6CFF` | Selection, primary button, playhead |
+| `accentText` | `#8CC0FF` | `#0A57CC` | Links and accent-coloured text |
+| `ok` | `#62D9A6` | `#0C7548` | Healthy, running, granted |
+| `warn` | `#FFB647` | `#955800` | Look when convenient |
+| `critical` | `#FF7468` | `#C2281C` | Act now, errors, destructive actions |
+
+Resource hues, graphs only:
+
+| Resource | Dark | Light |
+|---|---|---|
+| CPU, performance cores | `#5AA9FF` | `#1B67D6` |
+| GPU, models | `#B9A0FF` | `#6748D0` |
+| Memory, efficiency cores | `#4FD1C5` | `#0B837B` |
+| Disk | `#F2C14E` | `#8F6400` |
+| Network | `#7FD992` | `#197C36` |
+| Power | `#FF9F5A` | `#B54F0C` |
+| Heat | `#FF8076` | `#C23428` |
+
+Rules:
+
+- Stacked parts of one resource use the same hue at 60%, 34% and 16% opacity.
+- A tinted attention background is the semantic colour at 10 to 12% with a 1 pt inner edge at about 32%.
+- Prefer the system's semantic colours where one matches, so Increase Contrast works.
+
+### 3.2 Type
+
+System font throughout. All digits tabular (`monospacedDigit`).
+
+| Style | Size / weight | Use |
+|---|---|---|
+| Primary value | 30 / semibold (38 to 40 in a panel hero) | The main figure of a card or panel |
+| Secondary value | 20 / semibold | Supporting figures |
+| Area title | 26 / bold | Sheet and page titles |
+| Section title | 17 / semibold | Window toolbar title |
+| Row title | 13 / semibold | List rows, card titles |
+| Body | 13 / regular, line height 1.38 | Text and table cells |
+| Small | 11.5 / regular | Supporting text |
+| Label | 11 / semibold, uppercase, +4.5% tracking, `text3` | Section labels |
+| Mono | 12 monospaced | Paths, ports, process names, logs |
+
+A unit is set at 58% of its value's size, semibold, in `text2`, directly after the value.
+
+### 3.3 Space, shape, size
+
+- Spacing scale: 4, 8, 12, 16, 22, 32.
+- Corner radii: 6, 9, 14, 20, 26. Nested corners are concentric: inner radius = outer radius − gap.
+- Control heights: 22 in the menu bar, 24 in rows, 28 standard, 36 primary. Buttons are capsules.
+- Panel: 400 pt wide, radius 24, padding 14, 12 between sections.
+- Window sidebar: 228 pt. Toolbar: 52 pt. Content padding: 22.
+
+### 3.4 Motion
+
+| What | Timing |
+|---|---|
+| Value change | 180 ms cross-fade or numeric content transition; digits never slide sideways |
+| Bars and gauges | 900 ms, ease-out (`0.3, 0.7, 0.3, 1`) |
+| Hover lift | 200 ms, 2 pt |
+| Panel open | 220 ms, scale 0.96 to 1 from the item |
+| Playhead | 250 ms |
+| Live pulse (recording, running) | 1.8 s loop |
+
+Reduce Motion removes every loop and transition.
+
+## 4. Materials
+
+- **Glass** (the system's Liquid Glass material): panels, pinned panels, the sidebar, the toolbar, menus.
+- **Card**: a group inside a glass surface or on the solid surface.
+- **Solid surface**: tables, charts, anything with many numbers. Opaque, so contrast is fixed.
+- Never stack glass on glass. Never put dense figures directly on glass.
+- Reduce Transparency replaces glass with the solid surface and the same edge.
+
+## 5. Icons
+
+Use SF Symbols. Suggested symbols (check that each exists in the current SF Symbols set and pick the nearest if not):
+
+| Meaning | Symbol |
+|---|---|
+| CPU | `cpu` |
+| GPU | `cpu.fill` or a display-card symbol |
+| Memory | `memorychip` |
+| Disk | `internaldrive` |
+| Network traffic | `arrow.up.arrow.down` |
+| Power | `bolt` |
+| Battery | `battery.75percent` (level-matched) |
+| Temperature | `thermometer.medium` |
+| Fan | `fan` |
+| Overview | `gauge.with.needle` |
+| Timeline | `timeline.selection` |
+| Apps | `square.grid.2x2` |
+| Insights | `lightbulb` |
+| Developer | `chevron.left.forwardslash.chevron.right` |
+| Container | `shippingbox` |
+| Port | `powerplug` |
+| Worktree | `arrow.triangle.branch` |
+| Agent | `sparkles` |
+| Model | `square.stack.3d.up` |
+| Quota | `chart.pie` or a progress ring drawn in code |
+| Provider status | `waveform.path.ecg` |
+| Internet | `globe` |
+| Wi-Fi | `wifi` |
+| Privacy | `lock.shield` |
+| Alerts | `bell` |
+| Settings | `gearshape` |
+| Pin a panel | `pin` |
+| Open in window | `macwindow` |
+| Attention | `exclamationmark.triangle` |
+| Information | `info.circle` |
+| Healthy | `checkmark.circle` |
+
+**The Sightglass glyph** is drawn in code, not taken from a symbol: a circle (radius 8.5 in a 24 pt box, 1.6 pt stroke) with one wave across it just below centre, like the liquid line in a sight glass. Its states:
+
+| State | Drawing |
+|---|---|
+| Calm | Ring and wave in the menu bar text colour. No colour, no motion. |
+| Notice | A filled amber dot cuts into the ring at the top right, with a 1 pt gap. |
+| Critical | The dot becomes a red triangle and pulses once every 1.6 s. Shape changes as well as colour. |
+| Paused | Dashed ring with a pause mark. |
+
+While its panel is open, the wave may bob 1.5 pt every 1.6 s.
+
+## 6. Menu bar items
+
+- Height 22, corner 7, horizontal padding 7 to 8, 12 pt semibold tabular value, 10 pt medium label in `text3`.
+- An open item takes the `cardStrong` background with a 1 pt inner edge.
+- **Combined item (default):** glyph plus up to three values the user chooses. Fixed columns: glyph 16, then value columns sized for their worst case (for example `CPU 100%`, `MEM 100%`, `↓ 999 MB/s`), 6 pt gaps. Values are right-aligned in their columns.
+- **Glyph only:** the glyph alone, for crowded menu bars.
+- **Per-module items:** short label plus value, each fixed width: `CPU 23%`, `MEM 71%`, `NET ↓ 4.2`, `SSD 212 G`, `PWR 62°`, `DEV 3`, `AI 62%`. A module may show a 44 pt mini graph instead of, or beside, its value.
+- A value that needs attention takes `warn` or `critical`; nothing else in the item changes colour.
+- Values never wrap and the item never changes width. Test every item with its widest possible value.
+- Click opens the panel. Right-click offers Open window, Pause recording, Settings, Quit.
+- If macOS hides an item behind the overflow control, its panel still opens from there at the same size.
+- VoiceOver reads an item as one sentence, for example "CPU 23 percent, memory 71 percent, download 4.2 megabytes per second."
+
+## 7. Panels
+
+### 7.1 Common frame, in this order
+
+1. **Header:** a 26 pt tile with the module symbol in the module hue, the title, one supporting line; on the right a pin button and an open-in-window button.
+2. **Hero:** the main figure in the module hue, with two or three supporting figures.
+3. **Live graph:** 64 pt high, radius 10, on a card background; line 1.6 pt in the module hue over an area fill at 18%.
+4. **Breakdown:** the parts of the figure (cores, memory composition, volumes, temperatures).
+5. **Key facts:** a card of label and value rows, 12 pt, label in `text2`.
+6. **Who is using it:** up to five owner rows.
+7. **Action or finding,** when there is one.
+8. **Footer:** a range control (Live, 1 h, 24 h) on the left, a link to Timeline or the area on the right.
+
+Hovering a graph shows the value and time under the pointer. Every row is a link to its detail.
+
+### 7.2 Overview (combined item)
+
+Vitals as four small cards in a 2 × 2 grid (CPU, Memory, GPU, Network), each with label, value and sparkline. Then one line of secondary vitals (temperature, power, battery, free disk). Then "Using your Mac now" with the top three owners (CPU share bar, and `CPU · memory · power` on the right). Then the current finding, if any. Then three one-line rows: Developer, AI, Internet. Footer: Sightglass's own cost and the search shortcut.
+
+### 7.3 CPU
+
+Hero: total percent; user, system, idle. Graph: last two minutes. Breakdown: one bar per core, performance cores in the CPU hue and efficiency cores in the memory hue, with cluster averages and frequencies above. Facts: load 1, 5, 15 min; processes and threads; temperature and thermal state; CPU power (a dash where the chip does not report it); uptime. Owners by CPU. A GPU card at the bottom: utilisation, memory in use, a 30 pt graph.
+
+### 7.4 Memory
+
+Hero: used of total; a pressure chip (normal, warning, critical). Breakdown: a composition bar (app, wired, compressed, cached, free) with a legend. Graph: last hour, used as a line with area, swap as a dashed line, pressure periods as tinted bands. Facts: swap used and rate; compression ratio; page-ins and page-outs. Owners by footprint, each with its change over the last hour. One suggestion card when something large is idle. Never offer a "clean memory" button.
+
+### 7.5 Network
+
+Hero: down and up rates. Graph: download above a centre line, upload below. A quality card: rating chip; latency, jitter, loss; a small latency line; last speed test and a Run test button. Facts: signal and noise; channel and link rate; router and DNS; public address (only when the user turned the lookup on); VPN (labelled a best guess). Owners by traffic. Footer: drops today.
+
+### 7.6 Disk
+
+One card per volume: name, free of total, a bar with used and purgeable (purgeable at 40% opacity). Activity graph: read and write. Owners by I/O. A finding when the disk is filling. A "developer space you can get back" card that links to Packages and toolchains.
+
+### 7.7 Power and heat
+
+A battery card: charge ring, time remaining, health and cycles, adapter. System power figure and graph; component power in one row with dashes where unavailable. Temperatures as label, bar, value rows; anything at or above 60 °C uses the power hue. Fan speed, read-only. Owners by energy.
+
+### 7.8 Developer
+
+Header adds a search button. Sections, each compact: **Agents** (tool, worktree, state, CPU and memory; "waiting for you" in `warn`), **Worktrees** (state dot, name, short status, CPU and memory; a Remove button only when merged and idle), **Containers** (state dot, name, memory against limit, CPU, a restart button), **Listening ports** as chips (a port reachable from the local network in `warn`), and a reclaim row linking to Packages and toolchains.
+
+### 7.9 AI
+
+**Coding-tool usage:** one card per tool with a ring, the countdown to reset as the main figure, a week bar, and a source chip ("local files" or "estimate"). **Local models:** state dot, model, server, memory held, Unload or Test speed. **Provider status:** one row per provider; an incident row is tinted and links to details. **Agents running now.**
+
+## 8. Main window
+
+### 8.1 Shell
+
+- Sidebar (glass): window controls, a search field with ⌘K, then Overview, Timeline, Apps, Insights; a "Work" group with Developer, AI, Network; at the bottom Alerts, Settings, and a small card showing recording state and Sightglass's own cost.
+- Toolbar: back button on detail views, the title (with a breadcrumb on detail views), a range control, context chips.
+- Content on the solid surface. Two-column sections wrap to one column when narrow; wide tables scroll inside their card.
+
+### 8.2 Areas
+
+| Area | Content |
+|---|---|
+| Overview | Six vital cards; "Using your Mac now" table with an owner or worktree switch and a coverage line; per-core bars; findings; summary cards for Developer, AI, Internet. |
+| Timeline | A playhead over stacked lanes (CPU by top owners, memory with swap, energy, network, temperature); finding markers on the time axis; below it, what was using the Mac at the playhead, the finding, and events in range. Click moves the playhead. |
+| Apps | Owner table (CPU, memory, energy, disk, network, GPU as an estimate) with a totals row; an inspector for the selected owner with four small graphs, its processes, what else it belongs to, and actions. |
+| Insights | Finding cards (title, rule chip, plain explanation, when, evidence, actions, a small evidence graph) and the list of rules with switches. |
+| Developer | Worktrees table; agent session cards; containers table with runtime host cost; listening ports table. |
+| Packages and toolchains | Summary with a by-language bar and any running install; package managers and shared caches table; dependency folders table with selection; toolchain versions; suggestion switches. |
+| AI | Coding-tool cards; local models table; provider status grid. |
+| Network | Quality card with latency graph; speed test card; traffic by owner; drops; Wi-Fi, addresses and public address cards. |
+| Detail: CPU, Memory, Network connections, Worktree, Container | Larger versions of the panel content with tables and history. |
+| Settings | Sections in a sidebar. Privacy lists every outbound connection with its own switch, permissions with their reasons, and the user's data. |
+| Alerts | Rule list and an editor built as a sentence: When … of … is … for at least …; Then …; But not …; with a preview. |
+
+## 9. Components
+
+- **Owner row:** 26 pt tile, name with an optional qualifier in `text3`, a figure on the right, a 4 pt share bar below.
+- **Vital card:** label and a note on one line, the value with its unit, a sparkline flush with the card's bottom edge.
+- **Bars:** 4 pt (8 pt for emphasis), track `cardStrong`. A composition bar is 14 to 26 pt with 2 pt gaps.
+- **Chips:** 20 pt capsules, 11 pt semibold: neutral, outline, accent, ok, warn, critical.
+- **State dot:** 7 pt. Running pulses; idle is solid; stopped is hollow.
+- **Finding card:** icon, title, one supporting line. Attention findings are tinted; informational ones are plain cards.
+- **Tables:** 11 pt header in `text3`, hairline rows, numbers right-aligned, hover tint, selected row tinted with the accent.
+- **Charts:** drawn with Canvas. One real sample per step, a 1.3 to 1.7 pt line, an area fill at 15 to 20%, three faint grid lines on large charts, hover scrubbing with value and time, and a text equivalent for VoiceOver.
+- **Lists keep their order** until a new rank has held for several samples.
+
+## 10. States
+
+| State | What the user sees |
+|---|---|
+| Empty | What is being looked for and one next step. |
+| Loading | Skeleton rows and a short line saying what is being read. |
+| Stale | The last values at reduced opacity, a "stale since 14:48" chip, and Retry. |
+| Unavailable | A dash and the reason in plain words, for example "macOS 27 does not report CPU power to apps on this chip." |
+| Estimated | The value prefixed with ≈, in `text2`, with a chip saying it is an estimate. |
+| Paused | Live values continue; history shows a gap. |
+| Failed | What failed and Retry. Three failures in a row become Stale. |
+| Needs permission | A dash and one button that explains and asks. |
+
+## 11. Accessibility and language
+
+- Full keyboard use. Focus rings: 2 pt accent, offset 2 pt.
+- VoiceOver labels and values for every control, row and graph.
+- Reduce Motion, Reduce Transparency and Increase Contrast are respected.
+- Text contrast 4.5:1 or better. Colours that must be told apart also differ in lightness. Never colour alone.
+- English first. Every string localisable. Layouts must work right to left.
+
+## 12. Writing
+
+- Sentence case. Plain words. Say what happened and what the user can do.
+- Give the entity and the numbers: "Swap grew 6 GB since Simulator launched."
+- Units always shown: `%`, `GB`, `MB/s`, `W`, `°C`, `ms`. Durations as `2 h 14 m`.
+- A destructive action ends with an ellipsis and opens a confirmation that lists exactly what will be removed.
+
+## 13. Checklist before a screen is called done
+
+1. Looked at in light and dark, with a screenshot saved.
+2. Widest possible values do not wrap, clip or shift the layout.
+3. Measured, estimated and unavailable all render correctly.
+4. Empty, loading, stale and failed states exist.
+5. Hover, pressed, focus and disabled states exist on every control.
+6. Keyboard and VoiceOver work.
+7. Reduce Motion, Reduce Transparency and Increase Contrast were tried.
+8. Spacing, radii and type sizes come from the tokens.
