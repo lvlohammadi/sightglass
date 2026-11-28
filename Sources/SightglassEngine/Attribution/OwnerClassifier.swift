@@ -3,10 +3,20 @@ import Foundation
 /// Looks up an app's display name from its bundle. A protocol so tests need no disk.
 public protocol BundleNameResolving: Sendable {
     func displayName(forBundleAt path: String) -> String?
+    /// The bundle identifier, used to recognise Apple's own apps.
+    func identifier(forBundleAt path: String) -> String?
+}
+
+extension BundleNameResolving {
+    public func identifier(forBundleAt path: String) -> String? { nil }
 }
 
 public struct SystemBundleNames: BundleNameResolving {
     public init() {}
+
+    public func identifier(forBundleAt path: String) -> String? {
+        NSDictionary(contentsOfFile: path + "/Contents/Info.plist")?["CFBundleIdentifier"] as? String
+    }
 
     public func displayName(forBundleAt path: String) -> String? {
         guard let info = NSDictionary(contentsOfFile: path + "/Contents/Info.plist") else { return nil }
@@ -155,19 +165,28 @@ public struct Classification: Sendable {
 /// everything it starts.
 public struct OwnerClassifier: Sendable {
     private let bundleNames: any BundleNameResolving
-    private var directCache: [ProcessKey: Int?] = [:]       // index into OwnerSignature.all
+    /// Keyed by process and executable: `exec` keeps the pid and start time but changes the program.
+    private var directCache: [ImageKey: Int?] = [:]       // index into OwnerSignature.all
     private var bundleOwnerCache: [String: Owner] = [:]
     /// The app owner of a process depends only on its own and its responsible process's
-    /// executables, which do not change while it runs.
+    /// executables; the key includes the executable path, so `exec` is seen.
     private var appOwnerCache: [AppOwnerKey: Owner] = [:]
 
     private struct AppOwnerKey: Hashable {
-        var process: ProcessKey
+        var process: ImageKey
         var responsible: Int32?
     }
 
-    static let systemOwner = Owner(id: OwnerID(kind: .system, key: "system"), name: "System")
+    struct ImageKey: Hashable {
+        var process: ProcessKey
+        var path: String?
+    }
+
+    static let systemOwner = Owner(id: OwnerID(kind: .system, key: "system"), name: "macOS")
     private static let systemPrefixes = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"]
+
+    /// Entries held in the classifier's caches, for the bounded-memory tests.
+    var cacheSizes: (direct: Int, apps: Int, bundles: Int) { (directCache.count, appOwnerCache.count, bundleOwnerCache.count) }
 
     public init(bundleNames: any BundleNameResolving = SystemBundleNames()) {
         self.bundleNames = bundleNames
@@ -180,26 +199,25 @@ public struct OwnerClassifier: Sendable {
 
         // 1. What each process is on its own.
         var direct: [Int32: Int] = [:]
-        var liveKeys = Set<ProcessKey>()
+        var liveKeys = Set<ImageKey>()
         liveKeys.reserveCapacity(processes.count)
         for p in processes {
-            liveKeys.insert(p.key)
+            let imageKey = ImageKey(process: p.key, path: p.executablePath)
+            liveKeys.insert(imageKey)
             let match: Int?
-            if let cached = directCache[p.key] {
+            if let cached = directCache[imageKey] {
                 match = cached
             } else {
                 let facts = ProcessFacts(p)
                 match = OwnerSignature.all.firstIndex { $0.matches(facts) }
-                directCache[p.key] = match
+                directCache[imageKey] = match
             }
             if let match { direct[p.pid] = match }
         }
         if directCache.count > liveKeys.count * 2 + 64 {
             directCache = directCache.filter { liveKeys.contains($0.key) }
         }
-        if appOwnerCache.count > liveKeys.count * 2 + 64 {
-            appOwnerCache = appOwnerCache.filter { liveKeys.contains($0.key.process) }
-        }
+
 
         // 2. What each process inherits from the chain of parents that started it.
         var inherited: [Int32: Int?] = [:]
@@ -242,7 +260,7 @@ public struct OwnerClassifier: Sendable {
                 let s = OwnerSignature.all[match]
                 owners[p.pid] = Owner(id: OwnerID(kind: s.kind, key: s.key), name: s.name)
             } else {
-                let key = AppOwnerKey(process: p.key, responsible: p.responsiblePid)
+                let key = AppOwnerKey(process: ImageKey(process: p.key, path: p.executablePath), responsible: p.responsiblePid)
                 if let cached = appOwnerCache[key] {
                     owners[p.pid] = cached
                 } else {
@@ -253,7 +271,28 @@ public struct OwnerClassifier: Sendable {
             }
         }
 
-        // 3. Session roots: an agent process whose parent is not part of the same agent.
+        // Pruned after this sweep's entries are added, so the cache never exceeds twice the
+        // live processes plus a margin, however many processes come and go.
+        if appOwnerCache.count > liveKeys.count * 2 + 64 {
+            appOwnerCache = appOwnerCache.filter { liveKeys.contains($0.key.process) }
+        }
+
+        // 3. Extensions and agents of apps that are not open. A bundle's helper, extension or
+        // XPC service is charged to its app only while the app itself runs; otherwise
+        // showing the app would claim it is open. Apple's apps go to macOS, others get a
+        // separate "(background)" row.
+        var running = Set<String>()
+        for p in processes {
+            if let owner = owners[p.pid], owner.id.kind == .app, let bundle = owner.bundlePath,
+               Self.isMainExecutable(p.executablePath, of: bundle) { running.insert(bundle) }
+        }
+        for p in processes {
+            guard let owner = owners[p.pid], owner.id.kind == .app, let bundle = owner.bundlePath,
+                  !running.contains(bundle) else { continue }
+            owners[p.pid] = backgroundOwner(for: owner, bundle: bundle)
+        }
+
+        // 4. Session roots: an agent process whose parent is not part of the same agent.
         for p in processes {
             guard let d = direct[p.pid], OwnerSignature.all[d].kind == .agentSession,
                   let owner = owners[p.pid], owner.id.kind == .agentSession, owner.id.key == OwnerSignature.all[d].key
@@ -285,6 +324,25 @@ public struct OwnerClassifier: Sendable {
         }
         if target.uid == 0 { return Self.systemOwner }
         return Owner(id: OwnerID(kind: .process, key: "name:" + target.name), name: target.name)
+    }
+
+    /// True when `path` is the app's own program, `<bundle>/Contents/MacOS/<name>`, not a
+    /// helper, extension or service nested inside it.
+    static func isMainExecutable(_ path: String?, of bundle: String) -> Bool {
+        guard let path else { return false }
+        let prefix = bundle + "/Contents/MacOS/"
+        return path.hasPrefix(prefix) && !path.dropFirst(prefix.count).contains("/")
+    }
+
+    private mutating func backgroundOwner(for app: Owner, bundle: String) -> Owner {
+        let key = bundle + "#background"
+        if let cached = bundleOwnerCache[key] { return cached }
+        let apple = bundle.hasPrefix("/System/")
+            || (bundleNames.identifier(forBundleAt: bundle)?.hasPrefix("com.apple.") ?? false)
+        let owner = apple ? Self.systemOwner
+            : Owner(id: OwnerID(kind: .app, key: key), name: "\(app.name) (background)", bundlePath: bundle)
+        bundleOwnerCache[key] = owner
+        return owner
     }
 
     /// "/Applications/Foo.app/Contents/…/Helper.app/…" -> "/Applications/Foo.app".

@@ -20,7 +20,7 @@ struct OverviewView: View {
                 card("Memory", "pressure \(s?.memory.pressure.value?.rawValue ?? "—")", .percent(s?.memory.usedFraction ?? .unavailable("")),
                      s?.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)" },
                      model.history.memoryUsedFraction, 1, Tokens.Palette.memory, .memory)
-                card("Disk", s?.disk.bootVolume.map { "\(Format.bytes($0.availableBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
+                card("Disk", s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
                      model.history.diskWrite, nil, Tokens.Palette.disk, .disk)
                 card("Network", s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), "down",
                      model.history.networkDown, nil, Tokens.Palette.network, .network)
@@ -77,7 +77,8 @@ struct OverviewView: View {
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
             if slice == .owner {
-                OwnersTable(owners: Array(model.cpuOwners.prefix(10)), columns: [.cpu, .memory, .energy, .disk, .network])
+                OwnersTable(owners: Array(model.cpuOwners.prefix(10)), columns: [.cpu, .memory, .energy, .disk, .network],
+                            cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
             } else {
                 WorktreeTable(worktrees: s?.attribution?.worktrees ?? [])
             }
@@ -129,6 +130,8 @@ struct OwnersTable: View {
     var owners: [OwnerUsage]
     var columns: [Column]
     var barColor: Color = Tokens.Palette.cpu
+    var cores: Int = 1
+    var scale: CPUScale = .oneCore
 
     var body: some View {
         let top = max(owners.compactMap(\.cpu.value).max() ?? 1, 0.25)
@@ -182,7 +185,7 @@ struct OwnersTable: View {
         switch c {
         case .cpu:
             HStack(spacing: 8) {
-                InlineValue(shown: Shown.from(o.cpu, unit: "%") { String(format: $0 < 0.1 ? "%.1f" : "%.0f", $0 * 100) })
+                InlineValue(shown: CPUFigures.owner(o.cpu, cores: cores, scale: scale))
                     .frame(width: 48, alignment: .trailing)
                 UsageBar(fraction: (o.cpu.value ?? 0) / top, color: barColor).frame(minWidth: 80)
             }

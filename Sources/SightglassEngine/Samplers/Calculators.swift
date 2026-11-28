@@ -63,7 +63,7 @@ public enum MemoryCalculator {
     /// App Memory = internal − purgeable, Cached Files = external + purgeable,
     /// Memory Used = App + Wired + Compressed.
     public static func vitals(current c: MemoryCounters, previous: MemoryCounters?, elapsedSeconds: Double) -> MemoryVitals {
-        var v = vitals(current: c, previousSwapUsed: previous?.swapUsedBytes, elapsedSeconds: elapsedSeconds)
+        var v = vitals(current: c, previousSwapUsed: previous?.swapUsedBytes ?? nil, elapsedSeconds: elapsedSeconds)
         v.compressedOriginalBytes = .measured(c.uncompressedPagesInCompressor * c.pageSize)
         func rate(_ a: UInt64?, _ b: UInt64) -> Reading<Double> {
             CounterRate.reading(previous: a, current: b, elapsedSeconds: elapsedSeconds)
@@ -93,9 +93,9 @@ public enum MemoryCalculator {
         }
 
         let growth: Reading<Double>
-        if let previousSwapUsed {
+        if let previousSwapUsed, let swapNow = c.swapUsedBytes {
             if elapsedSeconds.isFinite, elapsedSeconds > 0 {
-                growth = .measured((Double(c.swapUsedBytes) - Double(previousSwapUsed)) / elapsedSeconds)
+                growth = .measured((Double(swapNow) - Double(previousSwapUsed)) / elapsedSeconds)
             } else {
                 growth = .unavailable("No time passed between samples")
             }
@@ -109,7 +109,8 @@ public enum MemoryCalculator {
             compressedBytes: .measured(compressed), cachedBytes: .measured(cached), freeBytes: .measured(free),
             usedFraction: c.totalBytes > 0 ? .measured(Double(used) / Double(c.totalBytes)) : .unavailable("Total memory is unknown"),
             pressure: pressure,
-            swapUsedBytes: .measured(c.swapUsedBytes), swapTotalBytes: .measured(c.swapTotalBytes),
+            swapUsedBytes: c.swapUsedBytes.map { .measured($0) } ?? .unavailable("macOS did not report swap use"),
+            swapTotalBytes: c.swapTotalBytes.map { .measured($0) } ?? .unavailable("macOS did not report swap size"),
             swapGrowthBytesPerSecond: growth)
     }
 }

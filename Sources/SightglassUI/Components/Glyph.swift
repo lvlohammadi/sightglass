@@ -61,44 +61,52 @@ enum GlyphGeometry {
     }
 }
 
+/// A path from the glyph geometry, scaled to the shape's rectangle.
+private struct GlyphPart: Shape {
+    var make: @Sendable (CGRect) -> CGPath
+    func path(in rect: CGRect) -> Path { Path(make(rect)) }
+}
+
+/// The glyph in SwiftUI, drawn with shapes (no Canvas, see `SeriesLine`). `level` is the
+/// liquid level 0...1 and `wave` its liveliness 0...2, as in the menu bar item.
 struct GlyphView: View {
     var health: Health = .calm
     var size: CGFloat = 16
     var color: Color = Tokens.Palette.text1
+    var level: Double = 0.41
+    var wave: Int = 1
 
     var body: some View {
-        Canvas { context, canvasSize in
-            let rect = CGRect(origin: .zero, size: canvasSize)
-            let stroke = StrokeStyle(lineWidth: max(1.2, 1.6 * canvasSize.width / 16), lineCap: .round, lineJoin: .round)
-            switch health {
-            case .paused:
-                var dashed = stroke
-                dashed.dash = [3 * canvasSize.width / 24, 3.2 * canvasSize.width / 24]
-                context.stroke(Path(GlyphGeometry.ring(in: rect)), with: .color(color), style: dashed)
-                let s = canvasSize.width / 24
-                var bars = Path()
-                bars.move(to: CGPoint(x: 10 * s, y: 9 * s)); bars.addLine(to: CGPoint(x: 10 * s, y: 15 * s))
-                bars.move(to: CGPoint(x: 14 * s, y: 9 * s)); bars.addLine(to: CGPoint(x: 14 * s, y: 15 * s))
-                context.stroke(bars, with: .color(color), style: stroke)
-            case .calm, .notice, .critical:
-                context.stroke(Path(GlyphGeometry.ring(in: rect)), with: .color(color), style: stroke)
-                context.stroke(Path(GlyphGeometry.wave(in: rect, flipped: true)), with: .color(color), style: stroke)
-                if health != .calm {
-                    let s = canvasSize.width / 24
-                    let dot = CGRect(x: 16 * s, y: 3 * s, width: 6 * s, height: 6 * s)
-                    context.blendMode = .clear
-                    context.fill(Path(ellipseIn: dot.insetBy(dx: -1.2 * s, dy: -1.2 * s)), with: .color(.black))
-                    context.blendMode = .normal
-                    if health == .notice {
-                        context.fill(Path(ellipseIn: dot), with: .color(Tokens.Palette.warn))
-                    } else {
-                        var triangle = Path()
-                        triangle.move(to: CGPoint(x: 19 * s, y: 2.4 * s))
-                        triangle.addLine(to: CGPoint(x: 22.4 * s, y: 8 * s))
-                        triangle.addLine(to: CGPoint(x: 15.6 * s, y: 8 * s))
-                        triangle.closeSubpath()
-                        context.fill(triangle, with: .color(Tokens.Palette.crit))
+        let stroke = StrokeStyle(lineWidth: max(1.2, 1.6 * size / 16), lineCap: .round, lineJoin: .round)
+        let s = size / 24
+        let level = level, wave = wave
+        ZStack {
+            if health == .paused {
+                GlyphPart { GlyphGeometry.ring(in: $0) }
+                    .stroke(color, style: StrokeStyle(lineWidth: stroke.lineWidth, dash: [3 * s, 3.2 * s]))
+                Path { p in
+                    p.move(to: CGPoint(x: 10 * s, y: 9 * s)); p.addLine(to: CGPoint(x: 10 * s, y: 15 * s))
+                    p.move(to: CGPoint(x: 14 * s, y: 9 * s)); p.addLine(to: CGPoint(x: 14 * s, y: 15 * s))
+                }
+                .stroke(color, style: stroke)
+            } else {
+                GlyphPart { GlyphGeometry.liquid(in: $0, level: level, wave: wave).fill }
+                    .fill(color.opacity(0.35))
+                    .clipShape(GlyphPart { GlyphGeometry.inner(in: $0) })
+                GlyphPart { GlyphGeometry.liquid(in: $0, level: level, wave: wave).line }.stroke(color, style: stroke)
+                GlyphPart { GlyphGeometry.ring(in: $0) }.stroke(color, style: stroke)
+                if health == .notice {
+                    Circle().fill(Tokens.Palette.warn)
+                        .frame(width: 6.8 * s, height: 6.8 * s)
+                        .position(x: 19 * s, y: 6 * s)
+                } else if health == .critical {
+                    Path { p in
+                        p.move(to: CGPoint(x: 19 * s, y: 2 * s))
+                        p.addLine(to: CGPoint(x: 22.6 * s, y: 8.4 * s))
+                        p.addLine(to: CGPoint(x: 15.4 * s, y: 8.4 * s))
+                        p.closeSubpath()
                     }
+                    .fill(Tokens.Palette.crit)
                 }
             }
         }

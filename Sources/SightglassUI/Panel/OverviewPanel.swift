@@ -79,10 +79,10 @@ struct OverviewPanel: View {
             Spacer()
             if let b = s?.battery, b.isPresent {
                 item(b.isCharging.value == true ? "battery.100percent.bolt" : "battery.75percent",
-                     Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + Format.duration(seconds: $0) } ?? ""), "Battery")
+                     Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + (b.timeRemainingSeconds.isEstimated ? "≈" : "") + Format.duration(seconds: $0) } ?? ""), "Battery")
                 Spacer()
             }
-            item("internaldrive", s?.disk.bootVolume.map { "\(Format.bytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
+            item("internaldrive", s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
         }
         .font(Tokens.Typography.small)
         .foregroundStyle(Tokens.Palette.text1)
@@ -110,7 +110,7 @@ struct OverviewPanel: View {
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
-                    let cpu = Shown.from(o.cpu, unit: "%") { String(format: "%.0f", $0 * 100) }
+                    let cpu = CPUFigures.owner(o.cpu, cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
                     let text = "\(cpu.inline) · \(Format.bytes(o.memoryBytes).text) · \(Shown.watts(o.energyWatts).inline)"
                     OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
                              fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)

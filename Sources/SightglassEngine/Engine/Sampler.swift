@@ -38,7 +38,7 @@ public actor Sampler {
     private var previousTicks: [CoreTicks]?
     private var previousInterfaces: [InterfaceCounters]?
     private var previousMemory: MemoryCounters?
-    private var previousDiskIO: DiskIOCounters?
+    private var previousDiskIO: DiskIOSnapshot?
     private var processWindowTicks: [CoreTicks]?
     private var previousSelf: (counters: ProcessCounters, time: MonotonicTime)?
     private var aggregator = OwnerAggregator()
@@ -55,6 +55,8 @@ public actor Sampler {
     private var thermal = ThermalVitals.unavailable("Not read yet")
     private var attribution: Attribution?
     private var attributionSequence: UInt64 = 0
+    private var processSweeps: UInt64 = 0
+    private var threadsRead = false
     private var selfCost = SelfCost.unknown
 
     private var rings = HistoryRings()
@@ -215,8 +217,7 @@ public actor Sampler {
         if let source = sources.diskIO {
             do {
                 let io = try source.readDiskIO()
-                diskRead = CounterRate.reading(previous: previousDiskIO?.bytesRead, current: io.bytesRead, elapsedSeconds: seconds)
-                diskWrite = CounterRate.reading(previous: previousDiskIO?.bytesWritten, current: io.bytesWritten, elapsedSeconds: seconds)
+                (diskRead, diskWrite) = DiskIOCalculator.rates(previous: previousDiskIO, current: io, elapsedSeconds: seconds)
                 previousDiskIO = io
             } catch {
                 diskRead = .unavailable(Self.reason(error)); diskWrite = diskRead; previousDiskIO = nil
@@ -249,8 +250,16 @@ public actor Sampler {
             processWindowTicks = ticks
         }
 
-        let sweep = source.sweep(includeThreads: processViewActive)
+        // Thread counts cost a call per process; while a view shows them they are refreshed
+        // every third sweep (6 s), which is fresh enough for a count.
+        processSweeps += 1
+        let sweep = source.sweep(includeThreads: processViewActive && (processSweeps % 3 == 1 || !threadsRead))
+        if processViewActive { threadsRead = true }
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
+        if let owners = attribution?.owners {
+            attribution?.remainder = Remainder.compute(owners: owners, busyCores: busyCores, memoryUsed: memory.usedBytes,
+                                                       systemPower: battery.systemPowerWatts)
+        }
         attributionSequence += 1
     }
 

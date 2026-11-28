@@ -33,7 +33,7 @@ public struct SystemMemorySource: MemorySource {
             compressorPages: UInt64(stats.compressor_page_count), purgeablePages: UInt64(stats.purgeable_count),
             externalPages: UInt64(stats.external_page_count), internalPages: UInt64(stats.internal_page_count),
             speculativePages: UInt64(stats.speculative_count),
-            swapUsedBytes: swap?.xsu_used ?? 0, swapTotalBytes: swap?.xsu_total ?? 0,
+            swapUsedBytes: swap?.xsu_used, swapTotalBytes: swap?.xsu_total,
             pressureLevel: pressure)
         counters.uncompressedPagesInCompressor = UInt64(stats.total_uncompressed_pages_in_compressor)
         counters.pageins = UInt64(stats.pageins)

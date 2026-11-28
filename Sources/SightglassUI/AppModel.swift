@@ -24,8 +24,9 @@ final class AppModel {
     /// How many panels and windows are showing per-process data right now.
     private var viewers = 0
     private var stream: Task<Void, Never>?
-    private var rankings = (cpu: StableRanking<OwnerID>(), memory: StableRanking<OwnerID>(),
-                            energy: StableRanking<OwnerID>(), disk: StableRanking<OwnerID>())
+    /// Band floors in each list's own unit: cores, bytes, watts, bytes per second.
+    private var rankings = (cpu: BandedRanking<OwnerID>(floor: 0.02), memory: BandedRanking<OwnerID>(floor: 50e6),
+                            energy: BandedRanking<OwnerID>(floor: 0.1), disk: BandedRanking<OwnerID>(floor: 50e3))
     private var memoryMarks: [(time: Date, memory: [OwnerID: UInt64])] = []
     private var rankedSequence: UInt64 = 0
 
@@ -86,6 +87,9 @@ final class AppModel {
         if let attribution = snapshot.attribution, snapshot.attributionSequence != rankedSequence {
             rankedSequence = snapshot.attributionSequence
             rank(attribution)
+        } else if snapshot.attribution == nil, !cpuOwners.isEmpty {
+            // After a pause or a stall the engine starts a new window: old rows are not current.
+            cpuOwners = []; memoryOwners = []; energyOwners = []; diskOwners = []
         }
         if viewers > 0 {
             history = await sampler.history()
@@ -94,17 +98,16 @@ final class AppModel {
 
     private func rank(_ attribution: Attribution) {
         let owners = attribution.owners
-        func ordered(_ sorted: [OwnerUsage], _ ranking: inout StableRanking<OwnerID>) -> [OwnerUsage] {
-            let byID = Dictionary(uniqueKeysWithValues: sorted.map { ($0.id, $0) })
-            return ranking.order(sorted.prefix(12).map(\.id)).compactMap { byID[$0] }
+        /// Ranks by the figure the list shows; the 16 largest are kept.
+        func ordered(_ value: (OwnerUsage) -> Double, _ ranking: inout BandedRanking<OwnerID>) -> [OwnerUsage] {
+            let top = owners.sorted { value($0) > value($1) }.prefix(16)
+            let byID = Dictionary(uniqueKeysWithValues: top.map { ($0.id, $0) })
+            return ranking.order(top.map { ($0.id, value($0)) }).compactMap { byID[$0] }
         }
-        cpuOwners = ordered(owners, &rankings.cpu)
-        memoryOwners = ordered(owners.sorted { $0.memoryBytes > $1.memoryBytes }, &rankings.memory)
-        energyOwners = ordered(owners.sorted { ($0.energyWatts.value ?? 0) > ($1.energyWatts.value ?? 0) }, &rankings.energy)
-        diskOwners = ordered(owners.sorted {
-            ($0.diskReadBytesPerSecond.value ?? 0) + ($0.diskWriteBytesPerSecond.value ?? 0)
-                > ($1.diskReadBytesPerSecond.value ?? 0) + ($1.diskWriteBytesPerSecond.value ?? 0)
-        }, &rankings.disk)
+        cpuOwners = ordered({ $0.cpu.value ?? 0 }, &rankings.cpu)
+        memoryOwners = ordered({ Double($0.memoryBytes) }, &rankings.memory)
+        energyOwners = ordered({ $0.energyWatts.value ?? 0 }, &rankings.energy)
+        diskOwners = ordered({ ($0.diskReadBytesPerSecond.value ?? 0) + ($0.diskWriteBytesPerSecond.value ?? 0) }, &rankings.disk)
 
         // Memory growth over the last ten minutes, from a mark taken once a minute.
         let now = Date()

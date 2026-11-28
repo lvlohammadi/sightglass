@@ -30,7 +30,13 @@ struct CPUPanel: View {
 
     private func headline(_ s: Snapshot?) -> some View {
         HStack(alignment: .bottom) {
-            ValueText(shown: .percent(s?.cpu.total ?? .unavailable("Starting")), font: .system(size: 38, weight: .semibold), size: 38, tracking: -0.9, color: Tokens.Palette.cpu)
+            VStack(alignment: .leading, spacing: 0) {
+                ValueText(shown: .percent(s?.cpu.total ?? .unavailable("Starting")), font: .system(size: 38, weight: .semibold), size: 38, tracking: -0.9, color: Tokens.Palette.cpu)
+                if let s, let busy = CPUFigures.busyCores(s.cpu.total, cores: s.machine.coreCount) {
+                    Text(busy).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+                        .help(CPUFigures.scaleHelp(model.settings.cpuScale, cores: s.machine.coreCount))
+                }
+            }
             Spacer()
             HStack(spacing: 16) {
                 stat("User", s?.cpu.user)
@@ -92,7 +98,7 @@ struct CPUPanel: View {
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
-                    OwnerRow(owner: o, value: Shown.from(o.cpu, unit: "%") { String(format: $0 < 0.1 ? "%.1f" : "%.0f", $0 * 100) },
+                    OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
                              detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)
                 }
                 coverage(s)

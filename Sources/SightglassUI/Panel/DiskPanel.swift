@@ -64,7 +64,7 @@ struct DiskPanel: View {
     private func subtitle(_ d: DiskVitals?) -> String {
         guard let d, !d.volumes.isEmpty else { return "" }
         let count = d.volumes.count == 1 ? "1 volume" : "\(d.volumes.count) volumes"
-        return d.bootVolume.map { "\(count) · startup disk \(Format.bytes($0.totalBytes).text)" } ?? count
+        return d.bootVolume.map { "\(count) · startup disk \(Format.diskBytes($0.totalBytes).text)" } ?? count
     }
 }
 
@@ -81,8 +81,8 @@ struct VolumeCard: View {
                 Text(volume.name).font(Tokens.Typography.h3)
                 if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
                 Spacer()
-                Text(Format.bytes(volume.availableBytes).text).font(Tokens.Typography.h3).monospacedDigit()
-                Text("free of \(Format.bytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                Text(Format.diskBytes(volume.availableBytes).text).font(Tokens.Typography.h3).monospacedDigit()
+                Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             GeometryReader { proxy in
                 HStack(spacing: 2) {
@@ -93,14 +93,15 @@ struct VolumeCard: View {
             }
             .frame(height: 8)
             HStack(spacing: 12) {
-                legend("Used \(Format.bytes(UInt64(used)).text)", Tokens.Palette.disk)
-                if volume.purgeableBytes.isAvailable { legend("Purgeable \(Format.bytes(UInt64(purgeable)).text)", Tokens.Palette.disk.opacity(0.4)) }
+                legend("Used \(Format.diskBytes(UInt64(used)).text)", Tokens.Palette.disk)
+                if volume.purgeableBytes.isAvailable { legend("Purgeable \(Format.diskBytes(UInt64(purgeable)).text)", Tokens.Palette.disk.opacity(0.4)) }
             }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
         .card(radius: 12)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(volume.name): \(Format.bytes(volume.availableBytes).text) free of \(Format.bytes(volume.totalBytes).text), including \(Format.bytes(UInt64(purgeable)).text) the system can purge")
+        .accessibilityLabel("\(volume.name): \(Format.diskBytes(volume.availableBytes).text) free of \(Format.diskBytes(volume.totalBytes).text)"
+                            + (volume.purgeableBytes.isAvailable ? ", including \(Format.diskBytes(UInt64(purgeable)).text) the system can purge" : ""))
     }
 
     private func legend(_ text: String, _ color: Color) -> some View {

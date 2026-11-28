@@ -7,8 +7,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 WINDOW="${1:-5}"
+# Always build, so the check measures the code in this working tree.
+swift build -c release --product sightglass >/dev/null
 BIN="$(swift build -c release --show-bin-path)/sightglass"
-[ -x "$BIN" ] || swift build -c release --product sightglass >/dev/null
 TMP="$(mktemp -d)"
 
 top -l 3 -s "$WINDOW" -o cpu -n 40 -stats pid,command,cpu,mem > "$TMP/top.txt" &
