@@ -356,5 +356,20 @@ func experimentIOReportScan() {
             if !advancing.isEmpty { print("    " + advancing.prefix(40).joined(separator: "; ")) }
         }
     }
+    // PMP has unlabelled power-ish channels: show them raw.
+    for sg in ["Power", "AGX", "EACC0", "PACC0"] {
+        guard let sub = IOReportSubscription(groups: [("PMP", sg)]), let s0 = sub.sample() else { continue }
+        busyThreads(5, seconds: 2, qos: .userInteractive).wait()
+        guard let s1 = sub.sample(), let d = IOReportCreateSamplesDelta(s0, s1, nil) else { continue }
+        let raw = decodeIOReport(s1)
+        for (i, ch) in decodeIOReport(d).enumerated() {
+            if ch.format == 1 {
+                print("  PMP/\(sg) \(ch.name) unit='\(ch.unit)' format=simple raw=\(i < raw.count ? raw[i].value : -1) Δ(2 s)=\(ch.value)")
+            } else {
+                let total = ch.states.reduce(Int64(0)) { $0 + $1.1 }
+                print("  PMP/\(sg) \(ch.name) unit='\(ch.unit)' format=\(ch.format) states=\(ch.states.count) total Δ=\(total): " + ch.states.filter { $0.1 > 0 }.prefix(8).map { "\($0.0)=\($0.1)" }.joined(separator: " "))
+            }
+        }
+    }
     print("  unit labels seen on simple channels: " + units.sorted { $0.value > $1.value }.map { "'\($0.key)':\($0.value)" }.joined(separator: " "))
 }

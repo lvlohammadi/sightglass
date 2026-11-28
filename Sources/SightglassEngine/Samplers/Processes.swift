@@ -66,4 +66,6 @@ public struct ProcessSweep: Sendable, Equatable {
 
 public protocol ProcessSource: Sendable {
     func sweep() -> ProcessSweep
+    /// One process, without walking the whole table. Nil when it cannot be read.
+    func counters(for pid: Int32) -> ProcessCounters?
 }
