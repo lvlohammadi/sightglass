@@ -108,6 +108,14 @@ enum SnapshotBridge {
             // in/out split yet, so nothing is stored for the network measures.
             return OwnerReading(owner: usage.owner, values: values)
         }
-        return UsageSample(time: time, durationNanoseconds: duration, owners: owners)
+        // The same processes by worktree, with the remainder ("not in a worktree") as path nil.
+        let worktrees = attribution.worktrees.map { slice in
+            var values: [OwnerMeasure: OwnerValue] = [:]
+            values[.cpuTime] = amount(slice.cpu, scale: 1e9)
+            values[.energy] = amount(slice.energyWatts, scale: 1e9)
+            values[.memory] = OwnerValue(Int64(clamping: slice.memoryBytes))
+            return WorktreeReading(path: slice.path, repository: slice.repository, branch: slice.branch, values: values)
+        }
+        return UsageSample(time: time, durationNanoseconds: duration, owners: owners, worktrees: worktrees)
     }
 }

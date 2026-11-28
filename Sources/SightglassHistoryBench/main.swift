@@ -226,7 +226,47 @@ do {
         _ = try await reader.previousPeriod(.cpuTotal, in: DateInterval(start: end.addingTimeInterval(-86_400), end: end),
                                             step: 300, period: 86_400)
     }
+
+    print("\n5. Signature features (90-day database)")
+    // Rewind: page through an hour at 1 s and a day at 10 s, as the interface would.
+    for (label, length, step) in [("last hour @1 s", 3_600.0, 1.0), ("last 24 h @10 s", 86_400.0, 10.0)] {
+        var cursor = ReplayCursor(source: reader, range: DateInterval(start: end.addingTimeInterval(-length), end: end),
+                                  series: seriesList, measures: [.cpuTime, .memory], top: 5, step: step, pageSeconds: 300 * step)
+        var frames = 0, pages: [Double] = []
+        let t0 = ContinuousClock.now
+        while true {
+            let p0 = ContinuousClock.now
+            guard let page = try await cursor.next() else { break }
+            pages.append(seconds(ContinuousClock.now - p0))
+            frames += page.count
+        }
+        let total = seconds(ContinuousClock.now - t0)
+        row("Signature", "Replay \(label), 35 series + 2 rankings: whole range", "\(ms(total)) for \(frames) frames (\(Int(Double(frames) / total)) frames/s)")
+        row("Signature", "Replay \(label): one 300-frame page, median / max", "\(ms(percentile(pages, 0.5))) / \(ms(pages.max() ?? 0))")
+    }
+    let crew: Set<OwnerID> = [owners[0].id, owners[1].id, owners[2].id]
+    for (label, length) in [("1 h", 3_600.0), ("24 h", 86_400.0), ("7 d", 604_800.0)] {
+        let range = DateInterval(start: end.addingTimeInterval(-length), end: end)
+        try await measure("Receipt, 3 owners, \(label), with previous span") { _ = try await reader.receiptComparison(.owners(crew), in: range) }
+    }
+    for window in [BaselineWindow.week, .month] {
+        try await measure("Baseline, one owner's CPU, \(window.rawValue) days") {
+            _ = try await reader.baseline(.owner(owners[0].id, .cpuTime), window: window, asOf: end, timeZone: .current)
+        }
+    }
+    try await measure("Baseline, cpu.total series, 30 days") {
+        _ = try await reader.baseline(.series(.cpuTotal), window: .month, asOf: end, timeZone: .current)
+    }
+    try await measure("Sustained run check over 90 days, one owner") {
+        _ = try await reader.sustained(.owner(owners[0].id, .cpuTime), above: 0.5, minutes: 10,
+                                       in: DateInterval(start: end.addingTimeInterval(-3_600), end: end))
+    }
     await steady.close()
+    let fm = FileManager.default
+    func size(_ suffix: String) -> Int64 {
+        (try? fm.attributesOfItem(atPath: steady.configuration.fileURL.path + suffix)[.size] as? NSNumber)?.int64Value ?? 0
+    }
+    row("Size", "90-day steady state after close: main file / log", "\(mb(size(""))) / \(mb(size("-wal")))")
     let t0 = ContinuousClock.now
     let reopened = try HistoryStore(configuration: steady.configuration)
     let open = seconds(ContinuousClock.now - t0)

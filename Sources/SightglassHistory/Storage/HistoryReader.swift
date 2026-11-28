@@ -52,23 +52,23 @@ final class SQLiteRowSource: RowSource {
         s.reset()
     }
 
-    func usageRows(_ measure: OwnerMeasure, from: Int64, to: Int64, overlapping: Bool) throws -> [UsageRow] {
+    func usageRows(_ key: UsageKey, from: Int64, to: Int64, overlapping: Bool) throws -> [UsageRow] {
         let s = try db.statement("SELECT t, owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t >= ? AND t < ?")
         var rows: [UsageRow] = []
         for (level, tier) in ownerTiers.tiers.enumerated() {
             let width = tier.widthMilliseconds
-            s.bind(1, measure.rawValue).bind(2, level).bind(3, overlapping ? from - width + 1 : from).bind(4, to)
+            s.bind(1, key.code).bind(2, level).bind(3, overlapping ? from - width + 1 : from).bind(4, to)
             try readUsage(s, width: width, into: &rows)
         }
         return rows
     }
 
-    func usageRows(_ measure: OwnerMeasure, containing t: Int64) throws -> [UsageRow] {
+    func usageRows(_ key: UsageKey, containing t: Int64) throws -> [UsageRow] {
         let s = try db.statement("SELECT t, owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t = ?")
         var rows: [UsageRow] = []
         for (level, tier) in ownerTiers.tiers.enumerated() {
             let width = tier.widthMilliseconds
-            s.bind(1, measure.rawValue).bind(2, level).bind(3, TimeMath.alignDown(t, width))
+            s.bind(1, key.code).bind(2, level).bind(3, TimeMath.alignDown(t, width))
             try readUsage(s, width: width, into: &rows)
         }
         return rows
@@ -85,6 +85,50 @@ final class SQLiteRowSource: RowSource {
         let owner = Owner(id: OwnerID(kind: kind, key: key), name: s.text(2) ?? key, bundlePath: s.text(3))
         owners[slot] = owner
         return owner
+    }
+
+    func slot(for subject: SubjectID) throws -> Int64? {
+        let s = try db.statement("SELECT id FROM owners WHERE kind = ? AND key = ?")
+        s.bind(1, subject.kind).bind(2, subject.key)
+        defer { s.reset() }
+        return try s.step() ? s.int64(0) : nil
+    }
+
+    /// The number a subject is stored under in the `hourly` table: a series id, or
+    /// 2^40 + measure code × 2^32 + slot for a usage slot.
+    func hourlyCode(_ subject: HourlySubject) throws -> Int64? {
+        switch subject {
+        case .series(let key):
+            if let id = seriesIDs[key] { return id }
+            let s = try db.statement("SELECT id FROM series WHERE key = ?")
+            s.bind(1, key.rawValue)
+            defer { s.reset() }
+            return try s.step() ? s.int64(0) : nil
+        case .usage(let key, let slot):
+            return Self.usageCode(key, slot)
+        }
+    }
+
+    static func usageCode(_ key: UsageKey, _ slot: Int64) -> Int64 {
+        (Int64(1) << 40) + (Int64(key.code) << 32) + slot
+    }
+
+    func hourly(_ subject: HourlySubject, from: Int64, to: Int64) throws -> [HourValue] {
+        guard let code = try hourlyCode(subject) else { return [] }
+        let s = try db.statement("SELECT hour, sum, dur, n, n_est FROM hourly WHERE subject = ? AND hour >= ? AND hour < ? ORDER BY hour")
+        s.bind(1, code).bind(2, from).bind(3, to)
+        defer { s.reset() }
+        var values: [HourValue] = []
+        while try s.step() {
+            values.append(HourValue(hour: s.int64(0), sum: s.int64(1), durationNanoseconds: s.int64(2), count: s.int64(3),
+                                    estimatedCount: s.int64(4)))
+        }
+        return values
+    }
+
+    func hourlyDone() throws -> Int64? {
+        guard let text = try db.text("SELECT value FROM meta WHERE key = 'hourly_done'") else { return nil }
+        return Int64(text)
     }
 
     /// Names may change while the app runs; forget cached ones.
@@ -205,5 +249,27 @@ public actor HistoryReader: HistoryQuerying {
     public func gaps(in range: DateInterval) throws -> [Gap] {
         let (a, b) = QueryFront.bounds(range)
         return try snapshot { try $0.gaps(from: a, to: b) }
+    }
+
+    /// See `HistoryQuerying.baseline(_:window:asOf:timeZone:)`.
+    public func baseline(_ subject: BaselineSubject, window: BaselineWindow, asOf: Date, timeZone: TimeZone) throws -> Baseline {
+        try snapshot { try QueryFront.baseline($0, subject, window: window, asOf: asOf, timeZone: timeZone) }
+    }
+
+    /// See `HistoryQuerying.sustained(_:above:minutes:in:)`.
+    public func sustained(_ subject: BaselineSubject, above threshold: Double, minutes: Double,
+                          in range: DateInterval) throws -> SustainedRun? {
+        try snapshot { try QueryFront.sustained($0, subject, above: threshold, minutes: minutes, in: range) }
+    }
+
+    /// See `HistoryQuerying.receipt(_:in:)`.
+    public func receipt(_ subject: ReceiptSubject, in range: DateInterval) throws -> Receipt {
+        try snapshot { try QueryFront.receipt($0, subject, in: range) }
+    }
+
+    /// See `HistoryQuerying.replayFrames(series:measures:in:step:top:)`.
+    public func replayFrames(series: [SeriesDescriptor], measures: [OwnerMeasure], in range: DateInterval,
+                             step: TimeInterval, top: Int) throws -> [ReplayFrame] {
+        try snapshot { try QueryFront.replay($0, series: series, measures: measures, in: range, step: step, top: top) }
     }
 }

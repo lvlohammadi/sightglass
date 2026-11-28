@@ -100,7 +100,7 @@ struct BucketTests {
                 timeMilliseconds: Int64(1_000 + i * 1_500), durationNanoseconds: 1_500_000_000,
                 owners: (1...8).map { slot in (slot: Int64(slot), values: [.cpuTime: OwnerValue(Int64(slot * 100 + i))]) }))
         }
-        let rows = try #require(Rollup.close(samples, kindOf: .cpuTime, topN: 3))
+        let rows = try #require(Rollup.close(samples, key: .owners(.cpuTime), topN: 3))
         let total = try #require(rows[OwnerSlot.total])
         let expected = samples.flatMap(\.owners).compactMap { $0.values[.cpuTime]?.value }.reduce(0, +)
         #expect(total.sum == expected)
@@ -131,12 +131,12 @@ struct BucketTests {
             slots[o.id] = Int64(slots.count + 1)
             return Int64(slots.count)
         })
-        let cpu = try #require(Rollup.close([resolved], kindOf: .cpuTime, topN: 5))
+        let cpu = try #require(Rollup.close([resolved], key: .owners(.cpuTime), topN: 5))
         #expect(cpu[OwnerSlot.total]?.sum == 17)            // the negative delta is dropped, not subtracted
-        let energy = try #require(Rollup.close([resolved], kindOf: .energy, topN: 5))
+        let energy = try #require(Rollup.close([resolved], key: .owners(.energy), topN: 5))
         #expect(energy[OwnerSlot.total]?.sum == 5)
         #expect(energy[OwnerSlot.total]?.estimatedCount == 1)   // owner 3 was read but had no energy: partial
-        #expect(Rollup.close([resolved], kindOf: .networkIn, topN: 5) == nil)
+        #expect(Rollup.close([resolved], key: .owners(.networkIn), topN: 5) == nil)
         #expect(Rollup.resolve(UsageSample(time: epoch, durationNanoseconds: 0, owners: [])) { _ in 1 } == nil)
     }
 }

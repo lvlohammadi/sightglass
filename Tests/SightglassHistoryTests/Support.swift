@@ -91,7 +91,7 @@ final class FakeClock: HistoryClock {
 }
 
 /// A snapshot with the given CPU share and nothing else available.
-func snapshot(cpu: Double, attribution: Attribution? = nil, thermal: ThermalPressure = .nominal) -> Snapshot {
+func snapshot(cpu: Double, attribution: Attribution? = nil, sequence: UInt64 = 0, thermal: ThermalPressure = .nominal) -> Snapshot {
     let machine = MachineInfo(modelIdentifier: "Mac15,6", modelName: "MacBook Pro", chip: "Apple M3 Pro", osVersion: "27.2.1",
                               memoryBytes: 18 << 30, performanceCores: 5, efficiencyCores: 6, bootTime: nil)
     var cpuVitals = CPUVitals.unavailable("test")
@@ -101,7 +101,7 @@ func snapshot(cpu: Double, attribution: Attribution? = nil, thermal: ThermalPres
     return Snapshot(sequence: 0, timestamp: Date(), machine: machine, cpu: cpuVitals,
                     memory: .unavailable("test", totalBytes: 18 << 30), network: .unavailable("test"),
                     gpu: .unavailable("test"), disk: .unavailable("test"), battery: .unavailable("test"),
-                    thermal: thermalVitals, attribution: attribution, selfCost: .unknown)
+                    thermal: thermalVitals, attribution: attribution, attributionSequence: sequence, selfCost: .unknown)
 }
 
 /// Random vitals samples about one second apart with jitter, for `seconds` of time.

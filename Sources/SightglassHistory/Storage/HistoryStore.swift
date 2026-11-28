@@ -60,8 +60,8 @@ public actor HistoryStore: HistoryWriting {
     private var db: Connection?
     private var seriesIDs: [SeriesKey: (id: Int64, descriptor: SeriesDescriptor)]
     private var nextSeriesID: Int64
-    private var ownerSlots: [OwnerID: Int64]
-    private var ownerInfo: [Int64: Owner]
+    private var ownerSlots: [SubjectID: Int64]
+    private var ownerInfo: [Int64: SubjectInfo]
     private var nextOwnerSlot: Int64
     private var unsavedSeries: Set<SeriesKey> = []
     private var unsavedOwners: Set<Int64> = []
@@ -209,8 +209,8 @@ public actor HistoryStore: HistoryWriting {
     private struct LoadedState {
         var series: [SeriesKey: (id: Int64, descriptor: SeriesDescriptor)] = [:]
         var nextSeriesID: Int64 = 1
-        var ownerSlots: [OwnerID: Int64] = [:]
-        var ownerInfo: [Int64: Owner] = [:]
+        var ownerSlots: [SubjectID: Int64] = [:]
+        var ownerInfo: [Int64: SubjectInfo] = [:]
         var nextOwnerSlot: Int64 = 1
         var newest: Int64?
     }
@@ -230,10 +230,10 @@ public actor HistoryStore: HistoryWriting {
         while try owners.step() {
             let slot = owners.int64(0)
             state.nextOwnerSlot = max(state.nextOwnerSlot, slot + 1)
-            guard let kindText = owners.text(1), let kind = OwnerKind(rawValue: kindText), let key = owners.text(2) else { continue }
-            let owner = Owner(id: OwnerID(kind: kind, key: key), name: owners.text(3) ?? key, bundlePath: owners.text(4))
-            state.ownerSlots[owner.id] = slot
-            state.ownerInfo[slot] = owner
+            guard let kind = owners.text(1), let key = owners.text(2) else { continue }
+            let info = SubjectInfo(kind: kind, key: key, name: owners.text(3) ?? key, bundlePath: owners.text(4))
+            state.ownerSlots[info.identity] = slot
+            state.ownerInfo[slot] = info
         }
         owners.reset()
         if let text = try db.text("SELECT value FROM meta WHERE key = 'newest'"), let value = Int64(text) {
@@ -274,18 +274,22 @@ public actor HistoryStore: HistoryWriting {
     }
 
     private func slot(for owner: Owner, at time: Int64) -> Int64 {
+        slot(for: SubjectInfo(owner), at: time)
+    }
+
+    private func slot(for subject: SubjectInfo, at time: Int64) -> Int64 {
         let slot: Int64
-        if let known = ownerSlots[owner.id] {
+        if let known = ownerSlots[subject.identity] {
             slot = known
-            if let info = ownerInfo[known], info.name != owner.name || info.bundlePath != owner.bundlePath {
-                ownerInfo[known] = owner
+            if let info = ownerInfo[known], info.name != subject.name || info.bundlePath != subject.bundlePath {
+                ownerInfo[known] = subject
                 unsavedOwners.insert(known)
             }
         } else {
             slot = nextOwnerSlot
             nextOwnerSlot += 1
-            ownerSlots[owner.id] = slot
-            ownerInfo[slot] = owner
+            ownerSlots[subject.identity] = slot
+            ownerInfo[slot] = subject
             unsavedOwners.insert(slot)
         }
         seenOwners[slot] = max(seenOwners[slot] ?? .min, time)
@@ -306,7 +310,8 @@ public actor HistoryStore: HistoryWriting {
     public func record(_ sample: UsageSample) {
         guard !closed else { return }
         let time = TimeMath.milliseconds(sample.time)
-        guard let resolved = Rollup.resolve(sample, slot: { slot(for: $0, at: time) }) else { return }
+        guard let resolved = Rollup.resolve(sample, slot: { slot(for: $0, at: time) },
+                                            worktreeSlot: { slot(for: SubjectInfo($0), at: time) }) else { return }
         let start = TimeMath.alignDown(resolved.timeMilliseconds, configuration.ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
         newestUsageMs = max(newestUsageMs ?? .min, resolved.timeMilliseconds)
@@ -401,9 +406,9 @@ public actor HistoryStore: HistoryWriting {
                 try bindVitals(upsert, series: key.series, level: 0, t: key.t, b).run()
             }
             for t in closedIntervals {
-                for measure in OwnerMeasure.allCases {
-                    guard let slots = Rollup.close(pendingUsage[t] ?? [], kindOf: measure, topN: configuration.topOwners) else { continue }
-                    try replaceUsage(db, measure: measure, level: 0, t: t, adding: slots)
+                for key in UsageKey.all {
+                    guard let slots = Rollup.close(pendingUsage[t] ?? [], key: key, topN: configuration.topOwners) else { continue }
+                    try replaceUsage(db, key: key, level: 0, t: t, adding: slots)
                 }
             }
             let gap = try db.statement("INSERT OR IGNORE INTO gaps(start, \"end\", reason) VALUES (?, ?, ?)")
@@ -451,7 +456,7 @@ public actor HistoryStore: HistoryWriting {
             for slot in unsavedOwners.sorted() {
                 guard let owner = ownerInfo[slot] else { continue }
                 let seen = seenOwners[slot] ?? newestMs ?? 0
-                s.bind(1, slot).bind(2, owner.id.kind.rawValue).bind(3, owner.id.key).bind(4, owner.name)
+                s.bind(1, slot).bind(2, owner.kind).bind(3, owner.key).bind(4, owner.name)
                     .bind(5, owner.bundlePath).bind(6, seen).bind(7, seen)
                 try s.run()
             }
@@ -465,9 +470,9 @@ public actor HistoryStore: HistoryWriting {
             .bind(7, b.estimatedCount).bind(8, b.minimum).bind(9, b.maximum).bind(10, b.maximumAtMilliseconds)
     }
 
-    private func readUsage(_ db: Connection, measure: OwnerMeasure, level: Int, t: Int64) throws -> UsageSlots {
+    private func readUsage(_ db: Connection, key: UsageKey, level: Int, t: Int64) throws -> UsageSlots {
         let s = try db.statement("SELECT owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t = ?")
-        s.bind(1, measure.rawValue).bind(2, level).bind(3, t)
+        s.bind(1, key.code).bind(2, level).bind(3, t)
         defer { s.reset() }
         var slots: UsageSlots = [:]
         while try s.step() {
@@ -479,19 +484,19 @@ public actor HistoryStore: HistoryWriting {
 
     /// Writes one interval's rows, merging with rows already stored for it (a late sample
     /// after the clock was set back) and trimming again so "other" absorbs the excess.
-    private func replaceUsage(_ db: Connection, measure: OwnerMeasure, level: Int, t: Int64, adding slots: UsageSlots) throws {
+    private func replaceUsage(_ db: Connection, key: UsageKey, level: Int, t: Int64, adding slots: UsageSlots) throws {
         var rows = slots
-        let existing = try readUsage(db, measure: measure, level: level, t: t)
+        let existing = try readUsage(db, key: key, level: level, t: t)
         if !existing.isEmpty {
             Rollup.merge(&rows, existing)
             rows = Rollup.trim(rows, topN: configuration.topOwners)
             let delete = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t = ?")
-            delete.bind(1, measure.rawValue).bind(2, level).bind(3, t)
+            delete.bind(1, key.code).bind(2, level).bind(3, t)
             try delete.run()
         }
         let insert = try db.statement("INSERT INTO usage(measure, level, t, owner, sum, dur, n, n_est, hi, hi_t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         for (slot, b) in rows {
-            insert.bind(1, measure.rawValue).bind(2, level).bind(3, t).bind(4, slot).bind(5, b.sum)
+            insert.bind(1, key.code).bind(2, level).bind(3, t).bind(4, slot).bind(5, b.sum)
                 .bind(6, b.durationNanoseconds).bind(7, b.count).bind(8, b.estimatedCount).bind(9, b.maximum)
                 .bind(10, b.maximumAtMilliseconds)
             try insert.run()
@@ -501,8 +506,9 @@ public actor HistoryStore: HistoryWriting {
     // MARK: Maintenance
 
     /// Sums aged data into coarser tiers, drops data past the last tier, and enforces the
-    /// storage cap. Retention is measured back from the newest sample, not from the wall
-    /// clock, so a clock set far forward cannot wipe history. Call it about once a minute.
+    /// storage cap. Retention is measured back from the newest stored sample, not from the
+    /// wall clock at maintenance time; samples recorded under a clock set far forward therefore
+    /// age older history early. Call it about once a minute.
     @discardableResult
     public func maintain() -> MaintenanceReport {
         flushPending(force: false)
@@ -528,6 +534,7 @@ public actor HistoryStore: HistoryWriting {
             return report
         }
         try db.transaction {
+            try updateHourly(db, newest: newest)
             for level in 0..<(configuration.vitalsTiers.count - 1) {
                 let tiers = configuration.vitalsTiers.tiers
                 let cutoff = TimeMath.alignDown(newest - tiers[level].retentionMilliseconds, tiers[level + 1].widthMilliseconds)
@@ -550,6 +557,41 @@ public actor HistoryStore: HistoryWriting {
         report.usedBytes = try db.usedBytes()
         report.fileBytes = try db.fileBytes()
         return report
+    }
+
+    /// Stores exact hour values for every hour completed since the last pass (at most 31 days
+    /// back), before roll-up can trim owners out of coarse intervals; drops those past 31 days.
+    private func updateHourly(_ db: Connection, newest: Int64) throws {
+        let complete = TimeMath.alignDown(newest, Hourly.width)
+        let keep = complete - Hourly.keep
+        let done = Int64(try db.text("SELECT value FROM meta WHERE key = 'hourly_done'") ?? "") ?? keep
+        let start = max(done, keep)
+        if start < complete {
+            let rows = SQLiteRowSource(db: db, vitalsTiers: configuration.vitalsTiers, ownerTiers: configuration.ownerTiers)
+            let insert = try db.statement("INSERT OR REPLACE INTO hourly(subject, hour, sum, dur, n, n_est) VALUES (?, ?, ?, ?, ?, ?)")
+            func write(_ code: Int64, _ value: HourValue) throws {
+                insert.bind(1, code).bind(2, value.hour).bind(3, value.sum).bind(4, value.durationNanoseconds)
+                    .bind(5, value.count).bind(6, value.estimatedCount)
+                try insert.run()
+            }
+            for (key, entry) in seriesIDs {
+                _ = key
+                for value in Hourly.series(try rows.seriesRows(entry.descriptor, from: start, to: complete, overlapping: false)).values {
+                    try write(entry.id, value)
+                }
+            }
+            for key in UsageKey.all {
+                for (slot, hours) in Hourly.usage(try rows.usageRows(key, from: start, to: complete, overlapping: false)) {
+                    for value in hours.values { try write(SQLiteRowSource.usageCode(key, slot), value) }
+                }
+            }
+            let meta = try db.statement("INSERT INTO meta(key, value) VALUES ('hourly_done', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+            meta.bind(1, String(complete))
+            try meta.run()
+        }
+        let drop = try db.statement("DELETE FROM hourly WHERE hour < ?")
+        drop.bind(1, keep)
+        try drop.run()
     }
 
     private func saveSeen(_ db: Connection) throws {
@@ -599,8 +641,8 @@ public actor HistoryStore: HistoryWriting {
         let select = try db.statement("SELECT t, owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t < ?")
         let delete = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t < ?")
         var moved = 0
-        for measure in OwnerMeasure.allCases {
-            select.bind(1, measure.rawValue).bind(2, level).bind(3, cutoff)
+        for key in UsageKey.all {
+            select.bind(1, key.code).bind(2, level).bind(3, cutoff)
             var intervals: [Int64: UsageSlots] = [:]
             while try select.step() {
                 intervals[select.int64(0), default: [:]][select.int64(1)] = UsageBucket(
@@ -612,9 +654,9 @@ public actor HistoryStore: HistoryWriting {
             guard !intervals.isEmpty else { continue }
             let coarse = Rollup.usage(intervals.map { (t: $0.key, slots: $0.value) }, to: width, topN: configuration.topOwners)
             for (t, slots) in coarse.sorted(by: { $0.key < $1.key }) {
-                try replaceUsage(db, measure: measure, level: level + 1, t: t, adding: slots)
+                try replaceUsage(db, key: key, level: level + 1, t: t, adding: slots)
             }
-            delete.bind(1, measure.rawValue).bind(2, level).bind(3, cutoff)
+            delete.bind(1, key.code).bind(2, level).bind(3, cutoff)
             try delete.run()
         }
         return moved
@@ -633,8 +675,8 @@ public actor HistoryStore: HistoryWriting {
         let lastOwners = configuration.ownerTiers.tiers[configuration.ownerTiers.count - 1]
         let ownersCutoff = TimeMath.alignDown(newest - lastOwners.retentionMilliseconds, lastOwners.widthMilliseconds)
         let deleteUsage = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t < ?")
-        for measure in OwnerMeasure.allCases {
-            deleteUsage.bind(1, measure.rawValue).bind(2, configuration.ownerTiers.count - 1).bind(3, ownersCutoff)
+        for key in UsageKey.all {
+            deleteUsage.bind(1, key.code).bind(2, configuration.ownerTiers.count - 1).bind(3, ownersCutoff)
             try deleteUsage.run()
             dropped += Int(db.changes())
         }
@@ -660,8 +702,8 @@ public actor HistoryStore: HistoryWriting {
             }
         } else {
             let s = try db.statement("SELECT MIN(t), MAX(t) FROM usage WHERE measure = ? AND level = ?")
-            for measure in OwnerMeasure.allCases {
-                s.bind(1, measure.rawValue).bind(2, level)
+            for key in UsageKey.all {
+                s.bind(1, key.code).bind(2, level)
                 if try s.step(), !s.isNull(0) { low = min(low, s.int64(0)); high = max(high, s.int64(1)) }
                 s.reset()
             }
@@ -716,8 +758,8 @@ public actor HistoryStore: HistoryWriting {
                 if let (low, high) = oSpan {
                     let cutoff = low + max(configuration.ownerTiers.tiers[ownersLevel].widthMilliseconds, (high - low) / 8)
                     let s = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t < ?")
-                    for measure in OwnerMeasure.allCases {
-                        s.bind(1, measure.rawValue).bind(2, ownersLevel).bind(3, cutoff)
+                    for key in UsageKey.all {
+                        s.bind(1, key.code).bind(2, ownersLevel).bind(3, cutoff)
                         try s.run()
                         report.droppedRows += Int(db.changes())
                     }

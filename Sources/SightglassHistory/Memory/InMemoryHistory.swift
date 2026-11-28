@@ -9,9 +9,11 @@ struct MemoryTables: RowSource {
     let topN: Int
     private(set) var descriptors: [SeriesKey: SeriesDescriptor] = [:]
     private(set) var vitals: [SeriesKey: [[Int64: SeriesBucket]]] = [:]
-    private(set) var usage: [OwnerMeasure: [[Int64: UsageSlots]]] = [:]
-    private var slots: [OwnerID: Int64] = [:]
-    private var names: [Int64: Owner] = [:]
+    private(set) var usage: [UsageKey: [[Int64: UsageSlots]]] = [:]
+    private var slots: [SubjectID: Int64] = [:]
+    private var names: [Int64: SubjectInfo] = [:]
+    private var hourlyValues: [HourlySubject: [Int64: HourValue]] = [:]
+    private var hourlyThrough: Int64?
     private var nextSlot: Int64 = 1
     private var pendingUsage: [Int64: [ResolvedUsageSample]] = [:]
     private var newestUsage: Int64?
@@ -25,15 +27,17 @@ struct MemoryTables: RowSource {
 
     // MARK: Writing
 
-    mutating func slot(for owner: Owner) -> Int64 {
-        if let known = slots[owner.id] {
-            names[known] = owner
+    mutating func slot(for owner: Owner) -> Int64 { slot(for: SubjectInfo(owner)) }
+
+    mutating func slot(for subject: SubjectInfo) -> Int64 {
+        if let known = slots[subject.identity] {
+            names[known] = subject
             return known
         }
         let slot = nextSlot
         nextSlot += 1
-        slots[owner.id] = slot
-        names[slot] = owner
+        slots[subject.identity] = slot
+        names[slot] = subject
         return slot
     }
 
@@ -51,7 +55,8 @@ struct MemoryTables: RowSource {
 
     mutating func record(_ sample: UsageSample) {
         var resolve = self
-        guard let resolved = Rollup.resolve(sample, slot: { resolve.slot(for: $0) }) else { return }
+        guard let resolved = Rollup.resolve(sample, slot: { resolve.slot(for: $0) },
+                                            worktreeSlot: { resolve.slot(for: SubjectInfo($0)) }) else { return }
         self = resolve
         let start = TimeMath.alignDown(resolved.timeMilliseconds, ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
@@ -63,24 +68,24 @@ struct MemoryTables: RowSource {
     mutating func closeUsage(force: Bool) {
         let base = ownerTiers.baseWidthMilliseconds
         for t in pendingUsage.keys.sorted() where force || t + base <= (newestUsage ?? .min) {
-            for measure in OwnerMeasure.allCases {
-                guard let rows = Rollup.close(pendingUsage[t] ?? [], kindOf: measure, topN: topN) else { continue }
-                put(rows, measure: measure, level: 0, t: t)
+            for key in UsageKey.all {
+                guard let rows = Rollup.close(pendingUsage[t] ?? [], key: key, topN: topN) else { continue }
+                put(rows, key: key, level: 0, t: t)
             }
             pendingUsage[t] = nil
         }
     }
 
     /// Adds rows to an interval, merging and trimming when it already has rows.
-    private mutating func put(_ rows: UsageSlots, measure: OwnerMeasure, level: Int, t: Int64) {
-        var levels = usage[measure] ?? Array(repeating: [:], count: ownerTiers.count)
+    private mutating func put(_ rows: UsageSlots, key: UsageKey, level: Int, t: Int64) {
+        var levels = usage[key] ?? Array(repeating: [:], count: ownerTiers.count)
         if var existing = levels[level][t] {
             Rollup.merge(&existing, rows)
             levels[level][t] = Rollup.trim(existing, topN: topN)
         } else {
             levels[level][t] = rows
         }
-        usage[measure] = levels
+        usage[key] = levels
     }
 
     mutating func addGap(_ gap: Gap) {
@@ -98,6 +103,7 @@ struct MemoryTables: RowSource {
     /// The same roll-up and retention as `HistoryStore.maintain()`, without a storage cap.
     mutating func maintain() {
         guard let newest else { return }
+        updateHourly(newest: newest)
         for key in vitals.keys {
             guard var levels = vitals[key] else { continue }
             for level in 0..<(vitalsTiers.count - 1) {
@@ -115,7 +121,7 @@ struct MemoryTables: RowSource {
             levels[vitalsTiers.count - 1] = levels[vitalsTiers.count - 1].filter { $0.key >= cutoff }
             vitals[key] = levels
         }
-        for measure in OwnerMeasure.allCases {
+        for measure in UsageKey.all {
             for level in 0..<(ownerTiers.count - 1) {
                 guard let levels = usage[measure] else { continue }
                 let tiers = ownerTiers.tiers
@@ -126,7 +132,7 @@ struct MemoryTables: RowSource {
                 var updated = levels
                 for t in old.keys { updated[level][t] = nil }
                 usage[measure] = updated
-                for (t, rows) in coarse { put(rows, measure: measure, level: level + 1, t: t) }
+                for (t, rows) in coarse { put(rows, key: measure, level: level + 1, t: t) }
             }
             if var levels = usage[measure] {
                 let last = ownerTiers.tiers[ownerTiers.count - 1]
@@ -158,8 +164,8 @@ struct MemoryTables: RowSource {
         return rows.sorted { $0.t < $1.t }
     }
 
-    func usageRows(_ measure: OwnerMeasure, from: Int64, to: Int64, overlapping: Bool) -> [UsageRow] {
-        guard let levels = usage[measure] else { return [] }
+    func usageRows(_ key: UsageKey, from: Int64, to: Int64, overlapping: Bool) -> [UsageRow] {
+        guard let levels = usage[key] else { return [] }
         var rows: [UsageRow] = []
         for (level, tier) in ownerTiers.tiers.enumerated() {
             let width = tier.widthMilliseconds
@@ -171,8 +177,8 @@ struct MemoryTables: RowSource {
         return rows.sorted { ($0.t, $0.slot) < ($1.t, $1.slot) }
     }
 
-    func usageRows(_ measure: OwnerMeasure, containing t: Int64) -> [UsageRow] {
-        guard let levels = usage[measure] else { return [] }
+    func usageRows(_ key: UsageKey, containing t: Int64) -> [UsageRow] {
+        guard let levels = usage[key] else { return [] }
         var rows: [UsageRow] = []
         for (level, tier) in ownerTiers.tiers.enumerated() {
             let start = TimeMath.alignDown(t, tier.widthMilliseconds)
@@ -183,7 +189,37 @@ struct MemoryTables: RowSource {
         return rows
     }
 
-    func owner(_ slot: Int64) -> Owner? { names[slot] }
+    func owner(_ slot: Int64) -> Owner? { names[slot]?.owner }
+
+    func slot(for subject: SubjectID) -> Int64? { slots[subject] }
+
+    func hourly(_ subject: HourlySubject, from: Int64, to: Int64) -> [HourValue] {
+        (hourlyValues[subject] ?? [:]).values.filter { $0.hour >= from && $0.hour < to }.sorted { $0.hour < $1.hour }
+    }
+
+    func hourlyDone() -> Int64? { hourlyThrough }
+
+    /// Stores hour values for hours completed since the last pass, before roll-up can trim
+    /// owners out of them; keeps 31 days. Same steps as `HistoryStore`.
+    private mutating func updateHourly(newest: Int64) {
+        let complete = TimeMath.alignDown(newest, Hourly.width)
+        let keep = complete - Hourly.keep
+        let start = max(hourlyThrough ?? keep, keep)
+        if start < complete {
+            for (key, descriptor) in descriptors {
+                for value in Hourly.series(seriesRows(descriptor, from: start, to: complete, overlapping: false)).values {
+                    hourlyValues[.series(key), default: [:]][value.hour] = value
+                }
+            }
+            for key in UsageKey.all {
+                for (slot, hours) in Hourly.usage(usageRows(key, from: start, to: complete, overlapping: false)) {
+                    for value in hours.values { hourlyValues[.usage(key, slot), default: [:]][value.hour] = value }
+                }
+            }
+            hourlyThrough = complete
+        }
+        for subject in hourlyValues.keys { hourlyValues[subject] = hourlyValues[subject]?.filter { $0.key >= keep } }
+    }
 
     func gaps(from: Int64, to: Int64) -> [Gap] {
         gapList.filter { TimeMath.milliseconds($0.end) > from && TimeMath.milliseconds($0.start) < to }
@@ -271,9 +307,33 @@ public actor InMemoryHistory: HistoryWriting, HistoryQuerying {
 
     /// Exact sum of a measure's totals over every tier; for checks.
     func storedUsageTotal(_ measure: OwnerMeasure) -> Int64 {
-        (tables.usage[measure] ?? []).flatMap(\.values).reduce(Int64(0)) { $0.saturatingAdd($1[OwnerSlot.total]?.sum ?? 0) }
+        (tables.usage[.owners(measure)] ?? []).flatMap(\.values).reduce(Int64(0)) { $0.saturatingAdd($1[OwnerSlot.total]?.sum ?? 0) }
     }
 
     /// Every interval, for invariant checks.
-    func intervals(_ measure: OwnerMeasure) -> [[Int64: UsageSlots]] { tables.usage[measure] ?? [] }
+    func intervals(_ measure: OwnerMeasure, worktree: Bool = false) -> [[Int64: UsageSlots]] {
+        tables.usage[UsageKey(measure: measure, worktree: worktree)] ?? []
+    }
+
+    /// See `HistoryQuerying.baseline(_:window:asOf:timeZone:)`.
+    public func baseline(_ subject: BaselineSubject, window: BaselineWindow, asOf: Date, timeZone: TimeZone) throws -> Baseline {
+        try QueryFront.baseline(tables, subject, window: window, asOf: asOf, timeZone: timeZone)
+    }
+
+    /// See `HistoryQuerying.sustained(_:above:minutes:in:)`.
+    public func sustained(_ subject: BaselineSubject, above threshold: Double, minutes: Double,
+                          in range: DateInterval) throws -> SustainedRun? {
+        try QueryFront.sustained(tables, subject, above: threshold, minutes: minutes, in: range)
+    }
+
+    /// See `HistoryQuerying.receipt(_:in:)`.
+    public func receipt(_ subject: ReceiptSubject, in range: DateInterval) throws -> Receipt {
+        try QueryFront.receipt(tables, subject, in: range)
+    }
+
+    /// See `HistoryQuerying.replayFrames(series:measures:in:step:top:)`.
+    public func replayFrames(series: [SeriesDescriptor], measures: [OwnerMeasure], in range: DateInterval,
+                             step: TimeInterval, top: Int) throws -> [ReplayFrame] {
+        try QueryFront.replay(tables, series: series, measures: measures, in: range, step: step, top: top)
+    }
 }

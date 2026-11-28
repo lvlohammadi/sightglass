@@ -48,6 +48,7 @@ public actor HistoryRecorder {
     private var started = false
     private var pausedAt: Date?
     private var lastAttribution: Attribution?
+    private var lastAttributionSequence: UInt64 = 0
     private var knownOwners: Set<OwnerID>?
     private var lastThermal: ThermalPressure?
     private var recentCPU: [Double] = []
@@ -113,8 +114,9 @@ public actor HistoryRecorder {
         last = (wall, continuous, awake)
 
         await writer.record(SnapshotBridge.vitals(snapshot, time: wall, durationNanoseconds: duration))
-        if let attribution = snapshot.attribution, attribution != lastAttribution {
+        if let attribution = snapshot.attribution, isNewSweep(snapshot, attribution) {
             lastAttribution = attribution
+            lastAttributionSequence = snapshot.attributionSequence
             if let usage = SnapshotBridge.usage(attribution, time: wall) { await writer.record(usage) }
             await markLaunches(attribution, at: wall)
         }
@@ -125,6 +127,13 @@ public actor HistoryRecorder {
             lastMaintenance = continuous
             await maintenance()
         }
+    }
+
+    /// True for an attribution from a sweep not recorded yet. The engine numbers its sweeps;
+    /// a snapshot without a number (0) falls back to comparing the attribution itself.
+    private func isNewSweep(_ snapshot: Snapshot, _ attribution: Attribution) -> Bool {
+        if snapshot.attributionSequence != 0 { return snapshot.attributionSequence != lastAttributionSequence }
+        return attribution != lastAttribution
     }
 
     /// The window of this sample, recording gaps and clock changes since the previous one.

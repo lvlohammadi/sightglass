@@ -90,6 +90,22 @@ enum Schema {
                 CREATE INDEX markers_by_time ON markers(t);
                 """)
         },
+        Migration(version: 2) { db in
+            // Exact sums per UTC clock hour per series and per owner, kept 31 days, for baselines.
+            // Filled during maintenance before roll-up trims owners out of coarse intervals.
+            // subject: a series id, or 2^40 + measure code * 2^32 + owner slot.
+            try db.execute("""
+                CREATE TABLE hourly(
+                    subject INTEGER NOT NULL,
+                    hour INTEGER NOT NULL,
+                    sum INTEGER NOT NULL,
+                    dur INTEGER NOT NULL,
+                    n INTEGER NOT NULL,
+                    n_est INTEGER NOT NULL,
+                    PRIMARY KEY(subject, hour)
+                ) WITHOUT ROWID;
+                """)
+        },
     ]
 
     /// Raised when the file was written by a newer build.

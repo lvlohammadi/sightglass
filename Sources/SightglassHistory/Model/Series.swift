@@ -1,4 +1,5 @@
 import Foundation
+import SightglassEngine
 
 /// How the samples of a series combine.
 public enum SeriesKind: Int, Sendable, Codable, CaseIterable {
@@ -156,4 +157,61 @@ public enum OwnerMeasure: Int, Sendable, Codable, CaseIterable, Comparable {
 
     /// Orders measures by their stored number.
     public static func < (lhs: OwnerMeasure, rhs: OwnerMeasure) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+/// A stored usage series: a measure, sliced by owner or by worktree. Worktree slices are
+/// stored apart from owner slices (measure numbers from 64), so the two never mix.
+struct UsageKey: Hashable, Sendable, Comparable {
+    var measure: OwnerMeasure
+    var worktree: Bool
+
+    static func owners(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, worktree: false) }
+    static func worktrees(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, worktree: true) }
+
+    /// The number stored in the `measure` column.
+    var code: Int { (worktree ? 64 : 0) + measure.rawValue }
+
+    /// Every stored usage series.
+    static let all: [UsageKey] = OwnerMeasure.allCases.map(owners) + OwnerMeasure.allCases.map(worktrees)
+
+    static func < (lhs: UsageKey, rhs: UsageKey) -> Bool { lhs.code < rhs.code }
+}
+
+/// Anything that gets an owner slot: an owner (kind is its `OwnerKind`) or a worktree
+/// (kind "worktree", key its path, "" for the remainder). Stored in the `owners` table.
+struct SubjectInfo: Hashable, Sendable {
+    var kind: String
+    var key: String
+    var name: String
+    var bundlePath: String?
+
+    static let worktreeKind = "worktree"
+
+    init(kind: String, key: String, name: String, bundlePath: String?) {
+        self.kind = kind; self.key = key; self.name = name; self.bundlePath = bundlePath
+    }
+
+    init(_ owner: Owner) {
+        self.init(kind: owner.id.kind.rawValue, key: owner.id.key, name: owner.name, bundlePath: owner.bundlePath)
+    }
+
+    init(_ worktree: WorktreeReading) {
+        self.init(kind: Self.worktreeKind, key: worktree.path ?? "", name: worktree.title, bundlePath: nil)
+    }
+
+    var identity: SubjectID { SubjectID(kind: kind, key: key) }
+
+    /// The owner, when this is one.
+    var owner: Owner? {
+        guard let ownerKind = OwnerKind(rawValue: kind) else { return nil }
+        return Owner(id: OwnerID(kind: ownerKind, key: key), name: name, bundlePath: bundlePath)
+    }
+}
+
+struct SubjectID: Hashable, Sendable {
+    var kind: String
+    var key: String
+    init(kind: String, key: String) { self.kind = kind; self.key = key }
+    init(_ id: OwnerID) { self.init(kind: id.kind.rawValue, key: id.key) }
+    static func worktree(_ path: String?) -> SubjectID { SubjectID(kind: SubjectInfo.worktreeKind, key: path ?? "") }
 }

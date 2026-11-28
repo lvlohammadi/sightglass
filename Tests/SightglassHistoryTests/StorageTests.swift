@@ -63,26 +63,39 @@ struct StorageTests {
 
     @Test func migratesFromAnOlderSchemaKeepingData() async throws {
         let folder = try TemporaryFolder()
+        // A file written by the first schema (no hourly table), with owners, gaps and markers.
         var v1 = configuration(folder)
         v1.migrations = Array(Schema.migrations.prefix(1))
         do {
             let store = try HistoryStore(configuration: v1)
             for second in 0..<20 { await store.record(cpuSample(Double(second))) }
+            await store.record(UsageSample(time: epoch.addingTimeInterval(9), durationNanoseconds: 5_000_000_000,
+                                           owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(42)])]))
+            await store.recordGap(Gap(start: epoch.addingTimeInterval(30), end: epoch.addingTimeInterval(40), reason: .sleep))
             await store.close()
+            let db = try Connection(path: folder.database.path)
+            #expect(try db.integer("PRAGMA user_version") == 1)
+            #expect(try db.integer("SELECT COUNT(*) FROM sqlite_master WHERE name = 'hourly'") == 0)
         }
-        var v2 = v1
-        v2.migrations = v1.migrations + [Migration(version: 2) { db in
-            try db.execute("ALTER TABLE markers ADD COLUMN source TEXT; INSERT INTO meta(key, value) VALUES ('v2', 'yes')")
+        // This build's schema (version 2), plus a further step to show steps run in order.
+        var current = configuration(folder)
+        current.migrations = Schema.migrations + [Migration(version: Schema.current + 1) { db in
+            try db.execute("ALTER TABLE markers ADD COLUMN source TEXT; INSERT INTO meta(key, value) VALUES ('next', 'yes')")
         }]
-        let store = try HistoryStore(configuration: v2)
+        let store = try HistoryStore(configuration: current)
         let report = await store.openReport
         #expect(report.recovered == nil)
         #expect(report.schemaVersionFound == 1)
         let reader = try await store.makeReader()
         #expect(try await reader.totals(.cpuTotal, in: everything).sum == 20 * 1_000_000_000)
+        #expect(try await reader.ownerTotals(.cpuTime, in: everything, limit: 5).owners.first?.sum == 42)
+        #expect(try await reader.gaps(in: everything).count == 1)
+        await store.maintain()
+        #expect(await store.lastError == nil)
         let db = try Connection(path: folder.database.path)
-        #expect(try db.integer("PRAGMA user_version") == 2)
-        #expect(try db.text("SELECT value FROM meta WHERE key = 'v2'") == "yes")
+        #expect(try db.integer("PRAGMA user_version") == Int64(Schema.current + 1))
+        #expect(try db.integer("SELECT COUNT(*) FROM sqlite_master WHERE name = 'hourly'") == 1)
+        #expect(try db.text("SELECT value FROM meta WHERE key = 'next'") == "yes")
     }
 
     @Test func aFileFromANewerBuildIsMovedAsideNotDeleted() async throws {

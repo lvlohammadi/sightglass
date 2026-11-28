@@ -63,6 +63,31 @@ public struct OwnerReading: Sendable, Equatable {
     }
 }
 
+/// One worktree slice in a usage sample: the same processes as the owners, grouped by the
+/// git worktree they run in. `path == nil` is the remainder, "not in a worktree".
+public struct WorktreeReading: Sendable, Equatable {
+    /// The worktree's path; nil for processes not in any worktree. This is its identity.
+    public var path: String?
+    /// The repository name, for display.
+    public var repository: String?
+    /// The branch checked out, for display.
+    public var branch: String?
+    /// Measures that were available (the engine gives CPU time, energy and memory).
+    public var values: [OwnerMeasure: OwnerValue]
+
+    /// Creates a reading.
+    public init(path: String?, repository: String? = nil, branch: String? = nil, values: [OwnerMeasure: OwnerValue]) {
+        self.path = path; self.repository = repository; self.branch = branch; self.values = values
+    }
+
+    /// "repo / branch", or "Not in a worktree".
+    public var title: String {
+        guard let repository else { return path == nil ? "Not in a worktree" : (path ?? "") }
+        guard let branch, !branch.isEmpty else { return repository }
+        return "\(repository) / \(branch)"
+    }
+}
+
 /// Every owner's use over one process-sweep window.
 ///
 /// Pass every owner, not only the busiest: the store keeps the top owners per interval and
@@ -74,10 +99,12 @@ public struct UsageSample: Sendable, Equatable {
     public var durationNanoseconds: Int64
     /// All owners seen in the window.
     public var owners: [OwnerReading]
+    /// The same window sliced by worktree, kept as its own series (PRD 7.3).
+    public var worktrees: [WorktreeReading]
 
     /// Creates a sample.
-    public init(time: Date, durationNanoseconds: Int64, owners: [OwnerReading]) {
-        self.time = time; self.durationNanoseconds = durationNanoseconds; self.owners = owners
+    public init(time: Date, durationNanoseconds: Int64, owners: [OwnerReading], worktrees: [WorktreeReading] = []) {
+        self.time = time; self.durationNanoseconds = durationNanoseconds; self.owners = owners; self.worktrees = worktrees
     }
 }
 

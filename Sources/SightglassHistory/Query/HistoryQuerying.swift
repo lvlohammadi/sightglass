@@ -217,6 +217,22 @@ public protocol HistoryQuerying: Sendable {
 
     /// Gaps that overlap a range, oldest first.
     func gaps(in range: DateInterval) async throws -> [Gap]
+
+    /// A subject's usual range by local hour of day over the window before `asOf`.
+    func baseline(_ subject: BaselineSubject, window: BaselineWindow, asOf: Date, timeZone: TimeZone) async throws -> Baseline
+
+    /// The latest stretch in `range` where the subject stayed above `threshold` (display units)
+    /// for at least `minutes`, and whether it is the first such stretch in stored history.
+    func sustained(_ subject: BaselineSubject, above threshold: Double, minutes: Double,
+                   in range: DateInterval) async throws -> SustainedRun?
+
+    /// What a set of owners or a worktree cost over a span, from stored integer sums.
+    func receipt(_ subject: ReceiptSubject, in range: DateInterval) async throws -> Receipt
+
+    /// Every series bucket and the owner rankings for a range, in time order. Use
+    /// `ReplayCursor` to page through long ranges.
+    func replayFrames(series: [SeriesDescriptor], measures: [OwnerMeasure], in range: DateInterval,
+                      step: TimeInterval, top: Int) async throws -> [ReplayFrame]
 }
 
 extension HistoryQuerying {
@@ -237,6 +253,28 @@ extension HistoryQuerying {
             Gap(start: $0.start.addingTimeInterval(period), end: $0.end.addingTimeInterval(period), reason: $0.reason)
         }
         return result
+    }
+
+    /// A band for each step of a range, from the baseline as of the end of the range.
+    public func baselineBand(_ subject: BaselineSubject, window: BaselineWindow, in range: DateInterval, step: TimeInterval,
+                             timeZone: TimeZone = .current) async throws -> [BaselineBandPoint] {
+        let base = try await baseline(subject, window: window, asOf: range.end, timeZone: timeZone)
+        let width = max(1, step)
+        var points: [BaselineBandPoint] = []
+        var t = range.start
+        while t < range.end {
+            points.append(BaselineBandPoint(start: t, width: width, status: base.status(at: t)))
+            t = t.addingTimeInterval(width)
+        }
+        return points
+    }
+
+    /// A receipt with the same figures for the previous comparable span: by default the span of
+    /// the same length just before; pass the span of the previous similar run to compare with it.
+    public func receiptComparison(_ subject: ReceiptSubject, in range: DateInterval,
+                                  comparedWith previous: DateInterval? = nil) async throws -> ReceiptComparison {
+        let earlier = previous ?? DateInterval(start: range.start.addingTimeInterval(-range.duration), duration: range.duration)
+        return ReceiptComparison(current: try await receipt(subject, in: range), previous: try await receipt(subject, in: earlier))
     }
 
     /// Totals of the same stretch one period earlier.

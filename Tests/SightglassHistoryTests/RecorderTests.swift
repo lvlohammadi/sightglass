@@ -154,6 +154,24 @@ struct RecorderTests {
         #expect(markers[2].owner?.id == owner(3).id)
     }
 
+    @Test func everyNewSweepIsRecordedOnceEvenWhenItsNumbersRepeat() async throws {
+        let clock = FakeClock()
+        let memory = InMemoryHistory()
+        let recorder = HistoryRecorder(writer: memory, clock: clock)
+        var usage = OwnerUsage.empty(owner: owner(1))
+        usage.cpu = .measured(0.5)
+        let same = Attribution(owners: [usage], worktrees: [], totalProcessCount: 1, unreadableProcessCount: 0,
+                               threadCount: 0, attributedCPUFraction: .measured(1), elapsedSeconds: 2)
+        // Sweeps 2, 2 (carried over), 3 and 4, all with identical figures; 1 s apart.
+        for sequence in [UInt64(2), 2, 3, 4] {
+            clock.advance(1)
+            await recorder.ingest(snapshot(cpu: 0.1, attribution: same, sequence: sequence))
+        }
+        await recorder.stop()
+        // Three sweeps of one core-second each (0.5 cores × 2 s).
+        #expect(try await memory.ownerTotals(.cpuTime, in: everything, limit: 5).total == 3_000_000_000)
+    }
+
     @Test(arguments: [UInt64(51), 52, 53])
     func engineAttributionBridgesToExactIntegerDeltas(seed: UInt64) throws {
         var rng = SplitMix64(seed: seed)

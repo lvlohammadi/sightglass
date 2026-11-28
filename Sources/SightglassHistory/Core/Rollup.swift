@@ -10,11 +10,19 @@ struct ResolvedUsageSample: Sendable, Equatable {
     var durationNanoseconds: Int64
     /// One entry per owner slot; duplicates are already summed.
     var owners: [(slot: Int64, values: [OwnerMeasure: OwnerValue])]
+    /// One entry per worktree slot.
+    var worktrees: [(slot: Int64, values: [OwnerMeasure: OwnerValue])] = []
+
+    func slices(_ key: UsageKey) -> [(slot: Int64, values: [OwnerMeasure: OwnerValue])] {
+        key.worktree ? worktrees : owners
+    }
 
     static func == (lhs: ResolvedUsageSample, rhs: ResolvedUsageSample) -> Bool {
-        lhs.timeMilliseconds == rhs.timeMilliseconds && lhs.durationNanoseconds == rhs.durationNanoseconds
-            && lhs.owners.count == rhs.owners.count
-            && zip(lhs.owners, rhs.owners).allSatisfy { $0.slot == $1.slot && $0.values == $1.values }
+        func same(_ a: [(slot: Int64, values: [OwnerMeasure: OwnerValue])], _ b: [(slot: Int64, values: [OwnerMeasure: OwnerValue])]) -> Bool {
+            a.count == b.count && zip(a, b).allSatisfy { $0.slot == $1.slot && $0.values == $1.values }
+        }
+        return lhs.timeMilliseconds == rhs.timeMilliseconds && lhs.durationNanoseconds == rhs.durationNanoseconds
+            && same(lhs.owners, rhs.owners) && same(lhs.worktrees, rhs.worktrees)
     }
 }
 
@@ -33,25 +41,29 @@ enum Rollup {
     }
 
     /// Sums duplicate owners and drops negative counter deltas. Nil for an invalid window.
-    static func resolve(_ sample: UsageSample, slot: (Owner) -> Int64) -> ResolvedUsageSample? {
+    static func resolve(_ sample: UsageSample, slot: (Owner) -> Int64,
+                        worktreeSlot: (WorktreeReading) -> Int64 = { _ in 0 }) -> ResolvedUsageSample? {
         guard sample.durationNanoseconds > 0 else { return nil }
-        var order: [Int64] = []
-        var values: [Int64: [OwnerMeasure: OwnerValue]] = [:]
-        for reading in sample.owners {
-            let id = slot(reading.owner)
-            if values[id] == nil { order.append(id); values[id] = [:] }
-            for (measure, value) in reading.values where measure.kind == .gauge || value.value >= 0 {
-                if let existing = values[id]?[measure] {
-                    values[id]?[measure] = OwnerValue(existing.value.saturatingAdd(value.value),
-                                                      estimated: existing.estimated || value.estimated)
-                } else {
-                    values[id]?[measure] = value
+        func combine(_ readings: [(Int64, [OwnerMeasure: OwnerValue])]) -> [(slot: Int64, values: [OwnerMeasure: OwnerValue])] {
+            var order: [Int64] = []
+            var values: [Int64: [OwnerMeasure: OwnerValue]] = [:]
+            for (id, readingValues) in readings {
+                if values[id] == nil { order.append(id); values[id] = [:] }
+                for (measure, value) in readingValues where measure.kind == .gauge || value.value >= 0 {
+                    if let existing = values[id]?[measure] {
+                        values[id]?[measure] = OwnerValue(existing.value.saturatingAdd(value.value),
+                                                          estimated: existing.estimated || value.estimated)
+                    } else {
+                        values[id]?[measure] = value
+                    }
                 }
             }
+            return order.map { (slot: $0, values: values[$0] ?? [:]) }
         }
         return ResolvedUsageSample(timeMilliseconds: TimeMath.milliseconds(sample.time),
                                    durationNanoseconds: sample.durationNanoseconds,
-                                   owners: order.map { ($0, values[$0] ?? [:]) })
+                                   owners: combine(sample.owners.map { (slot($0.owner), $0.values) }),
+                                   worktrees: combine(sample.worktrees.map { (worktreeSlot($0), $0.values) }))
     }
 
     // MARK: Vitals
@@ -81,12 +93,12 @@ enum Rollup {
 
     /// Closes the finest-tier interval for the given samples: per measure, the top owners by
     /// sum, "other" for the rest, and the total. `total == top owners + other` holds exactly.
-    static func close(_ samples: [ResolvedUsageSample], kindOf measure: OwnerMeasure,
-                      topN: Int) -> UsageSlots? {
+    static func close(_ samples: [ResolvedUsageSample], key: UsageKey, topN: Int) -> UsageSlots? {
+        let measure = key.measure
         let kind = measure.kind
         var perOwner: UsageSlots = [:]
         for s in samples {
-            for owner in s.owners {
+            for owner in s.slices(key) {
                 guard let v = owner.values[measure] else { continue }
                 perOwner[owner.slot].merge(UsageBucket.sample(kind: kind, value: v.value,
                                                               durationNanoseconds: s.durationNanoseconds,
@@ -103,7 +115,7 @@ enum Rollup {
         for s in samples {
             var totalValue: Int64 = 0, otherValue: Int64 = 0
             var any = false, anyOther = false, estimated = false, partial = false
-            for owner in s.owners {
+            for owner in s.slices(key) {
                 guard let v = owner.values[measure] else {
                     // The owner was read, but this measure was not: the total is incomplete.
                     if !owner.values.isEmpty { partial = true }
