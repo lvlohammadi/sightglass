@@ -16,3 +16,4 @@ build/
 # Local history databases used while developing
 *.sqlite-wal
 *.sqlite-shm
+.superpowers/

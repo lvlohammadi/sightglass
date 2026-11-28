@@ -1,0 +1,166 @@
+import Foundation
+import SystemConfiguration
+
+struct InterfaceCounters {
+    var name: String
+    var index: Int
+    var flags: Int32
+    var type: UInt8
+    var rxBytes: UInt64
+    var txBytes: UInt64
+    var rxPackets: UInt64
+    var txPackets: UInt64
+    var baudrate: UInt64
+
+    var isUp: Bool { flags & IFF_UP != 0 }
+    var isRunning: Bool { flags & IFF_RUNNING != 0 }
+    var isLoopback: Bool { flags & IFF_LOOPBACK != 0 }
+    var isPointToPoint: Bool { flags & IFF_POINTOPOINT != 0 }
+}
+
+/// 32-bit counters: getifaddrs → AF_LINK → `if_data`. Wraps at 4 GiB.
+func readInterfaces32() -> [InterfaceCounters] {
+    var head: UnsafeMutablePointer<ifaddrs>?
+    guard getifaddrs(&head) == 0 else { return [] }
+    defer { freeifaddrs(head) }
+    var out: [InterfaceCounters] = []
+    var cur = head
+    while let ifa = cur {
+        defer { cur = ifa.pointee.ifa_next }
+        guard let addr = ifa.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK),
+              let raw = ifa.pointee.ifa_data else { continue }
+        let d = raw.assumingMemoryBound(to: if_data.self).pointee
+        let name = String(cString: ifa.pointee.ifa_name)
+        out.append(InterfaceCounters(
+            name: name, index: Int(if_nametoindex(name)), flags: Int32(bitPattern: ifa.pointee.ifa_flags),
+            type: d.ifi_type, rxBytes: UInt64(d.ifi_ibytes), txBytes: UInt64(d.ifi_obytes),
+            rxPackets: UInt64(d.ifi_ipackets), txPackets: UInt64(d.ifi_opackets), baudrate: UInt64(d.ifi_baudrate)))
+    }
+    return out
+}
+
+/// 64-bit counters: sysctl NET_RT_IFLIST2 → `if_msghdr2.ifm_data` (`if_data64`).
+/// `buffer` is reused between calls so a steady-state sample does not allocate.
+func readInterfaces64(buffer: inout [UInt8], resolveNames: Bool = true) -> [InterfaceCounters] {
+    var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
+    var needed = 0
+    guard sysctl(&mib, UInt32(mib.count), nil, &needed, nil, 0) == 0 else { return [] }
+    if buffer.count < needed { buffer = [UInt8](repeating: 0, count: needed + 1024) }
+    var len = buffer.count
+    guard sysctl(&mib, UInt32(mib.count), &buffer, &len, nil, 0) == 0 else { return [] }
+    var out: [InterfaceCounters] = []
+    buffer.withUnsafeBytes { raw in
+        var offset = 0
+        while offset + MemoryLayout<if_msghdr>.size <= len {
+            let hdr = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
+            guard hdr.ifm_msglen > 0 else { break }
+            if Int32(hdr.ifm_type) == RTM_IFINFO2, offset + MemoryLayout<if_msghdr2>.size <= len {
+                let m = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
+                var name = ""
+                if resolveNames {
+                    // A sockaddr_dl follows the header; sdl_data holds the name (sdl_nlen bytes).
+                    let sdlOffset = offset + MemoryLayout<if_msghdr2>.size
+                    if sdlOffset + 8 <= len {
+                        let nlen = Int(raw[sdlOffset + 5])
+                        if sdlOffset + 8 + nlen <= len {
+                            name = String(decoding: raw[(sdlOffset + 8)..<(sdlOffset + 8 + nlen)], as: UTF8.self)
+                        }
+                    }
+                }
+                out.append(InterfaceCounters(
+                    name: name, index: Int(m.ifm_index), flags: m.ifm_flags, type: m.ifm_data.ifi_type,
+                    rxBytes: m.ifm_data.ifi_ibytes, txBytes: m.ifm_data.ifi_obytes,
+                    rxPackets: m.ifm_data.ifi_ipackets, txPackets: m.ifm_data.ifi_opackets,
+                    baudrate: m.ifm_data.ifi_baudrate))
+            }
+            offset += Int(hdr.ifm_msglen)
+        }
+    }
+    return out
+}
+
+func ifTypeName(_ t: UInt8) -> String {
+    switch Int32(t) {
+    case IFT_ETHER: return "IFT_ETHER(6)"
+    case IFT_LOOP: return "IFT_LOOP(24)"
+    case IFT_OTHER: return "IFT_OTHER(1)"
+    case IFT_GIF: return "IFT_GIF(55)"
+    case IFT_STF: return "IFT_STF(57)"
+    case IFT_BRIDGE: return "IFT_BRIDGE(209)"
+    case IFT_CELLULAR: return "IFT_CELLULAR(255)"
+    case IFT_L2VLAN: return "IFT_L2VLAN(135)"
+    case IFT_IEEE8023ADLAG: return "IFT_IEEE8023ADLAG(136)"
+    case IFT_IEEE1394: return "IFT_IEEE1394(144)"
+    case IFT_PPP: return "IFT_PPP(23)"
+    default: return "type(\(t))"
+    }
+}
+
+/// Primary interface (default route) from the dynamic store. nil when offline.
+func readPrimaryInterface() -> (interface: String?, service: String?, router: String?) {
+    guard let store = SCDynamicStoreCreate(nil, "sightglass-spike" as CFString, nil, nil),
+          let dict = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
+    else { return (nil, nil, nil) }
+    return (dict["PrimaryInterface"] as? String, dict["PrimaryService"] as? String, dict["Router"] as? String)
+}
+
+struct HardwarePort {
+    let bsdName: String
+    let displayName: String
+    let type: String
+}
+
+/// Hardware ports with user-facing names ("Wi-Fi", "Thunderbolt Bridge" ...).
+func readHardwarePorts() -> [HardwarePort] {
+    guard let all = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] else { return [] }
+    return all.compactMap { nif in
+        guard let bsd = SCNetworkInterfaceGetBSDName(nif) as String? else { return nil }
+        return HardwarePort(
+            bsdName: bsd,
+            displayName: (SCNetworkInterfaceGetLocalizedDisplayName(nif) as String?) ?? "?",
+            type: (SCNetworkInterfaceGetInterfaceType(nif) as String?) ?? "?")
+    }
+}
+
+func probeNetwork() {
+    section("3. Network")
+    let a32 = readInterfaces32()
+    var buf: [UInt8] = []
+    let a64 = readInterfaces64(buffer: &buf)
+    print("  NET_RT_IFLIST2 buffer size: \(buf.count) bytes, \(a64.count) interfaces; getifaddrs AF_LINK: \(a32.count) interfaces")
+    if a64.isEmpty { unavailable("sysctl NET_RT_IFLIST2", errnoString()) }
+    if a32.isEmpty { unavailable("getifaddrs AF_LINK", errnoString()) }
+
+    let ports = readHardwarePorts()
+    let portByName = Dictionary(ports.map { ($0.bsdName, $0) }, uniquingKeysWith: { a, _ in a })
+    let primary = readPrimaryInterface()
+    print("  SCDynamicStore State:/Network/Global/IPv4 → PrimaryInterface=\(primary.interface ?? "nil") PrimaryService=\(primary.service ?? "nil") Router=\(primary.router == nil ? "nil" : "<present>")")
+    print("  SCNetworkInterfaceCopyAll: " + ports.map { "\($0.bsdName)=\"\($0.displayName)\"(\($0.type))" }.joined(separator: ", "))
+
+    let by32 = Dictionary(a32.map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
+    print("  name      idx flags(up,run,loop,p2p) type               rx64            tx64            rx32         tx32         64≠32  port name")
+    for i in a64 {
+        let o = by32[i.name]
+        let differs = o.map { $0.rxBytes != i.rxBytes || $0.txBytes != i.txBytes } ?? false
+        let wrapOK = o.map { UInt64(UInt32(truncatingIfNeeded: i.rxBytes)) == $0.rxBytes } ?? false
+        print(String(format: "  %-9@ %3d 0x%04x(%d,%d,%d,%d)        %-18@ %-15llu %-15llu %-12llu %-12llu %@ %@",
+                     i.name, i.index, i.flags, i.isUp ? 1 : 0, i.isRunning ? 1 : 0, i.isLoopback ? 1 : 0, i.isPointToPoint ? 1 : 0,
+                     ifTypeName(i.type), i.rxBytes, i.txBytes, o?.rxBytes ?? 0, o?.txBytes ?? 0,
+                     differs ? (wrapOK ? "wrap " : "DIFF ") : "same ",
+                     portByName[i.name].map { "\"\($0.displayName)\"" } ?? "-"))
+    }
+
+    // Throughput over 1 s for the primary interface.
+    if let p = primary.interface, let before = a64.first(where: { $0.name == p }) {
+        usleep(1_000_000)
+        if let after = readInterfaces64(buffer: &buf).first(where: { $0.name == p }) {
+            print("  \(p) over 1 s: rx \(after.rxBytes &- before.rxBytes) B/s, tx \(after.txBytes &- before.txBytes) B/s, baudrate=\(after.baudrate)")
+        }
+    }
+
+    bench("getifaddrs AF_LINK (32-bit)") { _ = readInterfaces32() }
+    bench("sysctl NET_RT_IFLIST2 (64-bit, names)") { _ = readInterfaces64(buffer: &buf) }
+    bench("sysctl NET_RT_IFLIST2 (64-bit, no names)") { _ = readInterfaces64(buffer: &buf, resolveNames: false) }
+    bench("SCDynamicStore primary interface (new store each call)", iterations: 200) { _ = readPrimaryInterface() }
+    bench("SCNetworkInterfaceCopyAll + names", iterations: 200) { _ = readHardwarePorts() }
+}
