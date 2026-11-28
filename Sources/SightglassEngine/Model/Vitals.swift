@@ -151,18 +151,22 @@ public struct BatteryVitals: Sendable, Codable, Equatable {
     public var chargeFraction: Reading<Double>
     public var isCharging: Reading<Bool>
     public var isOnACPower: Reading<Bool>
+    /// Time until empty while on battery.
     public var timeRemainingSeconds: Reading<Double>
+    /// Time until full while charging.
+    public var timeToFullSeconds: Reading<Double>
     public var cycleCount: Reading<Int>
     public var healthFraction: Reading<Double>
     public var adapterWatts: Reading<Double>
+    public var adapterName: String?
     /// Total power the whole machine draws right now.
     public var systemPowerWatts: Reading<Double>
 
     public static func unavailable(_ reason: String) -> BatteryVitals {
         BatteryVitals(isPresent: false, chargeFraction: .unavailable(reason), isCharging: .unavailable(reason),
                       isOnACPower: .unavailable(reason), timeRemainingSeconds: .unavailable(reason),
-                      cycleCount: .unavailable(reason), healthFraction: .unavailable(reason),
-                      adapterWatts: .unavailable(reason), systemPowerWatts: .unavailable(reason))
+                      timeToFullSeconds: .unavailable(reason), cycleCount: .unavailable(reason), healthFraction: .unavailable(reason),
+                      adapterWatts: .unavailable(reason), adapterName: nil, systemPowerWatts: .unavailable(reason))
     }
 }
 
@@ -175,6 +179,7 @@ public enum ThermalPressure: String, Sendable, Codable, Equatable {
 public struct TemperatureSensor: Sendable, Codable, Equatable, Identifiable {
     public var name: String
     public var celsius: Double
+    public init(name: String, celsius: Double) { self.name = name; self.celsius = celsius }
     public var id: String { name }
 }
 
@@ -184,6 +189,9 @@ public struct Fan: Sendable, Codable, Equatable, Identifiable {
     public var minimumRPM: Double?
     public var maximumRPM: Double?
     public var id: Int { index }
+    public init(index: Int, rpm: Double, minimumRPM: Double?, maximumRPM: Double?) {
+        self.index = index; self.rpm = rpm; self.minimumRPM = minimumRPM; self.maximumRPM = maximumRPM
+    }
 }
 
 public struct ThermalVitals: Sendable, Codable, Equatable {
@@ -193,6 +201,7 @@ public struct ThermalVitals: Sendable, Codable, Equatable {
     public var sensors: [TemperatureSensor]
     public var fans: Reading<[Fan]>
     public var pressure: Reading<ThermalPressure>
+    public var lowPowerMode: Bool = false
 
     public static func unavailable(_ reason: String) -> ThermalVitals {
         ThermalVitals(cpuTemperatureCelsius: .unavailable(reason), gpuTemperatureCelsius: .unavailable(reason),

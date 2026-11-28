@@ -319,3 +319,21 @@ struct HistoryRings: Sendable {
         return h
     }
 }
+
+extension EngineSources {
+    /// The real sources for this Mac.
+    public static func system() -> EngineSources {
+        let machine = MachineInfo.current()
+        var sources = EngineSources(machine: machine)
+        sources.cpu = SystemCPUSource()
+        sources.memory = SystemMemorySource()
+        sources.network = SystemNetworkSource()
+        sources.gpu = SystemGPUSource()
+        sources.diskSpace = SystemDiskSpaceSource()
+        sources.diskIO = SystemDiskIOSource()
+        sources.battery = SystemBatterySource()
+        sources.thermal = SystemThermalSource(chip: machine.chip)
+        sources.processes = SystemProcessSource()
+        return sources
+    }
+}

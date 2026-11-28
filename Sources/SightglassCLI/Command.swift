@@ -8,9 +8,9 @@ public enum SightglassCommand {
             switch arguments.command {
             case .help: print(Arguments.usage)
             case .version: print("sightglass \(SightglassVersion.current)")
-            case .vitals, .top, .ports:
-                FileHandle.standardError.write(Data("sightglass: this command is not wired up yet\n".utf8))
-                exit(70)
+            case .vitals: try await Commands.vitals(arguments)
+            case .top: try await Commands.top(arguments)
+            case .ports: try Commands.ports(arguments)
             }
         } catch let error as UsageError {
             FileHandle.standardError.write(Data("sightglass: \(error.message)\n\n\(Arguments.usage)\n".utf8))
@@ -19,5 +19,214 @@ public enum SightglassCommand {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))
             exit(1)
         }
+    }
+}
+
+enum Commands {
+    // MARK: Sampling
+
+    /// Two samples `interval` apart: a rate needs both ends of a window.
+    static func sample(interval: Double, tiers: SamplingPlan.TierSet) async throws -> Snapshot {
+        var plan = SamplingPlan.default
+        plan.vitalsInterval = interval
+        plan.processIntervalActive = interval
+        plan.processIntervalIdle = interval
+        plan.sensorInterval = interval
+        let sampler = Sampler(sources: .system(), plan: plan)
+        await sampler.sampleOnce(tiers)
+        try await Task.sleep(for: .seconds(interval))
+        return await sampler.sampleOnce(tiers)
+    }
+
+    static func printJSON<T: Encodable>(_ value: T) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        print(String(decoding: try encoder.encode(value), as: UTF8.self))
+    }
+
+    // MARK: vitals
+
+    static func vitals(_ arguments: Arguments) async throws {
+        let interval = arguments.interval ?? 1
+        let s = try await sample(interval: interval, tiers: [.vitals, .sensors, .slow])
+        if arguments.json { return try printJSON(s) }
+        print(VitalsText.render(s, interval: interval))
+    }
+
+    // MARK: top
+
+    struct TopOutput: Encodable {
+        var windowSeconds: Double
+        var owners: [OwnerUsage]?
+        var worktrees: [WorktreeUsage]?
+        var other: OwnerUsage?
+        var totalProcessCount: Int
+        var unreadableProcessCount: Int
+        var attributedCPUFraction: Reading<Double>
+        var cpuConvention = "share of one core; 1.0 is one core fully busy"
+    }
+
+    static func top(_ arguments: Arguments) async throws {
+        let interval = arguments.interval ?? 2
+        let s = try await sample(interval: interval, tiers: [.vitals, .processes])
+        guard let attribution = s.attribution else {
+            throw UsageError("No process data could be read on this Mac")
+        }
+        var owners = attribution.owners
+        switch arguments.sort {
+        case .cpu: break
+        case .memory: owners.sort { $0.memoryBytes > $1.memoryBytes }
+        case .energy: owners.sort { ($0.energyWatts.value ?? 0) > ($1.energyWatts.value ?? 0) }
+        }
+        let (shown, other) = TopN.top(owners, count: arguments.count)
+
+        if arguments.json {
+            return try printJSON(TopOutput(
+                windowSeconds: attribution.elapsedSeconds,
+                owners: arguments.worktrees ? nil : shown,
+                worktrees: arguments.worktrees ? attribution.worktrees : nil,
+                other: arguments.worktrees ? nil : other,
+                totalProcessCount: attribution.totalProcessCount,
+                unreadableProcessCount: attribution.unreadableProcessCount,
+                attributedCPUFraction: attribution.attributedCPUFraction))
+        }
+        print(arguments.worktrees ? TopText.worktrees(attribution) : TopText.owners(shown, other: other, attribution: attribution))
+    }
+
+    // MARK: ports
+
+    static func ports(_ arguments: Arguments) throws {
+        var ports = SystemPortSource().listeningPorts(includeUDP: false)
+        // One sweep, to say which app, agent or runtime each process belongs to.
+        var classifier = OwnerClassifier()
+        let owners = classifier.classify(SystemProcessSource().sweep().processes).owners
+        for i in ports.indices { ports[i].owner = owners[ports[i].pid] }
+
+        if arguments.json { return try printJSON(ports) }
+        guard !ports.isEmpty else {
+            print("No listening TCP ports are visible. Ports held by other users' processes need elevated access to see.")
+            return
+        }
+        var table = TextTable(columns: [.init("PORT", align: .right), .init("PROTO"), .init("ADDRESS"), .init("PID", align: .right),
+                                        .init("PROCESS", maxWidth: 28), .init("OWNER", maxWidth: 28), .init("KIND")])
+        for p in ports {
+            table.add([String(p.port), p.proto, p.isLocalOnly ? "\(p.address) (local only)" : p.address, String(p.pid),
+                       p.processName, p.owner?.name ?? Text.dash, p.owner.map { kindLabel($0.id.kind) } ?? Text.dash])
+        }
+        print(table.render())
+        print("\n\(ports.count) listening TCP \(ports.count == 1 ? "port" : "ports"). Ports held by other users' processes are not visible without elevated access.")
+    }
+
+    static func kindLabel(_ kind: OwnerKind) -> String {
+        switch kind {
+        case .containerRuntime: "container runtime"
+        case .modelServer: "model server"
+        case .agentSession: "agent"
+        case .app: "app"
+        case .process: "process"
+        case .system: "macOS"
+        case .other: "other"
+        }
+    }
+}
+
+enum VitalsText {
+    static func render(_ s: Snapshot, interval: Double) -> String {
+        let m = s.machine
+        var head = "Sightglass \(SightglassVersion.current) · \(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text) · macOS \(m.osVersion)"
+        if let up = s.uptimeSeconds { head += " · up \(Format.duration(seconds: up))" }
+
+        func row(_ label: String, _ text: String) -> String { label.padding(toLength: 10, withPad: " ", startingAt: 0) + text }
+        var lines = [head, ""]
+
+        let load = s.cpu.loadAverage.map { String(format: "%.2f", $0) }.joined(separator: " ")
+        lines.append(row("CPU", "\(Text.percent(s.cpu.total))   user \(Text.percent(s.cpu.user))  system \(Text.percent(s.cpu.system))" + (load.isEmpty ? "" : "   load \(load)")))
+        lines.append(row("", "performance \(Text.percent(s.cpu.performanceAverage))  efficiency \(Text.percent(s.cpu.efficiencyAverage))   \(m.performanceCores) performance + \(m.efficiencyCores) efficiency cores"))
+
+        let mem = s.memory
+        lines.append(row("Memory", "\(Text.percent(mem.usedFraction))   \(Text.bytes(mem.usedBytes)) of \(Format.bytes(mem.totalBytes).text)   pressure \(mem.pressure.value?.rawValue ?? Text.dash)   swap \(Text.bytes(mem.swapUsedBytes))"))
+        lines.append(row("", "app \(Text.bytes(mem.appBytes))  wired \(Text.bytes(mem.wiredBytes))  compressed \(Text.bytes(mem.compressedBytes))  cached \(Text.bytes(mem.cachedBytes))"))
+
+        lines.append(row("GPU", "\(Text.percent(s.gpu.utilization))   \(Text.bytes(s.gpu.memoryInUseBytes)) in use"))
+
+        var net = "↓ \(Text.rate(s.network.downBytesPerSecond))  ↑ \(Text.rate(s.network.upBytesPerSecond))"
+        if let name = s.network.primaryName { net += "   \(s.network.primaryDisplayName ?? name) (\(name))" } else { net += "   no default route" }
+        lines.append(row("Network", net))
+
+        if let boot = s.disk.bootVolume {
+            lines.append(row("Disk", "\(Format.bytes(boot.availableBytes).text) free of \(Format.bytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
+        } else {
+            lines.append(row("Disk", "\(Text.dash)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
+        }
+
+        var power = Text.watts(s.battery.systemPowerWatts)
+        if s.battery.isPresent {
+            power += "   battery \(Text.percent(s.battery.chargeFraction))"
+            if let left = s.battery.timeRemainingSeconds.value { power += " · ≈\(Format.duration(seconds: left)) left" }
+            if s.battery.isOnACPower.value == true { power += " · on AC" }
+            power += "   adapter \(Text.watts(s.battery.adapterWatts))"
+            power += "   health \(Text.percent(s.battery.healthFraction)) · \(s.battery.cycleCount.value.map { "\($0) cycles" } ?? Text.dash)"
+        }
+        lines.append(row("Power", power))
+
+        let fans: String = {
+            switch s.thermal.fans {
+            case .measured(let f), .estimated(let f):
+                let mark = s.thermal.fans.isEstimated ? "≈" : ""
+                return f.isEmpty ? "no fans" : "fans " + f.map { mark + Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
+            case .unavailable: return "fans \(Text.dash)"
+            }
+        }()
+        lines.append(row("Thermal", "\(Text.celsius(s.thermal.cpuTemperatureCelsius))   \(fans)   state \(s.thermal.pressure.value?.rawValue ?? Text.dash)"))
+        lines.append(row("Itself", "\(Text.bytes(s.selfCost.footprintBytes)) (this command, not the app)"))
+        lines.append("")
+        lines.append(String(format: "Rates measured over %.2f s. — unavailable, never shown as zero. ≈ estimated.", interval))
+        return lines.joined(separator: "\n")
+    }
+}
+
+enum TopText {
+    static func owners(_ owners: [OwnerUsage], other: OwnerUsage?, attribution: Attribution) -> String {
+        var table = TextTable(columns: [
+            .init("OWNER", maxWidth: 30), .init("KIND"), .init("CPU", align: .right), .init("MEM", align: .right),
+            .init("ENERGY", align: .right), .init("DISK R", align: .right), .init("DISK W", align: .right),
+            .init("PROCS", align: .right), .init("TOP PROCESS", maxWidth: 24),
+        ])
+        for o in owners + (other.map { [$0] } ?? []) {
+            let kind: String = o.owner.id.kind == .agentSession && o.sessionCount > 1
+                ? "agent ×\(o.sessionCount)" : Commands.kindLabel(o.owner.id.kind)
+            table.add([o.owner.name, kind, Text.percent(o.cpu, decimals: 1), Format.bytes(o.memoryBytes).text,
+                       Text.watts(o.energyWatts), Text.rate(o.diskReadBytesPerSecond), Text.rate(o.diskWriteBytesPerSecond),
+                       String(o.processCount), o.owner.id.kind == .other ? "" : o.topProcessName])
+        }
+        return table.render() + "\n\n" + footer(attribution)
+    }
+
+    static func worktrees(_ attribution: Attribution) -> String {
+        var table = TextTable(columns: [.init("WORKTREE", maxWidth: 40), .init("CPU", align: .right), .init("MEM", align: .right),
+                                        .init("ENERGY", align: .right), .init("PROCS", align: .right), .init("OWNERS", maxWidth: 40),
+                                        .init("PATH", maxWidth: 60)])
+        for w in attribution.worktrees {
+            table.add([w.title, Text.percent(w.cpu, decimals: 1), Format.bytes(w.memoryBytes).text, Text.watts(w.energyWatts),
+                       String(w.processCount), w.path == nil ? "" : w.ownerNames.prefix(3).joined(separator: ", "),
+                       w.path.map(shortenHome) ?? ""])
+        }
+        return table.render() + "\n\n" + footer(attribution)
+    }
+
+    static func footer(_ a: Attribution) -> String {
+        var parts: [String] = []
+        if let covered = a.attributedCPUFraction.value {
+            parts.append("\(Format.percent(covered))% of CPU activity attributed")
+        }
+        parts.append("\(a.totalProcessCount) processes, \(a.unreadableProcessCount) not readable without elevated access")
+        parts.append(String(format: "window %.2f s", a.elapsedSeconds))
+        return parts.joined(separator: " · ") + "\nCPU is a share of one core: 100% is one core fully busy. Every readable process is in exactly one row."
+    }
+
+    static func shortenHome(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
 }
