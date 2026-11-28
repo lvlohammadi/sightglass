@@ -1,0 +1,838 @@
+import Foundation
+import SightglassEngine
+
+/// Why the store started a fresh file instead of using the one it found.
+public enum RecoveryReason: Sendable, Equatable {
+    /// SQLite reported the file as damaged or not a database.
+    case damaged(String)
+    /// The file was written by a newer build of Sightglass.
+    case newerSchema(found: Int, known: Int)
+    /// The file uses bucket widths different from this configuration's.
+    case tierWidthsChanged
+}
+
+/// What happened when the store opened its file.
+public struct OpenReport: Sendable, Equatable {
+    /// Set when the old file could not be used and a fresh one was started.
+    public var recovered: RecoveryReason?
+    /// Where the unusable file was moved. It is kept, never deleted, until the next recovery.
+    public var movedAsideTo: URL?
+    /// Schema version found in the file (0 for a new file).
+    public var schemaVersionFound: Int
+    /// Seconds spent in `quick_check`.
+    public var integrityCheckSeconds: Double
+}
+
+/// What one maintenance pass did.
+public struct MaintenanceReport: Sendable, Equatable {
+    /// Rows summed into a coarser tier.
+    public var rolledUpRows: Int
+    /// Rows dropped because they were older than the last tier's retention or over the cap.
+    public var droppedRows: Int
+    /// Extra roll-up or drop steps taken to get under the storage cap.
+    public var capSteps: Int
+    /// Bytes used by live pages after the pass.
+    public var usedBytes: Int64
+    /// Size of the database file after the pass (without the write-ahead log).
+    public var fileBytes: Int64
+}
+
+/// The single writer of a history database.
+///
+/// Samples are summed in memory into finest-tier buckets and written in one transaction per
+/// flush, at most `flushIntervalSeconds` of sample time apart. `maintain()` sums aged data
+/// into coarser tiers, drops data past the last tier and enforces the storage cap. Reads go
+/// through `HistoryReader`, which uses its own connection so it never waits on writes.
+///
+/// The store never takes the app down: a damaged file is moved aside and a fresh one started,
+/// and other write errors are kept in `lastError` while the samples stay in memory for the
+/// next attempt.
+public actor HistoryStore: HistoryWriting {
+    /// The settings this store was opened with.
+    public nonisolated let configuration: HistoryConfiguration
+    /// What happened when the file was opened.
+    public private(set) var openReport: OpenReport
+    /// The last write error, if the last flush or maintenance failed.
+    public private(set) var lastError: HistoryDatabaseError?
+    /// How many times the file was found damaged while running and replaced.
+    public private(set) var runtimeRecoveries = 0
+
+    private var db: Connection?
+    private var seriesIDs: [SeriesKey: (id: Int64, descriptor: SeriesDescriptor)]
+    private var nextSeriesID: Int64
+    private var ownerSlots: [OwnerID: Int64]
+    private var ownerInfo: [Int64: Owner]
+    private var nextOwnerSlot: Int64
+    private var unsavedSeries: Set<SeriesKey> = []
+    private var unsavedOwners: Set<Int64> = []
+    private var seenOwners: [Int64: Int64] = [:]
+    private var pendingVitals: [PendingKey: SeriesBucket] = [:]
+    private var pendingUsage: [Int64: [ResolvedUsageSample]] = [:]
+    private var pendingGaps: [Gap] = []
+    private var pendingMarkers: [Marker] = []
+    private var newestMs: Int64?
+    private var newestUsageMs: Int64?
+    private var lastFlushMs: Int64?
+    private var closed = false
+    /// Tests set this to make the next write fail as if SQLite had returned the error.
+    var injectedWriteError: HistoryDatabaseError?
+
+    /// Pending vitals buckets kept while writes fail before the oldest are dropped (about
+    /// an hour of 30 series).
+    private static let pendingLimit = 120_000
+
+    struct PendingKey: Hashable {
+        var series: Int64
+        var t: Int64
+    }
+
+    /// Opens or creates the database at `configuration.fileURL`.
+    ///
+    /// Throws only when no database can be created at all (for example a read-only folder);
+    /// the app can then fall back to `InMemoryHistory`.
+    public init(configuration: HistoryConfiguration = HistoryConfiguration()) throws {
+        self.configuration = configuration
+        let opened = try Self.open(configuration)
+        self.db = opened.connection
+        self.openReport = opened.report
+        let state = try Self.loadState(opened.connection)
+        self.seriesIDs = state.series
+        self.nextSeriesID = state.nextSeriesID
+        self.ownerSlots = state.ownerSlots
+        self.ownerInfo = state.ownerInfo
+        self.nextOwnerSlot = state.nextOwnerSlot
+        self.newestMs = state.newest
+    }
+
+    // MARK: Opening and recovery
+
+    private struct Opened {
+        var connection: Connection
+        var report: OpenReport
+    }
+
+    private static func widths(_ ladder: TierLadder) -> String {
+        ladder.tiers.map { String($0.widthMilliseconds) }.joined(separator: ",")
+    }
+
+    private static func open(_ configuration: HistoryConfiguration) throws -> Opened {
+        let url = configuration.fileURL
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var reason: RecoveryReason?
+        var seconds = 0.0
+        var found = 0
+        do {
+            let connection = try Connection(path: url.path)
+            try configure(connection)
+            if configuration.checkIntegrityOnOpen {
+                let start = ContinuousClock.now
+                let result = try connection.text("PRAGMA quick_check(1)") ?? "no result"
+                seconds = Self.seconds(ContinuousClock.now - start)
+                if result != "ok" { throw HistoryDatabaseError(code: 11, message: "quick_check: \(result)") }
+            }
+            found = try Schema.migrate(connection, migrations: configuration.migrations)
+            if try checkWidths(connection, configuration) {
+                return Opened(connection: connection,
+                              report: OpenReport(recovered: nil, movedAsideTo: nil, schemaVersionFound: found,
+                                                 integrityCheckSeconds: seconds))
+            }
+            reason = .tierWidthsChanged
+        } catch let error as HistoryDatabaseError where error.isCorruption {
+            reason = .damaged(error.message)
+        } catch let error as Schema.NewerSchema {
+            reason = .newerSchema(found: error.found, known: error.known)
+        }
+        // The connection above is released here; move the file aside and start again.
+        let moved = try moveAside(url)
+        let connection = try Connection(path: url.path)
+        try configure(connection)
+        try Schema.migrate(connection, migrations: configuration.migrations)
+        _ = try checkWidths(connection, configuration)
+        return Opened(connection: connection,
+                      report: OpenReport(recovered: reason, movedAsideTo: moved, schemaVersionFound: found,
+                                         integrityCheckSeconds: seconds))
+    }
+
+    static func seconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+    }
+
+    private static func configure(_ connection: Connection) throws {
+        // Must come before the first table exists to take effect; harmless afterwards.
+        try connection.execute("PRAGMA auto_vacuum = INCREMENTAL")
+        let mode = try connection.text("PRAGMA journal_mode = WAL")
+        guard mode?.lowercased() == "wal" else {
+            throw HistoryDatabaseError(code: 1, message: "journal_mode is \(mode ?? "unknown"), not wal")
+        }
+        // The log is truncated back to 4 MB after each checkpoint, so one large roll-up does
+        // not leave a large file behind.
+        try connection.execute("""
+            PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -8000;
+            PRAGMA journal_size_limit = 4194304
+            """)
+    }
+
+    /// Records the widths in a new file; false when an existing file uses other widths.
+    private static func checkWidths(_ connection: Connection, _ configuration: HistoryConfiguration) throws -> Bool {
+        let expected = [("vitals_widths", widths(configuration.vitalsTiers)),
+                        ("owner_widths", widths(configuration.ownerTiers))]
+        for (key, value) in expected {
+            let read = try connection.statement("SELECT value FROM meta WHERE key = ?")
+            read.bind(1, key)
+            let stored = try read.step() ? read.text(0) : nil
+            read.reset()
+            if let stored {
+                if stored != value { return false }
+            } else {
+                let write = try connection.statement("INSERT INTO meta(key, value) VALUES (?, ?)")
+                write.bind(1, key).bind(2, value)
+                try write.run()
+            }
+        }
+        return true
+    }
+
+    /// Moves the file and its log aside as `<name>.damaged.sqlite`, replacing an older copy.
+    private static func moveAside(_ url: URL) throws -> URL? {
+        let fm = FileManager.default
+        let target = url.deletingPathExtension().appendingPathExtension("damaged.sqlite")
+        guard fm.fileExists(atPath: url.path) else { return nil }
+        for suffix in ["", "-wal", "-shm"] {
+            let from = URL(fileURLWithPath: url.path + suffix)
+            let to = URL(fileURLWithPath: target.path + suffix)
+            if fm.fileExists(atPath: to.path) { try fm.removeItem(at: to) }
+            if fm.fileExists(atPath: from.path) { try fm.moveItem(at: from, to: to) }
+        }
+        return target
+    }
+
+    private struct LoadedState {
+        var series: [SeriesKey: (id: Int64, descriptor: SeriesDescriptor)] = [:]
+        var nextSeriesID: Int64 = 1
+        var ownerSlots: [OwnerID: Int64] = [:]
+        var ownerInfo: [Int64: Owner] = [:]
+        var nextOwnerSlot: Int64 = 1
+        var newest: Int64?
+    }
+
+    private static func loadState(_ db: Connection) throws -> LoadedState {
+        var state = LoadedState()
+        let series = try db.statement("SELECT id, key, kind, unit FROM series")
+        while try series.step() {
+            guard let key = series.text(1), let kind = SeriesKind(rawValue: Int(series.int64(2))),
+                  let unit = HistoryUnit(rawValue: Int(series.int64(3))) else { continue }
+            let id = series.int64(0)
+            state.series[SeriesKey(rawValue: key)] = (id, SeriesDescriptor(key: SeriesKey(rawValue: key), kind: kind, unit: unit))
+            state.nextSeriesID = max(state.nextSeriesID, id + 1)
+        }
+        series.reset()
+        let owners = try db.statement("SELECT id, kind, key, name, bundle_path FROM owners")
+        while try owners.step() {
+            let slot = owners.int64(0)
+            state.nextOwnerSlot = max(state.nextOwnerSlot, slot + 1)
+            guard let kindText = owners.text(1), let kind = OwnerKind(rawValue: kindText), let key = owners.text(2) else { continue }
+            let owner = Owner(id: OwnerID(kind: kind, key: key), name: owners.text(3) ?? key, bundlePath: owners.text(4))
+            state.ownerSlots[owner.id] = slot
+            state.ownerInfo[slot] = owner
+        }
+        owners.reset()
+        if let text = try db.text("SELECT value FROM meta WHERE key = 'newest'"), let value = Int64(text) {
+            state.newest = value
+        }
+        return state
+    }
+
+    /// Replaces a file found damaged while running with a fresh one and keeps going.
+    private func recoverInPlace(_ error: HistoryDatabaseError) throws {
+        db = nil
+        let moved = try Self.moveAside(configuration.fileURL)
+        let connection = try Connection(path: configuration.fileURL.path)
+        try Self.configure(connection)
+        try Schema.migrate(connection, migrations: configuration.migrations)
+        _ = try Self.checkWidths(connection, configuration)
+        db = connection
+        runtimeRecoveries += 1
+        openReport.recovered = .damaged(error.message)
+        openReport.movedAsideTo = moved
+        // Owners and series keep their numbers; write them all into the new file.
+        unsavedSeries = Set(seriesIDs.keys)
+        unsavedOwners = Set(ownerInfo.keys)
+    }
+
+    // MARK: Writing
+
+    private func seriesID(_ descriptor: SeriesDescriptor) -> Int64? {
+        if let known = seriesIDs[descriptor.key] {
+            // A key's kind and unit are fixed once stored; a mismatched value is refused.
+            return known.descriptor == descriptor ? known.id : nil
+        }
+        let id = nextSeriesID
+        nextSeriesID += 1
+        seriesIDs[descriptor.key] = (id, descriptor)
+        unsavedSeries.insert(descriptor.key)
+        return id
+    }
+
+    private func slot(for owner: Owner, at time: Int64) -> Int64 {
+        let slot: Int64
+        if let known = ownerSlots[owner.id] {
+            slot = known
+            if let info = ownerInfo[known], info.name != owner.name || info.bundlePath != owner.bundlePath {
+                ownerInfo[known] = owner
+                unsavedOwners.insert(known)
+            }
+        } else {
+            slot = nextOwnerSlot
+            nextOwnerSlot += 1
+            ownerSlots[owner.id] = slot
+            ownerInfo[slot] = owner
+            unsavedOwners.insert(slot)
+        }
+        seenOwners[slot] = max(seenOwners[slot] ?? .min, time)
+        return slot
+    }
+
+    /// Adds one vitals sample.
+    public func record(_ sample: VitalsSample) {
+        guard !closed, let sample = Rollup.validated(sample) else { return }
+        for (descriptor, t, bucket) in Rollup.buckets(for: sample, width: configuration.vitalsTiers.baseWidthMilliseconds) {
+            guard let id = seriesID(descriptor) else { continue }
+            pendingVitals[PendingKey(series: id, t: t)].merge(bucket)
+        }
+        noteSample(TimeMath.milliseconds(sample.time))
+    }
+
+    /// Adds one usage sample. Pass every owner; the store keeps the top owners and "other".
+    public func record(_ sample: UsageSample) {
+        guard !closed else { return }
+        let time = TimeMath.milliseconds(sample.time)
+        guard let resolved = Rollup.resolve(sample, slot: { slot(for: $0, at: time) }) else { return }
+        let start = TimeMath.alignDown(resolved.timeMilliseconds, configuration.ownerTiers.baseWidthMilliseconds)
+        pendingUsage[start, default: []].append(resolved)
+        newestUsageMs = max(newestUsageMs ?? .min, resolved.timeMilliseconds)
+        noteSample(resolved.timeMilliseconds)
+    }
+
+    /// Records a stretch with no samples.
+    public func recordGap(_ gap: Gap) {
+        guard !closed, gap.end > gap.start else { return }
+        pendingGaps.append(gap)
+    }
+
+    /// Adds a marker.
+    public func addMarker(_ marker: Marker) {
+        guard !closed else { return }
+        pendingMarkers.append(marker)
+    }
+
+    /// End time of the newest sample written or held.
+    public func newestSampleTime() -> Date? { newestMs.map(TimeMath.date) }
+
+    private func noteSample(_ time: Int64) {
+        newestMs = max(newestMs ?? .min, time)
+        guard let last = lastFlushMs else {
+            lastFlushMs = time
+            return
+        }
+        let interval = Int64(configuration.flushIntervalSeconds * 1_000)
+        if time - last >= interval || time < last - interval {
+            flushPending(force: false)
+        }
+    }
+
+    /// Writes everything held in memory, including the usage interval still open.
+    public func flush() {
+        flushPending(force: true)
+    }
+
+    private func flushPending(force: Bool) {
+        lastFlushMs = newestMs
+        do {
+            try writePending(force: force)
+            lastError = nil
+        } catch let error as HistoryDatabaseError {
+            lastError = error
+            if error.isCorruption, (try? recoverInPlace(error)) != nil {
+                do { try writePending(force: force); lastError = nil } catch let again as HistoryDatabaseError { lastError = again } catch {}
+            }
+            if pendingVitals.count > Self.pendingLimit {
+                // Writes keep failing; keep the newest hour rather than grow without bound.
+                let cutoff = (newestMs ?? 0) - 3_600_000
+                let dropped = pendingVitals.keys.filter { $0.t < cutoff }
+                if let first = dropped.map(\.t).min() {
+                    pendingGaps.append(Gap(start: TimeMath.date(first), end: TimeMath.date(cutoff), reason: .stalled))
+                }
+                for key in dropped { pendingVitals[key] = nil }
+                for t in pendingUsage.keys where t < cutoff { pendingUsage[t] = nil }
+            }
+        } catch {
+            lastError = HistoryDatabaseError(code: 1, message: String(describing: error))
+        }
+    }
+
+    private static let upsertVitals = """
+        INSERT INTO vitals(series, level, t, sum, dur, n, n_est, lo, hi, hi_t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(series, level, t) DO UPDATE SET
+            sum = sum + excluded.sum, dur = dur + excluded.dur, n = n + excluded.n, n_est = n_est + excluded.n_est,
+            lo = min(lo, excluded.lo),
+            hi_t = CASE WHEN excluded.hi > hi OR (excluded.hi = hi AND excluded.hi_t < hi_t) THEN excluded.hi_t ELSE hi_t END,
+            hi = max(hi, excluded.hi)
+        """
+
+    private func connection() throws -> Connection {
+        guard let db else { throw HistoryDatabaseError(code: 21, message: "the store is closed") }
+        return db
+    }
+
+    private func writePending(force: Bool) throws {
+        if let injected = injectedWriteError {
+            injectedWriteError = nil
+            throw injected
+        }
+        let db = try connection()
+        let base = configuration.ownerTiers.baseWidthMilliseconds
+        let closedIntervals = pendingUsage.keys.filter { force || $0 + base <= (newestUsageMs ?? .min) }.sorted()
+        guard !pendingVitals.isEmpty || !closedIntervals.isEmpty || !pendingGaps.isEmpty || !pendingMarkers.isEmpty
+            || !unsavedOwners.isEmpty || !unsavedSeries.isEmpty else { return }
+        try db.transaction {
+            try saveRegistry(db)
+            let upsert = try db.statement(Self.upsertVitals)
+            for (key, b) in pendingVitals {
+                try bindVitals(upsert, series: key.series, level: 0, t: key.t, b).run()
+            }
+            for t in closedIntervals {
+                for measure in OwnerMeasure.allCases {
+                    guard let slots = Rollup.close(pendingUsage[t] ?? [], kindOf: measure, topN: configuration.topOwners) else { continue }
+                    try replaceUsage(db, measure: measure, level: 0, t: t, adding: slots)
+                }
+            }
+            let gap = try db.statement("INSERT OR IGNORE INTO gaps(start, \"end\", reason) VALUES (?, ?, ?)")
+            for g in pendingGaps {
+                gap.bind(1, TimeMath.milliseconds(g.start)).bind(2, TimeMath.milliseconds(g.end)).bind(3, g.reason.rawValue)
+                try gap.run()
+            }
+            let marker = try db.statement("INSERT INTO markers(t, kind, series, owner, value, detail) VALUES (?, ?, ?, ?, ?, ?)")
+            for m in pendingMarkers {
+                let owner = m.owner.map { slot(for: $0, at: TimeMath.milliseconds(m.time)) }
+                marker.bind(1, TimeMath.milliseconds(m.time)).bind(2, m.kind.rawValue).bind(3, m.series?.rawValue)
+                    .bind(4, owner).bind(5, m.value).bind(6, m.detail)
+                try marker.run()
+            }
+            // Owners named only by markers are saved too.
+            try saveRegistry(db)
+            if let newestMs {
+                let meta = try db.statement("INSERT INTO meta(key, value) VALUES ('newest', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+                meta.bind(1, String(newestMs))
+                try meta.run()
+            }
+        }
+        pendingVitals.removeAll(keepingCapacity: true)
+        for t in closedIntervals { pendingUsage[t] = nil }
+        pendingGaps.removeAll()
+        pendingMarkers.removeAll()
+    }
+
+    private func saveRegistry(_ db: Connection) throws {
+        if !unsavedSeries.isEmpty {
+            let s = try db.statement("INSERT OR REPLACE INTO series(id, key, kind, unit) VALUES (?, ?, ?, ?)")
+            for key in unsavedSeries.sorted() {
+                guard let entry = seriesIDs[key] else { continue }
+                s.bind(1, entry.id).bind(2, key.rawValue).bind(3, entry.descriptor.kind.rawValue).bind(4, entry.descriptor.unit.rawValue)
+                try s.run()
+            }
+            unsavedSeries.removeAll()
+        }
+        if !unsavedOwners.isEmpty {
+            let s = try db.statement("""
+                INSERT INTO owners(id, kind, key, name, bundle_path, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET name = excluded.name, bundle_path = excluded.bundle_path,
+                    last_seen = max(last_seen, excluded.last_seen)
+                """)
+            for slot in unsavedOwners.sorted() {
+                guard let owner = ownerInfo[slot] else { continue }
+                let seen = seenOwners[slot] ?? newestMs ?? 0
+                s.bind(1, slot).bind(2, owner.id.kind.rawValue).bind(3, owner.id.key).bind(4, owner.name)
+                    .bind(5, owner.bundlePath).bind(6, seen).bind(7, seen)
+                try s.run()
+            }
+            unsavedOwners.removeAll()
+        }
+    }
+
+    @discardableResult
+    private func bindVitals(_ s: Statement, series: Int64, level: Int, t: Int64, _ b: SeriesBucket) -> Statement {
+        s.bind(1, series).bind(2, level).bind(3, t).bind(4, b.sum).bind(5, b.durationNanoseconds).bind(6, b.count)
+            .bind(7, b.estimatedCount).bind(8, b.minimum).bind(9, b.maximum).bind(10, b.maximumAtMilliseconds)
+    }
+
+    private func readUsage(_ db: Connection, measure: OwnerMeasure, level: Int, t: Int64) throws -> UsageSlots {
+        let s = try db.statement("SELECT owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t = ?")
+        s.bind(1, measure.rawValue).bind(2, level).bind(3, t)
+        defer { s.reset() }
+        var slots: UsageSlots = [:]
+        while try s.step() {
+            slots[s.int64(0)] = UsageBucket(sum: s.int64(1), durationNanoseconds: s.int64(2), count: s.int64(3),
+                                            estimatedCount: s.int64(4), maximum: s.double(5), maximumAtMilliseconds: s.int64(6))
+        }
+        return slots
+    }
+
+    /// Writes one interval's rows, merging with rows already stored for it (a late sample
+    /// after the clock was set back) and trimming again so "other" absorbs the excess.
+    private func replaceUsage(_ db: Connection, measure: OwnerMeasure, level: Int, t: Int64, adding slots: UsageSlots) throws {
+        var rows = slots
+        let existing = try readUsage(db, measure: measure, level: level, t: t)
+        if !existing.isEmpty {
+            Rollup.merge(&rows, existing)
+            rows = Rollup.trim(rows, topN: configuration.topOwners)
+            let delete = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t = ?")
+            delete.bind(1, measure.rawValue).bind(2, level).bind(3, t)
+            try delete.run()
+        }
+        let insert = try db.statement("INSERT INTO usage(measure, level, t, owner, sum, dur, n, n_est, hi, hi_t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        for (slot, b) in rows {
+            insert.bind(1, measure.rawValue).bind(2, level).bind(3, t).bind(4, slot).bind(5, b.sum)
+                .bind(6, b.durationNanoseconds).bind(7, b.count).bind(8, b.estimatedCount).bind(9, b.maximum)
+                .bind(10, b.maximumAtMilliseconds)
+            try insert.run()
+        }
+    }
+
+    // MARK: Maintenance
+
+    /// Sums aged data into coarser tiers, drops data past the last tier, and enforces the
+    /// storage cap. Retention is measured back from the newest sample, not from the wall
+    /// clock, so a clock set far forward cannot wipe history. Call it about once a minute.
+    @discardableResult
+    public func maintain() -> MaintenanceReport {
+        flushPending(force: false)
+        var report = MaintenanceReport(rolledUpRows: 0, droppedRows: 0, capSteps: 0, usedBytes: 0, fileBytes: 0)
+        do {
+            report = try runMaintenance()
+            lastError = nil
+        } catch let error as HistoryDatabaseError {
+            lastError = error
+            if error.isCorruption { try? recoverInPlace(error) }
+        } catch {
+            lastError = HistoryDatabaseError(code: 1, message: String(describing: error))
+        }
+        return report
+    }
+
+    private func runMaintenance() throws -> MaintenanceReport {
+        let db = try connection()
+        var report = MaintenanceReport(rolledUpRows: 0, droppedRows: 0, capSteps: 0, usedBytes: 0, fileBytes: 0)
+        guard let newest = newestMs else {
+            report.usedBytes = try db.usedBytes()
+            report.fileBytes = try db.fileBytes()
+            return report
+        }
+        try db.transaction {
+            for level in 0..<(configuration.vitalsTiers.count - 1) {
+                let tiers = configuration.vitalsTiers.tiers
+                let cutoff = TimeMath.alignDown(newest - tiers[level].retentionMilliseconds, tiers[level + 1].widthMilliseconds)
+                report.rolledUpRows += try rollUpVitals(db, level: level, before: cutoff)
+            }
+            for level in 0..<(configuration.ownerTiers.count - 1) {
+                let tiers = configuration.ownerTiers.tiers
+                let cutoff = TimeMath.alignDown(newest - tiers[level].retentionMilliseconds, tiers[level + 1].widthMilliseconds)
+                report.rolledUpRows += try rollUpUsage(db, level: level, before: cutoff)
+            }
+            report.droppedRows += try dropExpired(db, newest: newest)
+            try saveSeen(db)
+        }
+        report.capSteps = try enforceCap(db, report: &report)
+        // Give back free pages when a quarter of the file is free (after a big roll-up or a
+        // cap eviction); in steady state freed pages are reused and nothing happens here.
+        let pages = try db.integer("PRAGMA page_count") ?? 0
+        let free = try db.integer("PRAGMA freelist_count") ?? 0
+        if free > 256, free * 4 > pages { try db.execute("PRAGMA incremental_vacuum") }
+        report.usedBytes = try db.usedBytes()
+        report.fileBytes = try db.fileBytes()
+        return report
+    }
+
+    private func saveSeen(_ db: Connection) throws {
+        guard !seenOwners.isEmpty else { return }
+        let s = try db.statement("UPDATE owners SET last_seen = max(last_seen, ?) WHERE id = ?")
+        for (slot, seen) in seenOwners {
+            s.bind(1, seen).bind(2, slot)
+            try s.run()
+        }
+        seenOwners.removeAll(keepingCapacity: true)
+    }
+
+    private var seriesIDList: [Int64] { seriesIDs.values.map(\.id).sorted() }
+
+    /// Moves vitals rows of `level` that start before `cutoff` into `level + 1`.
+    private func rollUpVitals(_ db: Connection, level: Int, before cutoff: Int64) throws -> Int {
+        let width = configuration.vitalsTiers.tiers[level + 1].widthMilliseconds
+        let select = try db.statement("SELECT t, sum, dur, n, n_est, lo, hi, hi_t FROM vitals WHERE series = ? AND level = ? AND t < ?")
+        let upsert = try db.statement(Self.upsertVitals)
+        let delete = try db.statement("DELETE FROM vitals WHERE series = ? AND level = ? AND t < ?")
+        var moved = 0
+        for id in seriesIDList {
+            select.bind(1, id).bind(2, level).bind(3, cutoff)
+            var rows: [(t: Int64, bucket: SeriesBucket)] = []
+            while try select.step() {
+                rows.append((select.int64(0), SeriesBucket(sum: select.int64(1), durationNanoseconds: select.int64(2),
+                                                            count: select.int64(3), estimatedCount: select.int64(4),
+                                                            minimum: select.double(5), maximum: select.double(6),
+                                                            maximumAtMilliseconds: select.int64(7))))
+            }
+            select.reset()
+            guard !rows.isEmpty else { continue }
+            for (t, bucket) in Rollup.series(rows, to: width) {
+                try bindVitals(upsert, series: id, level: level + 1, t: t, bucket).run()
+            }
+            delete.bind(1, id).bind(2, level).bind(3, cutoff)
+            try delete.run()
+            moved += rows.count
+        }
+        return moved
+    }
+
+    /// Moves usage rows of `level` that start before `cutoff` into `level + 1`, keeping the
+    /// top owners per coarse interval.
+    private func rollUpUsage(_ db: Connection, level: Int, before cutoff: Int64) throws -> Int {
+        let width = configuration.ownerTiers.tiers[level + 1].widthMilliseconds
+        let select = try db.statement("SELECT t, owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t < ?")
+        let delete = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t < ?")
+        var moved = 0
+        for measure in OwnerMeasure.allCases {
+            select.bind(1, measure.rawValue).bind(2, level).bind(3, cutoff)
+            var intervals: [Int64: UsageSlots] = [:]
+            while try select.step() {
+                intervals[select.int64(0), default: [:]][select.int64(1)] = UsageBucket(
+                    sum: select.int64(2), durationNanoseconds: select.int64(3), count: select.int64(4),
+                    estimatedCount: select.int64(5), maximum: select.double(6), maximumAtMilliseconds: select.int64(7))
+                moved += 1
+            }
+            select.reset()
+            guard !intervals.isEmpty else { continue }
+            let coarse = Rollup.usage(intervals.map { (t: $0.key, slots: $0.value) }, to: width, topN: configuration.topOwners)
+            for (t, slots) in coarse.sorted(by: { $0.key < $1.key }) {
+                try replaceUsage(db, measure: measure, level: level + 1, t: t, adding: slots)
+            }
+            delete.bind(1, measure.rawValue).bind(2, level).bind(3, cutoff)
+            try delete.run()
+        }
+        return moved
+    }
+
+    private func dropExpired(_ db: Connection, newest: Int64) throws -> Int {
+        var dropped = 0
+        let lastVitals = configuration.vitalsTiers.tiers[configuration.vitalsTiers.count - 1]
+        let vitalsCutoff = TimeMath.alignDown(newest - lastVitals.retentionMilliseconds, lastVitals.widthMilliseconds)
+        let deleteVitals = try db.statement("DELETE FROM vitals WHERE series = ? AND level = ? AND t < ?")
+        for id in seriesIDList {
+            deleteVitals.bind(1, id).bind(2, configuration.vitalsTiers.count - 1).bind(3, vitalsCutoff)
+            try deleteVitals.run()
+            dropped += Int(db.changes())
+        }
+        let lastOwners = configuration.ownerTiers.tiers[configuration.ownerTiers.count - 1]
+        let ownersCutoff = TimeMath.alignDown(newest - lastOwners.retentionMilliseconds, lastOwners.widthMilliseconds)
+        let deleteUsage = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t < ?")
+        for measure in OwnerMeasure.allCases {
+            deleteUsage.bind(1, measure.rawValue).bind(2, configuration.ownerTiers.count - 1).bind(3, ownersCutoff)
+            try deleteUsage.run()
+            dropped += Int(db.changes())
+        }
+        let oldest = min(vitalsCutoff, ownersCutoff)
+        let gaps = try db.statement("DELETE FROM gaps WHERE \"end\" < ?")
+        gaps.bind(1, oldest)
+        try gaps.run()
+        let markers = try db.statement("DELETE FROM markers WHERE t < ?")
+        markers.bind(1, oldest)
+        try markers.run()
+        return dropped
+    }
+
+    /// Oldest and newest bucket start at a level, over every series or measure.
+    private func span(_ db: Connection, vitals: Bool, level: Int) throws -> (Int64, Int64)? {
+        var low = Int64.max, high = Int64.min
+        if vitals {
+            let s = try db.statement("SELECT MIN(t), MAX(t) FROM vitals WHERE series = ? AND level = ?")
+            for id in seriesIDList {
+                s.bind(1, id).bind(2, level)
+                if try s.step(), !s.isNull(0) { low = min(low, s.int64(0)); high = max(high, s.int64(1)) }
+                s.reset()
+            }
+        } else {
+            let s = try db.statement("SELECT MIN(t), MAX(t) FROM usage WHERE measure = ? AND level = ?")
+            for measure in OwnerMeasure.allCases {
+                s.bind(1, measure.rawValue).bind(2, level)
+                if try s.step(), !s.isNull(0) { low = min(low, s.int64(0)); high = max(high, s.int64(1)) }
+                s.reset()
+            }
+        }
+        return low <= high ? (low, high) : nil
+    }
+
+    /// Gets the used size under the cap: first sums the oldest fine-grained data into the
+    /// next tier early (detail is lost, totals are not), tier by tier, and only then drops
+    /// the oldest data of the last tier.
+    private func enforceCap(_ db: Connection, report: inout MaintenanceReport) throws -> Int {
+        var steps = 0
+        guard try db.usedBytes() > configuration.storageCapBytes else { return 0 }
+        let levels = max(configuration.vitalsTiers.count, configuration.ownerTiers.count)
+        for level in 0..<(levels - 1) {
+            for fraction in [8, 4, 2, 1] {
+                guard try db.usedBytes() > configuration.storageCapBytes else { break }
+                try db.transaction {
+                    if level < configuration.vitalsTiers.count - 1, let (low, high) = try span(db, vitals: true, level: level) {
+                        let width = configuration.vitalsTiers.tiers[level + 1].widthMilliseconds
+                        let cutoff = fraction == 1 ? high + width : TimeMath.alignDown(low + (high - low) / Int64(fraction), width) + width
+                        report.rolledUpRows += try rollUpVitals(db, level: level, before: cutoff)
+                    }
+                    if level < configuration.ownerTiers.count - 1, let (low, high) = try span(db, vitals: false, level: level) {
+                        let width = configuration.ownerTiers.tiers[level + 1].widthMilliseconds
+                        let cutoff = fraction == 1 ? high + width : TimeMath.alignDown(low + (high - low) / Int64(fraction), width) + width
+                        report.rolledUpRows += try rollUpUsage(db, level: level, before: cutoff)
+                    }
+                }
+                steps += 1
+            }
+        }
+        // Still over: drop the oldest coarse data, an eighth of what is left at a time.
+        var rounds = 0
+        while try db.usedBytes() > configuration.storageCapBytes, rounds < 64 {
+            rounds += 1
+            let vitalsLevel = configuration.vitalsTiers.count - 1
+            let ownersLevel = configuration.ownerTiers.count - 1
+            let vSpan = try span(db, vitals: true, level: vitalsLevel)
+            let oSpan = try span(db, vitals: false, level: ownersLevel)
+            guard vSpan != nil || oSpan != nil else { break }
+            try db.transaction {
+                if let (low, high) = vSpan {
+                    let cutoff = low + max(configuration.vitalsTiers.tiers[vitalsLevel].widthMilliseconds, (high - low) / 8)
+                    let s = try db.statement("DELETE FROM vitals WHERE series = ? AND level = ? AND t < ?")
+                    for id in seriesIDList {
+                        s.bind(1, id).bind(2, vitalsLevel).bind(3, cutoff)
+                        try s.run()
+                        report.droppedRows += Int(db.changes())
+                    }
+                }
+                if let (low, high) = oSpan {
+                    let cutoff = low + max(configuration.ownerTiers.tiers[ownersLevel].widthMilliseconds, (high - low) / 8)
+                    let s = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t < ?")
+                    for measure in OwnerMeasure.allCases {
+                        s.bind(1, measure.rawValue).bind(2, ownersLevel).bind(3, cutoff)
+                        try s.run()
+                        report.droppedRows += Int(db.changes())
+                    }
+                }
+            }
+            steps += 1
+        }
+        try db.execute("PRAGMA incremental_vacuum")
+        return steps
+    }
+
+    // MARK: Lifecycle and checks
+
+    /// A reader with its own connection. Readers see everything flushed so far.
+    public func makeReader() throws -> HistoryReader {
+        try HistoryReader(configuration: configuration)
+    }
+
+    /// Flushes, checkpoints the log into the main file and closes the connection.
+    /// Later samples are ignored.
+    public func close() {
+        flushPending(force: true)
+        try? db?.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        db = nil
+        closed = true
+    }
+
+    /// Checks the stored invariants and returns a description of each violation (empty when
+    /// all hold): every owner interval has exactly one total row, and the owners plus
+    /// "other" equal that total exactly.
+    public func verify() throws -> [String] {
+        let db = try connection()
+        let s = try db.statement("""
+            SELECT measure, level, t,
+                   SUM(CASE WHEN owner >= 0 THEN sum ELSE 0 END),
+                   SUM(CASE WHEN owner = -1 THEN sum ELSE 0 END),
+                   SUM(owner = -1)
+            FROM usage GROUP BY measure, level, t
+            HAVING SUM(CASE WHEN owner >= 0 THEN sum ELSE 0 END) != SUM(CASE WHEN owner = -1 THEN sum ELSE 0 END)
+                OR SUM(owner = -1) != 1
+            LIMIT 100
+            """)
+        defer { s.reset() }
+        var problems: [String] = []
+        while try s.step() {
+            problems.append("measure \(s.int64(0)) level \(s.int64(1)) t \(s.int64(2)): owners+other \(s.int64(3)) total \(s.int64(4)) totals \(s.int64(5))")
+        }
+        return problems
+    }
+
+    /// Row counts per tier, for diagnostics and benchmarks.
+    public func rowCounts() throws -> (vitals: [Int], usage: [Int]) {
+        let db = try connection()
+        var vitals: [Int] = [], usage: [Int] = []
+        let v = try db.statement("SELECT COUNT(*) FROM vitals WHERE level = ?")
+        for level in 0..<configuration.vitalsTiers.count {
+            v.bind(1, level)
+            vitals.append(try v.step() ? Int(v.int64(0)) : 0)
+            v.reset()
+        }
+        let u = try db.statement("SELECT COUNT(*) FROM usage WHERE level = ?")
+        for level in 0..<configuration.ownerTiers.count {
+            u.bind(1, level)
+            usage.append(try u.step() ? Int(u.int64(0)) : 0)
+            u.reset()
+        }
+        return (vitals, usage)
+    }
+
+    /// Size of the database file and its write-ahead log, in bytes.
+    public func diskBytes() -> Int64 {
+        let fm = FileManager.default
+        return ["", "-wal"].reduce(Int64(0)) { total, suffix in
+            let size = (try? fm.attributesOfItem(atPath: configuration.fileURL.path + suffix)[.size] as? NSNumber)?.int64Value ?? 0
+            return total + size
+        }
+    }
+
+    /// Exact sum of a series over every stored tier; for checks.
+    func storedSum(_ key: SeriesKey) throws -> Int64 {
+        guard let id = seriesIDs[key]?.id else { return 0 }
+        let s = try connection().statement("SELECT COALESCE(SUM(sum), 0) FROM vitals WHERE series = ?")
+        s.bind(1, id)
+        defer { s.reset() }
+        return try s.step() ? s.int64(0) : 0
+    }
+
+    /// Exact sum of a measure's totals over every stored tier; for checks.
+    func storedUsageTotal(_ measure: OwnerMeasure) throws -> Int64 {
+        let s = try connection().statement("SELECT COALESCE(SUM(sum), 0) FROM usage WHERE measure = ? AND owner = -1")
+        s.bind(1, measure.rawValue)
+        defer { s.reset() }
+        return try s.step() ? s.int64(0) : 0
+    }
+
+    /// Every stored bucket as text, in key order; for tests that compare whole databases.
+    func dumpRows() throws -> [String] {
+        let db = try connection()
+        var out: [String] = []
+        let v = try db.statement("SELECT series, level, t, sum, dur, n, n_est, lo, hi, hi_t FROM vitals ORDER BY series, level, t")
+        while try v.step() {
+            out.append("v \(v.int64(0)) \(v.int64(1)) \(v.int64(2)) \(v.int64(3)) \(v.int64(4)) \(v.int64(5)) \(v.int64(6)) \(v.double(7)) \(v.double(8)) \(v.int64(9))")
+        }
+        v.reset()
+        let u = try db.statement("SELECT measure, level, t, owner, sum, dur, n, n_est, hi, hi_t FROM usage ORDER BY measure, level, t, owner")
+        while try u.step() {
+            out.append("u \(u.int64(0)) \(u.int64(1)) \(u.int64(2)) \(u.int64(3)) \(u.int64(4)) \(u.int64(5)) \(u.int64(6)) \(u.int64(7)) \(u.double(8)) \(u.int64(9))")
+        }
+        u.reset()
+        return out
+    }
+
+    /// Makes the next write fail with `error`; for tests of the recovery path.
+    func injectWriteError(_ error: HistoryDatabaseError) { injectedWriteError = error }
+
+    /// Runs raw SQL on the writer connection; for tests that damage or inspect the file.
+    func execute(_ sql: String) throws { try connection().execute(sql) }
+}

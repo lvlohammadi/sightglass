@@ -1,0 +1,159 @@
+import Foundation
+
+/// How the samples of a series combine.
+public enum SeriesKind: Int, Sendable, Codable, CaseIterable {
+    /// Each sample is the amount used during its window: CPU nanoseconds, nanojoules, bytes.
+    /// The sum over a range is that range's total; the average is the sum divided by the covered time.
+    case counter = 0
+    /// Each sample is a level at one moment: bytes in use, a temperature.
+    /// The average over a range is the sum divided by the number of samples.
+    case gauge = 1
+}
+
+/// The integer unit a series is stored in. Every stored sum is an integer in this unit.
+public enum HistoryUnit: Int, Sendable, Codable, CaseIterable {
+    /// CPU time summed over cores. One core busy for one second is 1e9.
+    case coreNanoseconds = 0
+    /// Energy. One watt for one second is 1e9.
+    case nanojoules = 1
+    case bytes = 2
+    case millidegreesCelsius = 3
+    /// A fraction scaled by one million: 1.0 is 1_000_000.
+    case partsPerMillion = 4
+    /// A small enumerated level, such as memory or thermal pressure.
+    case level = 5
+
+    /// Divides a stored level into the display unit.
+    ///
+    /// For a counter the stored level is per second, so core-nanoseconds per second become
+    /// cores busy and nanojoules per second become watts. For a gauge the stored level is
+    /// the sample itself, so millidegrees become degrees and parts per million a fraction.
+    public var displayDivisor: Double {
+        switch self {
+        case .coreNanoseconds, .nanojoules: 1e9
+        case .bytes, .level: 1
+        case .millidegreesCelsius: 1e3
+        case .partsPerMillion: 1e6
+        }
+    }
+}
+
+/// The stable name of a vitals series, such as `cpu.total` or `cpu.core.6`.
+public struct SeriesKey: RawRepresentable, Hashable, Sendable, Codable, Comparable,
+    ExpressibleByStringLiteral, CustomStringConvertible
+{
+    /// The name as stored in the database.
+    public var rawValue: String
+    /// Creates a key from its stored name.
+    public init(rawValue: String) { self.rawValue = rawValue }
+    /// Creates a key from a string literal.
+    public init(stringLiteral value: String) { self.rawValue = value }
+    /// The stored name.
+    public var description: String { rawValue }
+    /// Orders keys by name.
+    public static func < (lhs: SeriesKey, rhs: SeriesKey) -> Bool { lhs.rawValue < rhs.rawValue }
+}
+
+/// A series' name together with how it combines and its unit. The pair of kind and unit
+/// is fixed for a key once it has been stored.
+public struct SeriesDescriptor: Hashable, Sendable, Codable {
+    /// The series name.
+    public var key: SeriesKey
+    /// Counter or gauge.
+    public var kind: SeriesKind
+    /// The integer unit of every stored value.
+    public var unit: HistoryUnit
+
+    /// Describes a series.
+    public init(key: SeriesKey, kind: SeriesKind, unit: HistoryUnit) {
+        self.key = key; self.kind = kind; self.unit = unit
+    }
+}
+
+extension SeriesDescriptor {
+    /// Busy CPU time over all cores. Average in display units is cores busy.
+    public static let cpuTotal = SeriesDescriptor(key: "cpu.total", kind: .counter, unit: .coreNanoseconds)
+    /// User-mode CPU time over all cores.
+    public static let cpuUser = SeriesDescriptor(key: "cpu.user", kind: .counter, unit: .coreNanoseconds)
+    /// Kernel-mode CPU time over all cores.
+    public static let cpuSystem = SeriesDescriptor(key: "cpu.system", kind: .counter, unit: .coreNanoseconds)
+    /// Busy time of one core, by the kernel's core index.
+    public static func core(_ index: Int) -> SeriesDescriptor {
+        SeriesDescriptor(key: SeriesKey(rawValue: "cpu.core.\(index)"), kind: .counter, unit: .coreNanoseconds)
+    }
+    /// Memory used (app, wired and compressed), in bytes.
+    public static let memoryUsed = SeriesDescriptor(key: "memory.used", kind: .gauge, unit: .bytes)
+    /// App memory, in bytes.
+    public static let memoryApp = SeriesDescriptor(key: "memory.app", kind: .gauge, unit: .bytes)
+    /// Wired memory, in bytes.
+    public static let memoryWired = SeriesDescriptor(key: "memory.wired", kind: .gauge, unit: .bytes)
+    /// Compressed memory, in bytes.
+    public static let memoryCompressed = SeriesDescriptor(key: "memory.compressed", kind: .gauge, unit: .bytes)
+    /// Cached files, in bytes.
+    public static let memoryCached = SeriesDescriptor(key: "memory.cached", kind: .gauge, unit: .bytes)
+    /// Swap in use, in bytes.
+    public static let swapUsed = SeriesDescriptor(key: "memory.swap", kind: .gauge, unit: .bytes)
+    /// Memory pressure: 0 normal, 1 warning, 2 critical.
+    public static let memoryPressure = SeriesDescriptor(key: "memory.pressure", kind: .gauge, unit: .level)
+    /// Bytes received over physical interfaces.
+    public static let networkIn = SeriesDescriptor(key: "network.in", kind: .counter, unit: .bytes)
+    /// Bytes sent over physical interfaces.
+    public static let networkOut = SeriesDescriptor(key: "network.out", kind: .counter, unit: .bytes)
+    /// Bytes read from disk.
+    public static let diskRead = SeriesDescriptor(key: "disk.read", kind: .counter, unit: .bytes)
+    /// Bytes written to disk.
+    public static let diskWrite = SeriesDescriptor(key: "disk.write", kind: .counter, unit: .bytes)
+    /// GPU utilisation as a fraction in parts per million.
+    public static let gpuUtilization = SeriesDescriptor(key: "gpu.utilization", kind: .gauge, unit: .partsPerMillion)
+    /// GPU memory in use, in bytes.
+    public static let gpuMemory = SeriesDescriptor(key: "gpu.memory", kind: .gauge, unit: .bytes)
+    /// Energy drawn by the whole machine. Average in display units is watts.
+    public static let systemEnergy = SeriesDescriptor(key: "power.system", kind: .counter, unit: .nanojoules)
+    /// Hottest CPU temperature, in millidegrees Celsius.
+    public static let cpuTemperature = SeriesDescriptor(key: "thermal.cpu", kind: .gauge, unit: .millidegreesCelsius)
+    /// GPU temperature, in millidegrees Celsius.
+    public static let gpuTemperature = SeriesDescriptor(key: "thermal.gpu", kind: .gauge, unit: .millidegreesCelsius)
+    /// Thermal pressure: 0 nominal, 1 fair, 2 serious, 3 critical.
+    public static let thermalPressure = SeriesDescriptor(key: "thermal.pressure", kind: .gauge, unit: .level)
+    /// Battery charge as a fraction in parts per million.
+    public static let batteryCharge = SeriesDescriptor(key: "battery.charge", kind: .gauge, unit: .partsPerMillion)
+    /// CPU time used by Sightglass itself.
+    public static let selfCPU = SeriesDescriptor(key: "self.cpu", kind: .counter, unit: .coreNanoseconds)
+    /// Sightglass's own memory footprint, in bytes.
+    public static let selfMemory = SeriesDescriptor(key: "self.memory", kind: .gauge, unit: .bytes)
+    /// Energy used by Sightglass itself.
+    public static let selfEnergy = SeriesDescriptor(key: "self.energy", kind: .counter, unit: .nanojoules)
+}
+
+/// What is measured per owner. Each measure keeps its own top owners per interval.
+public enum OwnerMeasure: Int, Sendable, Codable, CaseIterable, Comparable {
+    /// CPU time in core-nanoseconds.
+    case cpuTime = 0
+    /// Energy in nanojoules.
+    case energy = 1
+    /// Bytes read from disk.
+    case diskRead = 2
+    /// Bytes written to disk.
+    case diskWrite = 3
+    /// Bytes received from the network.
+    case networkIn = 4
+    /// Bytes sent to the network.
+    case networkOut = 5
+    /// Memory footprint in bytes, a gauge.
+    case memory = 6
+
+    /// Counter or gauge.
+    public var kind: SeriesKind { self == .memory ? .gauge : .counter }
+
+    /// The integer unit stored for this measure.
+    public var unit: HistoryUnit {
+        switch self {
+        case .cpuTime: .coreNanoseconds
+        case .energy: .nanojoules
+        case .diskRead, .diskWrite, .networkIn, .networkOut, .memory: .bytes
+        }
+    }
+
+    /// Orders measures by their stored number.
+    public static func < (lhs: OwnerMeasure, rhs: OwnerMeasure) -> Bool { lhs.rawValue < rhs.rawValue }
+}

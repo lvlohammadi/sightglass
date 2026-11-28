@@ -1,0 +1,148 @@
+import Foundation
+import SightglassEngine
+
+/// One value of one series in a vitals sample.
+public struct SeriesValue: Sendable, Equatable {
+    /// Which series, with its kind and unit.
+    public var descriptor: SeriesDescriptor
+    /// For a counter, the amount used during the sample window; for a gauge, the level.
+    /// Always in the descriptor's integer unit.
+    public var value: Int64
+    /// True when the source marked the reading as an estimate.
+    public var estimated: Bool
+
+    /// Creates a value.
+    public init(_ descriptor: SeriesDescriptor, _ value: Int64, estimated: Bool = false) {
+        self.descriptor = descriptor; self.value = value; self.estimated = estimated
+    }
+}
+
+/// Every vitals value taken at one tick.
+///
+/// `time` is wall-clock time at the end of the window and places the sample on the axis.
+/// `durationNanoseconds` is the window's length on a monotonic clock, so a wall-clock change
+/// never stretches or shrinks a counter's rate. A series with no trustworthy value is left
+/// out, never sent as zero.
+public struct VitalsSample: Sendable, Equatable {
+    /// Wall-clock end of the sample window.
+    public var time: Date
+    /// Length of the window on a monotonic clock. Must be positive.
+    public var durationNanoseconds: Int64
+    /// The values that were available.
+    public var values: [SeriesValue]
+
+    /// Creates a sample.
+    public init(time: Date, durationNanoseconds: Int64, values: [SeriesValue]) {
+        self.time = time; self.durationNanoseconds = durationNanoseconds; self.values = values
+    }
+}
+
+/// One owner's value for one measure.
+public struct OwnerValue: Sendable, Equatable {
+    /// Amount used during the window (counters) or level (memory), in the measure's unit.
+    public var value: Int64
+    /// True when the source marked the reading as an estimate.
+    public var estimated: Bool
+
+    /// Creates a value.
+    public init(_ value: Int64, estimated: Bool = false) {
+        self.value = value; self.estimated = estimated
+    }
+}
+
+/// One owner in a usage sample, with the measures that could be read for it.
+public struct OwnerReading: Sendable, Equatable {
+    /// The owner. Its `id` (kind and key) is the identity kept across launches; the name may change.
+    public var owner: Owner
+    /// Measures that were available. A missing measure is unknown, not zero.
+    public var values: [OwnerMeasure: OwnerValue]
+
+    /// Creates a reading.
+    public init(owner: Owner, values: [OwnerMeasure: OwnerValue]) {
+        self.owner = owner; self.values = values
+    }
+}
+
+/// Every owner's use over one process-sweep window.
+///
+/// Pass every owner, not only the busiest: the store keeps the top owners per interval and
+/// sums the rest into "other", so that the owners plus "other" always equal the total.
+public struct UsageSample: Sendable, Equatable {
+    /// Wall-clock end of the window.
+    public var time: Date
+    /// Length of the window on a monotonic clock. Must be positive.
+    public var durationNanoseconds: Int64
+    /// All owners seen in the window.
+    public var owners: [OwnerReading]
+
+    /// Creates a sample.
+    public init(time: Date, durationNanoseconds: Int64, owners: [OwnerReading]) {
+        self.time = time; self.durationNanoseconds = durationNanoseconds; self.owners = owners
+    }
+}
+
+/// Why nothing was recorded for a stretch of time.
+public enum GapReason: Int, Sendable, Codable, CaseIterable {
+    /// The Mac was asleep.
+    case sleep = 0
+    /// The user paused recording.
+    case paused = 1
+    /// Sightglass was not running.
+    case notRunning = 2
+    /// Sampling stalled for longer than expected without a sleep.
+    case stalled = 3
+    /// The wall clock jumped forward; no time passed for these instants.
+    case clockChange = 4
+}
+
+/// A stretch of wall-clock time with no samples. Graphs leave it empty and never join across it.
+public struct Gap: Sendable, Equatable, Hashable {
+    /// First instant without samples.
+    public var start: Date
+    /// First instant with samples again.
+    public var end: Date
+    /// Why nothing was recorded.
+    public var reason: GapReason
+
+    /// Creates a gap.
+    public init(start: Date, end: Date, reason: GapReason) {
+        self.start = start; self.end = end; self.reason = reason
+    }
+}
+
+/// A kind of moment worth a look on the time axis.
+public enum MarkerKind: Int, Sendable, Codable, CaseIterable {
+    /// A sudden rise in a series.
+    case spike = 0
+    /// An app started.
+    case launch = 1
+    /// The thermal pressure state changed.
+    case thermalChange = 2
+    /// A finding from the insights engine.
+    case finding = 3
+    /// The wall clock was changed; `value` is the jump in seconds (negative when set back).
+    case clockChange = 4
+}
+
+/// A moment on the time axis.
+public struct Marker: Sendable, Equatable, Hashable {
+    /// When it happened.
+    public var time: Date
+    /// What kind of moment it is.
+    public var kind: MarkerKind
+    /// The series it concerns, if any.
+    public var series: SeriesKey?
+    /// The owner it concerns, if any.
+    public var owner: Owner?
+    /// A number that goes with it, such as the peak value or the clock jump in seconds.
+    public var value: Double?
+    /// A short description for hover and VoiceOver.
+    public var detail: String
+
+    /// Creates a marker.
+    public init(time: Date, kind: MarkerKind, series: SeriesKey? = nil, owner: Owner? = nil,
+                value: Double? = nil, detail: String = "") {
+        self.time = time; self.kind = kind; self.series = series; self.owner = owner
+        self.value = value; self.detail = detail
+    }
+}
