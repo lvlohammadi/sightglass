@@ -127,6 +127,8 @@ enum Tokens {
         static let glyphStroke: CGFloat = 1.75
         /// 8 + 16 + 6 + 40 + 6 + 40 + 6 + 58 + 8
         static let combinedWidth: CGFloat = 188
+        /// The glyph-only form.
+        static let glyphOnlyWidth: CGFloat = 32
     }
 
     // MARK: Helpers

@@ -18,9 +18,16 @@ public final class SystemNetworkSource: NetworkSource {
     }
 
     private let names = Mutex(Names())
-    /// Port names barely change; the default route can change with any network switch.
-    private static let namesMaxAge: UInt64 = 60_000_000_000
-    private static let primaryMaxAge: UInt64 = 3_000_000_000
+    /// Port names change only when hardware is added (2.9 ms to read); the default route
+    /// changes with a network switch and is re-read every 10 s from one long-lived store.
+    private static let namesMaxAge: UInt64 = 300_000_000_000
+    private static let primaryMaxAge: UInt64 = 10_000_000_000
+    private let store = StoreBox()
+
+    /// The SystemConfiguration store, created once. Safe to share: it is only read.
+    private final class StoreBox: @unchecked Sendable {
+        let store = SCDynamicStoreCreate(nil, "sightglass" as CFString, nil, nil)
+    }
 
     public init() {}
 
@@ -71,7 +78,7 @@ public final class SystemNetworkSource: NetworkSource {
                 cache.namesReadAt = now
             }
             if cache.primaryReadAt == 0 || now - cache.primaryReadAt > Self.primaryMaxAge {
-                let route = Self.readRoute()
+                let route = Self.readRoute(store.store)
                 cache.primary = route.interface
                 cache.router = route.router
                 cache.dns = route.dns
@@ -99,8 +106,8 @@ public final class SystemNetworkSource: NetworkSource {
     }
 
     /// The interface and router the default route uses, and the DNS servers. Nil when offline.
-    static func readRoute() -> (interface: String?, router: String?, dns: [String]) {
-        guard let store = SCDynamicStoreCreate(nil, "sightglass" as CFString, nil, nil) else { return (nil, nil, []) }
+    static func readRoute(_ store: SCDynamicStore?) -> (interface: String?, router: String?, dns: [String]) {
+        guard let store else { return (nil, nil, []) }
         let global = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
         let dns = SCDynamicStoreCopyValue(store, "State:/Network/Global/DNS" as CFString) as? [String: Any]
         return (global?["PrimaryInterface"] as? String, global?["Router"] as? String,

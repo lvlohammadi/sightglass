@@ -7,8 +7,11 @@ public struct SamplingPlan: Sendable, Equatable {
     public var processIntervalActive: Double = 2
     /// Per-process sweep when only the recorder needs it.
     public var processIntervalIdle: Double = 5
-    /// Temperatures, fans, power, battery charge, the monitor's own cost.
+    /// Temperatures, fans, power, battery charge, the monitor's own cost, while a view shows them.
     public var sensorInterval: Double = 5
+    /// The same when only the menu bar needs them. Reading every SMC sensor costs about
+    /// 4 ms of CPU, and temperatures move slowly.
+    public var sensorIntervalIdle: Double = 10
     /// Disk space and other things that barely move.
     public var slowInterval: Double = 30
 
@@ -37,6 +40,10 @@ public struct SamplingPlan: Sendable, Equatable {
         viewActive ? processIntervalActive : processIntervalIdle
     }
 
+    public func sensorInterval(viewActive: Bool) -> Double {
+        viewActive ? sensorInterval : sensorIntervalIdle
+    }
+
     /// A timer may fire a little early; that still counts as due.
     private var slack: Double { vitalsInterval * 0.1 }
 
@@ -48,7 +55,7 @@ public struct SamplingPlan: Sendable, Equatable {
         var set: TierSet = []
         if isDue(last.vitals, vitalsInterval) { set.insert(.vitals) }
         if isDue(last.processes, processInterval(viewActive: processViewActive)) { set.insert(.processes) }
-        if isDue(last.sensors, sensorInterval) { set.insert(.sensors) }
+        if isDue(last.sensors, sensorInterval(viewActive: processViewActive)) { set.insert(.sensors) }
         if isDue(last.slow, slowInterval) { set.insert(.slow) }
         return set
     }
@@ -58,7 +65,7 @@ public struct SamplingPlan: Sendable, Equatable {
         guard let v = last.vitals, let p = last.processes, let s = last.sensors, let w = last.slow else { return nil }
         return [v.advanced(bySeconds: vitalsInterval),
                 p.advanced(bySeconds: processInterval(viewActive: processViewActive)),
-                s.advanced(bySeconds: sensorInterval),
+                s.advanced(bySeconds: sensorInterval(viewActive: processViewActive)),
                 w.advanced(bySeconds: slowInterval)].min()
     }
 }

@@ -69,7 +69,13 @@ public struct ProcessSweep: Sendable, Equatable {
 }
 
 public protocol ProcessSource: Sendable {
-    func sweep() -> ProcessSweep
+    /// One pass over the process table. Thread counts cost a call per process and are
+    /// read only when `includeThreads` is true; otherwise the last known count is kept.
+    func sweep(includeThreads: Bool) -> ProcessSweep
     /// One process, without walking the whole table. Nil when it cannot be read.
     func counters(for pid: Int32) -> ProcessCounters?
+}
+
+extension ProcessSource {
+    public func sweep() -> ProcessSweep { sweep(includeThreads: true) }
 }

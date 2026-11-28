@@ -6,8 +6,8 @@ import SightglassEngine
 enum StatusContentBuilder {
     typealias Cell = StatusContent.Cell
 
-    static func combined(_ s: Snapshot?, values: [CombinedValue], health: Health, isOpen: Bool) -> StatusContent {
-        StatusContent(health: health, cells: values.map { cell(for: $0, s) }, isOpen: isOpen)
+    static func combined(_ s: Snapshot?, values: [CombinedValue], health: Health, isOpen: Bool, glyphOnly: Bool = false) -> StatusContent {
+        StatusContent(health: health, cells: glyphOnly ? [] : values.map { cell(for: $0, s) }, isOpen: isOpen)
     }
 
     static func module(_ module: Module, _ s: Snapshot?, isOpen: Bool) -> StatusContent {

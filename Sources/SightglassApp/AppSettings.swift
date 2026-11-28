@@ -16,11 +16,18 @@ final class AppSettings {
     /// The three values in the combined item, in column order.
     var combinedValues: [CombinedValue] { didSet { save() } }
     var vitalsInterval: Double { didSet { save() } }
+    /// How often the menu bar items redraw: 1, 2 or 5 seconds. Each redraw costs about
+    /// 12 ms in AppKit's status item path on macOS 27.2 (docs/overhead.md).
+    var menuBarRefresh: Double { didSet { save() } }
+    /// The combined item shows only the health glyph (32 pt), for crowded menu bars.
+    var glyphOnly: Bool { didSet { save() } }
 
     private let defaults: UserDefaults
     private static let itemsKey = "menuBarItems"
     private static let combinedKey = "combinedValues"
     private static let intervalKey = "vitalsInterval"
+    private static let refreshKey = "menuBarRefresh"
+    private static let glyphKey = "glyphOnly"
 
     static let defaultItems: [Item] = [
         Item(module: .cpu, enabled: false), Item(module: .memory, enabled: false),
@@ -48,6 +55,9 @@ final class AppSettings {
         }
         let interval = defaults.double(forKey: Self.intervalKey)
         vitalsInterval = (0.5...5).contains(interval) ? interval : 1
+        let refresh = defaults.double(forKey: Self.refreshKey)
+        menuBarRefresh = [1, 2, 5].contains(refresh) ? refresh : 1
+        glyphOnly = defaults.bool(forKey: Self.glyphKey)
     }
 
     var enabledModules: [Module] { items.filter(\.enabled).map(\.module) }
@@ -72,5 +82,7 @@ final class AppSettings {
         if let data = try? JSONEncoder().encode(items) { defaults.set(data, forKey: Self.itemsKey) }
         defaults.set(combinedValues.map(\.rawValue), forKey: Self.combinedKey)
         defaults.set(vitalsInterval, forKey: Self.intervalKey)
+        defaults.set(menuBarRefresh, forKey: Self.refreshKey)
+        defaults.set(glyphOnly, forKey: Self.glyphKey)
     }
 }

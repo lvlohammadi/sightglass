@@ -17,13 +17,28 @@ public final class SystemProcessSource: ProcessSource {
         var path: String?
         var arguments: [String]?
         var responsiblePid: Int32?
+        var workingDirectory: String?
+        var workingDirectorySweep: UInt64 = 0
+        var threadCount = 0
     }
 
     private struct State {
         var identities: [Int32: Identity] = [:]
         var pidBuffer: [pid_t] = []
         var argumentBuffer: [UInt8] = []
+        var sweepCount: UInt64 = 0
+        var includeThreads = true
+        /// Pids that refused to be read (root and other users), with the sweep they were last tried in.
+        var refused: [Int32: UInt64] = [:]
     }
+
+    /// Another user's process stays unreadable for its lifetime; it is tried again only
+    /// every this many sweeps (a minute at the idle interval), in case its pid was reused.
+    private static let refusedRetry: UInt64 = 12
+
+    /// Working directories change rarely; they are re-read every this many sweeps
+    /// (30 s at the idle 5 s interval) and for every new process.
+    private static let workingDirectoryRefresh: UInt64 = 6
 
     private let state = Mutex(State())
     private let timebase: (numer: UInt64, denom: UInt64)
@@ -44,8 +59,10 @@ public final class SystemProcessSource: ProcessSource {
         argumentLimit = sysctl(&mib, 2, &value, &size, nil, 0) == 0 ? Int(value) : 1 << 20
     }
 
-    public func sweep() -> ProcessSweep {
+    public func sweep(includeThreads: Bool) -> ProcessSweep {
         state.withLock { state in
+            state.sweepCount += 1
+            state.includeThreads = includeThreads
             let wanted = Int(proc_listallpids(nil, 0))
             if state.pidBuffer.count < wanted + 64 {
                 state.pidBuffer = [pid_t](repeating: 0, count: wanted + 256)
@@ -69,13 +86,26 @@ public final class SystemProcessSource: ProcessSource {
                 let pid = state.pidBuffer[i]
                 guard pid > 0 else { continue }
                 total += 1
-                guard let counters = read(pid, state: &state) else { unreadable += 1; continue }
+                if let tried = state.refused[pid], state.sweepCount &- tried < Self.refusedRetry {
+                    unreadable += 1
+                    continue
+                }
+                guard let counters = read(pid, state: &state) else {
+                    unreadable += 1
+                    if errno == EPERM || errno == EINVAL { state.refused[pid] = state.sweepCount }
+                    continue
+                }
+                state.refused[pid] = nil
                 live.insert(pid)
                 if counters.energyNanojoules > 0 { anyEnergy = true }
                 processes.append(counters)
             }
             if state.identities.count > live.count + 128 {
                 state.identities = state.identities.filter { live.contains($0.key) }
+            }
+            if state.sweepCount % Self.refusedRetry == 0 {
+                let listedPids = Set(state.pidBuffer.prefix(listed))
+                state.refused = state.refused.filter { listedPids.contains($0.key) }
             }
             return ProcessSweep(
                 processes: processes, totalCount: total, unreadableCount: unreadable, takenAtMicroseconds: takenAt,
@@ -84,7 +114,12 @@ public final class SystemProcessSource: ProcessSource {
     }
 
     public func counters(for pid: Int32) -> ProcessCounters? {
-        state.withLock { read(pid, state: &$0) }
+        state.withLock { state in
+            let keep = state.includeThreads
+            state.includeThreads = true
+            defer { state.includeThreads = keep }
+            return read(pid, state: &state)
+        }
     }
 
     private func read(_ pid: pid_t, state: inout State) -> ProcessCounters? {
@@ -98,23 +133,30 @@ public final class SystemProcessSource: ProcessSource {
         guard result == 0 else { return nil }
 
         let uuid = UUID(uuid: usage.ri_uuid)
-        let identity: Identity
+        var identity: Identity
         if let cached = state.identities[pid], cached.startAbsolute == usage.ri_proc_start_abstime, cached.imageUUID == uuid {
             identity = cached
         } else {
             guard let fresh = readIdentity(pid, startAbsolute: usage.ri_proc_start_abstime, uuid: uuid, state: &state) else { return nil }
-            state.identities[pid] = fresh
             identity = fresh
+            identity.workingDirectorySweep = 0
         }
-
-        var task = proc_taskinfo()
-        let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
-        let threads = proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize ? Int(task.pti_threadnum) : 0
+        if identity.workingDirectorySweep == 0 || state.sweepCount &- identity.workingDirectorySweep >= Self.workingDirectoryRefresh {
+            identity.workingDirectory = Self.workingDirectory(pid)
+            identity.workingDirectorySweep = max(state.sweepCount, 1)
+        }
+        if state.includeThreads {
+            var task = proc_taskinfo()
+            let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
+            if proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize { identity.threadCount = Int(task.pti_threadnum) }
+        }
+        state.identities[pid] = identity
+        let threads = identity.threadCount
 
         return ProcessCounters(
             pid: pid, parentPid: identity.parentPid, responsiblePid: identity.responsiblePid, uid: identity.uid,
             startTimeMicroseconds: identity.startMicroseconds, name: identity.name, executablePath: identity.path,
-            arguments: identity.arguments, workingDirectory: Self.workingDirectory(pid),
+            arguments: identity.arguments, workingDirectory: identity.workingDirectory,
             // rusage times are in mach absolute time units, not nanoseconds.
             cpuTimeNanoseconds: nanoseconds(usage.ri_user_time &+ usage.ri_system_time),
             footprintBytes: usage.ri_phys_footprint,

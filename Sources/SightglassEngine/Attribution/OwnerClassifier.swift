@@ -157,6 +157,14 @@ public struct OwnerClassifier: Sendable {
     private let bundleNames: any BundleNameResolving
     private var directCache: [ProcessKey: Int?] = [:]       // index into OwnerSignature.all
     private var bundleOwnerCache: [String: Owner] = [:]
+    /// The app owner of a process depends only on its own and its responsible process's
+    /// executables, which do not change while it runs.
+    private var appOwnerCache: [AppOwnerKey: Owner] = [:]
+
+    private struct AppOwnerKey: Hashable {
+        var process: ProcessKey
+        var responsible: Int32?
+    }
 
     static let systemOwner = Owner(id: OwnerID(kind: .system, key: "system"), name: "System")
     private static let systemPrefixes = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"]
@@ -188,6 +196,9 @@ public struct OwnerClassifier: Sendable {
         }
         if directCache.count > liveKeys.count * 2 + 64 {
             directCache = directCache.filter { liveKeys.contains($0.key) }
+        }
+        if appOwnerCache.count > liveKeys.count * 2 + 64 {
+            appOwnerCache = appOwnerCache.filter { liveKeys.contains($0.key.process) }
         }
 
         // 2. What each process inherits from the chain of parents that started it.
@@ -231,7 +242,14 @@ public struct OwnerClassifier: Sendable {
                 let s = OwnerSignature.all[match]
                 owners[p.pid] = Owner(id: OwnerID(kind: s.kind, key: s.key), name: s.name)
             } else {
-                owners[p.pid] = appOwner(for: p, byPid: byPid)
+                let key = AppOwnerKey(process: p.key, responsible: p.responsiblePid)
+                if let cached = appOwnerCache[key] {
+                    owners[p.pid] = cached
+                } else {
+                    let owner = appOwner(for: p, byPid: byPid)
+                    appOwnerCache[key] = owner
+                    owners[p.pid] = owner
+                }
             }
         }
 

@@ -36,6 +36,7 @@ struct SettingsView: View {
 
             VStack(alignment: .leading, spacing: 8) {
                 Text("Combined item").font(Tokens.Typography.h3)
+                Toggle("Glyph only, for a crowded menu bar", isOn: $settings.glyphOnly)
                 HStack {
                     ForEach(0..<3, id: \.self) { column in
                         Picker("Column \(column + 1)", selection: Binding(
@@ -46,6 +47,19 @@ struct SettingsView: View {
                         .labelsHidden()
                     }
                 }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Menu bar refresh").font(Tokens.Typography.h3)
+                Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
+                    Text("Every second").tag(1.0)
+                    Text("Every 2 seconds").tag(2.0)
+                    Text("Every 5 seconds").tag(5.0)
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                Text("macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected.")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             VStack(alignment: .leading, spacing: 4) {

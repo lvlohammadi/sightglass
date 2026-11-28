@@ -40,7 +40,7 @@ struct FailingMemory: MemorySource {
 struct StubProcesses: ProcessSource {
     let processes: Scripted<[ProcessCounters]>
     let wallClock: Scripted<UInt64>
-    func sweep() -> ProcessSweep {
+    func sweep(includeThreads: Bool) -> ProcessSweep {
         ProcessSweep(processes: processes.value, totalCount: processes.value.count + 2, unreadableCount: 2, takenAtMicroseconds: wallClock.value)
     }
     func counters(for pid: Int32) -> ProcessCounters? { processes.value.first { $0.pid == pid } }
@@ -205,7 +205,9 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
         #expect(plan.due(now: t0.advanced(bySeconds: 1), last: last, processViewActive: false) == [.vitals])
         #expect(plan.due(now: t0.advanced(bySeconds: 2), last: last, processViewActive: true) == [.vitals, .processes])
         #expect(plan.due(now: t0.advanced(bySeconds: 2), last: last, processViewActive: false) == [.vitals])
-        #expect(plan.due(now: t0.advanced(bySeconds: 5), last: last, processViewActive: false) == [.vitals, .processes, .sensors])
+        #expect(plan.due(now: t0.advanced(bySeconds: 5), last: last, processViewActive: false) == [.vitals, .processes])
+        #expect(plan.due(now: t0.advanced(bySeconds: 5), last: last, processViewActive: true) == [.vitals, .processes, .sensors])
+        #expect(plan.due(now: t0.advanced(bySeconds: 10), last: last, processViewActive: false) == [.vitals, .processes, .sensors])
         #expect(plan.due(now: t0.advanced(bySeconds: 30), last: last, processViewActive: false) == .all)
     }
 
@@ -217,6 +219,6 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
     @Test func nextDeadlineIsTheEarliestTier() {
         let last = SamplingPlan.TierTimes(vitals: t0.advanced(bySeconds: 4), processes: t0, sensors: t0, slow: t0)
         let next = plan.nextDeadline(last: last, processViewActive: false)
-        #expect(next == t0.advanced(bySeconds: 5))
+        #expect(next == t0.advanced(bySeconds: 5))   // the process tier; sensors wait 10 s when idle
     }
 }

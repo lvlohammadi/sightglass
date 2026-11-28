@@ -112,6 +112,9 @@ public final class SystemThermalSource: ThermalSource {
             else if key.hasPrefix("Tg") { g.gpu.append(key) }
             else if key.hasPrefix("TB"), key.hasSuffix("T") { g.battery.append(key) }
         }
+        // Every sensor is read: a subset of eight per group averaged 3 to 5 °C cooler than
+        // all of them on an M3 Pro (checked 2026-11-28), so the cost (about 3 ms of CPU every
+        // 5 s) buys a correct number.
         g.fanCount = min(Int(smc.number("FNum") ?? 0), 8)
         g.fanLimits = (0..<g.fanCount).map { (smc.number("F\($0)Mn"), smc.number("F\($0)Mx")) }
         groups.withLock { $0 = g }

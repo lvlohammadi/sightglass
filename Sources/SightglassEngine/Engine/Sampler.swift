@@ -249,13 +249,13 @@ public actor Sampler {
             processWindowTicks = ticks
         }
 
-        let sweep = source.sweep()
+        let sweep = source.sweep(includeThreads: processViewActive)
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
         attributionSequence += 1
     }
 
     private func sampleSensors(now: MonotonicTime) {
-        let stale = last.sensors.map { now.seconds(since: $0) > plan.sensorInterval * 5 } ?? false
+        let stale = last.sensors.map { now.seconds(since: $0) > plan.sensorInterval(viewActive: processViewActive) * 5 } ?? false
         last.sensors = now
         thermal = sources.thermal?.readThermal() ?? .unavailable("No thermal source")
         battery = sources.battery?.readBattery() ?? .unavailable("No battery source")
@@ -282,10 +282,17 @@ public actor Sampler {
         previousSelf = (me, now)
     }
 
+    private var worktreesCheckedAt: MonotonicTime?
+
     private func sampleSlow(now: MonotonicTime) {
         last.slow = now
         volumes = sources.diskSpace?.readVolumes() ?? []
-        aggregator.invalidateWorktrees()
+        // Branch names are re-read every five minutes; re-probing every directory on each
+        // slow tick was a fifth of the attribution cost.
+        if worktreesCheckedAt.map({ now.seconds(since: $0) >= 300 }) ?? true {
+            aggregator.invalidateWorktrees()
+            worktreesCheckedAt = now
+        }
     }
 
     private static func reason(_ error: any Error) -> String {

@@ -8,8 +8,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let model: AppModel
     private let panels: PanelCoordinator
     private let actions: AppActions
-    private var items: [Module: (item: NSStatusItem, view: StatusItemView)] = [:]
+    private var items: [Module: (item: NSStatusItem, layout: StatusItemRenderer.Layout, width: CGFloat)] = [:]
+    private var drawn: [Module: StatusContent] = [:]
+    private var drawnDark: [Module: Bool] = [:]
+    /// Diagnostics: `--freeze-menu-bar` draws the items once, to measure the engine alone.
+    private static let frozen = ProcessInfo.processInfo.arguments.contains("--freeze-menu-bar")
     private var order: [Module] = []
+    private var glyphOnly = false
+    private var drawnAt: [Module: Date] = [:]
 
     init(model: AppModel, panels: PanelCoordinator, actions: AppActions) {
         self.model = model
@@ -27,11 +33,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.isPaused
             _ = model.settings.items
             _ = model.settings.combinedValues
+            _ = model.settings.glyphOnly
             _ = panels.openModules
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if self.order != self.model.settings.enabledModules { self.rebuild() }
+                if self.order != self.model.settings.enabledModules || self.glyphOnly != self.model.settings.glyphOnly { self.rebuild() }
                 self.refresh()
                 self.observe()
             }
@@ -45,24 +52,26 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         for (_, entry) in items { NSStatusBar.system.removeStatusItem(entry.item) }
         items.removeAll()
         order = model.settings.enabledModules
+        glyphOnly = model.settings.glyphOnly
         for module in order.reversed() {
             let width: CGFloat = module == .overview
-                ? Tokens.MenuBar.combinedWidth
-                : StatusItemView.moduleWidth(label: module.menuLabel, widestValue: StatusContentBuilder.widestValue(for: module))
+                ? (glyphOnly ? Tokens.MenuBar.glyphOnlyWidth : Tokens.MenuBar.combinedWidth)
+                : StatusItemRenderer.moduleWidth(label: module.menuLabel, widestValue: StatusContentBuilder.widestValue(for: module))
             let item = NSStatusBar.system.statusItem(withLength: width)
             item.autosaveName = "sightglass.\(module.rawValue)"
             guard let button = item.button else { continue }
-            let view = StatusItemView(frame: button.bounds)
-            view.autoresizingMask = [.width, .height]
-            view.layout = module == .overview ? .combined : .module(width: width)
-            button.addSubview(view)
+            button.imagePosition = .imageOnly
+            button.imageScaling = .scaleNone
             button.target = self
             button.action = #selector(clicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.identifier = NSUserInterfaceItemIdentifier(module.rawValue)
             button.setAccessibilityRole(.button)
-            items[module] = (item, view)
+            items[module] = (item, module == .overview ? (glyphOnly ? .glyph : .combined) : .module(width: width), width)
         }
+        drawn.removeAll()
+        drawnDark.removeAll()
+        drawnAt.removeAll()
         refresh()
         if ProcessInfo.processInfo.arguments.contains("--debug-status") {
             Task { @MainActor in
@@ -79,11 +88,26 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let s = model.snapshot
         for (module, entry) in items {
             let open = panels.openModules.contains(module)
-            entry.view.content = module == .overview
-                ? StatusContentBuilder.combined(s, values: model.settings.combinedValues, health: model.health, isOpen: open)
+            let content = module == .overview
+                ? StatusContentBuilder.combined(s, values: model.settings.combinedValues, health: model.health, isOpen: open, glyphOnly: glyphOnly)
                 : StatusContentBuilder.module(module, s, isOpen: open)
-            entry.item.button?.setAccessibilityLabel(StatusContentBuilder.spoken(module, s, values: model.settings.combinedValues))
-            entry.item.button?.toolTip = nil
+            guard let button = entry.item.button else { continue }
+            // Redrawn only when what it shows changes, or when the menu bar's appearance does.
+            let appearance = button.effectiveAppearance
+            let key = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            // Values redraw at most once per refresh interval; opening, closing and attention
+            // changes redraw at once.
+            let urgent = drawn[module].map { $0.isOpen != content.isOpen || $0.health != content.health
+                || $0.cells.map(\.tone) != content.cells.map(\.tone) } ?? true
+            let due = drawnAt[module].map { Date().timeIntervalSince($0) >= model.settings.menuBarRefresh - 0.15 } ?? true
+            if (drawn[module] != content || drawnDark[module] != key) && (urgent || due) && !(Self.frozen && drawn[module] != nil) {
+                drawn[module] = content
+                drawnDark[module] = key
+                drawnAt[module] = Date()
+                let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+                button.image = StatusItemRenderer.image(content, layout: entry.layout, width: entry.width, appearance: appearance, scale: scale)
+            }
+            button.setAccessibilityLabel(StatusContentBuilder.spoken(module, s, values: model.settings.combinedValues))
         }
     }
 
