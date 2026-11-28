@@ -82,6 +82,17 @@ struct FakeBundleNames: BundleNameResolving {
         #expect(c.sessionRoots[agent.id] == [20])
     }
 
+    /// `exec claude` in a shell keeps the pid and start time; the owner must follow the new program.
+    @Test mutating func execIsReclassified() {
+        let shell = proc(400, name: "zsh", path: "/bin/zsh", args: ["-zsh"])
+        #expect(classifier.classify([shell]).owners[400]?.id.kind != .agentSession)
+        var agent = shell
+        agent.name = "claude"
+        agent.executablePath = "/Users/me/.local/share/claude/versions/2.1.0"
+        agent.arguments = ["claude"]
+        #expect(classifier.classify([agent]).owners[400]?.name == "Claude Code")
+    }
+
     @Test mutating func helpersFoldIntoTheirApp() {
         let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/1/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"
@@ -484,5 +495,33 @@ final class CountingFiles: FileProbing, @unchecked Sendable {
             let r = Remainder.compute(owners: owners, busyCores: .measured(busy), memoryUsed: .unavailable(""), systemPower: .unavailable(""))
             #expect(abs(try #require(r.cpu.value) + rows - busy) < 1e-9)
         }
+    }
+}
+
+@Suite struct DiskIOCalculatorTests {
+    @Test func attachingADiskDoesNotFakeASpike() {
+        let before: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 1_000, bytesWritten: 500)]
+        let after: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 3_000, bytesWritten: 900),
+                                     2: DiskIOCounters(bytesRead: 3_000_000_000, bytesWritten: 0)]   // new disk with history
+        let r = DiskIOCalculator.rates(previous: before, current: after, elapsedSeconds: 1)
+        #expect(r.read == .estimated(2_000))
+        #expect(r.write == .estimated(400))
+        // Next interval both disks have a baseline again: measured.
+        let later: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 4_000, bytesWritten: 900),
+                                     2: DiskIOCounters(bytesRead: 3_000_001_000, bytesWritten: 0)]
+        #expect(DiskIOCalculator.rates(previous: after, current: later, elapsedSeconds: 2).read == .measured(1_000))
+    }
+
+    @Test func removingOrResettingADiskLeavesOnlyHonestRates() {
+        let before: DiskIOSnapshot = [1: DiskIOCounters(bytesRead: 1_000, bytesWritten: 0), 2: DiskIOCounters(bytesRead: 9_000, bytesWritten: 0)]
+        let removed = DiskIOCalculator.rates(previous: before, current: [1: DiskIOCounters(bytesRead: 2_000, bytesWritten: 0)], elapsedSeconds: 1)
+        #expect(removed.read == .estimated(1_000))
+        let reset = DiskIOCalculator.rates(previous: before, current: [2: DiskIOCounters(bytesRead: 10, bytesWritten: 0)], elapsedSeconds: 1)
+        #expect(!reset.read.isAvailable)
+    }
+
+    @Test func firstSampleAndNoDisks() {
+        #expect(!DiskIOCalculator.rates(previous: nil, current: [1: DiskIOCounters(bytesRead: 1, bytesWritten: 1)], elapsedSeconds: 1).read.isAvailable)
+        #expect(!DiskIOCalculator.rates(previous: [:], current: [:], elapsedSeconds: 1).read.isAvailable)
     }
 }

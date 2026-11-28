@@ -87,6 +87,9 @@ final class AppModel {
         if let attribution = snapshot.attribution, snapshot.attributionSequence != rankedSequence {
             rankedSequence = snapshot.attributionSequence
             rank(attribution)
+        } else if snapshot.attribution == nil, !cpuOwners.isEmpty {
+            // After a pause or a stall the engine starts a new window: old rows are not current.
+            cpuOwners = []; memoryOwners = []; energyOwners = []; diskOwners = []
         }
         if viewers > 0 {
             history = await sampler.history()

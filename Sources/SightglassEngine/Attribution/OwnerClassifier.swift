@@ -155,19 +155,28 @@ public struct Classification: Sendable {
 /// everything it starts.
 public struct OwnerClassifier: Sendable {
     private let bundleNames: any BundleNameResolving
-    private var directCache: [ProcessKey: Int?] = [:]       // index into OwnerSignature.all
+    /// Keyed by process and executable: `exec` keeps the pid and start time but changes the program.
+    private var directCache: [ImageKey: Int?] = [:]       // index into OwnerSignature.all
     private var bundleOwnerCache: [String: Owner] = [:]
     /// The app owner of a process depends only on its own and its responsible process's
-    /// executables, which do not change while it runs.
+    /// executables; the key includes the executable path, so `exec` is seen.
     private var appOwnerCache: [AppOwnerKey: Owner] = [:]
 
     private struct AppOwnerKey: Hashable {
-        var process: ProcessKey
+        var process: ImageKey
         var responsible: Int32?
+    }
+
+    struct ImageKey: Hashable {
+        var process: ProcessKey
+        var path: String?
     }
 
     static let systemOwner = Owner(id: OwnerID(kind: .system, key: "system"), name: "macOS")
     private static let systemPrefixes = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"]
+
+    /// Entries held in the classifier's caches, for the bounded-memory tests.
+    var cacheSizes: (direct: Int, apps: Int, bundles: Int) { (directCache.count, appOwnerCache.count, bundleOwnerCache.count) }
 
     public init(bundleNames: any BundleNameResolving = SystemBundleNames()) {
         self.bundleNames = bundleNames
@@ -180,26 +189,25 @@ public struct OwnerClassifier: Sendable {
 
         // 1. What each process is on its own.
         var direct: [Int32: Int] = [:]
-        var liveKeys = Set<ProcessKey>()
+        var liveKeys = Set<ImageKey>()
         liveKeys.reserveCapacity(processes.count)
         for p in processes {
-            liveKeys.insert(p.key)
+            let imageKey = ImageKey(process: p.key, path: p.executablePath)
+            liveKeys.insert(imageKey)
             let match: Int?
-            if let cached = directCache[p.key] {
+            if let cached = directCache[imageKey] {
                 match = cached
             } else {
                 let facts = ProcessFacts(p)
                 match = OwnerSignature.all.firstIndex { $0.matches(facts) }
-                directCache[p.key] = match
+                directCache[imageKey] = match
             }
             if let match { direct[p.pid] = match }
         }
         if directCache.count > liveKeys.count * 2 + 64 {
             directCache = directCache.filter { liveKeys.contains($0.key) }
         }
-        if appOwnerCache.count > liveKeys.count * 2 + 64 {
-            appOwnerCache = appOwnerCache.filter { liveKeys.contains($0.key.process) }
-        }
+
 
         // 2. What each process inherits from the chain of parents that started it.
         var inherited: [Int32: Int?] = [:]
@@ -242,7 +250,7 @@ public struct OwnerClassifier: Sendable {
                 let s = OwnerSignature.all[match]
                 owners[p.pid] = Owner(id: OwnerID(kind: s.kind, key: s.key), name: s.name)
             } else {
-                let key = AppOwnerKey(process: p.key, responsible: p.responsiblePid)
+                let key = AppOwnerKey(process: ImageKey(process: p.key, path: p.executablePath), responsible: p.responsiblePid)
                 if let cached = appOwnerCache[key] {
                     owners[p.pid] = cached
                 } else {
@@ -251,6 +259,12 @@ public struct OwnerClassifier: Sendable {
                     owners[p.pid] = owner
                 }
             }
+        }
+
+        // Pruned after this sweep's entries are added, so the cache never exceeds twice the
+        // live processes plus a margin, however many processes come and go.
+        if appOwnerCache.count > liveKeys.count * 2 + 64 {
+            appOwnerCache = appOwnerCache.filter { liveKeys.contains($0.key.process) }
         }
 
         // 3. Session roots: an agent process whose parent is not part of the same agent.

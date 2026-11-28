@@ -196,3 +196,33 @@ import Testing
         #expect(!first.pageinsPerSecond.isAvailable)
     }
 }
+
+@Suite struct PurgeableEstimateTests {
+    @Test func freshReadingIsMeasured() {
+        #expect(PurgeableEstimate.current(reading: (5_000, 100_000), freeNow: 100_000, fresh: true) == .measured(5_000))
+    }
+
+    @Test func purgedSpaceIsTakenOffBetweenReadings() {
+        // macOS purged 3,000 bytes: free rose by 3,000, so purgeable falls by the same.
+        #expect(PurgeableEstimate.current(reading: (5_000, 100_000), freeNow: 103_000, fresh: false) == .estimated(2_000))
+        #expect(PurgeableEstimate.current(reading: (5_000, 100_000), freeNow: 190_000, fresh: false) == .estimated(0))
+        // Free space shrank: purgeable is carried over, still an estimate.
+        #expect(PurgeableEstimate.current(reading: (5_000, 100_000), freeNow: 90_000, fresh: false) == .estimated(5_000))
+    }
+
+    @Test func noReadingIsUnavailable() {
+        #expect(!PurgeableEstimate.current(reading: nil, freeNow: 1, fresh: false).isAvailable)
+    }
+}
+
+@Suite struct UnknownIsNotZeroTests {
+    @Test func missingSwapIsUnavailable() {
+        var c = MemoryCalculatorTests.counters()
+        c.swapUsedBytes = nil
+        c.swapTotalBytes = nil
+        let v = MemoryCalculator.vitals(current: c, previousSwapUsed: 1_000, elapsedSeconds: 1)
+        #expect(!v.swapUsedBytes.isAvailable)
+        #expect(!v.swapTotalBytes.isAvailable)
+        #expect(!v.swapGrowthBytesPerSecond.isAvailable)
+    }
+}

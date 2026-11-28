@@ -38,7 +38,7 @@ public actor Sampler {
     private var previousTicks: [CoreTicks]?
     private var previousInterfaces: [InterfaceCounters]?
     private var previousMemory: MemoryCounters?
-    private var previousDiskIO: DiskIOCounters?
+    private var previousDiskIO: DiskIOSnapshot?
     private var processWindowTicks: [CoreTicks]?
     private var previousSelf: (counters: ProcessCounters, time: MonotonicTime)?
     private var aggregator = OwnerAggregator()
@@ -217,8 +217,7 @@ public actor Sampler {
         if let source = sources.diskIO {
             do {
                 let io = try source.readDiskIO()
-                diskRead = CounterRate.reading(previous: previousDiskIO?.bytesRead, current: io.bytesRead, elapsedSeconds: seconds)
-                diskWrite = CounterRate.reading(previous: previousDiskIO?.bytesWritten, current: io.bytesWritten, elapsedSeconds: seconds)
+                (diskRead, diskWrite) = DiskIOCalculator.rates(previous: previousDiskIO, current: io, elapsedSeconds: seconds)
                 previousDiskIO = io
             } catch {
                 diskRead = .unavailable(Self.reason(error)); diskWrite = diskRead; previousDiskIO = nil

@@ -30,7 +30,8 @@ public final class SystemBatterySource: BatterySource {
                 }
                 let onAC = (info[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue
                 vitals.isOnACPower = .measured(onAC)
-                vitals.isCharging = .measured((info[kIOPSIsChargingKey] as? Bool) ?? false)
+                vitals.isCharging = (info[kIOPSIsChargingKey] as? Bool).map { .measured($0) }
+                    ?? .unavailable("The battery did not report whether it is charging")
                 // Minutes; -1 while macOS is still working the estimate out.
                 if onAC {
                     vitals.timeRemainingSeconds = .unavailable("On AC power")

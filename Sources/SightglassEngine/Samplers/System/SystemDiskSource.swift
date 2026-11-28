@@ -7,8 +7,25 @@ import Synchronization
 /// Free space is cheap to read (7 µs). The purgeable part comes from the system's
 /// cache-delete service and costs 7 to 30 ms, so it is refreshed every five minutes
 /// and its last value is kept in between.
+/// Purgeable space carried between the system's slow reads of it. Pure, so it is tested.
+public enum PurgeableEstimate {
+    /// - Parameters:
+    ///   - reading: purgeable bytes and the free bytes at the time they were read.
+    ///   - freeNow: free bytes now.
+    ///   - fresh: whether `reading` was taken in this sample.
+    /// - Returns: purgeable now. When free space has grown since the reading, that growth is
+    ///   most likely space macOS purged, so it is subtracted; the result is an estimate until
+    ///   the next real reading.
+    public static func current(reading: (purgeable: Int, freeAtRead: Int)?, freeNow: Int, fresh: Bool) -> Reading<UInt64> {
+        guard let reading else { return .unavailable("macOS did not report purgeable space for this volume") }
+        if fresh { return .measured(UInt64(max(0, reading.purgeable))) }
+        let purged = max(0, freeNow - reading.freeAtRead)
+        return .estimated(UInt64(max(0, reading.purgeable - purged)))
+    }
+}
+
 public final class SystemDiskSpaceSource: DiskSpaceSource {
-    private struct Purgeable: Sendable { var bytes: Int; var readAt: UInt64 }
+    private struct Purgeable: Sendable { var bytes: Int; var freeAtRead: Int; var readAt: UInt64 }
     private let purgeable = Mutex<[String: Purgeable]>([:])
     private static let purgeableMaxAge: UInt64 = 300_000_000_000
 
@@ -24,20 +41,19 @@ public final class SystemDiskSpaceSource: DiskSpaceSource {
                   let total = values.volumeTotalCapacity, total > 0,
                   let free = values.volumeAvailableCapacity else { return nil }
             var cached = purgeable.withLock { $0[mounted.path] }
-            if cached == nil || now - cached!.readAt > Self.purgeableMaxAge {
-                let fresh = URL(fileURLWithPath: mounted.path)
-                if let important = (try? fresh.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            var fresh = false
+            if cached.map({ now - $0.readAt > Self.purgeableMaxAge }) ?? true {
+                let url = URL(fileURLWithPath: mounted.path)
+                if let important = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
                     .volumeAvailableCapacityForImportantUsage {
-                    cached = Purgeable(bytes: max(0, Int(important) - free), readAt: now)
+                    cached = Purgeable(bytes: max(0, Int(important) - free), freeAtRead: free, readAt: now)
+                    fresh = true
                     purgeable.withLock { $0[mounted.path] = cached }
                 }
             }
+            let purgeable = PurgeableEstimate.current(reading: cached.map { ($0.bytes, $0.freeAtRead) }, freeNow: free, fresh: fresh)
             // Finder's "available" is free plus purgeable.
-            let important: Int? = cached.map { free + $0.bytes }
-            let available = max(important ?? free, free)
-            let purgeable: Reading<UInt64> = important != nil
-                ? .measured(UInt64(max(0, available - free)))
-                : .unavailable("macOS did not report purgeable space for this volume")
+            let available = free + Int(purgeable.value ?? 0)
             return VolumeSpace(name: values.volumeName ?? mounted.lastPathComponent, mountPoint: mounted.path,
                                totalBytes: UInt64(total), availableBytes: UInt64(available),
                                purgeableBytes: purgeable, isBoot: mounted.path == "/")
@@ -59,22 +75,23 @@ public final class SystemDiskIOSource: DiskIOSource {
 
     public init() {}
 
-    public func readDiskIO() throws -> DiskIOCounters {
+    public func readDiskIO() throws -> DiskIOSnapshot {
         let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         return try drivers.withLock { cache in
             if cache.handles.isEmpty || now - cache.readAt > Self.driversMaxAge {
                 cache.handles = IOKitSupport.services(matchingClass: "IOBlockStorageDriver").map(IOObject.init)
                 cache.readAt = now
             }
-            var read: UInt64 = 0, written: UInt64 = 0, found = false
+            var disks: DiskIOSnapshot = [:]
             for driver in cache.handles {
                 guard let stats = IOKitSupport.property(driver.handle, "Statistics") as? [String: Any] else { continue }
-                found = true
-                read += (stats["Bytes (Read)"] as? NSNumber)?.uint64Value ?? 0
-                written += (stats["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0
+                var id: UInt64 = 0
+                guard IORegistryEntryGetRegistryEntryID(driver.handle, &id) == KERN_SUCCESS else { continue }
+                disks[id] = DiskIOCounters(bytesRead: (stats["Bytes (Read)"] as? NSNumber)?.uint64Value ?? 0,
+                                           bytesWritten: (stats["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0)
             }
-            guard found else { throw SourceError("No disk reported read and write statistics") }
-            return DiskIOCounters(bytesRead: read, bytesWritten: written)
+            guard !disks.isEmpty else { throw SourceError("No disk reported read and write statistics") }
+            return disks
         }
     }
 }

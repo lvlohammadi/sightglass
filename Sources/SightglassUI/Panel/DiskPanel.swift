@@ -100,7 +100,8 @@ struct VolumeCard: View {
         .padding(.vertical, 10).padding(.horizontal, 12)
         .card(radius: 12)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(volume.name): \(Format.bytes(volume.availableBytes).text) free of \(Format.bytes(volume.totalBytes).text), including \(Format.bytes(UInt64(purgeable)).text) the system can purge")
+        .accessibilityLabel("\(volume.name): \(Format.bytes(volume.availableBytes).text) free of \(Format.bytes(volume.totalBytes).text)"
+                            + (volume.purgeableBytes.isAvailable ? ", including \(Format.bytes(UInt64(purgeable)).text) the system can purge" : ""))
     }
 
     private func legend(_ text: String, _ color: Color) -> some View {

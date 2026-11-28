@@ -68,7 +68,10 @@ struct NetworkPanel: View {
         return VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Interfaces")
             if active.isEmpty {
-                QuietNote(text: "No interface is moving data right now.")
+                // Unknown rates are not "no traffic": say nothing until there are two samples.
+                if (n?.interfaces ?? []).contains(where: { $0.downBytesPerSecond.isAvailable }) {
+                    QuietNote(text: "No interface is moving data right now.")
+                }
             } else {
                 ForEach(active.prefix(5)) { i in
                     HStack {

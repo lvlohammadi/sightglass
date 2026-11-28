@@ -79,7 +79,7 @@ struct OverviewPanel: View {
             Spacer()
             if let b = s?.battery, b.isPresent {
                 item(b.isCharging.value == true ? "battery.100percent.bolt" : "battery.75percent",
-                     Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + Format.duration(seconds: $0) } ?? ""), "Battery")
+                     Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + (b.timeRemainingSeconds.isEstimated ? "≈" : "") + Format.duration(seconds: $0) } ?? ""), "Battery")
                 Spacer()
             }
             item("internaldrive", s?.disk.bootVolume.map { "\(Format.bytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
