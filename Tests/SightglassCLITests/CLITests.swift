@@ -85,3 +85,11 @@ import SightglassEngine
         #expect(Text.watts(.unavailable("x")) == "—")
     }
 }
+
+@Suite struct ProcessesFlagTests {
+    @Test func parsesProcessesFlag() throws {
+        let a = try Arguments.parse(["top", "--processes", "--json", "--interval", "5"])
+        #expect(a.processes)
+        #expect(a.interval == 5)
+    }
+}

@@ -67,7 +67,49 @@ enum Commands {
         var cpuConvention = "share of one core; 1.0 is one core fully busy"
     }
 
+    struct ProcessRow: Encodable {
+        var pid: Int32
+        var name: String
+        var owner: String
+        var ownerKind: String
+        /// Share of one core over the window.
+        var cpu: Double
+        var footprintBytes: UInt64
+    }
+
+    /// Per-process CPU and memory over a measured window, for comparison with other tools.
+    static func processes(_ arguments: Arguments) async throws {
+        let interval = arguments.interval ?? 2
+        let source = SystemProcessSource()
+        let clock = ContinuousClock()
+        let first = source.sweep()
+        let start = clock.now
+        try await Task.sleep(for: .seconds(interval))
+        let second = source.sweep()
+        let elapsed = (clock.now - start) / .seconds(1)
+        var classifier = OwnerClassifier()
+        let owners = classifier.classify(second.processes).owners
+        let before = Dictionary(first.processes.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        var rows: [ProcessRow] = second.processes.compactMap { p in
+            guard let a = before[p.key], p.cpuTimeNanoseconds >= a.cpuTimeNanoseconds else { return nil }
+            let owner = owners[p.pid]
+            return ProcessRow(pid: p.pid, name: p.name, owner: owner?.name ?? "?", ownerKind: owner.map { kindLabel($0.id.kind) } ?? "?",
+                              cpu: Double(p.cpuTimeNanoseconds - a.cpuTimeNanoseconds) / 1e9 / elapsed, footprintBytes: p.footprintBytes)
+        }
+        rows.sort { $0.cpu != $1.cpu ? $0.cpu > $1.cpu : $0.footprintBytes > $1.footprintBytes }
+        rows = Array(rows.prefix(arguments.count))
+        if arguments.json { return try printJSON(rows) }
+        var table = TextTable(columns: [.init("PID", align: .right), .init("PROCESS", maxWidth: 30), .init("OWNER", maxWidth: 24),
+                                        .init("CPU", align: .right), .init("MEM", align: .right)])
+        for r in rows {
+            table.add([String(r.pid), r.name, r.owner, String(format: "%.1f%%", r.cpu * 100), Format.bytes(r.footprintBytes).text])
+        }
+        print(table.render())
+        print(String(format: "\nWindow %.2f s. Processes of other users are not readable without elevated access.", elapsed))
+    }
+
     static func top(_ arguments: Arguments) async throws {
+        if arguments.processes { return try await processes(arguments) }
         let interval = arguments.interval ?? 2
         let s = try await sample(interval: interval, tiers: [.vitals, .processes])
         guard let attribution = s.attribution else {

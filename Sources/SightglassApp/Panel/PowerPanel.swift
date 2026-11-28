@@ -131,8 +131,8 @@ struct PowerPanel: View {
                 KeyValueRow(key: "Health · cycles",
                             value: Shown(text: "\(Shown.percent(b.healthFraction).inline) · \(b.cycleCount.value.map(String.init) ?? "—")"))
                 KeyValueRow(key: "Adapter",
-                            value: b.adapterWatts.value.map { Shown(text: "\(Int($0.rounded())) W" + (b.adapterName.map { " · \($0)" } ?? "")) }
-                                ?? Shown(text: "Not connected"))
+                            value: b.adapterWatts.value.map { Shown(text: "\(Int($0.rounded())) W") } ?? Shown(text: "Not connected"))
+                    .help(b.adapterName ?? "")
             }
         }
         .padding(12)

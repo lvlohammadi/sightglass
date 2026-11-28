@@ -15,6 +15,7 @@ public struct Arguments: Equatable, Sendable {
     public var count = 12
     public var sort: Sort = .cpu
     public var worktrees = false
+    public var processes = false
 
     public static let usage = """
     Usage: sightglass <command> [options]
@@ -30,6 +31,7 @@ public struct Arguments: Equatable, Sendable {
       --count <n>         top: rows to show (default 12)
       --by <key>          top: sort by cpu, memory or energy (default cpu)
       --worktrees         top: slice by git worktree instead of by owner
+      --processes         top: one row per process (with its owner) instead of per owner
       -h, --help          Show this help
       --version           Show the version
 
@@ -61,6 +63,8 @@ public struct Arguments: Equatable, Sendable {
                 args.json = true
             case "--worktrees":
                 args.worktrees = true
+            case "--processes":
+                args.processes = true
             case "--interval":
                 let text = try value(for: a)
                 guard let seconds = Double(text), seconds >= 0.2, seconds <= 60 else {
