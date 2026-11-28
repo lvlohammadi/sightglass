@@ -98,10 +98,39 @@ import Testing
         #expect(Format.rate(bytesPerSecond: 0) == Format.Quantity(value: "0", unit: "KB/s"))
     }
 
+    @Test func powerUsesMilliwattsBelowOneWatt() {
+        #expect(Format.power(14.23) == Format.Quantity(value: "14.2", unit: "W"))
+        #expect(Format.power(1) == Format.Quantity(value: "1.0", unit: "W"))
+        #expect(Format.power(0.0213) == Format.Quantity(value: "21", unit: "mW"))
+        #expect(Format.power(0.9996) == Format.Quantity(value: "1000", unit: "mW"))
+        #expect(Format.power(123.6) == Format.Quantity(value: "124", unit: "W"))
+        #expect(Format.power(-1).value == "—")
+        #expect(Format.power(.nan).value == "—")
+    }
+
     @Test func duration() {
         #expect(Format.duration(seconds: 18_600) == "5 h 10 m")
         #expect(Format.duration(seconds: 275_000) == "3 d 4 h")
         #expect(Format.duration(seconds: 125) == "2 m")
         #expect(Format.duration(seconds: 40) == "40 s")
+    }
+}
+
+@Suite struct DefinitionsTests {
+    /// docs/ARCHITECTURE.md lists every figure the code defines.
+    @Test func architectureDocumentListsEveryFigure() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/ARCHITECTURE.md")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        for figure in FigureDefinition.all {
+            #expect(text.contains("| \(figure.name) |"), "docs/ARCHITECTURE.md is missing \(figure.name)")
+        }
+    }
+
+    @Test func diskSpaceUsesDecimalUnitsLikeFinder() {
+        #expect(Format.diskBytes(494_384_795_648) == Format.Quantity(value: "494", unit: "GB"))
+        #expect(Format.diskBytes(80_447_119_360) == Format.Quantity(value: "80.4", unit: "GB"))
+        #expect(Format.diskBytes(2_000_000_000_000) == Format.Quantity(value: "2", unit: "TB"))
+        #expect(Format.bytes(19_327_352_832) == Format.Quantity(value: "18", unit: "GB"))   // memory stays binary
     }
 }

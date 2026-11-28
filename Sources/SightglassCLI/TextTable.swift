@@ -67,7 +67,7 @@ public enum Text {
     }
 
     public static func watts(_ reading: Reading<Double>) -> String {
-        mark(reading) { Format.watts($0) + " W" }
+        mark(reading) { Format.power($0).text }
     }
 
     public static func celsius(_ reading: Reading<Double>) -> String {

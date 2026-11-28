@@ -79,6 +79,13 @@ struct PowerPanel: View {
         }
     }
 
+    /// "Not connected" only when the battery said so; any other missing reading is a dash.
+    private func adapterText(_ b: BatteryVitals) -> Shown {
+        if let watts = b.adapterWatts.value { return Shown(text: "\(Int(watts.rounded())) W") }
+        if b.isOnACPower.value == false { return Shown(text: "Not connected") }
+        return .dash(b.adapterWatts.reason ?? "")
+    }
+
     private func share(_ o: OwnerUsage, of total: Double) -> (String, Chip.Style)? {
         guard let w = o.energyWatts.value, total > 0 else { return nil }
         return ("\(Format.percent(w / total))%", .plain)
@@ -131,7 +138,7 @@ struct PowerPanel: View {
                 KeyValueRow(key: "Health · cycles",
                             value: Shown(text: "\(Shown.percent(b.healthFraction).inline) · \(b.cycleCount.value.map(String.init) ?? "—")"))
                 KeyValueRow(key: "Adapter",
-                            value: b.adapterWatts.value.map { Shown(text: "\(Int($0.rounded())) W") } ?? Shown(text: "Not connected"))
+                            value: adapterText(b))
                     .help(b.adapterName ?? "")
             }
         }

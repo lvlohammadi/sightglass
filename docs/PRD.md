@@ -81,7 +81,7 @@ From research on the current platform (appendix B). Items marked verified were c
 
 1. **Platform.** macOS 27.0 or later, Apple silicon only, Swift 6.4, Xcode 27.2 (verified: macOS 27 does not run on Intel).
 2. **No sandbox, no App Store.** Sensors, container sockets and per-app network data are unreachable from a sandboxed app (verified for container sockets; verify in M0 for the rest). The standard way to ship such an app is a Developer ID signed, notarised build.
-3. **The owner has no Apple Developer Program membership (owner).** It costs $99 a year, with no waiver for individual open-source authors (verified), and it is the only way to get a Developer ID signature and notarisation. Development, the hardware spike and the design phase do not need it. The first public pre-release is where it matters; section 11 gives both release routes, and the choice is deferred to that point **(call)**.
+3. **No Apple Developer Program membership, ever (owner, 2026-11-29).** Sightglass is signed ad hoc and built from source; there is no Developer ID signature and no notarisation.
 4. **Private interfaces.** Frequencies, temperatures, fan speeds, component power, GPU statistics and per-app network rest on undocumented interfaces that change per chip and per macOS release. Each such metric needs capability detection at start-up, an unavailable state, and a fast patch-release path.
 5. **Component power is degraded on macOS 27.** Community reports say CPU, Neural Engine and memory power counters no longer advance for ordinary apps; GPU power still does. Treat component power as best-effort (verify in M0).
 6. **No exact per-app GPU figure exists.** Show system GPU load beside an app's energy and memory, labelled as correlation.
@@ -359,11 +359,8 @@ All are **(call)**.
 - **Storage.** Fixed ring buffers in memory for live data; SQLite for history. Not SwiftData, which is a poor fit for time series.
 - **Graphs.** Canvas or Core Graphics for the menu bar and live graphs; Swift Charts for history views.
 - **Dependencies.** As few as possible. Sparkle for updates is expected.
-- **Distribution.** Releases are built by CI from tags, with the signing identity as a configuration switch so either route below works without code changes.
-  - **Route A, with membership.** Developer ID, hardened runtime, notarised DMG, Homebrew cask, automatic updates. Users open the app like any other.
-  - **Route B, without membership.** An ad-hoc signed build attached to GitHub releases, plus a Homebrew formula in the owner's own tap that builds from source on the user's Mac. Costs, all to verify before the first pre-release: each user must approve the downloaded app once in System Settings under Privacy and Security; the main Homebrew cask list may refuse an un-notarised app; building from source needs Xcode on the user's Mac; system permissions such as Location may be asked again after each update; the privileged helper may not be installable at all.
-  - Recommended **(call)**: build and pre-release on route B, and move to route A before 1.0 if the project is meant to reach non-developers.
-- **Helper.** Registered through the system's service-management API and reached over XPC. It is expected to need route A; under route B the app runs without it and says so in Settings.
+- **Distribution (owner, 2026-11-29).** Ad-hoc signing and building from source only; no Developer ID, no notarisation, ever. Releases are an ad-hoc signed build attached to GitHub releases plus a Homebrew formula in the owner's own tap that builds from source. Costs, to verify before the first pre-release: each user approves a downloaded copy once in System Settings under Privacy and Security; system permissions such as Location may be asked again after each update; the privileged helper may not be installable at all.
+- **Helper.** Registered through the system's service-management API and reached over XPC. Without a Developer ID it may not be installable; the app works without it and says so in Settings.
 - **Licence.** MIT.
 - **Repository.** Public on the owner's personal GitHub, with contribution guide, issue templates, and a documented way to add a metric or an integration.
 
@@ -382,7 +379,7 @@ Capacity is the owner working with Claude Code. No date is fixed **(call)**: mil
 | **M3. Developer view** | Containers, ports, worktrees, agent sessions | 0.3 |
 | **M4. AI view** | Local models, coding-tool usage, provider status | 0.4 |
 | **M5. Network** | Quality probe, speed test, Wi-Fi, IP, drop log | 0.5 |
-| **M6. Release** | Alerts, command-line tool, export, accessibility pass, published overhead figures, Homebrew cask or tap formula by route, documentation | 1.0 public release |
+| **M6. Release** | Alerts, command-line tool, export, accessibility pass, published overhead figures, Homebrew tap formula that builds from source, documentation | 1.0 public release |
 
 ## 13. Later
 
@@ -407,13 +404,13 @@ In rough priority order: desktop widgets and Control Center controls; Bluetooth 
 | Per-app network turns out unreliable | M0 decides; fallback is per-interface totals plus the helper |
 | Scope is large for one release | Milestones ship as pre-releases; each is useful alone |
 | Recording cost exceeds budget | M0 measures; tiers and top-N limits are adjustable |
-| Releasing without notarisation puts off non-developer users and blocks the helper | Signing identity is a switch; route A can be adopted at any release |
+| Releasing without notarisation puts off non-developer users and blocks the helper | Accepted by the owner: building from source and approving once in System Settings are documented in the README |
 | Menu bar behaviour in macOS 27 keeps changing | Avoid the known-broken calls; keep the status item code small and isolated |
 
 ## 16. Open items for the owner
 
 1. The product name.
-2. Release route (section 11): stay without an Apple Developer membership, or buy one before 1.0. To be decided at the first public pre-release.
+2. ~~Release route~~: decided 2026-11-29, ad-hoc signing and building from source only.
 3. Whether the app may use coding tools' stored sign-ins to read exact quota limits (section 7.6).
 4. Where the project lives on disk and the repository name. This file sits in the current workspace only until the repository exists.
 
@@ -459,6 +456,12 @@ The owner asked for the work to continue without further confirmation. These dec
    - Build order for the interface: per-module items and panels first (CPU and Memory first), then the combined overview panel, then the main window.
 11. **M0 corrections (call, from `docs/capabilities.md`).** This Mac has 11 cores (6 efficiency, 5 performance), not 12. Interface byte counters come from the interface MIB because `getifaddrs` returns 32-bit, rounded values on macOS 27. System power and temperatures come from the SMC (read only); the battery gauge's power figure is a minute old and its temperature key is gone. CPU, Neural Engine and memory power stay unavailable, as section 4 expected.
 12. **The menu-bar-only CPU budget cannot be met at a one-second refresh on macOS 27.2 (call; needs an owner decision).** A bare AppKit app that changes one status item once a second uses 1.17% of one core on the owner's M3 Pro (measured 2026-11-29, `docs/overhead.md`): AppKit re-renders each status item into the menu bar's replicas on every change, about 12 ms of main-thread time. That alone is more than the 0.5% budget in section 9, before any sampling. Sightglass therefore keeps the one-second default (goal G5 and the design), adds a "Menu bar refresh" setting (1, 2 or 5 s) and the glyph-only form, and publishes the measured cost of each. The owner should choose between raising the menu-bar-only budget (to about 2%) or changing the default refresh.
+13. **Testing and benchmark standards (owner).** Every pure calculation has unit tests with edge cases (rates over elapsed time, counter wrap and reset, zero and negative deltas, a process that exits between samples, clock jumps, sleep gaps). Every system source has a fixture test and a live test that can be skipped off this hardware. Attribution has randomised invariant tests with a fixed seed (owners plus the remainder add up to the total). A test fails if any unavailable reading is rendered as 0. The CLI has golden-output tests for text and JSON. View models, formatters and the menu bar item's fixed widths are tested without UI. Coverage is reported in `docs/coverage.md` (target 85% of engine lines); benchmarks in `docs/benchmarks.md`; the app's own cost in `docs/overhead.md`. A budget test fails when a tick or a source regresses past its threshold.
+14. **Packages and toolchains (owner).** A Developer area that finds every package manager, shared cache, project dependency folder and toolchain version installed, sizes them exactly (each file counted once across hard links and clones), and suggests clean-ups. Built by its own module (`SightglassPackages`); design in `docs/DESIGN.md` section 8.2. Requirements for clean-up:
+   - Shared caches are cleaned only through the tool's own command (for example `pnpm store prune`, `npm cache clean --force`, `go clean -cache`, `brew cleanup`); the exact command is shown before it runs. A tool with no safe built-in prune is offered nothing.
+   - A project folder is offered for removal only when a lockfile or manifest can rebuild it, never while a process is using it, and never source, lockfiles or anything outside the listed folder. Removal goes through a confirmation that lists the paths and total size; symlinks are resolved and anything leaving the selected root is refused.
+   - Sightglass suggests and never deletes by itself. No clean-up runs in tests against the real home folder.
+15. **Signature features (owner).** The features in `docs/DESIGN.md` section 15 are part of R1: the living glyph, Rewind, Why, Normal for this Mac, Receipts, Lens, Battery impact and Share a moment. Every figure in them traces to a measurement; forecasts and inferences carry the estimate mark.
 
 ## Appendix A. Benchmark summary
 

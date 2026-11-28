@@ -9,9 +9,21 @@ struct PanelRoot: View {
     var onSize: (CGSize) -> Void
 
     var body: some View {
-        panel
+        let content = panel
             .fixedSize(horizontal: true, vertical: true)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
+        Group {
+            if let limit = coordinator.maxHeights[module] {
+                // Taller than the screen: the header stays at the top and the rest scrolls.
+                ScrollView(.vertical) { content }
+                    .scrollIndicators(.automatic)
+                    .frame(height: limit)
+            } else {
+                content
+            }
+        }
+        // If the window is ever taller than the content, the content sits at the top.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     @ViewBuilder private var panel: some View {

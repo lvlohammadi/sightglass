@@ -19,7 +19,10 @@ final class PanelCoordinator {
     @ObservationIgnored weak var actions: AppActions?
     @ObservationIgnored private var windows: [Module: GlassPanel] = [:]
     @ObservationIgnored private var anchors: [Module: NSRect] = [:]
+    @ObservationIgnored private var contentSizes: [Module: CGSize] = [:]
     @ObservationIgnored private var outsideClick: Any?
+    /// The tallest a panel may be on its screen; taller content scrolls.
+    private(set) var maxHeights: [Module: CGFloat] = [:]
 
     init(model: AppModel) {
         self.model = model
@@ -36,9 +39,14 @@ final class PanelCoordinator {
     }
 
     func show(_ module: Module, anchor: NSRect?) {
+        if let anchor { anchors[module] = anchor }
+        let fresh = windows[module] == nil
         let panel = windows[module] ?? makePanel(module)
         windows[module] = panel
-        if let anchor { anchors[module] = anchor }
+        if fresh, let hosting = ((panel.contentView as? NSGlassEffectView)?.contentView as? NSView) ?? panel.contentView {
+            // Lay the content out once before showing, so the panel opens at its real size.
+            contentSizes[module] = hosting.fittingSize
+        }
         position(module)
         panel.makeKeyAndOrderFront(nil)
         if !openModules.contains(module) {
@@ -77,8 +85,10 @@ final class PanelCoordinator {
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         } else {
             pinned.remove(module)
+            installOutsideClickMonitor()
             panel.level = .statusBar
             panel.isMovableByWindowBackground = false
+        panel.isMovable = false
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         }
     }
@@ -118,6 +128,14 @@ final class PanelCoordinator {
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
 
+        if ProcessInfo.processInfo.environment["SIGHTGLASS_PLAIN_PANEL"] != nil {
+            // Diagnostics only: the same content without the glass material.
+            hosting.wantsLayer = true
+            hosting.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            hosting.layer?.cornerRadius = Tokens.Radius.panel
+            panel.contentView = hosting
+            return panel
+        }
         let glass = NSGlassEffectView()
         glass.cornerRadius = Tokens.Radius.panel
         glass.contentView = hosting
@@ -128,32 +146,30 @@ final class PanelCoordinator {
     func panelWidth(_ module: Module) -> CGFloat { module == .overview ? Tokens.Space.panelWidth : 400 }
 
     private func resize(_ panel: GlassPanel, module: Module, to size: CGSize) {
-        let height = ceil(size.height)
-        guard height > 0, abs(panel.frame.height - height) > 0.5 else { return }
-        var frame = panel.frame
-        frame.origin.y += frame.height - height      // keep the top edge where it is
-        frame.size = NSSize(width: panelWidth(module), height: height)
-        panel.setFrame(frame, display: true, animate: false)
-        if !pinned.contains(module) { position(module) }
+        guard size.height > 0, contentSizes[module] != size else { return }
+        contentSizes[module] = size
+        if pinned.contains(module) {
+            // A pinned panel keeps its top edge where the user put it.
+            let height = min(ceil(size.height), maxHeights[module] ?? .greatestFiniteMagnitude)
+            var frame = panel.frame
+            frame.origin.y += frame.height - height
+            frame.size.height = height
+            panel.setFrame(frame, display: true, animate: false)
+        } else {
+            position(module)
+        }
     }
 
-    /// Under the item, 8 pt below the menu bar, kept on screen. An item that macOS has
-    /// hidden behind the notch or the menu bar's overflow control reports a frame off
-    /// screen; the panel then opens at the top right, at the same size.
+    /// Places the panel with `PanelPlacement`: under its item, on screen, header visible.
     private func position(_ module: Module) {
         guard let panel = windows[module], !pinned.contains(module) else { return }
-        let width = panelWidth(module)
-        let visibleAnchor = anchors[module].flatMap { anchor in
-            NSScreen.screens.contains { $0.frame.contains(NSPoint(x: anchor.midX, y: anchor.midY)) } ? anchor : nil
-        }
-        let screen = visibleAnchor.flatMap { anchor in NSScreen.screens.first { $0.frame.contains(NSPoint(x: anchor.midX, y: anchor.midY)) } }
-            ?? NSScreen.main ?? NSScreen.screens.first
-        guard let visible = screen?.visibleFrame else { return }
-        let height = min(panel.frame.height, visible.height - 16)
-        var x = (visibleAnchor?.midX ?? visible.maxX - width / 2 - 12) - width / 2
-        x = min(max(x, visible.minX + 8), visible.maxX - width - 8)
-        let top = min(visibleAnchor.map { $0.minY - 8 } ?? visible.maxY - 8, visible.maxY - 8)
-        panel.setFrame(NSRect(x: x, y: max(top - height, visible.minY + 8), width: width, height: height), display: true)
+        let size = contentSizes[module] ?? CGSize(width: panelWidth(module), height: 400)
+        let screens = NSScreen.screens.map { PanelPlacement.Screen(frame: $0.frame, visible: $0.visibleFrame) }
+        let frame = PanelPlacement.frame(size: CGSize(width: panelWidth(module), height: ceil(size.height)),
+                                         anchor: anchors[module], screens: screens)
+        if maxHeights[module] != frame.height, frame.height < ceil(size.height) { maxHeights[module] = frame.height }
+        else if frame.height >= ceil(size.height), maxHeights[module] != nil { maxHeights[module] = nil }
+        panel.setFrame(frame, display: true, animate: false)
     }
 
     private func installOutsideClickMonitor() {

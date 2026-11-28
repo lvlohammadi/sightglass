@@ -43,6 +43,9 @@ public struct WorktreeResolver: Sendable {
 
     public mutating func invalidate() { cache.removeAll(keepingCapacity: true) }
 
+    /// Entries in the cache, for the bounded-memory tests.
+    var cacheCount: Int { cache.count }
+
     public mutating func worktree(for directory: String) -> WorktreeRef? {
         guard directory.hasPrefix("/"), directory != "/" else { return nil }
         if let hit = cache[directory] { return hit }

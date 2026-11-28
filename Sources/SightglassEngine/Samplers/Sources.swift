@@ -23,7 +23,8 @@ public struct MemoryCounters: Sendable, Equatable {
     public var totalBytes: UInt64
     public var freePages, activePages, inactivePages, wiredPages, compressorPages: UInt64
     public var purgeablePages, externalPages, internalPages, speculativePages: UInt64
-    public var swapUsedBytes, swapTotalBytes: UInt64
+    /// Nil when `vm.swapusage` could not be read.
+    public var swapUsedBytes, swapTotalBytes: UInt64?
     /// kern.memorystatus_vm_pressure_level: 1 normal, 2 warning, 4 critical.
     public var pressureLevel: Int?
     /// Pages the compressor holds, counted before compression.
@@ -34,7 +35,7 @@ public struct MemoryCounters: Sendable, Equatable {
     public init(pageSize: UInt64, totalBytes: UInt64, freePages: UInt64, activePages: UInt64,
                 inactivePages: UInt64, wiredPages: UInt64, compressorPages: UInt64, purgeablePages: UInt64,
                 externalPages: UInt64, internalPages: UInt64, speculativePages: UInt64,
-                swapUsedBytes: UInt64, swapTotalBytes: UInt64, pressureLevel: Int?) {
+                swapUsedBytes: UInt64?, swapTotalBytes: UInt64?, pressureLevel: Int?) {
         self.pageSize = pageSize; self.totalBytes = totalBytes; self.freePages = freePages
         self.activePages = activePages; self.inactivePages = inactivePages; self.wiredPages = wiredPages
         self.compressorPages = compressorPages; self.purgeablePages = purgeablePages
@@ -73,6 +74,37 @@ public struct DiskIOCounters: Sendable, Equatable {
     public init(bytesRead: UInt64, bytesWritten: UInt64) { self.bytesRead = bytesRead; self.bytesWritten = bytesWritten }
 }
 
+/// Cumulative counters per physical disk, keyed by a stable identity (the registry entry).
+/// Rates are computed per disk and summed only over disks present in both samples, so a
+/// disk that appears or disappears never adds its whole history to one interval.
+public typealias DiskIOSnapshot = [UInt64: DiskIOCounters]
+
+public enum DiskIOCalculator {
+    /// Read and write rates over the disks present in both samples.
+    public static func rates(previous: DiskIOSnapshot?, current: DiskIOSnapshot, elapsedSeconds: Double)
+        -> (read: Reading<Double>, write: Reading<Double>) {
+        guard let previous else {
+            let waiting: Reading<Double> = .unavailable("Waiting for a second sample")
+            return (waiting, waiting)
+        }
+        var read = 0.0, write = 0.0, measured = 0, reset = 0
+        for (disk, now) in current {
+            guard let before = previous[disk] else { continue }       // attached since: no baseline
+            guard let r = CounterRate.perSecond(previous: before.bytesRead, current: now.bytesRead, elapsedSeconds: elapsedSeconds),
+                  let w = CounterRate.perSecond(previous: before.bytesWritten, current: now.bytesWritten, elapsedSeconds: elapsedSeconds)
+            else { reset += 1; continue }
+            read += r; write += w; measured += 1
+        }
+        if measured == 0 {
+            let reason: Reading<Double> = .unavailable(current.isEmpty ? "No disk reported read and write statistics" : "No disk has two samples yet")
+            return (reason, reason)
+        }
+        // A disk that came or went, or reset, is left out; the sum is then partial.
+        let partial = reset > 0 || current.keys.contains { previous[$0] == nil } || previous.keys.contains { current[$0] == nil }
+        return partial ? (.estimated(read), .estimated(write)) : (.measured(read), .measured(write))
+    }
+}
+
 // One protocol per source, so a test can replace any of them and a new chip
 // or macOS release can swap one implementation without touching the rest.
 
@@ -100,7 +132,7 @@ public protocol DiskSpaceSource: Sendable {
 }
 
 public protocol DiskIOSource: Sendable {
-    func readDiskIO() throws -> DiskIOCounters
+    func readDiskIO() throws -> DiskIOSnapshot
 }
 
 public protocol BatterySource: Sendable {

@@ -65,6 +65,8 @@ enum Commands {
         var owners: [OwnerUsage]?
         var worktrees: [WorktreeUsage]?
         var other: OwnerUsage?
+        /// What no row accounts for; rows plus remainder equal the machine's totals.
+        var remainder: Remainder?
         var totalProcessCount: Int
         var unreadableProcessCount: Int
         var attributedCPUFraction: Reading<Double>
@@ -115,7 +117,7 @@ enum Commands {
     static func top(_ arguments: Arguments) async throws {
         if arguments.processes { return try await processes(arguments) }
         let interval = arguments.interval ?? 2
-        let s = try await sample(interval: interval, tiers: [.vitals, .processes])
+        let s = try await sample(interval: interval, tiers: [.vitals, .processes, .sensors])
         guard let attribution = s.attribution else {
             throw UsageError("No process data could be read on this Mac")
         }
@@ -133,6 +135,7 @@ enum Commands {
                 owners: arguments.worktrees ? nil : shown,
                 worktrees: arguments.worktrees ? attribution.worktrees : nil,
                 other: arguments.worktrees ? nil : other,
+                remainder: attribution.remainder,
                 totalProcessCount: attribution.totalProcessCount,
                 unreadableProcessCount: attribution.unreadableProcessCount,
                 attributedCPUFraction: attribution.attributedCPUFraction))
@@ -154,10 +157,10 @@ enum Commands {
             print("No listening TCP ports are visible. Ports held by other users' processes need elevated access to see.")
             return
         }
-        var table = TextTable(columns: [.init("PORT", align: .right), .init("PROTO"), .init("ADDRESS"), .init("PID", align: .right),
-                                        .init("PROCESS", maxWidth: 28), .init("OWNER", maxWidth: 28), .init("KIND")])
+        var table = TextTable(columns: [.init("PORT", align: .right), .init("PROTO"), .init("SCOPE"), .init("ADDRESSES", maxWidth: 40),
+                                        .init("PID", align: .right), .init("PROCESS", maxWidth: 28), .init("OWNER", maxWidth: 28), .init("KIND")])
         for p in ports {
-            table.add([String(p.port), p.proto, p.isLocalOnly ? "\(p.address) (local only)" : p.address, String(p.pid),
+            table.add([String(p.port), p.proto, p.isLocalOnly ? "this Mac" : "network", p.addresses.joined(separator: ", "), String(p.pid),
                        p.processName, p.owner?.name ?? Text.dash, p.owner.map { kindLabel($0.id.kind) } ?? Text.dash])
         }
         print(table.render())
@@ -201,7 +204,7 @@ enum VitalsText {
         lines.append(row("Network", net))
 
         if let boot = s.disk.bootVolume {
-            lines.append(row("Disk", "\(Format.bytes(boot.availableBytes).text) free of \(Format.bytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
+            lines.append(row("Disk", "\(Format.diskBytes(boot.availableBytes).text) free of \(Format.diskBytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         } else {
             lines.append(row("Disk", "\(Text.dash)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         }
@@ -246,6 +249,10 @@ enum TopText {
                        Text.watts(o.energyWatts), Text.rate(o.diskReadBytesPerSecond), Text.rate(o.diskWriteBytesPerSecond),
                        String(o.processCount), o.owner.id.kind == .other ? "" : o.topProcessName])
         }
+        if let r = attribution.remainder {
+            table.add(["System (not readable)", "remainder", Text.percent(r.cpu, decimals: 1), Text.bytes(r.memoryBytes),
+                       Text.watts(r.energyWatts), Text.dash, Text.dash, String(attribution.unreadableProcessCount), ""])
+        }
         return table.render() + "\n\n" + footer(attribution)
     }
 
@@ -268,7 +275,9 @@ enum TopText {
         }
         parts.append("\(a.totalProcessCount) processes, \(a.unreadableProcessCount) not readable without elevated access")
         parts.append(String(format: "window %.2f s", a.elapsedSeconds))
-        return parts.joined(separator: " · ") + "\nCPU is a share of one core: 100% is one core fully busy. Every readable process is in exactly one row."
+        return parts.joined(separator: " · ")
+            + "\nCPU is a share of one core (100% = one core busy). Rows plus the remainder add up to the machine's total."
+            + "\nEnergy per row is CPU energy; the remainder's power includes display, GPU and memory."
     }
 
     static func shortenHome(_ path: String) -> String {
