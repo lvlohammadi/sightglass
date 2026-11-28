@@ -86,8 +86,8 @@ import Testing
             process(13, name: "other", cwd: "/p/r-other"),        // a sibling sharing a prefix, not inside
             process(14, name: "nocwd"),
         ]
-        let ports = [ListeningPort(port: 3000, proto: "tcp", address: "127.0.0.1", pid: 10, processName: "node"),
-                     ListeningPort(port: 9999, proto: "tcp", address: "*", pid: 13, processName: "other")]
+        let ports = [ListeningPort(port: 3000, proto: "tcp", addresses: ["127.0.0.1"], pid: 10, processName: "node"),
+                     ListeningPort(port: 9999, proto: "tcp", addresses: ["*"], pid: 13, processName: "other")]
         var containers = [container("c1", compose: "/p/r/.worktrees/feat"), container("c2", binds: ["/p/r/data", "/p/r/conf"]),
                           container("c3", binds: ["/p/r/data", "/p/rx/data"]), container("c4", compose: "/elsewhere")]
         let owner = Owner(id: OwnerID(kind: .app, key: "x"), name: "Node")
