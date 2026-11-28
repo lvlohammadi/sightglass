@@ -15,7 +15,9 @@ func proc(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, uid: UInt3
 
 struct FakeBundleNames: BundleNameResolving {
     var names: [String: String] = [:]
+    var identifiers: [String: String] = [:]
     func displayName(forBundleAt path: String) -> String? { names[path] }
+    func identifier(forBundleAt path: String) -> String? { identifiers[path] }
 }
 
 @Suite struct OwnerClassifierTests {
@@ -93,6 +95,33 @@ struct FakeBundleNames: BundleNameResolving {
         #expect(classifier.classify([agent]).owners[400]?.name == "Claude Code")
     }
 
+    /// Safari's cache extension alive while Safari is closed must not show Safari as open.
+    @Test func extensionsOfClosedAppsAreNotShownAsTheApp() {
+        var c = OwnerClassifier(bundleNames: FakeBundleNames(
+            names: ["/Applications/Safari.app": "Safari", "/Applications/Figma.app": "Figma"],
+            identifiers: ["/Applications/Safari.app": "com.apple.Safari", "/Applications/Figma.app": "com.figma.Desktop"]))
+        let ps = [
+            proc(70, name: "CacheDeleteExtension", path: "/Applications/Safari.app/Contents/PlugIns/CacheDeleteExtension.appex/Contents/MacOS/CacheDeleteExtension"),
+            proc(71, name: "figma_agent", path: "/Applications/Figma.app/Contents/Library/LoginItems/figma_agent.app/Contents/MacOS/figma_agent"),
+        ]
+        let owners = c.classify(ps).owners
+        #expect(owners[70]?.name == "macOS")
+        #expect(owners[71]?.name == "Figma (background)")
+        #expect(owners[71]?.id.kind == .app)
+    }
+
+    @Test func extensionsFoldIntoTheirAppWhileItRuns() {
+        var c = OwnerClassifier(bundleNames: FakeBundleNames(names: ["/Applications/Safari.app": "Safari"],
+                                                             identifiers: ["/Applications/Safari.app": "com.apple.Safari"]))
+        let ps = [
+            proc(69, name: "Safari", path: "/Applications/Safari.app/Contents/MacOS/Safari"),
+            proc(70, name: "CacheDeleteExtension", path: "/Applications/Safari.app/Contents/PlugIns/CacheDeleteExtension.appex/Contents/MacOS/CacheDeleteExtension"),
+        ]
+        let owners = c.classify(ps).owners
+        #expect(owners[69]?.name == "Safari")
+        #expect(owners[70]?.name == "Safari")
+    }
+
     @Test mutating func helpersFoldIntoTheirApp() {
         let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/1/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"
@@ -111,7 +140,8 @@ struct FakeBundleNames: BundleNameResolving {
 
     @Test mutating func helperWithoutResponsiblePidStillFoldsByBundlePath() {
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/X.framework/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper"
-        let c = classifier.classify([proc(41, name: "Google Chrome Helper", path: helper)])
+        let main = proc(40, name: "Google Chrome", path: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+        let c = classifier.classify([main, proc(41, name: "Google Chrome Helper", path: helper)])
         #expect(c.owners[41]?.id.key == "/Applications/Google Chrome.app")
     }
 
@@ -153,6 +183,8 @@ struct FakeBundleNames: BundleNameResolving {
 
     @Test mutating func bundleNameFallsBackToTheFolderName() {
         let c = classifier.classify([proc(70, name: "Foo", path: "/Applications/Foo Bar.app/Contents/MacOS/Foo")])
+        #expect(OwnerClassifier.isMainExecutable("/Applications/Foo Bar.app/Contents/MacOS/Foo", of: "/Applications/Foo Bar.app"))
+        #expect(!OwnerClassifier.isMainExecutable("/Applications/Foo Bar.app/Contents/MacOS/Helper.app/Contents/MacOS/H", of: "/Applications/Foo Bar.app"))
         #expect(c.owners[70]?.name == "Foo Bar")
     }
 }

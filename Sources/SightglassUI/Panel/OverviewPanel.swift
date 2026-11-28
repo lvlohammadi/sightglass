@@ -110,7 +110,7 @@ struct OverviewPanel: View {
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
-                    let cpu = Shown.from(o.cpu, unit: "%") { String(format: "%.0f", $0 * 100) }
+                    let cpu = CPUFigures.owner(o.cpu, cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
                     let text = "\(cpu.inline) · \(Format.bytes(o.memoryBytes).text) · \(Shown.watts(o.energyWatts).inline)"
                     OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
                              fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)

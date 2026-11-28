@@ -153,10 +153,10 @@ enum Commands {
             print("No listening TCP ports are visible. Ports held by other users' processes need elevated access to see.")
             return
         }
-        var table = TextTable(columns: [.init("PORT", align: .right), .init("PROTO"), .init("ADDRESS"), .init("PID", align: .right),
-                                        .init("PROCESS", maxWidth: 28), .init("OWNER", maxWidth: 28), .init("KIND")])
+        var table = TextTable(columns: [.init("PORT", align: .right), .init("PROTO"), .init("SCOPE"), .init("ADDRESSES", maxWidth: 40),
+                                        .init("PID", align: .right), .init("PROCESS", maxWidth: 28), .init("OWNER", maxWidth: 28), .init("KIND")])
         for p in ports {
-            table.add([String(p.port), p.proto, p.isLocalOnly ? "\(p.address) (local only)" : p.address, String(p.pid),
+            table.add([String(p.port), p.proto, p.isLocalOnly ? "this Mac" : "network", p.addresses.joined(separator: ", "), String(p.pid),
                        p.processName, p.owner?.name ?? Text.dash, p.owner.map { kindLabel($0.id.kind) } ?? Text.dash])
         }
         print(table.render())

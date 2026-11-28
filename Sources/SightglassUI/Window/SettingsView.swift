@@ -50,6 +50,14 @@ struct SettingsView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
+                Text("CPU per app").font(Tokens.Typography.h3)
+                Picker("CPU per app", selection: $settings.cpuScale) {
+                    ForEach(CPUScale.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Menu bar refresh").font(Tokens.Typography.h3)
                 Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
                     Text("Every second").tag(1.0)
