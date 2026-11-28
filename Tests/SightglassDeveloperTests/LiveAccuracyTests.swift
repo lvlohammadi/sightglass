@@ -10,6 +10,7 @@ import Testing
 // proxy that refuses anything but GET and HEAD, and nothing is started or stopped.
 //
 // Run with:  SIGHTGLASS_LIVE=1 swift test --filter LiveAccuracy
+// Optional:  SIGHTGLASS_LIVE_FOLDERS=~/Developer  SIGHTGLASS_LIVE_EXCLUDE=<folders never to read>
 // Each check prints a row: metric | reference | repetitions | median | worst | tolerance | result.
 
 /// One accuracy row; printed and asserted.
@@ -38,9 +39,13 @@ struct AccuracyRow {
     }
 }
 
-/// Repositories the checks may read: the owner's Developer folder, never anything under ~/DigiExpress.
-let liveFolders = [NSHomeDirectory() + "/Developer"]
-func allowed(_ path: String) -> Bool { !path.hasPrefix(NSHomeDirectory() + "/DigiExpress") }
+/// Folders the checks look for repositories in: `SIGHTGLASS_LIVE_FOLDERS` (colon-separated), or ~/Developer.
+let liveFolders: [String] = ProcessInfo.processInfo.environment["SIGHTGLASS_LIVE_FOLDERS"]
+    .map { $0.split(separator: ":").map(String.init) } ?? [NSHomeDirectory() + "/Developer"]
+/// Folders the checks must never read: `SIGHTGLASS_LIVE_EXCLUDE` (colon-separated).
+let liveExcluded: [String] = (ProcessInfo.processInfo.environment["SIGHTGLASS_LIVE_EXCLUDE"] ?? "")
+    .split(separator: ":").map { Paths.real(String($0)) }
+func allowed(_ path: String) -> Bool { !liveExcluded.contains { Paths.contains($0, path) } }
 
 func gitRef(_ args: [String], in dir: String) throws -> String {
     let git = try #require(GitLocator.locate())
@@ -525,7 +530,7 @@ struct LiveCostTests {
     }
 
     @Test func costOfOnePoll() async throws {
-        let excluded = [NSHomeDirectory() + "/DigiExpress"]
+        let excluded = liveExcluded
 
         // Nothing to find: no runtime socket, no git, and an empty process table (the app's engine sweeps anyway).
         let empty = DeveloperMonitor(configuration: DeveloperConfiguration(measureSizes: false), processes: FakeProcessSource([]),
