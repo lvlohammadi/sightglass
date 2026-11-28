@@ -1,0 +1,10 @@
+ Wattage = 68W
+ Current = 3390mA
+ Voltage = 20000mV
+ AdapterID = 28700
+ Manufacturer = Apple Inc.
+ Family Code = 0xe000400a
+ Serial String = SERIAL
+ Adapter Name = 70W USB-C Power Adapter 
+ Hardware Version = 1.0
+ Firmware Version = 01030030

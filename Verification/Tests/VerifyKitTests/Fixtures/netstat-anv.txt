@@ -1,0 +1,11 @@
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)          rxbytes      txbytes  rhiwat  shiwat          process:pid    state  options           gencnt    flags   flags1 usecnt rtncnt fltrs
+tcp4       0      0  127.0.0.1.62252        *.*                    LISTEN                 0            0  131072  131072           claude:31161  00100 00000006 00000000000ddd4d 00000001 00000800      1      0 000000
+tcp4       0      0  127.0.0.1.53           *.*                    LISTEN                 0            0  131072  131072 ir.pingoo.helper:21939  00180 00000006 00000000000d1a3d 00000000 00000800      1      0 000000
+tcp4       0      0  127.0.0.1.57971        *.*                    LISTEN                 0            0  131072  131072           claude:98457  00100 00000006 00000000000a6a4a 00000001 00000800      1      0 000000
+tcp46      0      0  *.6390                 *.*                    LISTEN                 0            0  131072  131072 com.docker.backe:89075  00100 00000006 000000000009ce0c 00000000 00000800      1      0 000000
+tcp46      0      0  *.5433                 *.*                    LISTEN                 0            0  131072  131072 com.docker.backe:89075  00100 00000006 000000000009ce08 00000000 00000800      1      0 000000
+tcp46      0      0  *.27018                *.*                    LISTEN                 0            0  131072  131072 com.docker.backe:89075  00100 00000006 000000000009bbe5 00000000 00000800      1      0 000000
+tcp46      0      0  *.6380                 *.*                    LISTEN                 0            0  131072  131072 com.docker.backe:89075  00100 00000006 000000000009bbe4 00000000 00000800      1      0 000000
+tcp46      0      0  *.27017                *.*                    LISTEN                 0            0  131072  131072 com.docker.backe:89075  00100 00000006 000000000009bbdd 00000000 00000800      1      0 000000
+tcp4       0      0  192.168.1.20.60633    203.0.113.7.443      ESTABLISHED        31310        10759  131072  131072  MacPacketTunnel:73124  00102 00000000 000000000012430e 00000081 04000900      2      0 000000

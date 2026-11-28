@@ -1,0 +1,78 @@
+# sightglass-verify
+
+An accuracy check for Sightglass, kept apart from the product's own code and tests. It runs the
+built `sightglass` command, reads macOS's own tools over the same windows, and prints, for every
+number in the JSON, the Sightglass value, the reference value, the difference, the tolerance, and
+whether it passes. It repeats this with the Mac as it is ("idle") and under load it makes itself,
+and reports the median and worst difference of each check.
+
+The method, the tolerances and the results of a run on the M3 Pro are in
+[docs/accuracy-audit.md](../docs/accuracy-audit.md).
+
+## Run it
+
+```bash
+swift build -c release --product sightglass        # in the repository root
+cd Verification
+swift build -c release
+.build/release/sightglass-verify --markdown results.md --evidence evidence.txt
+```
+
+A full run (30 idle and 30 load rounds) takes about 10 minutes. `--idle 3 --load 3` is a quick look.
+`--help` lists the options. The exit status is 1 while any check fails.
+
+No `sudo` is needed. The tool installs nothing and writes only inside a temporary folder that it
+deletes when it finishes.
+
+## The load it makes
+
+While the load rounds run:
+
+- **CPU:** several of its own child processes spin (`--cpu-workers`, 4 by default).
+- **Memory:** one child holds random, incompressible memory (`--memory`, in MiB).
+- **Disk:** one child writes uncached data in even slices to a few files in the temporary folder
+  (`--disk`, in MiB/s).
+- **Network:** one child sends data over a loopback socket (`--loopback`, in MiB/s). It also listens
+  on `127.0.0.1` and `::1` with the same port, as dual-stack servers do.
+
+Each child exits when its parent goes away, and after 30 minutes at most.
+
+## What it compares
+
+| Area | Sightglass | Reference |
+|---|---|---|
+| CPU | total, user, system, idle, each core, clusters | `host_processor_info` read every 10 ms in this process and interpolated to Sightglass's window; `top -l 2` |
+| Load | 1, 5, 15 minutes | `sysctl vm.loadavg` before and after |
+| Memory | used, app, wired, compressed, cached, free, pressure, swap, paging rates | `vm_stat` and `sysctl` before and after (a bracket), Activity Monitor's definitions |
+| Per process | CPU, footprint | `ps` CPU time, `footprint -p`, `vmmap --summary`, `proc_pid_rusage` of the load children |
+| Per owner | CPU sum, coverage, energy | host busy cores over the same window, `top -stats power` |
+| Disk | total, free, purgeable, read and write rates | `df -k`, Foundation volume keys, `iostat`, `ioreg IOBlockStorageDriver` |
+| Network | totals and rates per interface, route, DNS, VPN | `netstat -ib` before and after, `route -n get default`, `scutil --dns`, `scutil --nwi`, `netstat -rn` |
+| GPU | utilisation, memory | `ioreg IOAccelerator PerformanceStatistics` (the same counter; a consistency check) |
+| Battery | charge, charging, AC, adapter, cycles, health, power | `pmset -g batt`, `pmset -g ac`, `ioreg AppleSmartBattery`, `system_profiler SPPowerDataType` |
+| Temperatures, fans | all | **No unprivileged reference exists.** Internal consistency, plausible range, stability, and a rise under load only |
+| Ports | listeners | `lsof -nP -iTCP -sTCP:LISTEN` |
+| Machine | model, chip, cores, memory, OS, boot time | `sysctl`, `sw_vers` |
+| Presentation | text output and formatters | the JSON from a run in the same window; Finder's and Activity Monitor's units |
+
+Some checks fail on purpose: each one shows a defect listed in the audit and will pass once the
+defect is fixed.
+
+## Known limits
+
+- A child of this tool sees no internet sockets in `netstat -anv` on macOS 27.2.1, even through `sh`
+  or `python3`; from Terminal it sees every user's. So the comparison of Sightglass's ports with
+  every user's listeners is done by hand from Terminal, and the tool says so.
+- `netstat -p tcp` prints nothing at all when started through Foundation's `Process`, so the tool
+  never passes `-p`.
+- Sightglass's JSON timestamps have whole seconds, so its sampling window is placed from the start
+  and end times of its process instead (see the audit for the uncertainty this leaves).
+
+## Tests
+
+```bash
+swift test
+```
+
+The parsers are tested against output captured on the M3 Pro, with host names, user names, serial
+numbers and addresses replaced (`Tests/VerifyKitTests/Fixtures`).
