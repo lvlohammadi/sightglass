@@ -122,6 +122,16 @@ final class SMC {
         return fourCCString(out.key)
     }
 
+    func allKeys() -> [String] {
+        guard let count = keyCount() else { return [] }
+        return (0..<UInt32(count)).compactMap { key(atIndex: $0) }
+    }
+
+    /// Every readable `flt ` key with the given first letter → value.
+    func floatKeys(prefix: String) -> [String] {
+        allKeys().filter { $0.hasPrefix(prefix) }.filter { read($0)?.type == "flt " }
+    }
+
     /// `#KEY` is ui32 BIG endian (verified by enumerating up to it).
     func keyCount() -> Int? {
         guard let v = read("#KEY"), v.size == 4 else { return nil }

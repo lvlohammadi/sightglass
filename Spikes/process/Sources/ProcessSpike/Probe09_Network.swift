@@ -18,11 +18,14 @@ import Foundation
 private typealias NStatNewSourceBlock = @convention(block) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void
 private typealias NStatDictBlock = @convention(block) (NSDictionary?) -> Void
 private typealias NStatVoidBlock = @convention(block) () -> Void
-private typealias NStatManagerCreateFn = @convention(c) (CFAllocator?, DispatchQueue, NStatNewSourceBlock) -> UnsafeMutableRawPointer?
+// GOTCHA: block parameters of a @convention(c) function type are NON-escaping by default. The framework keeps
+// these blocks, so they must be marked @escaping or Swift traps with
+// "closure argument passed as @noescape to Objective-C has escaped".
+private typealias NStatManagerCreateFn = @convention(c) (CFAllocator?, DispatchQueue, @escaping NStatNewSourceBlock) -> UnsafeMutableRawPointer?
 private typealias NStatManagerVoidFn = @convention(c) (UnsafeMutableRawPointer?) -> Void
-private typealias NStatManagerQueryFn = @convention(c) (UnsafeMutableRawPointer?, NStatVoidBlock) -> Void
-private typealias NStatSourceSetDictBlockFn = @convention(c) (UnsafeMutableRawPointer?, NStatDictBlock) -> Void
-private typealias NStatSourceSetVoidBlockFn = @convention(c) (UnsafeMutableRawPointer?, NStatVoidBlock) -> Void
+private typealias NStatManagerQueryFn = @convention(c) (UnsafeMutableRawPointer?, @escaping NStatVoidBlock) -> Void
+private typealias NStatSourceSetDictBlockFn = @convention(c) (UnsafeMutableRawPointer?, @escaping NStatDictBlock) -> Void
+private typealias NStatSourceSetVoidBlockFn = @convention(c) (UnsafeMutableRawPointer?, @escaping NStatVoidBlock) -> Void
 
 /// Per-source last-seen values, guarded by a lock (callbacks arrive on the manager's queue).
 private final class NStatCollector: @unchecked Sendable {
@@ -127,8 +130,19 @@ func probeNetwork() {
         if let c = snap.counts.first {
             print("    counts dictionary keys: \((c.allKeys as? [String] ?? []).sorted().joined(separator: ", "))")
         }
+        // Raw value types of the numeric keys (first source that has any traffic, else the first one)
+        let probe = snap.counts.first { (($0[kRx] as? NSNumber)?.uint64Value ?? 0) > 0 } ?? snap.counts.first
+        if let probe {
+            let show = [kPID, kRx, kTx, "rxPackets", "txPackets", "rxWiFiBytes", "txWiFiBytes", "rxWiredBytes", "provider", "TCPState", "interface", "uniqueProcessID", "epid"]
+            print("    value types in one counts dictionary: " + show.map { k in "\(k): \(probe[k].map { "\(type(of: $0))" } ?? "absent")" }.joined(separator: ", "))
+        }
+        let nonZeroDesc = snap.desc.filter { (($0[kRx] as? NSNumber)?.uint64Value ?? 0) + (($0[kTx] as? NSNumber)?.uint64Value ?? 0) > 0 }.count
+        let nonZeroCounts = snap.counts.filter { (($0[kRx] as? NSNumber)?.uint64Value ?? 0) + (($0[kTx] as? NSNumber)?.uint64Value ?? 0) > 0 }.count
+        let nonZeroPkts = snap.counts.filter { (($0["rxPackets"] as? NSNumber)?.uint64Value ?? 0) + (($0["txPackets"] as? NSNumber)?.uint64Value ?? 0) > 0 }.count
+        print("    sources with non-zero rx+tx bytes: \(nonZeroDesc) of \(snap.desc.count) (description dicts), \(nonZeroCounts) of \(snap.counts.count) (counts dicts); non-zero packets: \(nonZeroPkts)")
         var providers: [String: Int] = [:]
-        for d in snap.desc {
+        // Byte counters are only filled in the COUNTS dictionaries (description dictionaries carry zeros).
+        for d in snap.counts {
             guard let pid = (d[kPID] as? NSNumber)?.intValue else { continue }
             let rx = (d[kRx] as? NSNumber)?.uint64Value ?? 0, tx = (d[kTx] as? NSNumber)?.uint64Value ?? 0
             let name = d[kName] as? String ?? "?"
@@ -154,10 +168,10 @@ func probeNetwork() {
 
     // ---- (c) nettop
     let cpu0 = childrenCPUms()
-    if let r = run("/usr/bin/nettop", ["-P", "-L", "1", "-x", "-J", "bytes_in,bytes_out"]) {
+    if let r = run("/usr/bin/nettop", ["-P", "-L", "1", "-x", "-n", "-J", "bytes_in,bytes_out"]) {
         let cpu = childrenCPUms() - cpu0
         let lines = r.out.split(separator: "\n")
-        print("(c) nettop -P -L 1 -x -J bytes_in,bytes_out: exit \(r.status), \(lines.count) lines, \(f(r.wallMs, 0)) ms wall, \(f(cpu, 0)) ms CPU (child user+sys)")
+        print("(c) nettop -P -L 1 -x -n -J bytes_in,bytes_out: exit \(r.status), \(lines.count) lines, \(f(r.wallMs, 0)) ms wall, \(f(cpu, 0)) ms CPU (child user+sys)")
         print("    header: \(lines.first.map(String.init) ?? "")")
         var nettop: [Int: (rx: UInt64, tx: UInt64)] = [:]
         for line in lines.dropFirst() {
@@ -174,11 +188,18 @@ func probeNetwork() {
                 let a = Double(perPidNStat[pid]!.rx + perPidNStat[pid]!.tx), b = Double(nettop[pid]!.rx + nettop[pid]!.tx)
                 if abs(a - b) <= max(4096, 0.05 * max(a, b)) { close += 1 }
             }
-            print("    vs NStat: \(common.count) pids in both, \(close) within 5% (samples are ~1 s apart, live flows keep moving)")
+            print("    vs NStat: \(common.count) pids in both, \(close) within 5% (samples are a few seconds apart, live flows keep moving)")
+            let kinfo = kinfoProcAll()
+            let missing = Set(nettop.keys).subtracting(perPidNStat.keys)
+            let missingOther = missing.filter { kinfo[pid_t($0)]?.uid != getuid() }.count
+            print("    nettop pids NOT visible to our NStat client: \(missing.count) (\(missingOther) of them belong to root/other users)")
+        }
+        if let slow = run("/usr/bin/nettop", ["-P", "-L", "1", "-x", "-J", "bytes_in,bytes_out"]) {
+            print("    WITHOUT -n (name resolution on): \(f(slow.wallMs, 0)) ms wall for the same output")
         }
         let cpu1 = childrenCPUms()
         var walls: [Double] = []
-        for _ in 0..<5 { if let rr = run("/usr/bin/nettop", ["-P", "-L", "1", "-x", "-J", "bytes_in,bytes_out"]) { walls.append(rr.wallMs) } }
+        for _ in 0..<5 { if let rr = run("/usr/bin/nettop", ["-P", "-L", "1", "-x", "-n", "-J", "bytes_in,bytes_out"]) { walls.append(rr.wallMs) } }
         print("    5 more runs: avg \(f(walls.reduce(0, +) / Double(max(walls.count, 1)), 0)) ms wall, \(f((childrenCPUms() - cpu1) / 5, 0)) ms CPU each")
     } else {
         unavailable("nettop", "/usr/bin/nettop not runnable")

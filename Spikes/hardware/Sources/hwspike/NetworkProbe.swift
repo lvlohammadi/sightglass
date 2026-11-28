@@ -79,6 +79,41 @@ func readInterfaces64(buffer: inout [UInt8], resolveNames: Bool = true) -> [Inte
     return out
 }
 
+/// Third route, and the one to use: sysctl [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, ifindex, IFDATA_GENERAL]
+/// → `ifmibdata.ifmd_data` (`if_data64`). Exact, true 64-bit, one interface per call.
+func readInterfaceMIB(index: Int) -> InterfaceCounters? {
+    var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_IFDATA, Int32(index), IFDATA_GENERAL]
+    var data = ifmibdata()
+    var len = MemoryLayout<ifmibdata>.size
+    guard sysctl(&mib, UInt32(mib.count), &data, &len, nil, 0) == 0 else { return nil }
+    let name = withUnsafeBytes(of: data.ifmd_name) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    return InterfaceCounters(
+        name: name, index: index, flags: Int32(data.ifmd_flags & 0xffff), type: data.ifmd_data.ifi_type, // ifmd_flags arrives sign-extended from a short
+        rxBytes: data.ifmd_data.ifi_ibytes, txBytes: data.ifmd_data.ifi_obytes,
+        rxPackets: data.ifmd_data.ifi_ipackets, txPackets: data.ifmd_data.ifi_opackets, baudrate: data.ifmd_data.ifi_baudrate)
+}
+
+/// Number of interfaces (indices run 1...count): sysctl [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_SYSTEM, IFMIB_IFCOUNT].
+func readInterfaceCount() -> Int? {
+    var mib: [Int32] = [CTL_NET, PF_LINK, NETLINK_GENERIC, IFMIB_SYSTEM, IFMIB_IFCOUNT]
+    var count: Int32 = 0
+    var len = MemoryLayout<Int32>.size
+    guard sysctl(&mib, UInt32(mib.count), &count, &len, nil, 0) == 0 else { return nil }
+    return Int(count)
+}
+
+/// `State:/Network/Interface/<bsd>/Link` → Active (cable plugged / Wi-Fi associated).
+func readLinkActive(_ bsdNames: [String]) -> [String: Bool] {
+    guard let store = SCDynamicStoreCreate(nil, "sightglass-spike" as CFString, nil, nil) else { return [:] }
+    var out: [String: Bool] = [:]
+    for n in bsdNames {
+        if let d = SCDynamicStoreCopyValue(store, "State:/Network/Interface/\(n)/Link" as CFString) as? [String: Any] {
+            out[n] = (d["Active"] as? Bool) ?? false
+        }
+    }
+    return out
+}
+
 func ifTypeName(_ t: UInt8) -> String {
     switch Int32(t) {
     case IFT_ETHER: return "IFT_ETHER(6)"
@@ -163,6 +198,22 @@ func probeNetwork() {
     bench("getifaddrs AF_LINK (32-bit)") { _ = readInterfaces32() }
     bench("sysctl NET_RT_IFLIST2 (64-bit, names)") { _ = readInterfaces64(buffer: &buf) }
     bench("sysctl NET_RT_IFLIST2 (64-bit, no names)") { _ = readInterfaces64(buffer: &buf, resolveNames: false) }
+    let links = readLinkActive(ports.map(\.bsdName))
+    print("  SCDynamicStore State:/Network/Interface/<bsd>/Link Active: " + ports.map { "\($0.bsdName)=\(links[$0.bsdName].map(String.init) ?? "no key")" }.joined(separator: " "))
+    print("  IFMIB_IFCOUNT = \(readInterfaceCount().map(String.init) ?? "UNAVAILABLE")")
+    print("  IFMIB_IFDATA per interface (exact 64-bit) vs IFLIST2 (rounded, 32-bit):")
+    for i in a64 where i.rxBytes > 0 || i.txBytes > 0 {
+        if let m = readInterfaceMIB(index: i.index) {
+            print("    " + pad(m.name, 8) + "mib rx=\(m.rxBytes) tx=\(m.txBytes) pkts=\(m.rxPackets) flags=\(String(format: "0x%04x", m.flags)) type=\(m.type) rx%1024=\(m.rxBytes % 1024) | iflist2 rx=\(i.rxBytes) tx=\(i.txBytes)")
+        } else {
+            unavailable("sysctl IFMIB_IFDATA \(i.name)", errnoString())
+        }
+    }
+    if let lo = a64.first(where: { $0.name == "lo0" }) {
+        bench("sysctl IFMIB_IFDATA one interface") { _ = readInterfaceMIB(index: lo.index) }
+        let n = readInterfaceCount() ?? 0
+        bench("sysctl IFMIB_IFDATA all \(n) interfaces") { for i in 1...max(n, 1) { _ = readInterfaceMIB(index: i) } }
+    }
     bench("SCDynamicStore primary interface (new store each call)", iterations: 200) { _ = readPrimaryInterface() }
     bench("SCNetworkInterfaceCopyAll + names", iterations: 200) { _ = readHardwarePorts() }
 }

@@ -2,13 +2,14 @@ import Darwin
 import Foundation
 
 struct HTTPResponse { var status: Int; var body: Data; var ms: Double }
+struct ProbeError: Error, CustomStringConvertible { var description: String; init(_ d: String) { description = d } }
 
 /// Plain HTTP/1.1 GET over a unix stream socket. Read-only. `Connection: close` so EOF ends the body.
-func unixSocketGET(socketPath: String, path: String, timeoutSeconds: Int = 10) -> Result<HTTPResponse, String> {
+func unixSocketGET(socketPath: String, path: String, timeoutSeconds: Int = 10) -> Result<HTTPResponse, ProbeError> {
     let clock = ContinuousClock()
     let start = clock.now
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-    guard fd >= 0 else { return .failure("socket: \(errnoString())") }
+    guard fd >= 0 else { return .failure(ProbeError("socket: \(errnoString())")) }
     defer { close(fd) }
     var tv = timeval(tv_sec: timeoutSeconds, tv_usec: 0)
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
@@ -20,7 +21,7 @@ func unixSocketGET(socketPath: String, path: String, timeoutSeconds: Int = 10) -
     addr.sun_family = sa_family_t(AF_UNIX)
     let pathBytes = Array(socketPath.utf8)
     let cap = MemoryLayout.size(ofValue: addr.sun_path)   // 104 on macOS
-    guard pathBytes.count < cap else { return .failure("socket path longer than \(cap - 1) bytes") }
+    guard pathBytes.count < cap else { return .failure(ProbeError("socket path longer than \(cap - 1) bytes")) }
     withUnsafeMutableBytes(of: &addr.sun_path) { dst in
         for (i, b) in pathBytes.enumerated() { dst[i] = b }
     }
@@ -28,14 +29,14 @@ func unixSocketGET(socketPath: String, path: String, timeoutSeconds: Int = 10) -
     let rc = withUnsafePointer(to: &addr) { p in
         p.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
     }
-    guard rc == 0 else { return .failure("connect: \(errnoString())") }
+    guard rc == 0 else { return .failure(ProbeError("connect: \(errnoString())")) }
 
     let request = "GET \(path) HTTP/1.1\r\nHost: localhost\r\nUser-Agent: sightglass-spike\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
     let reqBytes = Array(request.utf8)
     var sent = 0
     while sent < reqBytes.count {
         let n = reqBytes.withUnsafeBytes { send(fd, $0.baseAddress! + sent, reqBytes.count - sent, 0) }
-        guard n > 0 else { return .failure("send: \(errnoString())") }
+        guard n > 0 else { return .failure(ProbeError("send: \(errnoString())")) }
         sent += n
     }
     var data = Data()
@@ -43,10 +44,10 @@ func unixSocketGET(socketPath: String, path: String, timeoutSeconds: Int = 10) -
     while true {
         let n = recv(fd, &buf, buf.count, 0)
         if n == 0 { break }
-        if n < 0 { if data.isEmpty { return .failure("recv: \(errnoString())") } else { break } }
+        if n < 0 { if data.isEmpty { return .failure(ProbeError("recv: \(errnoString())")) } else { break } }
         data.append(buf, count: n)
     }
-    guard let sep = data.range(of: Data("\r\n\r\n".utf8)) else { return .failure("no HTTP header terminator in \(data.count) bytes") }
+    guard let sep = data.range(of: Data("\r\n\r\n".utf8)) else { return .failure(ProbeError("no HTTP header terminator in \(data.count) bytes")) }
     let head = String(decoding: data[..<sep.lowerBound], as: UTF8.self)
     var body = Data(data[sep.upperBound...])
     let statusLine = head.split(separator: "\r\n").first ?? ""
@@ -133,7 +134,7 @@ func probeDocker() {
 
     func getJSON(_ path: String, label: String) -> Any? {
         switch unixSocketGET(socketPath: sock, path: path) {
-        case .failure(let e): unavailable("GET \(label)", e); return nil
+        case .failure(let e): unavailable("GET \(label)", e.description); return nil
         case .success(let r):
             guard r.status == 200, let j = try? JSONSerialization.jsonObject(with: r.body) else {
                 unavailable("GET \(label)", "status \(r.status), \(r.body.count) bytes"); return nil
