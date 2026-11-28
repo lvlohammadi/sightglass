@@ -106,6 +106,16 @@ func probeResponsible() {
         return n.contains("claude") || n.contains("codex")
     }
     showKind("docker") { _, p in p.lowercased().contains("docker") }
+    showKind("Virtualization.framework VM services") { _, p in p.contains("Virtualization") }
+    // Everything that rolls up to a terminal emulator (what a `node` typed into a terminal would join)
+    let terminalIDs: Set<String> = ["com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.mitchellh.ghostty",
+                                    "net.kovidgoyal.kitty", "org.alacritty", "com.github.wez.wezterm", "co.zeit.hyper"]
+    for (r, members) in groups {
+        guard let path = procPath(r), let b = outermostAppBundle(path), let id = appIdentity(bundlePath: b)?.identifier, terminalIDs.contains(id) else { continue }
+        var names: [String: Int] = [:]
+        for m in members { names[nm(m), default: 0] += 1 }
+        print("terminal \(id) (pid \(r)) is responsible for: \(names.sorted { $0.key < $1.key }.map { "\($0.key)x\($0.value)" }.joined(separator: ", "))")
+    }
     let me = getpid()
     print("self: \(me) -> responsible \(respMap[me] ?? -1) \(nm(respMap[me] ?? -1)); top ancestor \(topAncestor(me)) \(nm(topAncestor(me)))")
 

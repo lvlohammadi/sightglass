@@ -1,0 +1,94 @@
+public struct UsageError: Error, Equatable, CustomStringConvertible {
+    public var message: String
+    public init(_ message: String) { self.message = message }
+    public var description: String { message }
+}
+
+public struct Arguments: Equatable, Sendable {
+    public enum Command: String, Sendable { case vitals, top, ports, help, version }
+    public enum Sort: String, Sendable { case cpu, memory, energy }
+
+    public var command: Command = .help
+    public var json = false
+    /// Seconds between the two samples. Nil means the command's own default.
+    public var interval: Double?
+    public var count = 12
+    public var sort: Sort = .cpu
+    public var worktrees = false
+
+    public static let usage = """
+    Usage: sightglass <command> [options]
+
+    Commands:
+      vitals    CPU, memory, GPU, network, disk, power and temperature right now
+      top       Who is using the Mac: one row per owner (app, agent, runtime, model server)
+      ports     Listening ports and the owner behind each
+
+    Options:
+      --json              Machine-readable output
+      --interval <s>      Seconds between the two samples a rate needs (0.2 to 60)
+      --count <n>         top: rows to show (default 12)
+      --by <key>          top: sort by cpu, memory or energy (default cpu)
+      --worktrees         top: slice by git worktree instead of by owner
+      -h, --help          Show this help
+      --version           Show the version
+
+    A dash (—) means the reading is unavailable; it is never shown as zero.
+    A leading ≈ marks an estimate.
+    """
+
+    public static func parse(_ argv: [String]) throws -> Arguments {
+        var args = Arguments()
+        var sawCommand = false
+        var i = 0
+
+        func value(for flag: String) throws -> String {
+            i += 1
+            guard i < argv.count else { throw UsageError("\(flag) needs a value") }
+            return argv[i]
+        }
+
+        while i < argv.count {
+            let a = argv[i]
+            switch a {
+            case "-h", "--help", "help":
+                args.command = .help
+                return args
+            case "--version":
+                args.command = .version
+                return args
+            case "--json":
+                args.json = true
+            case "--worktrees":
+                args.worktrees = true
+            case "--interval":
+                let text = try value(for: a)
+                guard let seconds = Double(text), seconds >= 0.2, seconds <= 60 else {
+                    throw UsageError("--interval must be between 0.2 and 60 seconds, got \"\(text)\"")
+                }
+                args.interval = seconds
+            case "--count":
+                let text = try value(for: a)
+                guard let n = Int(text), n >= 1, n <= 500 else {
+                    throw UsageError("--count must be a number from 1 to 500, got \"\(text)\"")
+                }
+                args.count = n
+            case "--by":
+                let text = try value(for: a)
+                guard let sort = Sort(rawValue: text) else {
+                    throw UsageError("--by must be cpu, memory or energy, got \"\(text)\"")
+                }
+                args.sort = sort
+            default:
+                if a.hasPrefix("-") { throw UsageError("Unknown option \(a)") }
+                guard !sawCommand, let command = Command(rawValue: a), command != .help, command != .version else {
+                    throw UsageError("Unknown command \"\(a)\"")
+                }
+                args.command = command
+                sawCommand = true
+            }
+            i += 1
+        }
+        return args
+    }
+}

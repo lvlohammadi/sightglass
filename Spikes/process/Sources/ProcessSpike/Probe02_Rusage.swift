@@ -139,6 +139,23 @@ func probeRusage() {
     print("  ri_proc_start_abstime=\(b.ri_proc_start_abstime) (mach ticks since boot; now=\(mach_absolute_time())) -> age \(f(Double(machToNs(mach_absolute_time() - b.ri_proc_start_abstime)) / 1e9, 2)) s")
     print("  ri_uuid = \(UUID(uuid: b.ri_uuid))  (Mach-O UUID of the main executable)")
 
+    // --- same loop pinned to the efficiency cores (background QoS) as a sanity check of energy and P/E split
+    if let bg = spawnChild("/usr/sbin/taskpolicy", ["-b", "/usr/bin/yes"]) {
+        defer { bg.terminate(); bg.waitUntilExit() }
+        sleepMs(400)
+        if let x = rusageV6(bg.processIdentifier) {
+            let t0 = clock.now
+            sleepMs(2000)
+            if let y = rusageV6(bg.processIdentifier) {
+                let w = ms(clock.now - t0) / 1e3
+                let cpu = Double(machToNs((y.ri_user_time + y.ri_system_time) - (x.ri_user_time + x.ri_system_time))) / 1e9
+                let pt = Double(machToNs((y.ri_user_ptime + y.ri_system_ptime) - (x.ri_user_ptime + x.ri_system_ptime))) / 1e9
+                let e = Double(y.ri_energy_nj - x.ri_energy_nj) / 1e9
+                print("E-CORE CHECK (`taskpolicy -b yes`, \(f(w, 2)) s): CPU \(f(cpu / w * 100, 1))%, P-core time \(f(pt / max(cpu, 1e-9) * 100, 1))% of it, energy \(f(e / w, 3)) W, penergy \(f(Double(y.ri_penergy_nj - x.ri_penergy_nj) / 1e9 / w, 3)) W, \(f(Double(y.ri_cycles - x.ri_cycles) / max(cpu, 1e-9) / 1e9, 2)) GHz, qos_background time delta \(y.ri_cpu_time_qos_background - x.ri_cpu_time_qos_background)")
+            }
+        }
+    } else { unavailable("E-core check", "cannot spawn /usr/sbin/taskpolicy") }
+
     // --- older flavours still accepted?
     for flavor in [RUSAGE_INFO_V0, RUSAGE_INFO_V4, RUSAGE_INFO_V5, RUSAGE_INFO_V6, 7] {
         var ri = rusage_info_v6()

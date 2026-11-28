@@ -69,6 +69,12 @@ func bsdName(ofDriver driver: io_service_t) -> String {
         defer { IOObjectRelease(child) }
         if let n = ioProperty(child, "BSD Name") as? String { return n }
     }
+    // No IOMedia child: a reader with no media in it (the built-in SD card slot shows up like this).
+    var parent: io_registry_entry_t = 0
+    if IORegistryEntryGetParentEntry(driver, "IOService", &parent) == KERN_SUCCESS {
+        defer { IOObjectRelease(parent) }
+        return "<no media: \(ioClassName(parent))>"
+    }
     return "?"
 }
 

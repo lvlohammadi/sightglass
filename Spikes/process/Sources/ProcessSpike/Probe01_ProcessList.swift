@@ -88,6 +88,8 @@ func probeProcessList() {
     let tPath = measure(runs: 20) { for pid in pids { _ = procPath(pid) } }
     let tName = measure(runs: 20) { for pid in pids { _ = procName(pid) } }
     let tKinfo = measure(runs: 20) { _ = kinfoProcAll() }
+    let tShort = measure(runs: 20) { for pid in pids { _ = shortBsdInfo(pid) } }
+    print("cost shortbsdinfo x\(pids.count): \(tShort)  -> \(f(tShort.avg / Double(pids.count) * 1000, 2)) us/pid")
     let n = Double(pids.count)
     print("cost proc_listallpids: \(tList)")
     print("cost bsdinfo x\(pids.count): \(tBsd)  -> \(f(tBsd.avg / n * 1000, 2)) us/pid")

@@ -1,0 +1,576 @@
+Sightglass hardware spike — 2026-11-28 18:17:13 +0000 — pid 47977 uid 502 euid 502
+
+=== 10. System facts ===
+  kern.boottime = 2026-11-28 07:57:44 +0000 → uptime 37169 s (10.32 h)
+  ProcessInfo.systemUptime = 26389 s (excludes time asleep)
+  clock_gettime(CLOCK_MONOTONIC) = 37168 s (includes sleep)
+  machdep.cpu.brand_string = Apple M3 Pro
+  hw.model = Mac15,6
+  hw.machine = arm64
+  hw.targettype = J514s
+  kern.osproductversion = 27.2.1
+  kern.osversion = 26B131
+  kern.ostype = Darwin
+  kern.osrelease = 27.2.0
+  kern.hostname = <readable, not printed>
+  hw.memsize = 19327352832
+  hw.ncpu = 11
+  hw.physicalcpu = 11
+  hw.logicalcpu = 11
+  hw.cpufrequency = UNAVAILABLE (errno 2 (No such file or directory))
+  hw.tbfrequency = 24000000
+  hw.pagesize = 16384
+  ProcessInfo.operatingSystemVersion = 27.2.1; operatingSystemVersionString = Version 27.2.1 (Build 26B131)
+  ProcessInfo.physicalMemory = 19327352832 processorCount=11 activeProcessorCount=11
+  BENCH sysctl kern.boottime n=300: mean 0.8 us, median 0.7 us, p95 1.1 us, min 0.6 us, cpu 1.0 us
+  BENCH sysctl machdep.cpu.brand_string n=300: mean 1.4 us, median 1.4 us, p95 1.8 us, min 1.4 us, cpu 1.7 us
+
+=== 1. CPU ===
+  sysctl hw.ncpu=11 hw.physicalcpu=11 hw.logicalcpu=11 hw.activecpu=11 hw.nperflevels=2
+  hw.perflevel0: name=Performance logicalcpu=5 physicalcpu=5 l2cachesize=16777216 cpusperl2=5
+  hw.perflevel1: name=Efficiency logicalcpu=6 physicalcpu=6 l2cachesize=4194304 cpusperl2=6
+  IODeviceTree:/cpus → cpu0[cpu 0]=E(cluster 0) cpu1[cpu 1]=E(cluster 0) cpu2[cpu 2]=E(cluster 0) cpu3[cpu 3]=E(cluster 0) cpu4[cpu 4]=E(cluster 0) cpu5[cpu 5]=E(cluster 0) cpu6[cpu 6]=P(cluster 1) cpu7[cpu 7]=P(cluster 1) cpu8[cpu 8]=P(cluster 1) cpu9[cpu 9]=P(cluster 1) cpu10[cpu 10]=P(cluster 1)
+  efficiency indices: [0, 1, 2, 3, 4, 5]  performance indices: [6, 7, 8, 9, 10]
+  host_processor_info(PROCESSOR_CPU_LOAD_INFO): 11 cores, CPU_STATE_MAX=4, CLK_TCK=100
+    cpu0  raw user=499854 sys=377184 idle=1729570 nice=0 | 1 s delta: user=19 sys=17 idle=62 nice=0 total=98 → 36.7% busy
+    cpu1  raw user=432517 sys=293204 idle=1887185 nice=0 | 1 s delta: user=12 sys=10 idle=76 nice=0 total=98 → 22.4% busy
+    cpu2  raw user=332701 sys=209038 idle=2078428 nice=0 | 1 s delta: user=9 sys=7 idle=82 nice=0 total=98 → 16.3% busy
+    cpu3  raw user=256805 sys=143003 idle=2227344 nice=0 | 1 s delta: user=5 sys=4 idle=90 nice=0 total=99 → 9.1% busy
+    cpu4  raw user=210601 sys=104272 idle=2317168 nice=0 | 1 s delta: user=6 sys=2 idle=92 nice=0 total=100 → 8.0% busy
+    cpu5  raw user=182330 sys=81931 idle=2370543 nice=0 | 1 s delta: user=5 sys=3 idle=92 nice=0 total=100 → 8.0% busy
+    cpu6  raw user=256385 sys=83792 idle=2294772 nice=0 | 1 s delta: user=38 sys=6 idle=56 nice=0 total=100 → 44.0% busy
+    cpu7  raw user=255283 sys=83461 idle=2296209 nice=0 | 1 s delta: user=31 sys=5 idle=64 nice=0 total=100 → 36.0% busy
+    cpu8  raw user=257616 sys=84552 idle=2292762 nice=0 | 1 s delta: user=36 sys=8 idle=56 nice=0 total=100 → 44.0% busy
+    cpu9  raw user=257864 sys=83577 idle=2293548 nice=0 | 1 s delta: user=42 sys=8 idle=50 nice=0 total=100 → 50.0% busy
+    cpu10 raw user=259611 sys=85291 idle=2290037 nice=0 | 1 s delta: user=36 sys=8 idle=57 nice=0 total=101 → 43.6% busy
+  host_statistics(HOST_CPU_LOAD_INFO): user=3201712 sys=1629363 idle=24077909 nice=0; 0.5 s delta total=546 ticks → 37.2% busy
+  getloadavg: 4.37 4.77 5.14
+  busy share with 4 threads at .background QoS:       0:94% 1:93% 2:93% 3:93% 4:93% 5:93% 6:39% 7:29% 8:48% 9:39% 10:42%
+  busy share with 4 threads at .userInteractive QoS:  0:38% 1:24% 2:24% 3:28% 4:23% 5:19% 6:99% 7:99% 8:99% 9:100% 10:99%
+  BENCH host_processor_info per-core n=300: mean 4.7 us, median 4.3 us, p95 7.8 us, min 3.4 us, cpu 5.0 us
+  BENCH host_statistics HOST_CPU_LOAD_INFO n=300: mean 0.5 us, median 0.5 us, p95 0.5 us, min 0.4 us, cpu 0.7 us
+  BENCH getloadavg n=300: mean 0.4 us, median 0.3 us, p95 0.6 us, min 0.3 us, cpu 0.6 us
+  BENCH IODeviceTree:/cpus topology (one-off) n=200: mean 152.7 us, median 144.4 us, p95 208.6 us, min 126.7 us, cpu 150.6 us
+
+=== 2. Memory ===
+  host_page_size=16384 hw.pagesize=16384 vm.pagesize=16384 hw.memsize=19327352832 (18.00 GiB)
+  vm_statistics64 (pages): free=6463 active=288356 inactive=287205 wire=252771 speculative=232 purgeable=18 throttled=0
+                           compressor_page_count=305467 total_uncompressed_pages_in_compressor=637957 external_page_count=212933 internal_page_count=362860
+                  counters: pageins=12543409 pageouts=6194 swapins=643336 swapouts=986823 compressions=72748250 decompressions=59120870 faults=378991583
+  derived: App Memory=5.54 GiB Wired=3.86 GiB Compressed=4.66 GiB → Memory Used=14.05 GiB; Cached Files=3.25 GiB; free(excl. speculative)=97.4 MiB
+  sanity: free+active+inactive+wire+compressor=17.40 GiB vs physical 18.00 GiB; used+cached+free=17.40 GiB
+  sanity: internal+external=575793 pages vs active+inactive+speculative=575793 pages
+  vm.swapusage: total=5.00 GiB used=3.52 GiB avail=1.48 GiB pagesize=16384 encrypted=1
+  kern.memorystatus_vm_pressure_level=1 (1 normal, 2 warning, 4 critical)
+  kern.memorystatus_level=50 (percent of memory considered available)
+  DispatchSource.makeMemoryPressureSource: created, mask=7, event within 0.3 s=false, data=0
+  BENCH host_statistics64 HOST_VM_INFO64 n=300: mean 0.5 us, median 0.5 us, p95 0.6 us, min 0.4 us, cpu 0.8 us
+  BENCH sysctl vm.swapusage n=300: mean 0.6 us, median 0.6 us, p95 0.8 us, min 0.5 us, cpu 0.8 us
+  BENCH sysctl kern.memorystatus_vm_pressure_level n=300: mean 1.2 us, median 1.2 us, p95 1.2 us, min 1.2 us, cpu 1.5 us
+  BENCH sysctl kern.memorystatus_level n=300: mean 1.2 us, median 1.2 us, p95 1.2 us, min 1.1 us, cpu 1.4 us
+
+=== 3. Network ===
+  NET_RT_IFLIST2 buffer size: 12516 bytes, 26 interfaces; getifaddrs AF_LINK: 26 interfaces
+  SCDynamicStore State:/Network/Global/IPv4 → PrimaryInterface=en0 PrimaryService=<uuid present> Router=<present>
+  SCNetworkInterfaceCopyAll: en4="Ethernet Adapter (en4)"(Ethernet), en5="Ethernet Adapter (en5)"(Ethernet), en6="Ethernet Adapter (en6)"(Ethernet), bridge0="Thunderbolt Bridge"(Bridge), en0="Wi-Fi"(IEEE80211), en1="Thunderbolt 1"(Ethernet), en2="Thunderbolt 2"(Ethernet), en3="Thunderbolt 3"(Ethernet)
+  name     idx flags up/run/loop/p2p  type               rxBytes64     txBytes64     rxBytes32   txBytes32   rxPkts    64vs32 rx%1024 port name
+  lo0      1   0x8049 1/1/1/0         IFT_LOOP(24)       349203456     349203456     349203456   349203456   2161227   same   0       -
+  gif0     2   0x8010 0/0/0/1         IFT_GIF(55)        0             0             0           0           0         same   0       -
+  stf0     3   0x0000 0/0/0/0         IFT_STF(57)        0             0             0           0           0         same   0       -
+  anpi0    4   0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       -
+  anpi1    5   0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       -
+  anpi2    6   0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       -
+  en4      7   0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       "Ethernet Adapter (en4)"
+  en5      8   0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       "Ethernet Adapter (en5)"
+  en6      9   0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       "Ethernet Adapter (en6)"
+  en1      10  0x8963 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       "Thunderbolt 1"
+  en2      11  0x8963 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       "Thunderbolt 2"
+  en3      12  0x8963 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       "Thunderbolt 3"
+  bridge0  15  0x8863 1/1/0/0         IFT_BRIDGE(209)    0             0             0           0           0         same   0       "Thunderbolt Bridge"
+  ap1      13  0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       -
+  en0      14  0x8863 1/1/0/0         IFT_ETHER(6)       1816545280    1103629312    1816545280  1103629312  2388943   same   0       "Wi-Fi"
+  utun0    18  0x8051 1/1/0/1         IFT_OTHER(1)       0             9216          0           9216        0         same   0       -
+  awdl0    16  0x8863 1/1/0/0         IFT_ETHER(6)       1497088       527360        1497088     527360      4870      same   0       -
+  llw0     17  0x8863 1/1/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       -
+  utun1    19  0x8051 1/1/0/1         IFT_OTHER(1)       0             9216          0           9216        0         same   0       -
+  utun2    20  0x8051 1/1/0/1         IFT_OTHER(1)       0             9216          0           9216        0         same   0       -
+  utun3    21  0x8051 1/1/0/1         IFT_OTHER(1)       0             0             0           0           0         same   0       -
+  nan0     22  0x8822 0/0/0/0         IFT_ETHER(6)       0             0             0           0           0         same   0       -
+  utun4    23  0x8051 1/1/0/1         IFT_OTHER(1)       31744         105472        31744       105472      204       same   0       -
+  utun5    24  0x8051 1/1/0/1         IFT_OTHER(1)       0             9216          0           9216        0         same   0       -
+  utun6    25  0x8051 1/1/0/1         IFT_OTHER(1)       0             0             0           0           0         same   0       -
+  utun7    26  0x8051 1/1/0/1         IFT_OTHER(1)       264909824     169426944     264909824   169426944   253035    same   0       -
+  every non-zero byte counter is a multiple of 1024: true
+  en0 over 1 s: rx 6144 B/s, tx 3072 B/s, baudrate=358560000
+  BENCH getifaddrs AF_LINK (32-bit) n=300: mean 769.1 us, median 756.3 us, p95 847.8 us, min 713.5 us, cpu 766.2 us
+  BENCH sysctl NET_RT_IFLIST2 (64-bit, names) n=300: mean 82.4 us, median 77.8 us, p95 100.8 us, min 74.4 us, cpu 82.2 us
+  BENCH sysctl NET_RT_IFLIST2 (64-bit, no names) n=300: mean 88.7 us, median 83.4 us, p95 118.0 us, min 76.5 us, cpu 87.5 us
+  SCDynamicStore State:/Network/Interface/<bsd>/Link Active: en4=false en5=false en6=false bridge0=false en0=true en1=false en2=false en3=false
+  IFMIB_IFCOUNT = 26
+  IFMIB_IFDATA per interface (exact 64-bit) vs IFLIST2 (rounded, 32-bit):
+    lo0     mib rx=4644178719 tx=4644178719 pkts=2161305 flags=0x8049 type=24 rx%1024=799 | iflist2 rx=349203456 tx=349203456
+    en0     mib rx=1816552939 tx=1103633855 pkts=2389000 flags=0x8863 type=6 rx%1024=491 | iflist2 rx=1816545280 tx=1103629312
+    utun0   mib rx=0 tx=10042 pkts=0 flags=0x8051 type=1 rx%1024=0 | iflist2 rx=0 tx=9216
+    awdl0   mib rx=1497316 tx=528038 pkts=4870 flags=0x8863 type=6 rx%1024=228 | iflist2 rx=1497088 tx=527360
+    utun1   mib rx=0 tx=9922 pkts=0 flags=0x8051 type=1 rx%1024=0 | iflist2 rx=0 tx=9216
+    utun2   mib rx=0 tx=9922 pkts=0 flags=0x8051 type=1 rx%1024=0 | iflist2 rx=0 tx=9216
+    utun4   mib rx=32110 tx=106149 pkts=204 flags=0x8051 type=1 rx%1024=366 | iflist2 rx=31744 tx=105472
+    utun5   mib rx=0 tx=9982 pkts=0 flags=0x8051 type=1 rx%1024=0 | iflist2 rx=0 tx=9216
+    utun7   mib rx=264911323 tx=169428013 pkts=253041 flags=0x8051 type=1 rx%1024=475 | iflist2 rx=264909824 tx=169426944
+  BENCH sysctl IFMIB_IFDATA one interface n=300: mean 0.5 us, median 0.5 us, p95 0.5 us, min 0.4 us, cpu 0.7 us
+  BENCH sysctl IFMIB_IFDATA all 26 interfaces n=300: mean 15.3 us, median 13.3 us, p95 20.3 us, min 13.0 us, cpu 15.0 us
+  BENCH SCDynamicStore primary interface (new store each call) n=200: mean 92.4 us, median 89.0 us, p95 120.0 us, min 70.2 us, cpu 28.6 us
+  BENCH SCNetworkInterfaceCopyAll + names n=200: mean 2853.0 us, median 2720.9 us, p95 4206.8 us, min 2095.1 us, cpu 2762.0 us
+
+=== 4. Battery and power ===
+  IOPS power source: Battery Provides Time Remaining=1; Current=0; Current Capacity=100; DesignCycleCount=300; Is Charged=1; Is Charging=0; Is Present=1; LPM Active=0; Max Capacity=100; Name=InternalBattery-0; Power Source ID=39977059; Power Source State=AC Power; Time to Empty=0; Time to Full Charge=0; Transport Type=Internal; Type=InternalBattery
+  IOPSGetTimeRemainingEstimate=-2.0 (−1 unknown, −2 unlimited/on AC, else seconds)
+  IOPSGetProvidingPowerSourceType=AC Power
+  IOPSCopyExternalPowerAdapterDetails: AdapterID=28700; AdapterPowerTier=2; AdapterVoltage=20000; Current=3390; Description=pd charger; FamilyCode=-536854518; FwVersion=01030030; HwVersion=1.0; IsWireless=0; Manufacturer=Apple Inc.; Model=0x701C; Name=70W USB-C Power Adapter ; PMUConfiguration=3390; UsbHvcHvcIndex=3; Watts=68
+  AppleSmartBattery[CycleCount] = 211
+  AppleSmartBattery[DesignCycleCount9C] = 1000
+  AppleSmartBattery[AppleRawMaxCapacity] = <absent>
+  AppleSmartBattery[AppleRawCurrentCapacity] = <absent>
+  AppleSmartBattery[DesignCapacity] = <absent>
+  AppleSmartBattery[NominalChargeCapacity] = <absent>
+  AppleSmartBattery[MaxCapacity] = 100
+  AppleSmartBattery[CurrentCapacity] = 100
+  AppleSmartBattery[Voltage] = 13077
+  AppleSmartBattery[AppleRawBatteryVoltage] = 13077
+  AppleSmartBattery[Amperage] = 0
+  AppleSmartBattery[InstantAmperage] = 0
+  AppleSmartBattery[Temperature] = <absent>
+  AppleSmartBattery[VirtualTemperature] = <absent>
+  AppleSmartBattery[IsCharging] = 0
+  AppleSmartBattery[FullyCharged] = 1
+  AppleSmartBattery[ExternalConnected] = 1
+  AppleSmartBattery[TimeRemaining] = 65535
+  AppleSmartBattery[AvgTimeToEmpty] = 65535
+  AppleSmartBattery[AvgTimeToFull] = 65535
+  AppleSmartBattery[UpdateTime] = 1795889827
+  AppleSmartBattery[DeviceName] = bq40z651
+  AppleSmartBattery top-level keys (50): AdapterDetails, AdapterInfo, Amperage, AppleRawAdapterDetails, AppleRawBatteryVoltage, AppleRawExternalConnected, AtCriticalLevel, AvgTimeToEmpty, AvgTimeToFull, BatteryData, BatteryInstalled, BatteryInvalidWakeSeconds, BatteryPackCount, BatteryShutdownReason, BestAdapterIndex, BootPathUpdated, BootVoltage, ChargerConfiguration, ChargerCount, ChargerData, CurrentCapacity, CycleCount, DeadBatteryBootData, DesignCycleCount9C, DeviceName, ExternalChargeCapable, ExternalConnected, FedDetails, FullPathUpdated, FullyCharged, IOGeneralInterest, IOReportLegend, IOReportLegendPublic, InstantAmperage, IsCharging, Location, ManufacturerData, MaxCapacity, PortControllerInfo, PostChargeWaitSeconds, PostDischargeWaitSeconds, PowerDistribution, PowerTelemetryData, Serial, SkipperNEIgnoreAtCritical, TimeRemaining, UpdateTime, UserVisiblePathUpdated, Voltage, built-in
+  top-level keys containing 'temp': []
+  BatteryData: AbsoluteCapacity=0; AppleRawCurrentCapacity=5616; AppleRawMaxCapacity=5616; AvgTimeToEmpty=65535; BatteryPower=0; CurrentCapacity=100; DesignCapacity=6249; FullChargeCapacity=5616; FullyCharged=1; MaxCapacity=100; NominalChargeCapacity=5768; RemainingCapacity=5616; TrueRemainingCapacity=0
+  BatteryData keys containing 'temp': []
+  health = AppleRawMaxCapacity / DesignCapacity = 5616 / 6249 mAh = 89.9%
+  AdapterDetails: Watts=68 Name=70W USB-C Power Adapter  AdapterVoltage=20000 mV Current=3390 mA Description=pd charger IsWireless=0
+  ChargerData: IsCharging=0; NotChargingReason=4194305; PMUConfiguration=3390; PMUConfigured=3392; SlowChargingReason=0; TimeChargingThermallyLimited=0
+  PowerTelemetryData keys: AccumSystemEffectiveTotalLoad, AccumSystemEffectiveTotalLoadCount, AccumulatedAdapterEfficiencyLoss, AccumulatedBatteryDischarge, AccumulatedBatteryPower, AccumulatedSystemEnergyConsumed, AccumulatedSystemLoad, AccumulatedSystemPowerIn, AccumulatedWallEnergyEstimate, AdapterEfficiencyLoss, AdapterEfficiencyLossAccumulatorCount, BatteryDischargeAccumulatorCount, BatteryPower, BatteryPowerAccumulatorCount, PowerTelemetryErrorCount, SystemCurrentIn, SystemEffectiveTotalLoad, SystemEnergyConsumed, SystemLoad, SystemLoadAccumulatorCount, SystemPowerIn, SystemPowerInAccumulatorCount, SystemVoltageIn, WallEnergyEstimate
+  PowerTelemetryData: SystemPowerIn=23202 mW SystemLoad=23202 mW BatteryPower=0 mW SystemVoltageIn=20301 mV SystemCurrentIn=1143 mA AdapterEfficiencyLoss=509 mW WallEnergyEstimate=6954 SystemEnergyConsumed=6445
+  → total system power = SystemLoad / 1000 = 23.20 W (V×I check: 23.20 W)
+  battery V×I = 13077 mV × 0 mA = 0.00 W (negative = discharging)
+  SystemLoad/SystemPowerIn/BatteryPower (mW) once a second: 23202/23202/0  23202/23202/0  23202/23202/0  (refreshes only when UpdateTime moves; see `hwspike power`)
+  BENCH IOPSCopyPowerSourcesInfo + list + description n=300: mean 50.4 us, median 41.4 us, p95 94.9 us, min 35.3 us, cpu 20.8 us
+  BENCH AppleSmartBattery one key (PowerTelemetryData) n=300: mean 12.2 us, median 9.2 us, p95 25.8 us, min 8.6 us, cpu 12.1 us
+  BENCH AppleSmartBattery one key (Voltage) n=300: mean 3.3 us, median 3.2 us, p95 3.8 us, min 2.8 us, cpu 3.5 us
+  BENCH AppleSmartBattery 8 single-key reads n=300: mean 61.5 us, median 43.3 us, p95 100.9 us, min 39.6 us, cpu 61.5 us
+  BENCH AppleSmartBattery whole property table n=200: mean 257.5 us, median 214.8 us, p95 567.3 us, min 207.4 us, cpu 256.1 us
+  BENCH IOServiceGetMatchingService(AppleSmartBattery) lookup n=200: mean 2.8 us, median 2.8 us, p95 3.0 us, min 2.7 us, cpu 3.0 us
+
+=== 5. GPU ===
+  IOAccelerator service: class=AGXAcceleratorG15X name=AGXAcceleratorG15X model=Apple M3 Pro
+  PerformanceStatistics: "Alloc system memory"=3678109696, "Allocated PB Size"=129105920, "Device Utilization %"=70, "In use system memory"=1461403648, "In use system memory (driver)"=0, "Renderer Utilization %"=69, "SplitSceneCount"=0, "TiledSceneBytes"=1179648, "Tiler Utilization %"=70, "lastRecoveryTime"=0, "recoveryCount"=0
+  8 samples 0.5 s apart:
+    dev=0% rend=0% tiler=0% inUse=1393MiB alloc=3507MiB
+    dev=87% rend=87% tiler=87% inUse=1391MiB alloc=3507MiB
+    dev=86% rend=86% tiler=86% inUse=1544MiB alloc=3607MiB
+    dev=87% rend=86% tiler=87% inUse=1544MiB alloc=3607MiB
+    dev=87% rend=86% tiler=87% inUse=1391MiB alloc=3607MiB
+    dev=87% rend=87% tiler=87% inUse=1391MiB alloc=3592MiB
+    dev=87% rend=86% tiler=87% inUse=1391MiB alloc=3592MiB
+    dev=87% rend=87% tiler=87% inUse=1391MiB alloc=3549MiB
+  BENCH IOAccelerator PerformanceStatistics (cached service) n=300: mean 19.7 us, median 18.8 us, p95 24.2 us, min 17.2 us, cpu 19.8 us
+  BENCH IOAccelerator lookup + PerformanceStatistics n=200: mean 21.6 us, median 21.1 us, p95 23.7 us, min 20.4 us, cpu 21.7 us
+
+=== 6a. Temperatures via HID event system ===
+  46 temperature services (PrimaryUsagePage 0xff00, PrimaryUsage 5)
+    [ 0] PMU tdev3 36.32 °C
+    [ 1] PMU tdev7 49.44 °C
+    [ 2] PMU tdie1 55.32 °C
+    [ 3] PMU tdev4 35.63 °C
+    [ 4] PMU tdie10 56.17 °C
+    [ 5] gas gauge battery 34.30 °C
+    [ 6] PMU tdev6 47.03 °C
+    [ 7] PMU tdev1 50.19 °C
+    [ 8] PMU tdev6 47.08 °C
+    [ 9] PMU tdie8 56.60 °C
+    [10] gas gauge battery 34.00 °C
+    [11] PMU tdev3 36.35 °C
+    [12] PMU tdie6 55.21 °C
+    [13] PMU tdie2 55.85 °C
+    [14] PMU tdie4 56.60 °C
+    [15] PMU tdie10 56.71 °C
+    [16] gas gauge battery 34.20 °C
+    [17] PMU tdev7 49.39 °C
+    [18] PMU tdie4 56.50 °C
+    [19] PMU tdie6 55.96 °C
+    [20] PMU tdie2 55.21 °C
+    [21] PMU tdev1 50.14 °C
+    [22] PMU tdie3 55.96 °C
+    [23] PMU tdev2 49.53 °C
+    [24] PMU tdev8 36.54 °C
+    [25] PMU tcal 51.85 °C
+    [26] PMU tdie7 56.71 °C
+    [27] PMU tdie7 54.89 °C
+    [28] gas gauge battery 34.00 °C
+    [29] PMU tdie5 55.75 °C
+    [30] PMU tdie8 56.60 °C
+    [31] PMU tdie5 54.14 °C
+    [32] PMU tdie9 56.50 °C
+    [33] gas gauge battery 34.30 °C
+    [34] PMU tcal 51.85 °C
+    [35] als-temp <no event>
+    [36] NAND CH0 temp 39.00 °C
+    [37] PMU tdie1 56.17 °C
+    [38] PMU tdev4 35.60 °C
+    [39] PMU tdev5 36.51 °C
+    [40] gas gauge battery 34.30 °C
+    [41] PMU tdev2 49.53 °C
+    [42] PMU tdie9 56.17 °C
+    [43] PMU tdie3 54.89 °C
+    [44] PMU tdev8 36.54 °C
+    [45] PMU tdev5 36.51 °C
+  sensors returning a value: 45/46
+    group NAND CH0 temp n=1 min=39.0 max=39.0 avg=39.0
+    group PMU tcal n=2 min=51.9 max=51.9 avg=51.9
+    group PMU tdev* n=16 min=35.6 max=50.2 avg=42.6
+    group PMU tdie* n=20 min=54.1 max=56.7 avg=55.9
+    group gas gauge battery n=6 min=34.0 max=34.3 avg=34.2
+  BENCH HID read ALL temperature sensors (46) n=300: mean 40868.8 us, median 38505.6 us, p95 60440.1 us, min 27528.4 us, cpu 1329.6 us
+  BENCH HID read ONE temperature sensor n=300: mean 1368.0 us, median 1307.0 us, p95 1997.4 us, min 891.2 us, cpu 29.0 us
+  BENCH HID create client + match + copy services (one-off) n=200: mean 4020.6 us, median 3999.6 us, p95 4502.6 us, min 3319.1 us, cpu 1819.2 us
+
+=== 6b. SMC (fans, temperatures, power) ===
+  IOServiceOpen(AppleSMC) OK without root, connection=11551
+  #KEY raw=00000978 type='ui32' → 2424 keys (big endian)
+  FNum: type='ui8 ' size=1 raw=02 → 2.0
+  F0Ac: type='flt ' size=4 raw=b54a1045 → 2308.7
+  F0Mn: type='flt ' size=4 raw=00d01045 → 2317.0
+  F0Mx: type='flt ' size=4 raw=0080d445 → 6800.0
+  F0Tg: type='flt ' size=4 raw=00d01045 → 2317.0
+  F0Md: type='ui8 ' size=1 raw=00 → 0.0
+  F1Ac: type='flt ' size=4 raw=bd4c1d45 → 2516.8
+  F1Mn: type='flt ' size=4 raw=00d01045 → 2317.0
+  F1Mx: type='flt ' size=4 raw=0080d445 → 6800.0
+  F1Tg: type='flt ' size=4 raw=00601c45 → 2502.0
+  Tp01: absent (SMC result 132)
+  Tp05: type='flt ' size=4 raw=c8cb9342 → 73.90
+  Tp09: absent (SMC result 132)
+  Tp0D: type='flt ' size=4 raw=ea069342 → 73.51
+  Tf04: absent (SMC result 132)
+  Tf09: absent (SMC result 132)
+  TB0T: type='flt ' size=4 raw=98990942 → 34.40
+  TB1T: type='flt ' size=4 raw=30330942 → 34.30
+  TB2T: type='flt ' size=4 raw=98990942 → 34.40
+  Tg0f: absent (SMC result 132)
+  Tg0j: absent (SMC result 132)
+  Tg05: type='flt ' size=4 raw=a8598742 → 67.68
+  TW0P: type='flt ' size=4 raw=7cef5342 → 52.98
+  Ts0P: type='flt ' size=4 raw=00400242 → 32.56
+  Ts1P: type='flt ' size=4 raw=0000fa41 → 31.25
+  TaLP: type='flt ' size=4 raw=d85a4b42 → 50.84
+  TaRF: type='flt ' size=4 raw=b0474742 → 49.82
+  TH0x: type='flt ' size=4 raw=00582242 → 40.59
+  Tm02: absent (SMC result 132)
+  TPD0: type='flt ' size=4 raw=84425a42 → 54.56
+  PSTR: type='flt ' size=4 raw=78c3a441 → 20.595
+  PDTR: type='flt ' size=4 raw=d77a9941 → 19.185
+  PPBR: type='flt ' size=4 raw=c3edb23f → 1.398
+  PHPC: type='flt ' size=4 raw=08030241 → 8.126
+  PDBR: type='flt ' size=4 raw=21e42a40 → 2.670
+  PZC0: type='flt ' size=4 raw=fd450f41 → 8.955
+  PMVC: type='flt ' size=4 raw=2a005b41 → 13.688
+  PBLR: absent (SMC result 132)
+  B0AV: type='ui16' size=2 raw=1433 → 13076.000
+  B0AC: type='si16' size=2 raw=0000 → 0.000
+  B0CT: type='ui16' size=2 raw=d300 → 211.000
+  BNCB: type='si8 ' size=1 raw=03 → 3.000
+  CHCC: type='ui8 ' size=1 raw=01 → 1.000
+  enumerated 2424 keys by index in 7.9 ms
+  keys by first letter: #:1 A:94 B:220 C:78 D:397 E:1 F:31 I:62 K:7 L:8 M:72 N:6 P:67 R:11 S:103 T:262 U:75 V:37 W:1 Y:21 a:32 b:119 c:72 e:1 f:104 g:31 i:39 m:57 n:1 o:242 p:12 r:36 s:18 u:39 v:18 w:2 x:7 z:40
+  T* keys: 262 total, types ["flt ": 253, "ioft": 9], plausible (flt, 10–120 °C): 223, other/zero: 39, unreadable: 0
+    TA* (1): TAOL=30.4
+    TB* (3): TB0T=34.4 TB1T=34.3 TB2T=34.4
+    TC* (4): TCDX=62.8 TCHP=47.3 TCMb=78.1 TCMz=90.5
+    TD* (23): TD00=30.3 TD01=30.6 TD02=30.1 TD03=30.4 TD04=30.1 TD10=31.5 TD11=31.7 TD12=31.6 TD13=31.9 TD14=31.1 TD20=32.6 TD21=36.8 TD22=34.6 TD23=38.6 TD24=33.3 TDBP=36.5 TDEL=36.7 TDER=37.1 TDTC=38.9 TDTP=37.9 TDVx=38.6 TDeL=34.9 TDeR=34.8
+    TE* (2): TED0=64.4 TED1=63.9
+    TF* (2): TFD0=58.7 TFD1=57.8
+    TH* (3): TH0a=40.4 TH0b=40.6 TH0x=40.6
+    TM* (1): TMVR=50.5
+    TP* (19): TPD0=56.0 TPD1=55.7 TPD2=57.1 TPD3=57.0 TPD4=55.7 TPD5=57.5 TPD6=55.7 TPD7=57.6 TPD8=55.7 TPD9=57.5 TPDX=57.9 TPDa=56.2 TPDb=56.5 TPDc=57.5 TPDd=56.5 TPDe=57.9 TPDf=55.1 TPMP=50.2 TPSP=52.7
+    TR* (17): TRD0=58.2 TRD1=59.8 TRD2=59.5 TRD3=57.5 TRD4=57.9 TRD5=59.5 TRD6=59.2 TRD7=58.9 TRD8=59.2 TRD9=60.1 TRDX=60.1 TRDa=58.7 TRDb=57.5 TRDc=58.5 TRDd=59.7 TRDe=59.3 TRDf=59.1
+    TS* (4): TS0P=50.0 TSCP=53.2 TSG1=49.7 TSG2=48.5
+    TV* (14): TVA0=28.6 TVD0=77.5 TVHC=26.3 TVHD=56.3 TVHE=76.2 TVHF=76.2 TVHG=50.0 TVHH=50.0 TVHO=19.9 TVS0=40.4 TVS1=39.5 TVS2=39.8 TVS3=40.2 TVSx=40.4
+    TW* (1): TW0P=53.0
+    Ta* (7): TaLP=50.8 TaLT=36.7 TaLW=36.5 TaRF=49.8 TaRT=36.6 TaRW=35.7 TaTP=53.3
+    Te* (13): Te04=62.7 Te05=68.5 Te06=76.1 Te0G=60.9 Te0H=66.7 Te0I=71.2 Te0P=69.2 Te0Q=76.1 Te0R=60.9 Te0S=68.9 Te0T=75.1 Te0U=69.4 Te0V=75.1
+    Tf* (15): Tf14=64.1 Tf15=32.4 Tf16=79.2 Tf18=63.9 Tf19=63.7 Tf1A=63.1 Tf1D=60.2 Tf1E=64.1 Tf24=58.5 Tf25=29.2 Tf26=65.6 Tf28=58.4 Tf29=57.9 Tf2D=58.5 Tf2E=58.5
+    Tg* (18): Tg00=61.0 Tg01=65.8 Tg04=61.6 Tg05=67.7 Tg0C=61.4 Tg0D=67.5 Tg0K=61.0 Tg0L=67.1 Tg0U=61.2 Tg0V=67.3 Tg0u=61.5 Tg0v=67.6 Tg12=61.4 Tg13=67.5 Tg1A=61.1 Tg1B=67.2 Tg1k=61.2 Tg1l=67.3
+    Th* (12): Th00=60.1 Th01=60.1 Th02=60.5 Th04=60.6 Th05=60.6 Th06=60.9 Th08=61.5 Th09=61.5 Th0A=62.9 Th0C=60.0 Th0D=60.0 Th0E=61.0
+    Tp* (48): Tp04=67.8 Tp05=73.9 Tp06=80.5 Tp0C=67.4 Tp0D=73.5 Tp0E=82.9 Tp0K=67.9 Tp0L=74.0 Tp0M=80.3 Tp0R=64.9 Tp0S=71.0 Tp0T=71.3 Tp0U=70.2 Tp0V=77.5 Tp0W=87.2 Tp0a=70.8 Tp0b=78.1 Tp0c=86.7 Tp0g=70.5 Tp0h=77.8 Tp0i=83.4 Tp0m=65.7 Tp0n=73.0 Tp0o=71.1 Tp0u=68.3 Tp0v=77.6 Tp0w=74.1 Tp0y=68.4 Tp0z=77.7 Tp10=74.2 Tp16=68.1 Tp17=74.2 Tp18=84.6 Tp1E=67.0 Tp1F=73.1 Tp1G=79.0 Tp1I=70.5 Tp1J=77.8 Tp1K=90.5 Tp1Q=68.9 Tp1R=76.2 Tp1S=89.9 Tp3O=74.8 Tp3P=87.2 Tp3S=72.4 Tp3T=74.2 Tp3W=74.5 Tp3X=90.5
+    Ts* (16): Ts00=62.0 Ts01=62.0 Ts02=63.2 Ts0C=61.4 Ts0D=61.4 Ts0E=61.7 Ts0K=61.0 Ts0L=61.0 Ts0M=61.2 Ts0P=32.6 Ts0Y=60.4 Ts0Z=60.4 Ts0a=61.2 Ts0h=62.0 Ts0i=63.2 Ts1P=31.2
+  F* keys (31): F0Ac(flt )=2308.7 F0CR(ui16)=150.0 F0Dc(flt )=0.2 F0Fb(ui8 )=1.0 F0Fc(ui16)=1024.0 F0Md(ui8 )=0.0 F0Mn(flt )=2317.0 F0Mx(flt )=6800.0 F0Sf(ui16)=0.0 F0St(ui8 )=5.0 F0Tg(flt )=2317.0 F1Ac(flt )=2516.8 F1CR(ui16)=150.0 F1Dc(flt )=0.2 F1Fb(ui8 )=1.0 F1Fc(ui16)=1024.0 F1Md(ui8 )=0.0 F1Mn(flt )=2317.0 F1Mx(flt )=6800.0 F1Sf(ui16)=0.0 F1St(ui8 )=5.0 F1Tg(flt )=2502.0 FBAC(?) FBAD(?) FNum(ui8 )=2.0 FOFC(ui32)=2365587456.0 FOff(ui8 )=1.0 FRmp(ui16)=0.0 Fpds(ui8 )=3.0 Frqd(?) Ftst(ui8 )=0.0
+  P* keys: 67 total; non-zero flt: P5SR=1.13 PBAT=1.44 PDBR=2.65 PDTR=24.39 PE0b=5.93 PE1b=1.45 PF0b=1.97 PFLR=1.10 PG0C=1.98 PHPB=200.00 PHPC=14.59 PHPM=0.89 PHPS=12.14 PMVC=17.22 PP0C=6.03 PP0b=0.03 PP0l=0.02 PP1b=0.03 PP1l=0.04 PP2b=0.02 PPBR=1.44 PPMC=0.99 PPSC=4.12 PPsC=1.07 PR0b=1.04 PR1b=0.57 PR2b=0.41 PR5b=0.83 PSTR=19.18 PSVC=9.13 PZC0=12.19 PZC1=12.28 PZD1=1.53 Pb0f=1.44
+  once a second:
+    PSTR=19.18 PDTR=24.39 PPBR=1.44 F0Ac=2308.67 Tp01=nan TB0T=34.40
+    PSTR=24.39 PDTR=17.17 PPBR=1.39 F0Ac=2309.31 Tp01=nan TB0T=34.40
+    PSTR=17.17 PDTR=20.39 PPBR=1.44 F0Ac=2316.84 Tp01=nan TB0T=34.40
+    PSTR=20.39 PDTR=16.65 PPBR=1.39 F0Ac=2316.96 Tp01=nan TB0T=34.40
+    PSTR=16.65 PDTR=17.77 PPBR=1.40 F0Ac=2313.22 Tp01=nan TB0T=34.40
+  BENCH SMC read one key (key info cached) n=300: mean 181.6 us, median 177.4 us, p95 196.5 us, min 92.0 us, cpu 16.2 us
+  BENCH SMC read 20 temperature keys n=300: mean 2407.4 us, median 2403.4 us, p95 3572.2 us, min 1508.4 us, cpu 282.2 us
+  BENCH SMC open + close connection (one-off) n=200: mean 60.9 us, median 56.6 us, p95 82.0 us, min 42.3 us, cpu 57.3 us
+
+=== 7. IOReport ===
+  IOReportCopyAllChannels: 10174 channels in 1021 group/subgroup pairs
+    AMC Stats / DSID Group Stats: 2
+    AMC Stats / Perf Counters: 126
+    CPU Stats / CPU Complex DVD States: 2
+    CPU Stats / CPU Complex Performance States: 4
+    CPU Stats / CPU Complex Voltage States: 2
+    CPU Stats / CPU Core Performance States: 11
+    Energy Model / : 196
+    GPU Stats / AFR Performance States: 1
+    GPU Stats / AFR Power Controller States: 1
+    GPU Stats / Active Time Histogram: 1
+    GPU Stats / CDM vChannel Usage: 5
+    GPU Stats / CLTM-induced GPU Performance States: 1
+    GPU Stats / Context Switch Latencies: 36
+    GPU Stats / DVD Request States: 1
+    GPU Stats / FRG vChannel Usage: 5
+    GPU Stats / Fender Active Time Histogram: 1
+    GPU Stats / Fender Idle Time Histogram: 1
+    GPU Stats / Fender State: 1
+    GPU Stats / GPU Boost Controller Performance States: 1
+    GPU Stats / GPU Discrete Power Zone Residency: 1
+    GPU Stats / GPU Performance States: 1
+    GPU Stats / GPU Power Controller States: 1
+    GPU Stats / GPU Software Performance States: 1
+    GPU Stats / GPU Throttler Counters: 10
+    GPU Stats / GTP vChannel Usage: 5
+    GPU Stats / Idle Time Histogram: 1
+    GPU Stats / Issue Counts: 11
+    GPU Stats / PMU Loop Lost Performance Reason Code States: 1
+    GPU Stats / PPM Target as % of Max GPU Power: 1
+    GPU Stats / Power Zone Filters: 6
+    GPU Stats / Spill Buffer Metadata Unused Blocks Per Task Histogram: 1
+    GPU Stats / Spill Buffer Metadata Usage Histogram: 1
+    GPU Stats / Spill Buffer Usage Histogram: 1
+    GPU Stats / THM Counters: 2
+    GPU Stats / Temperature: 54
+    GPU Stats / UMA Allocation Size Stats: 7
+    GPU Stats / UMA Metric Mapped Pages Histogram: 1
+    GPU Stats / UMA Metric Reserved Pages Histogram: 1
+    GPU Stats / UMA Pool Memory Usage: 7
+    GPU Stats / UT Engagement centi-% Histogram: 1
+    GPU Stats / UV Warn State: 2
+    GPU Stats / vChannel Selection: 15
+    PMP / AF BW: 50
+    PMP / AFI BW: 4
+    PMP / AFNC BW: 4
+    PMP / AFR BW: 4
+    PMP / AGX: 2
+    PMP / BWR: 15
+    PMP / DCS BW: 40
+    PMP / DCS Floor: 23
+    PMP / DISP_EXT Floor: 2
+    PMP / DISP_INT Floor: 2
+    PMP / DSID Stats: 46
+    PMP / EACC0: 3
+    PMP / FAB Floor: 19
+    PMP / Fast-Die CE: 3
+    PMP / Fast-Die Delay: 1
+    PMP / IO Reporting statistics: 2
+    PMP / IOP State: 1
+    PMP / PACC0: 3
+    PMP / PWC Window 0: 4
+    PMP / Power: 8
+    PMP / SOC Floor: 11
+    PMP / Total stack: 32
+    PMP / Used stack: 32
+    PMP / Volt-Temp HM: 1
+  pmgr voltage-states1-sram (8 entries): 744000000/790 1044000000/795 1476000000/820 2004000000/885 2268000000/935 2448000000/970 2640000000/1040 2748000000/1040
+  pmgr voltage-states5-sram (20 entries): 696000000/790 1092000000/790 1356000000/795 1596000000/820 1884000000/835 2172000000/860 2424000000/890 2616000000/910 2808000000/935 2988000000/960 3144000000/995 3288000000/1030 3420000000/1090 3576000000/1090 3624000000/1090 3708000000/1090 3780000000/1090 3864000000/1090 3960000000/1150 4056000000/1150
+  pmgr voltage-states9 (14 entries): 0/125 338000000/675 618000000/700 796000000/710 832000000/745 924000000/745 952000000/810 1056000000/810 1064000000/870 1182000000/870 1182000000/935 1312000000/935 1242000000/970 1380000000/970
+  pmgr voltage-states9-sram (14 entries): 0/810 338000000/810 618000000/810 796000000/810 832000000/810 924000000/810 952000000/810 1056000000/810 1064000000/870 1182000000/870 1182000000/935 1312000000/935 1242000000/970 1380000000/970
+  pmgr voltage-states1 (8 entries): 88086/635 62773/670 44401/720 32702/840 28895/880 26771/930 24824/990 23848/990
+  pmgr voltage-states5 (20 entries): 94160/630 60014/655 48330/695 41062/720 34785/760 30173/795 27036/840 25051/860 23339/880 21933/910 20844/925 19931/970 19162/1040 18326/1040 18083/1040 17674/1040 17337/1040 16960/1040 16549/1135 16157/1135
+  pmgr voltage-states8 (26 entries): 552000000/125 708000000/125 792000000/125 948000000/125 996000000/125 1140000000/125 1152000000/125 1284000000/125 1296000000/125 1464000000/125 1476000000/125 1596000000/125 1632000000/125 1704000000/125 1740000000/125 1800000000/125 1824000000/125 1884000000/125 1932000000/125 1980000000/125 2016000000/125 2052000000/125 2100000000/125 2160000000/125 2172000000/125 2364000000/125
+  Energy Model: subscribed to 196 channels
+  -- Energy Model, idle, dt=2.007 s (raw t0 → raw t1, delta, watts)
+    ECPU0         [mJ]  1051999 → 1051999  Δ=0  0.000 W
+    PCPU0         [mJ]  6518276 → 6518276  Δ=0  0.000 W
+    ECPU          [mJ]  7566803 → 7566803  Δ=0  0.000 W
+    PCPU          [mJ]  40663814 → 40663814  Δ=0  0.000 W
+    CPU Energy    [mJ]  48230618 → 48230618  Δ=0  0.000 W
+    GPU           [mJ]  8429038 → 8429038  Δ=0  0.000 W
+    GPU SRAM      [mJ]  0 → 0  Δ=0  0.000 W
+    ANE           [mJ]  10659 → 10659  Δ=0  0.000 W
+    AMCC          [mJ]  6177826 → 6177826  Δ=0  0.000 W
+    DCS           [mJ]  2923194 → 2923194  Δ=0  0.000 W
+    DRAM          [mJ]  10157707 → 10157707  Δ=0  0.000 W
+    DISP          [mJ]  913039 → 913039  Δ=0  0.000 W
+    GPU Energy    [nJ]  5585969564815 → 5590816517729  Δ=4846952914  2.414 W
+    ADVANCING (1): GPU Energy
+    ZERO DELTA: 195 of 196 channels (188 channels hold a non-zero absolute value, so they were counted once and then stopped)
+  -- Energy Model, 4 busy threads (userInteractive), dt=2.002 s (raw t0 → raw t1, delta, watts)
+    ECPU0         [mJ]  1051999 → 1051999  Δ=0  0.000 W
+    PCPU0         [mJ]  6518276 → 6518276  Δ=0  0.000 W
+    ECPU          [mJ]  7566803 → 7566803  Δ=0  0.000 W
+    PCPU          [mJ]  40663814 → 40663814  Δ=0  0.000 W
+    CPU Energy    [mJ]  48230618 → 48230618  Δ=0  0.000 W
+    GPU           [mJ]  8429038 → 8429038  Δ=0  0.000 W
+    GPU SRAM      [mJ]  0 → 0  Δ=0  0.000 W
+    ANE           [mJ]  10659 → 10659  Δ=0  0.000 W
+    AMCC          [mJ]  6177826 → 6177826  Δ=0  0.000 W
+    DCS           [mJ]  2923194 → 2923194  Δ=0  0.000 W
+    DRAM          [mJ]  10157707 → 10157707  Δ=0  0.000 W
+    DISP          [mJ]  913039 → 913039  Δ=0  0.000 W
+    GPU Energy    [nJ]  5590838321545 → 5595557293469  Δ=4718971924  2.357 W
+    ADVANCING (1): GPU Energy
+    ZERO DELTA: 195 of 196 channels (188 channels hold a non-zero absolute value, so they were counted once and then stopped)
+  CPU Stats: subscribed to 15 channels
+  -- CPU Stats, idle
+    [CPU Core Performance States] ECPU0 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48155458
+        IDLE=60.0% V0P7=31.4% V1P6=0.8% V2P5=1.5% V3P4=0.6% V4P3=0.1% V5P2=0.3% V6P1=0.2% V7P0=5.0% → active 40.0%, avg active freq 1073 MHz
+    [CPU Core Performance States] ECPU1 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48155458
+        IDLE=71.0% V0P7=22.0% V1P6=0.6% V2P5=1.5% V3P4=0.6% V4P3=0.1% V5P2=0.2% V6P1=0.2% V7P0=3.9% → active 29.0%, avg active freq 1110 MHz
+    [CPU Core Performance States] ECPU2 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48155458
+        IDLE=81.3% V0P7=14.2% V1P6=0.3% V2P5=0.7% V3P4=0.2% V4P3=0.1% V5P2=0.1% V6P1=0.1% V7P0=3.0% → active 18.7%, avg active freq 1139 MHz
+    [CPU Core Performance States] ECPU3 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48155458
+        IDLE=89.4% V0P7=7.5% V1P6=0.2% V2P5=0.3% V3P4=0.1% V4P3=0.0% V5P2=0.1% V6P1=0.0% V7P0=2.4% → active 10.6%, avg active freq 1256 MHz
+    [CPU Core Performance States] ECPU4 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48155458
+        IDLE=94.7% V0P7=3.2% V1P6=0.1% V2P5=0.2% V3P4=0.1% V4P3=0.0% V5P2=0.0% V6P1=0.0% V7P0=1.8% → active 5.3%, avg active freq 1470 MHz
+    [CPU Core Performance States] ECPU5 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48155458
+        IDLE=96.2% V0P7=1.6% V1P6=0.1% V2P5=0.2% V3P4=0.0% V4P3=0.0% V5P2=0.0% V7P0=1.9% → active 3.8%, avg active freq 1797 MHz
+    [CPU Core Performance States] PCPU0 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48156608
+        IDLE=71.7% V0P19=0.1% V2P17=1.1% V3P16=0.8% V4P15=0.6% V5P14=2.1% V6P13=0.9% V7P12=0.9% V8P11=1.4% V9P10=1.1% V10P9=1.4% V11P8=2.1% V12P7=1.6% V13P6=1.1% V14P5=0.6% V15P4=0.8% V16P3=0.6% V17P2=1.5% V18P1=0.3% V19P0=9.1% → active 28.3%, avg active freq 3292 MHz
+    [CPU Core Performance States] PCPU1 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48156608
+        IDLE=59.5% V0P19=0.2% V2P17=1.7% V3P16=1.1% V4P15=1.1% V5P14=3.6% V6P13=1.2% V7P12=0.9% V8P11=1.3% V9P10=1.3% V10P9=2.3% V11P8=2.5% V12P7=2.4% V13P6=2.9% V14P5=1.8% V15P4=1.5% V16P3=1.3% V17P2=2.2% V18P1=0.5% V19P0=10.8% → active 40.5%, avg active freq 3259 MHz
+    [CPU Core Performance States] PCPU2 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48156608
+        IDLE=58.3% V0P19=0.2% V2P17=1.4% V3P16=0.9% V4P15=1.1% V5P14=2.3% V6P13=1.0% V7P12=1.1% V8P11=1.6% V9P10=2.0% V10P9=2.7% V11P8=3.9% V12P7=3.2% V13P6=2.8% V14P5=1.7% V15P4=1.3% V16P3=1.0% V17P2=2.2% V18P1=0.6% V19P0=10.9% → active 41.7%, avg active freq 3307 MHz
+    [CPU Core Performance States] PCPU3 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48156608
+        IDLE=77.4% V0P19=0.1% V2P17=0.6% V3P16=1.0% V4P15=0.7% V5P14=1.5% V6P13=1.0% V7P12=0.9% V8P11=1.5% V9P10=1.2% V10P9=1.0% V11P8=1.0% V12P7=0.9% V13P6=0.9% V14P5=0.5% V15P4=0.5% V16P3=0.6% V17P2=0.8% V18P1=0.0% V19P0=7.7% → active 22.6%, avg active freq 3240 MHz
+    [CPU Core Performance States] PCPU4 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48156608
+        IDLE=60.7% V0P19=0.2% V2P17=1.1% V3P16=0.9% V4P15=0.8% V5P14=2.5% V6P13=1.2% V7P12=1.0% V8P11=1.6% V9P10=1.5% V10P9=1.9% V11P8=3.1% V12P7=2.6% V13P6=1.9% V14P5=1.3% V15P4=1.9% V16P3=1.9% V17P2=2.4% V18P1=0.6% V19P0=11.1% → active 39.3%, avg active freq 3342 MHz
+    [CPU Complex Performance States] ECPU unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48154976
+        IDLE=41.8% V0P7=45.9% V1P6=1.1% V2P5=2.1% V3P4=0.8% V4P3=0.2% V5P2=0.3% V6P1=0.3% V7P0=7.5% → active 58.2%, avg active freq 1075 MHz
+    [CPU Complex Performance States] ECPM unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=51361442
+        IDLE=39.2% V0P7=48.2% V1P6=1.1% V2P5=2.0% V3P4=0.8% V4P3=0.2% V5P2=0.3% V6P1=2.0% V7P0=6.3% → active 60.8%, avg active freq 1072 MHz
+    [CPU Complex Performance States] PCPU unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48155817
+        IDLE=16.5% V0P19=0.6% V2P17=3.4% V3P16=1.7% V4P15=2.2% V5P14=6.4% V6P13=2.4% V7P12=2.4% V8P11=3.2% V9P10=4.4% V10P9=4.8% V11P8=7.2% V12P7=5.9% V13P6=6.0% V14P5=3.7% V15P4=3.3% V16P3=2.8% V17P2=4.4% V18P1=1.2% V19P0=17.5% → active 83.5%, avg active freq 3228 MHz
+    [CPU Complex Performance States] PCPM unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=49329776
+        IDLE=16.1% V0P19=0.5% V2P17=3.5% V3P16=1.8% V4P15=2.2% V5P14=6.5% V6P13=2.4% V7P12=2.4% V8P11=3.2% V9P10=4.5% V10P9=4.8% V11P8=7.2% V12P7=5.9% V13P6=10.4% V14P5=11.4% V15P4=10.2% V16P3=7.0% → active 83.9%, avg active freq 3129 MHz
+  -- CPU Stats, 4 busy threads (userInteractive)
+    [CPU Core Performance States] ECPU0 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031604
+        IDLE=44.1% V0P7=9.6% V2P5=1.0% V3P4=0.3% V4P3=0.0% V5P2=0.1% V6P1=0.1% V7P0=44.8% → active 55.9%, avg active freq 2378 MHz
+    [CPU Core Performance States] ECPU1 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031604
+        IDLE=56.7% V0P7=6.8% V2P5=1.0% V3P4=0.3% V4P3=0.0% V5P2=0.1% V6P1=0.0% V7P0=35.1% → active 43.3%, avg active freq 2398 MHz
+    [CPU Core Performance States] ECPU2 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031604
+        IDLE=61.6% V0P7=5.0% V2P5=0.9% V3P4=0.3% V4P3=0.0% V5P2=0.1% V6P1=0.1% V7P0=32.0% → active 38.4%, avg active freq 2450 MHz
+    [CPU Core Performance States] ECPU3 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031604
+        IDLE=67.8% V0P7=3.5% V2P5=0.8% V3P4=0.2% V4P3=0.0% V5P2=0.1% V6P1=0.1% V7P0=27.4% → active 32.2%, avg active freq 2488 MHz
+    [CPU Core Performance States] ECPU4 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031604
+        IDLE=72.9% V0P7=2.8% V2P5=0.8% V3P4=0.2% V4P3=0.0% V5P2=0.1% V6P1=0.0% V7P0=23.2% → active 27.1%, avg active freq 2496 MHz
+    [CPU Core Performance States] ECPU5 unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031604
+        IDLE=75.3% V0P7=1.8% V2P5=0.8% V3P4=0.2% V4P3=0.0% V5P2=0.0% V6P1=0.0% V7P0=21.9% → active 24.7%, avg active freq 2552 MHz
+    [CPU Core Performance States] PCPU0 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48031596
+        IDLE=7.4% V4P15=0.1% V5P14=0.1% V6P13=0.0% V7P12=0.1% V8P11=0.1% V9P10=0.0% V10P9=0.1% V11P8=0.3% V12P7=0.5% V13P6=0.3% V14P5=0.7% V15P4=0.7% V16P3=0.3% V17P2=0.3% V18P1=0.4% V19P0=88.6% → active 92.6%, avg active freq 4032 MHz
+    [CPU Core Performance States] PCPU1 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48031596
+        IDLE=6.5% V4P15=0.1% V5P14=0.1% V6P13=0.0% V7P12=0.1% V8P11=0.1% V9P10=0.0% V10P9=0.1% V11P8=0.3% V12P7=0.6% V13P6=0.3% V14P5=0.7% V15P4=0.8% V16P3=0.3% V17P2=0.3% V18P1=0.3% V19P0=89.4% → active 93.5%, avg active freq 4031 MHz
+    [CPU Core Performance States] PCPU2 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48031596
+        IDLE=5.3% V4P15=0.1% V5P14=0.1% V6P13=0.0% V7P12=0.1% V8P11=0.1% V9P10=0.0% V10P9=0.1% V11P8=0.3% V12P7=0.5% V13P6=0.3% V14P5=0.7% V15P4=0.7% V16P3=0.3% V17P2=0.3% V18P1=0.4% V19P0=90.6% → active 94.7%, avg active freq 4032 MHz
+    [CPU Core Performance States] PCPU3 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48031596
+        IDLE=8.2% V4P15=0.1% V5P14=0.1% V6P13=0.0% V7P12=0.1% V8P11=0.1% V9P10=0.0% V10P9=0.0% V11P8=0.3% V12P7=0.6% V13P6=0.3% V14P5=0.7% V15P4=0.6% V16P3=0.3% V17P2=0.3% V18P1=0.4% V19P0=88.0% → active 91.8%, avg active freq 4033 MHz
+    [CPU Core Performance States] PCPU4 unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48031596
+        IDLE=6.9% V4P15=0.1% V5P14=0.1% V6P13=0.0% V7P12=0.0% V8P11=0.1% V9P10=0.0% V10P9=0.1% V11P8=0.3% V12P7=0.5% V13P6=0.3% V14P5=0.7% V15P4=0.7% V16P3=0.3% V17P2=0.3% V18P1=0.4% V19P0=89.1% → active 93.1%, avg active freq 4032 MHz
+    [CPU Complex Performance States] ECPU unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=48031575
+        IDLE=25.0% V0P7=12.0% V2P5=1.1% V3P4=0.3% V4P3=0.0% V5P2=0.1% V6P1=0.1% V7P0=61.3% → active 75.0%, avg active freq 2404 MHz
+    [CPU Complex Performance States] ECPM unit='24Mticks' states=9 (IDLE,V0P7,V1P6,V2P5,V3P4,V4P3,V5P2,V6P1,V7P0) total=49672281
+        IDLE=24.1% V0P7=12.2% V2P5=1.1% V3P4=0.3% V4P3=0.0% V5P2=0.1% V6P1=22.4% V7P0=39.7% → active 75.9%, avg active freq 2371 MHz
+    [CPU Complex Performance States] PCPU unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48031666
+        V4P15=0.1% V5P14=0.1% V6P13=0.0% V7P12=0.1% V8P11=0.1% V9P10=0.0% V10P9=0.1% V11P8=0.3% V12P7=0.6% V13P6=0.3% V14P5=0.7% V15P4=0.8% V16P3=0.3% V17P2=0.3% V18P1=0.4% V19P0=95.7% → active 100.0%, avg active freq 4032 MHz
+    [CPU Complex Performance States] PCPM unit='24Mticks' states=21 (IDLE,V0P19,V1P18,V2P17,V3P16,V4P15,V5P14,V6P13,V7P12,V8P11,V9P10,V10P9,V11P8,V12P7,V13P6,V14P5,V15P4,V16P3,V17P2,V18P1,V19P0) total=48039152
+        V4P15=0.1% V5P14=0.1% V6P13=0.1% V7P12=0.1% V8P11=0.1% V9P10=0.0% V10P9=0.1% V11P8=0.3% V12P7=0.6% V13P6=65.5% V14P5=33.0% V15P4=0.0% V16P3=0.0% → active 100.0%, avg active freq 3584 MHz
+  BENCH IOReport CPU Stats: CreateSamples (15 ch) n=300: mean 934.1 us, median 906.7 us, p95 1075.0 us, min 875.4 us, cpu 932.5 us
+  BENCH IOReport CPU Stats: SamplesDelta + decode n=300: mean 201.3 us, median 198.0 us, p95 226.6 us, min 182.1 us, cpu 200.7 us
+  GPU Stats / GPU Performance States: subscribed to 1 channels
+    channel GPUPH unit='24Mticks' states=16 (OFF,P1,P2,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12,P13,P14,P15) total=24132434
+    1 s delta GPUPH: OFF=8.2% P1=80.5% P2=11.3% → GPU active 91.8%, avg active freq 372 MHz (residency in states beyond the table: 0)
+      (IOAccelerator Device Utilization % at the same moment: 87)
+    1 s delta GPUPH: OFF=8.1% P1=86.9% P2=5.0% → GPU active 91.9%, avg active freq 353 MHz (residency in states beyond the table: 0)
+      (IOAccelerator Device Utilization % at the same moment: 88)
+    1 s delta GPUPH: OFF=9.5% P1=90.0% P2=0.5% → GPU active 90.5%, avg active freq 339 MHz (residency in states beyond the table: 0)
+      (IOAccelerator Device Utilization % at the same moment: 87)
+  BENCH IOReport GPU Performance States: CreateSamples (1 ch) n=300: mean 118.9 us, median 114.6 us, p95 146.5 us, min 101.6 us, cpu 118.9 us
+  BENCH IOReport Energy Model: CreateSamples (196 ch) n=300: mean 1634.2 us, median 1602.2 us, p95 1922.7 us, min 1418.7 us, cpu 1631.4 us
+  BENCH IOReport Energy Model: SamplesDelta + decode n=300: mean 429.8 us, median 419.6 us, p95 508.2 us, min 384.1 us, cpu 426.8 us
+  BENCH IOReport ALL (energy+cpu+gpu, 212 ch): sample + delta + decode n=300: mean 2258.0 us, median 2238.7 us, p95 2473.1 us, min 2093.4 us, cpu 2255.8 us
+  BENCH IOReport ALL: sample + delta + decode n=200 gap=50ms: mean 3390.1 us, median 3309.0 us, p95 4340.6 us, min 2552.4 us, cpu 3361.2 us
+  BENCH IOReport LEAN (GPU Energy + CPU residency + GPUPH, 17 ch): sample + delta + decode n=300: mean 1390.4 us, median 1356.9 us, p95 1608.8 us, min 1224.1 us, cpu 1386.4 us
+  BENCH IOReport LEAN: sample + delta + decode n=200 gap=50ms: mean 1882.4 us, median 1779.2 us, p95 2440.4 us, min 1642.8 us, cpu 1815.4 us
+  BENCH IOReport TINY (GPU Energy + ECPU + PCPU + GPUPH, 4 ch): sample + delta + decode n=300: mean 1367.9 us, median 1329.5 us, p95 1697.2 us, min 1077.2 us, cpu 1355.7 us
+  BENCH IOReport TINY: sample + delta + decode n=200 gap=50ms: mean 1899.5 us, median 1826.0 us, p95 2398.5 us, min 1429.7 us, cpu 1884.1 us
+  BENCH IOReport subscription setup, Energy Model (one-off) n=50: mean 44772.4 us, median 44430.5 us, p95 47460.8 us, min 41446.0 us, cpu 44587.4 us
+
+=== 7b. Per-process energy (proc_pid_rusage RUSAGE_INFO_V6), own process only ===
+  2 s with 4 busy threads: ri_energy_nj 50788133646 → 60638286349 (Δ 9850152703 nJ = 9.850 J)
+                           ri_penergy_nj 49735982383 → 59428620459 (Δ 9692638076 nJ)
+                           ri_billed_energy Δ 0, ri_serviced_energy Δ 0
+                           user+system time Δ 189172276 (mach time units), ri_instructions Δ 36581534666, ri_cycles Δ 27494621532, ri_pcycles Δ 25772080299
+  BENCH proc_pid_rusage(self, RUSAGE_INFO_V6) n=300: mean 0.5 us, median 0.4 us, p95 0.5 us, min 0.4 us, cpu 0.7 us
+
+=== 8. Thermal pressure ===
+  ProcessInfo.thermalState = nominal (raw 0)
+  notify com.apple.system.thermalpressurelevel state = 0
+  BENCH notify_get_state thermalpressurelevel n=300: mean 10.7 us, median 9.6 us, p95 16.1 us, min 7.8 us, cpu 3.9 us
+  notify com.apple.system.thermalpressurelevel.cold state = 0
+  notify com.apple.thermal.cltm.level state = 0
+  notify com.apple.system.lowpowermode state = 0
+  ProcessInfo.isLowPowerModeEnabled = false
+  BENCH ProcessInfo.thermalState n=300: mean 0.0 us, median 0.0 us, p95 0.0 us, min 0.0 us, cpu 0.2 us
+
+=== 9. Disk ===
+  FileManager.mountedVolumeURLs(skipHiddenVolumes): 1 → ["/"]
+  without skipHiddenVolumes: 9 → ["/", "/System/Volumes/VM", "/System/Volumes/Preboot", "/System/Volumes/Update", "/System/Volumes/xarts", "/System/Volumes/iSCPreboot", "/System/Volumes/Hardware", "/System/Volumes/Data/home", "/Volumes/Recovery"]
+  volume /: name="Macintosh HD" localized="Macintosh HD" format=APFS internal=Optional(true) removable=Optional(false) ejectable=Optional(false) local=Optional(true) root=Optional(true) browsable=Optional(true)
+    total=494384795648 (460.43 GiB)  available=80447119360 (74.92 GiB)  importantUsage=85595465811 (79.72 GiB)  opportunisticUsage=69519839234 (64.75 GiB)
+    purgeable ≈ importantUsage − available = 4.79 GiB
+    statfs: total=494384795648 bavail=80447115264 bfree=80447115264 type=apfs from=/dev/disk3s1s1  (bavail == volumeAvailableCapacity: false)
+  BENCH volume space, SAME URL reused (cached → misleadingly cheap) n=300: mean 1.4 us, median 1.4 us, p95 1.8 us, min 1.3 us, cpu 1.7 us
+  BENCH volume total+available only (fresh URL) n=300: mean 7.0 us, median 6.6 us, p95 8.4 us, min 6.1 us, cpu 7.3 us
+  BENCH volume availableForImportantUsage only (fresh URL) n=200: mean 7176.3 us, median 6921.6 us, p95 8456.4 us, min 6151.0 us, cpu 7146.2 us
+  BENCH volume availableForOpportunisticUsage only (fresh URL) n=200: mean 6975.3 us, median 7018.5 us, p95 7486.4 us, min 6065.7 us, cpu 6915.4 us
+  BENCH volume all 4 capacity keys (fresh URL) n=200: mean 13890.7 us, median 13603.5 us, p95 14809.9 us, min 12284.5 us, cpu 13833.1 us
+  BENCH volume all 4 capacity keys (fresh URL) n=200 gap=50ms: mean 16526.8 us, median 15948.9 us, p95 20450.9 us, min 13965.7 us, cpu 16409.0 us
+  BENCH statfs("/") n=300: mean 0.9 us, median 0.9 us, p95 1.0 us, min 0.8 us, cpu 1.2 us
+  BENCH FileManager.mountedVolumeURLs(skipHiddenVolumes, no keys) n=200: mean 5.0 us, median 4.7 us, p95 6.9 us, min 4.3 us, cpu 5.3 us
+  IOBlockStorageDriver[disk0] Statistics: "Bytes (Read)"=203087319040, "Bytes (Write)"=80507801600, "Errors (Read)"=0, "Errors (Write)"=0, "Latency Time (Read)"=0, "Latency Time (Write)"=0, "Operations (Read)"=10624143, "Operations (Write)"=4324301, "Retries (Read)"=0, "Retries (Write)"=0, "Total Time (Read)"=2105226110475, "Total Time (Write)"=137103506744
+  IOBlockStorageDriver[<no media: AppleSDXCBlockStorageDevice>] Statistics: "Bytes (Read)"=0, "Bytes (Write)"=0, "Errors (Read)"=0, "Errors (Write)"=0, "Latency Time (Read)"=0, "Latency Time (Write)"=0, "Operations (Read)"=0, "Operations (Write)"=0, "Retries (Read)"=0, "Retries (Write)"=0, "Total Time (Read)"=0, "Total Time (Write)"=0
+  disk0 over ~1 s (with a 32 MiB test write): read 45056 B / 8 ops, written 33644544 B / 57 ops
+  <no media: AppleSDXCBlockStorageDevice> over ~1 s (with a 32 MiB test write): read 0 B / 0 ops, written 0 B / 0 ops
+  BENCH IOBlockStorageDriver Statistics (2 cached drivers) n=300: mean 27.0 us, median 23.8 us, p95 37.0 us, min 19.3 us, cpu 27.2 us
+  BENCH IOBlockStorageDriver lookup + names (one-off) n=200: mean 24.4 us, median 24.0 us, p95 28.2 us, min 19.6 us, cpu 24.7 us
+
+=== 11. Combined fast vitals (items 1 + 2 + 3 + 5) ===
+  sample: 11 cores, vm=true, 26 interfaces, gpu=87%
+  network via IFMIB_IFDATA for 8 hardware interfaces (indices [7, 8, 9, 10, 11, 12, 15, 14])
+  BENCH fast vitals [IFMIB net], tight loop n=1000: mean 34.9 us, median 32.3 us, p95 47.5 us, min 26.9 us, cpu 34.2 us
+  BENCH fast vitals [IFMIB net], 100 ms apart n=200 gap=100ms: mean 186.1 us, median 169.5 us, p95 305.3 us, min 103.0 us, cpu 191.9 us
+  BENCH fast vitals [IFMIB net], 1 s apart (true 1 Hz) n=30 gap=1000ms: mean 206.6 us, median 199.1 us, p95 352.1 us, min 103.3 us, cpu 209.3 us
+  BENCH fast vitals [IFLIST2 net], tight loop n=1000: mean 141.0 us, median 115.8 us, p95 298.8 us, min 95.8 us, cpu 137.9 us
+  BENCH fast vitals [IFLIST2 net], 100 ms apart n=200 gap=100ms: mean 307.7 us, median 243.0 us, p95 656.1 us, min 190.6 us, cpu 308.2 us
+  parts, tight loop:
+  BENCH   per-core ticks n=300: mean 4.2 us, median 4.1 us, p95 4.9 us, min 3.5 us, cpu 4.5 us
+  BENCH   vm statistics n=300: mean 0.6 us, median 0.5 us, p95 0.8 us, min 0.5 us, cpu 0.8 us
+  BENCH   net IFLIST2 n=300: mean 79.7 us, median 78.7 us, p95 86.5 us, min 76.4 us, cpu 79.8 us
+  BENCH   gpu PerformanceStatistics n=300: mean 18.0 us, median 17.6 us, p95 20.6 us, min 17.0 us, cpu 18.2 us
+  BENCH   net IFMIB_IFDATA (8 interfaces) n=300: mean 4.4 us, median 4.2 us, p95 5.3 us, min 4.0 us, cpu 4.5 us
+  at 1 Hz (IFMIB tight): wall 34.9 us = 0.0035% of one core; process CPU 34.2 us = 0.0034% of one core (budget 0.5% = 5000 us)
+  at 1 Hz (IFMIB 100 ms apart): wall 186.1 us = 0.0186% of one core; process CPU 191.9 us = 0.0192% of one core (budget 0.5% = 5000 us)
+  at 1 Hz (IFMIB 1 s apart): wall 206.6 us = 0.0207% of one core; process CPU 209.3 us = 0.0209% of one core (budget 0.5% = 5000 us)
+  at 1 Hz (IFLIST2 tight): wall 141.0 us = 0.0141% of one core; process CPU 137.9 us = 0.0138% of one core (budget 0.5% = 5000 us)
+  at 1 Hz (IFLIST2 100 ms apart): wall 307.7 us = 0.0308% of one core; process CPU 308.2 us = 0.0308% of one core (budget 0.5% = 5000 us)
+
+done

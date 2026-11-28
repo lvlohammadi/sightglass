@@ -69,7 +69,7 @@ func probeCodingTools() {
             let nonNull = util.filter { !($0.value is NSNull) }.keys.sorted()
             print("    utilization non-null keys: \(nonNull.joined(separator: ", "))")
         } else { print("    cachedUsageUtilization: absent") }
-        if let p = root["projects"] as? [String: Any], let one = p.values.first as? [String: Any] {
+        if let p = root["projects"] as? [String: Any], let one = p.values.compactMap({ $0 as? [String: Any] }).first(where: { $0["lastSessionId"] != nil }) {
             print("    projects.<absolute cwd> (\(p.count) entries) keys incl.: \(one.keys.filter { $0.hasPrefix("last") }.sorted().joined(separator: ", "))")
         }
     } else { unavailable("~/.claude.json", "missing or not JSON") }

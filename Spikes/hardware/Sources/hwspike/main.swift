@@ -14,6 +14,7 @@ let probes: [(String, () -> Void)] = [
     ("hid", probeHIDTemperatures),
     ("smc", probeSMC),
     ("ioreport", probeIOReport),
+    ("rusage", probeRusageEnergy),
     ("thermal", probeThermal),
     ("disk", probeDisk),
     ("fast", probeFastVitals),

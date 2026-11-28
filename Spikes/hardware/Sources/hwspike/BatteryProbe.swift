@@ -90,13 +90,13 @@ func probeBattery() {
 
     // Does telemetry move between samples?
     var series: [String] = []
-    for _ in 0..<6 {
+    for _ in 0..<3 {
         if let pt = ioProperty(battery, "PowerTelemetryData") as? [String: Any] {
             series.append("\(signed(pt["SystemLoad"]) ?? -1)/\(signed(pt["SystemPowerIn"]) ?? -1)/\(signed(pt["BatteryPower"]) ?? -1)")
         }
         usleep(1_000_000)
     }
-    print("  SystemLoad/SystemPowerIn/BatteryPower (mW) once a second: " + series.joined(separator: "  "))
+    print("  SystemLoad/SystemPowerIn/BatteryPower (mW) once a second: " + series.joined(separator: "  ") + "  (refreshes only when UpdateTime moves; see `hwspike power`)")
 
     bench("IOPSCopyPowerSourcesInfo + list + description") { _ = readPowerSources() }
     bench("AppleSmartBattery one key (PowerTelemetryData)") { _ = ioProperty(battery, "PowerTelemetryData") }

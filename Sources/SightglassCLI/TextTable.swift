@@ -1,0 +1,76 @@
+import SightglassEngine
+
+/// A plain, aligned text table for terminal output.
+public struct TextTable {
+    public enum Align { case left, right }
+
+    public struct Column {
+        public var title: String
+        public var align: Align
+        public var maxWidth: Int?
+        public init(_ title: String, align: Align = .left, maxWidth: Int? = nil) {
+            self.title = title; self.align = align; self.maxWidth = maxWidth
+        }
+    }
+
+    public var columns: [Column]
+    private var rows: [[String]] = []
+
+    public init(columns: [Column]) { self.columns = columns }
+
+    public mutating func add(_ row: [String]) { rows.append(row) }
+
+    public func render() -> String {
+        func fit(_ text: String, _ column: Column) -> String {
+            guard let limit = column.maxWidth, text.count > limit else { return text }
+            return String(text.prefix(limit - 1)) + "…"
+        }
+        let table = ([columns.map(\.title)] + rows).map { row in
+            columns.indices.map { fit($0 < row.count ? row[$0] : "", columns[$0]) }
+        }
+        let widths = columns.indices.map { c in table.map { $0[c].count }.max() ?? 0 }
+        return table.map { row in
+            var line = ""
+            for (c, cell) in row.enumerated() {
+                let pad = String(repeating: " ", count: widths[c] - cell.count)
+                line += columns[c].align == .right ? pad + cell : cell + pad
+                if c < row.count - 1 { line += "  " }
+            }
+            while line.hasSuffix(" ") { line.removeLast() }
+            return line
+        }.joined(separator: "\n")
+    }
+}
+
+/// Readings as terminal text, with the same three states the app shows.
+public enum Text {
+    public static let dash = "—"
+
+    static func mark<T>(_ reading: Reading<T>, _ body: (T) -> String) -> String {
+        switch reading {
+        case .measured(let v): body(v)
+        case .estimated(let v): "≈" + body(v)
+        case .unavailable: dash
+        }
+    }
+
+    public static func percent(_ reading: Reading<Double>, decimals: Int = 0) -> String {
+        mark(reading) { decimals == 0 ? Format.percent($0) + "%" : String(format: "%.\(decimals)f%%", $0 * 100) }
+    }
+
+    public static func bytes(_ reading: Reading<UInt64>) -> String {
+        mark(reading) { Format.bytes($0).text }
+    }
+
+    public static func rate(_ reading: Reading<Double>) -> String {
+        mark(reading) { Format.rate(bytesPerSecond: $0).text }
+    }
+
+    public static func watts(_ reading: Reading<Double>) -> String {
+        mark(reading) { Format.watts($0) + " W" }
+    }
+
+    public static func celsius(_ reading: Reading<Double>) -> String {
+        mark(reading) { String(Int($0.rounded())) + " °C" }
+    }
+}

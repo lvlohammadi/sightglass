@@ -21,11 +21,13 @@ let probes: [(String, () -> Void)] = [
     ("accuracy", probeAccuracy),
     ("cwd", probeCwd),
     ("responsible", probeResponsible),
+    ("appkit", probeAppKitComparison),
     ("args", probeProcArgs),
     ("ports", probePorts),
     ("network", probeNetwork),
     ("icmp", probeICMP),
     ("docker", probeDocker),
+    ("tools", probeCodingTools),
 ]
 
 let selected = args.isEmpty ? probes : probes.filter { args.contains($0.0) }

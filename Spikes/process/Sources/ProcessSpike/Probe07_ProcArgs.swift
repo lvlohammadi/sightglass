@@ -47,6 +47,9 @@ private func matches(_ re: NSRegularExpression, _ s: String) -> Bool {
 
 private func redactPath(_ p: String) -> String {
     let home = NSHomeDirectory()
+    for tmp in ["/private/tmp/", "/tmp/", "/private/var/folders/", "/var/folders/"] where p.hasPrefix(tmp) {
+        return tmp + "<redacted>/" + (p as NSString).lastPathComponent
+    }
     guard p.hasPrefix(home + "/") else { return p.count > 110 ? String(p.prefix(110)) + "…" : p }
     let rest = String(p.dropFirst(home.count + 1))
     // keep dot-directories, Library and Applications (tool installs); hide everything else under ~

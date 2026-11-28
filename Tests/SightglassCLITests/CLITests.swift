@@ -1,0 +1,87 @@
+import Testing
+import SightglassEngine
+@testable import SightglassCLI
+
+@Suite struct ArgumentsTests {
+    @Test func parsesCommandAndFlags() throws {
+        let a = try Arguments.parse(["top", "--json", "--count", "5", "--by", "memory"])
+        #expect(a.command == .top)
+        #expect(a.json)
+        #expect(a.count == 5)
+        #expect(a.sort == .memory)
+    }
+
+    @Test func defaults() throws {
+        let a = try Arguments.parse(["vitals"])
+        #expect(a.command == .vitals)
+        #expect(!a.json)
+        #expect(a.interval == nil)
+        #expect(a.count == 12)
+        #expect(a.sort == .cpu)
+        #expect(try Arguments.parse(["ports"]).command == .ports)
+    }
+
+    @Test func helpAndVersion() throws {
+        #expect(try Arguments.parse([]).command == .help)
+        #expect(try Arguments.parse(["--help"]).command == .help)
+        #expect(try Arguments.parse(["top", "-h"]).command == .help)
+        #expect(try Arguments.parse(["--version"]).command == .version)
+    }
+
+    @Test func rejectsWhatItDoesNotKnow() {
+        #expect(throws: UsageError.self) { try Arguments.parse(["bogus"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--nope"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--count"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--count", "zero"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--count", "0"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "0.01"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--by", "luck"]) }
+    }
+
+    @Test func intervalIsBounded() throws {
+        #expect(try Arguments.parse(["vitals", "--interval", "2.5"]).interval == 2.5)
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "600"]) }
+    }
+}
+
+@Suite struct TextTableTests {
+    @Test func padsToTheWidestCellAndRightAlignsNumbers() {
+        var table = TextTable(columns: [.init("OWNER"), .init("CPU", align: .right), .init("MEM", align: .right)])
+        table.add(["Docker", "38.2%", "6.1 GB"])
+        table.add(["Xcode", "4%", "12 MB"])
+        let lines = table.render().split(separator: "\n").map(String.init)
+        #expect(lines == [
+            "OWNER     CPU     MEM",
+            "Docker  38.2%  6.1 GB",
+            "Xcode      4%   12 MB",
+        ])
+    }
+
+    @Test func longCellsAreCutWithAnEllipsis() {
+        var table = TextTable(columns: [.init("NAME", maxWidth: 8), .init("N", align: .right)])
+        table.add(["A very long process name", "1"])
+        #expect(table.render() == "NAME      N\nA very …  1")
+    }
+
+    @Test func noTrailingSpaces() {
+        var table = TextTable(columns: [.init("A"), .init("B")])
+        table.add(["long value", "x"])
+        table.add(["s", ""])
+        #expect(table.render().split(separator: "\n").allSatisfy { !$0.hasSuffix(" ") })
+    }
+}
+
+@Suite struct ReadingTextTests {
+    @Test func threeStates() {
+        #expect(Text.percent(.measured(0.234)) == "23%")
+        #expect(Text.percent(.estimated(0.234)) == "≈23%")
+        #expect(Text.percent(.unavailable("x")) == "—")
+        #expect(Text.percent(.measured(0.0234), decimals: 1) == "2.3%")
+        #expect(Text.bytes(.measured(6_549_825_126)) == "6.1 GB")
+        #expect(Text.bytes(.unavailable("x")) == "—")
+        #expect(Text.rate(.measured(4_204_019)) == "4.2 MB/s")
+        #expect(Text.rate(.estimated(4_204_019)) == "≈4.2 MB/s")
+        #expect(Text.watts(.measured(14.23)) == "14.2 W")
+        #expect(Text.watts(.unavailable("x")) == "—")
+    }
+}

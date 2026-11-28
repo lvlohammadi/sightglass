@@ -1,0 +1,29 @@
+import Foundation
+import IOKit
+
+/// GPU utilisation and memory from the accelerator's `PerformanceStatistics`.
+public final class SystemGPUSource: GPUSource {
+    private let accelerator: IOObject?
+    private let name: String?
+
+    public init() {
+        let services = IOKitSupport.services(matchingClass: "IOAccelerator")
+        accelerator = services.first.map(IOObject.init)
+        services.dropFirst().forEach { IOObjectRelease($0) }
+        name = accelerator.flatMap { IOKitSupport.property($0.handle, "model") as? String }
+    }
+
+    public func readGPU() -> GPUVitals {
+        guard let accelerator else { return .unavailable("No GPU accelerator was found") }
+        guard let stats = IOKitSupport.property(accelerator.handle, "PerformanceStatistics") as? [String: Any] else {
+            return .unavailable("The GPU did not report performance statistics")
+        }
+        let utilization: Reading<Double> = (stats["Device Utilization %"] as? NSNumber)
+            .map { .measured(min(max($0.doubleValue / 100, 0), 1)) }
+            ?? .unavailable("The GPU did not report its utilisation")
+        let memory: Reading<UInt64> = (stats["In use system memory"] as? NSNumber)
+            .map { .measured($0.uint64Value) }
+            ?? .unavailable("The GPU did not report its memory use")
+        return GPUVitals(utilization: utilization, memoryInUseBytes: memory, name: name)
+    }
+}
