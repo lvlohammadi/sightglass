@@ -68,5 +68,18 @@ let package = Package(
             dependencies: ["SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Packages and toolchains: package managers, shared caches, dependency folders, runtime versions.
+        .target(
+            name: "SightglassPackages",
+            dependencies: ["SightglassEngine"],
+            exclude: ["README.md"],
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedFramework("CoreServices")]
+        ),
+        .testTarget(
+            name: "SightglassPackagesTests",
+            dependencies: ["SightglassPackages", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
     ]
 )
