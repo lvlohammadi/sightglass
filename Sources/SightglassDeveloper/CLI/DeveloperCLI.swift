@@ -38,14 +38,16 @@ public enum DeveloperCLI {
         var json = false
         var interval: Double?
         var folders: [String] = []
+        var excluded: [String] = []
         var size = false
 
         static let help = """
-        Usage: sightglass worktrees [--folder <path>]... [--size] [--json]
+        Usage: sightglass worktrees [--folder <path>]... [--exclude <path>]... [--size] [--json]
                sightglass agents [--interval <s>] [--json]
                sightglass containers [--interval <s>] [--json]
 
           --folder <path>  Also look for repositories in this folder (three levels down)
+          --exclude <path> Never read repositories or worktrees inside this folder
           --size           Measure each worktree's size on disk now (can take a while)
           --interval <s>   Seconds between the two samples a rate needs (0.2 to 60)
           --json           Machine-readable output
@@ -65,6 +67,7 @@ public enum DeveloperCLI {
                 case "--json": o.json = true
                 case "--size": o.size = true
                 case "--folder": o.folders.append(try value(a))
+                case "--exclude": o.excluded.append(Paths.real(try value(a)))
                 case "--interval":
                     let text = try value(a)
                     guard let s = Double(text), s >= 0.2, s <= 60 else {
@@ -102,17 +105,22 @@ public enum DeveloperCLI {
         }
         let sizes = WorktreeSizeCache()
         let scanner = WorktreeScanner(git: git, sizes: sizes)
-        let sweep = SystemProcessSource().sweep()
+        let sweep = SystemProcessSource().sweep(includeThreads: false)
         var resolver = WorktreeResolver()
         var candidates = RepositoryDiscovery.worktreeRoots(inFolders: o.folders + [FileManager.default.currentDirectoryPath])
         candidates += RepositoryDiscovery.worktreeRoots(fromWorkingDirectories: sweep.processes.compactMap(\.workingDirectory),
                                                         resolver: &resolver)
-        let repositories = scanner.repositories(for: candidates)
+        let outside: (String) -> Bool = { path in !o.excluded.contains { Paths.contains($0, path) } }
+        let repositories = scanner.repositories(for: candidates.filter(outside))
         if o.size {
-            for entries in repositories { for e in entries where !e.isBare && !e.isPrunable { _ = try? sizes.measureNow(e.path) } }
+            for entries in repositories {
+                for e in entries where !e.isBare && !e.isPrunable && outside(e.path) { _ = try? sizes.measureNow(e.path) }
+            }
         }
         var list: [Worktree] = []
-        for entries in repositories { list += await scanner.read(repository: entries, measureSizes: o.size) }
+        for entries in repositories {
+            list += await scanner.read(repository: entries, measureSizes: o.size, excluded: o.excluded)
+        }
         if !o.size {
             for i in list.indices { list[i].size = .unavailable("Not measured; pass --size") }
         }
@@ -157,10 +165,10 @@ public enum DeveloperCLI {
         let interval = o.interval ?? 2
         let source = SystemProcessSource()
         let clock = SystemClock()
-        let first = source.sweep()
+        let first = source.sweep(includeThreads: false)
         let start = clock.now()
         try await Task.sleep(for: .seconds(interval))
-        let second = source.sweep()
+        let second = source.sweep(includeThreads: false)
         let elapsed = clock.now().seconds(since: start)
         var classifier = OwnerClassifier()
         let classification = classifier.classify(second.processes)
@@ -197,11 +205,11 @@ public enum DeveloperCLI {
         let source = SystemProcessSource()
         let clock = SystemClock()
         let sampler = ContainerSampler()
-        let firstSweep = source.sweep()
+        let firstSweep = source.sweep(includeThreads: false)
         let start = clock.now()
         for e in endpoints { _ = sampler.sample(e) }
         try await Task.sleep(for: .seconds(interval))
-        let secondSweep = source.sweep()
+        let secondSweep = source.sweep(includeThreads: false)
         let elapsed = clock.now().seconds(since: start)
         var runtimes = endpoints.map { sampler.sample($0) }
         var classifier = OwnerClassifier()

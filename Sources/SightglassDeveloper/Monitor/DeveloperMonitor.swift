@@ -161,7 +161,7 @@ public actor DeveloperMonitor {
     /// Reads once. Rates cover the time since the previous poll; on the first poll they are unavailable.
     public func poll() async -> DeveloperSnapshot {
         let now = clock.now()
-        let sweep = processes.sweep()
+        let sweep = processes.sweep(includeThreads: false)
         let elapsed = lastSweepAt.map { now.seconds(since: $0) } ?? 0
         let window = ProcessWindow(previous: lastSweep, current: sweep, elapsedSeconds: elapsed)
         lastSweep = sweep

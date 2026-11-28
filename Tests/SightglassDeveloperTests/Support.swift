@@ -155,7 +155,7 @@ final class FakeProcessSource: ProcessSource, @unchecked Sendable {
 
     var calls: Int { count.withLock { $0 } }
 
-    func sweep() -> ProcessSweep {
+    func sweep(includeThreads: Bool) -> ProcessSweep {
         count.withLock { $0 += 1 }
         return sweeps.withLock { list in
             if list.count > 1 { return list.removeFirst() }
