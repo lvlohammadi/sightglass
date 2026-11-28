@@ -43,7 +43,7 @@ final class PanelCoordinator {
         let fresh = windows[module] == nil
         let panel = windows[module] ?? makePanel(module)
         windows[module] = panel
-        if fresh, let hosting = (panel.contentView as? NSGlassEffectView)?.contentView as? NSView {
+        if fresh, let hosting = ((panel.contentView as? NSGlassEffectView)?.contentView as? NSView) ?? panel.contentView {
             // Lay the content out once before showing, so the panel opens at its real size.
             contentSizes[module] = hosting.fittingSize
         }
@@ -128,6 +128,14 @@ final class PanelCoordinator {
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
 
+        if ProcessInfo.processInfo.environment["SIGHTGLASS_PLAIN_PANEL"] != nil {
+            // Diagnostics only: the same content without the glass material.
+            hosting.wantsLayer = true
+            hosting.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            hosting.layer?.cornerRadius = Tokens.Radius.panel
+            panel.contentView = hosting
+            return panel
+        }
         let glass = NSGlassEffectView()
         glass.cornerRadius = Tokens.Radius.panel
         glass.contentView = hosting
