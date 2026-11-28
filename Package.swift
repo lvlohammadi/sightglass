@@ -53,6 +53,18 @@ let package = Package(
             dependencies: ["SightglassUI"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Developer runtime: git worktrees, coding-agent sessions and container runtimes.
+        .target(
+            name: "SightglassDeveloper",
+            dependencies: ["SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassDeveloperTests",
+            dependencies: ["SightglassDeveloper", "SightglassEngine"],
+            resources: [.copy("Fixtures")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "SightglassCLITests",
             dependencies: ["SightglassCLI", "SightglassEngine"],

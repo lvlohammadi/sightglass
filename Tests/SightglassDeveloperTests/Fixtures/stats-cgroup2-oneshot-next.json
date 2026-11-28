@@ -1,0 +1,7 @@
+{"id":"a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90","name":"/shop-redis-1","read":"2026-11-28T20:57:56.425000000Z",
+ "cpu_stats":{"cpu_usage":{"total_usage":148046974000},"system_cpu_usage":29147970000000,"online_cpus":2},
+ "memory_stats":{"usage":46432256,"stats":{"inactive_file":30785536},"limit":4107407360},
+ "networks":{"eth0":{"rx_bytes":1706,"tx_bytes":126}},
+ "pids_stats":{"current":6},
+ "blkio_stats":{"io_service_bytes_recursive":[{"major":254,"minor":0,"op":"read","value":53170176},{"major":254,"minor":0,"op":"write","value":1175552}]},
+ "preread":"0001-01-01T00:00:00Z","precpu_stats":{"cpu_usage":{"total_usage":0}}}

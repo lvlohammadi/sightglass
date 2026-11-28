@@ -1,0 +1,4 @@
+{"Id":"a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90","Name":"/shop-redis-1","RestartCount":2,
+ "State":{"Status":"running","Running":true,"Paused":false,"Restarting":false,"OOMKilled":false,"Dead":false,"Pid":953,"ExitCode":0,"Error":"","StartedAt":"2026-11-28T16:55:08.807143125Z","FinishedAt":"2026-11-28T16:55:08.211826458Z",
+   "Health":{"Status":"healthy","FailingStreak":0,"Log":[{"Start":"2026-11-28T21:16:16.021757919Z","End":"2026-11-28T21:16:16.03671046Z","ExitCode":0,"Output":"PONG\n"}]}},
+ "HostConfig":{"Memory":536870912,"NanoCpus":1500000000,"CpuQuota":0,"CpuPeriod":0,"CpusetCpus":"","PidsLimit":null,"RestartPolicy":{"Name":"unless-stopped","MaximumRetryCount":0}}}
