@@ -1,8 +1,12 @@
 import Foundation
+import SightglassDeveloper
 import SightglassEngine
 
 public enum SightglassCommand {
     public static func main() async {
+        if let first = CommandLine.arguments.dropFirst().first, DeveloperCLI.commands.contains(first) {
+            exit(await DeveloperCLI.run(Array(CommandLine.arguments.dropFirst())))
+        }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))
             switch arguments.command {
