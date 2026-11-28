@@ -98,6 +98,16 @@ import Testing
         #expect(Format.rate(bytesPerSecond: 0) == Format.Quantity(value: "0", unit: "KB/s"))
     }
 
+    @Test func powerUsesMilliwattsBelowOneWatt() {
+        #expect(Format.power(14.23) == Format.Quantity(value: "14.2", unit: "W"))
+        #expect(Format.power(1) == Format.Quantity(value: "1.0", unit: "W"))
+        #expect(Format.power(0.0213) == Format.Quantity(value: "21", unit: "mW"))
+        #expect(Format.power(0.9996) == Format.Quantity(value: "1000", unit: "mW"))
+        #expect(Format.power(123.6) == Format.Quantity(value: "124", unit: "W"))
+        #expect(Format.power(-1).value == "—")
+        #expect(Format.power(.nan).value == "—")
+    }
+
     @Test func duration() {
         #expect(Format.duration(seconds: 18_600) == "5 h 10 m")
         #expect(Format.duration(seconds: 275_000) == "3 d 4 h")

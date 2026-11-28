@@ -69,6 +69,8 @@ public struct OwnerUsage: Sendable, Codable, Equatable, Identifiable {
     }
 
     /// "App · 14 processes", "Agent sessions · 3", "Container runtime".
+    /// `energyWatts` is the energy the CPU cores spent on this owner's processes
+    /// (`ri_energy_nj`); it does not include GPU, display or memory power.
     public var kindDescription: String {
         let processes = processCount == 1 ? "1 process" : "\(processCount) processes"
         switch owner.id.kind {
@@ -129,4 +131,56 @@ public struct Attribution: Sendable, Codable, Equatable {
     public var attributedCPUFraction: Reading<Double>
     /// The measured length of the window the rates were computed over.
     public var elapsedSeconds: Double
+    /// What the rows do not account for, so rows plus remainder equal the machine's total.
+    /// Nil until the totals for the same window are known.
+    public var remainder: Remainder?
+}
+
+/// The part of the machine's measured totals that no row accounts for: processes that
+/// cannot be read without elevated access (root, other users, the kernel) and, for power,
+/// everything that is not a CPU core (display, GPU, memory). Always an estimate, because
+/// it is a difference of two measurements taken a few milliseconds apart.
+public struct Remainder: Sendable, Codable, Equatable {
+    /// Busy cores not in any row (share of one core, like the rows).
+    public var cpu: Reading<Double>
+    /// Memory in use not in any row's footprint.
+    public var memoryBytes: Reading<UInt64>
+    /// System power not in any row's CPU energy.
+    public var energyWatts: Reading<Double>
+
+    /// Computes the remainder against totals measured over the same window.
+    /// - Parameters:
+    ///   - busyCores: busy cores from the CPU tick counters over the process window.
+    ///   - memoryUsed: app + wired + compressed memory.
+    ///   - systemPower: whole-machine power.
+    public static func compute(owners: [OwnerUsage], busyCores: Reading<Double>, memoryUsed: Reading<UInt64>,
+                               systemPower: Reading<Double>) -> Remainder {
+        let cpuRows = owners.compactMap(\.cpu.value).reduce(0, +)
+        let memoryRows = owners.reduce(UInt64(0)) { $0 + $1.memoryBytes }
+        let energyRows = owners.compactMap(\.energyWatts.value).reduce(0, +)
+
+        let cpu: Reading<Double> = switch busyCores {
+        case .measured(let total), .estimated(let total):
+            // Both sides are measured over the same window; a small negative difference is
+            // timing jitter between the two reads, so it is reported as an estimated zero.
+            .estimated(max(0, total - cpuRows))
+        case .unavailable(let reason): .unavailable(reason)
+        }
+
+        let memory: Reading<UInt64>
+        switch memoryUsed {
+        case .measured(let used), .estimated(let used):
+            memory = used >= memoryRows
+                ? .estimated(used - memoryRows)
+                : .unavailable("Shared memory is counted in more than one row, so the rows exceed memory in use")
+        case .unavailable(let reason):
+            memory = .unavailable(reason)
+        }
+
+        let energy: Reading<Double> = switch systemPower {
+        case .measured(let watts), .estimated(let watts): .estimated(max(0, watts - energyRows))
+        case .unavailable(let reason): .unavailable(reason)
+        }
+        return Remainder(cpu: cpu, memoryBytes: memory, energyWatts: energy)
+    }
 }

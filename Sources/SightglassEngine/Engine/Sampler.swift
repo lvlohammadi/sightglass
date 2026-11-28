@@ -251,6 +251,10 @@ public actor Sampler {
 
         let sweep = source.sweep(includeThreads: processViewActive)
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
+        if let owners = attribution?.owners {
+            attribution?.remainder = Remainder.compute(owners: owners, busyCores: busyCores, memoryUsed: memory.usedBytes,
+                                                       systemPower: battery.systemPowerWatts)
+        }
         attributionSequence += 1
     }
 

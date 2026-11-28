@@ -61,6 +61,8 @@ enum Commands {
         var owners: [OwnerUsage]?
         var worktrees: [WorktreeUsage]?
         var other: OwnerUsage?
+        /// What no row accounts for; rows plus remainder equal the machine's totals.
+        var remainder: Remainder?
         var totalProcessCount: Int
         var unreadableProcessCount: Int
         var attributedCPUFraction: Reading<Double>
@@ -111,7 +113,7 @@ enum Commands {
     static func top(_ arguments: Arguments) async throws {
         if arguments.processes { return try await processes(arguments) }
         let interval = arguments.interval ?? 2
-        let s = try await sample(interval: interval, tiers: [.vitals, .processes])
+        let s = try await sample(interval: interval, tiers: [.vitals, .processes, .sensors])
         guard let attribution = s.attribution else {
             throw UsageError("No process data could be read on this Mac")
         }
@@ -129,6 +131,7 @@ enum Commands {
                 owners: arguments.worktrees ? nil : shown,
                 worktrees: arguments.worktrees ? attribution.worktrees : nil,
                 other: arguments.worktrees ? nil : other,
+                remainder: attribution.remainder,
                 totalProcessCount: attribution.totalProcessCount,
                 unreadableProcessCount: attribution.unreadableProcessCount,
                 attributedCPUFraction: attribution.attributedCPUFraction))
@@ -242,6 +245,10 @@ enum TopText {
                        Text.watts(o.energyWatts), Text.rate(o.diskReadBytesPerSecond), Text.rate(o.diskWriteBytesPerSecond),
                        String(o.processCount), o.owner.id.kind == .other ? "" : o.topProcessName])
         }
+        if let r = attribution.remainder {
+            table.add(["System (not readable)", "remainder", Text.percent(r.cpu, decimals: 1), Text.bytes(r.memoryBytes),
+                       Text.watts(r.energyWatts), Text.dash, Text.dash, String(attribution.unreadableProcessCount), ""])
+        }
         return table.render() + "\n\n" + footer(attribution)
     }
 
@@ -264,7 +271,9 @@ enum TopText {
         }
         parts.append("\(a.totalProcessCount) processes, \(a.unreadableProcessCount) not readable without elevated access")
         parts.append(String(format: "window %.2f s", a.elapsedSeconds))
-        return parts.joined(separator: " · ") + "\nCPU is a share of one core: 100% is one core fully busy. Every readable process is in exactly one row."
+        return parts.joined(separator: " · ")
+            + "\nCPU is a share of one core (100% = one core busy). Rows plus the remainder add up to the machine's total."
+            + "\nEnergy per row is CPU energy; the remainder's power includes display, GPU and memory."
     }
 
     static func shortenHome(_ path: String) -> String {

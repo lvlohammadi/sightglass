@@ -40,7 +40,13 @@ struct Shown: Equatable {
         }
     }
 
-    static func watts(_ reading: Reading<Double>) -> Shown { from(reading, unit: "W") { Format.watts($0) } }
+    static func watts(_ reading: Reading<Double>) -> Shown {
+        switch reading {
+        case .measured(let v): let q = Format.power(v); return Shown(text: q.value, unit: q.unit, state: .measured)
+        case .estimated(let v): let q = Format.power(v); return Shown(text: q.value, unit: q.unit, state: .estimated)
+        case .unavailable(let reason): return .dash(reason)
+        }
+    }
     static func celsius(_ reading: Reading<Double>) -> Shown { from(reading, unit: "°C") { String(Int($0.rounded())) } }
 
     /// "23 percent", "about 14 watts", "unavailable: reason".

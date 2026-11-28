@@ -125,6 +125,7 @@ struct FakeBundleNames: BundleNameResolving {
         ]
         let c = classifier.classify(ps)
         #expect(c.owners[50]?.id == OwnerID(kind: .system, key: "system"))
+        #expect(c.owners[50]?.name == "macOS")
         #expect(c.owners[51]?.id.kind == .system)
         #expect(c.owners[52]?.id.kind == .process)
         #expect(c.owners[52]?.name == "nginx")
@@ -438,6 +439,50 @@ final class CountingFiles: FileProbing, @unchecked Sendable {
             rng = rng &* 6364136223846793005 &+ 1442695040888963407
             let wobble = 1 + (Double(rng >> 11) / Double(1 << 53) - 0.5) * 0.04   // ±2%
             #expect(r.order(base.enumerated().map { ($0.offset, $0.element * wobble) }) == first)
+        }
+    }
+}
+
+@Suite struct RemainderTests {
+    func usage(_ cpu: Double, _ mem: UInt64, _ watts: Double) -> OwnerUsage {
+        var u = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: .app, key: "\(cpu)-\(mem)"), name: "x"))
+        u.cpu = .measured(cpu); u.memoryBytes = mem; u.energyWatts = .measured(watts)
+        return u
+    }
+
+    @Test func rowsPlusRemainderEqualTheTotals() throws {
+        let owners = [usage(1.2, 4 << 30, 4.4), usage(0.7, 2 << 30, 1.5), usage(0.2, 1 << 30, 0.02)]
+        let r = Remainder.compute(owners: owners, busyCores: .measured(6.4), memoryUsed: .measured(14 << 30), systemPower: .measured(14.8))
+        let cpu = try #require(r.cpu.value), mem = try #require(r.memoryBytes.value), watts = try #require(r.energyWatts.value)
+        #expect(abs(cpu + 2.1 - 6.4) < 1e-9)
+        #expect(mem + (7 << 30) == 14 << 30)
+        #expect(abs(watts + 5.92 - 14.8) < 1e-9)
+        #expect(r.cpu.isEstimated && r.memoryBytes.isEstimated && r.energyWatts.isEstimated)
+    }
+
+    @Test func unknownTotalsGiveUnavailableNotZero() {
+        let r = Remainder.compute(owners: [usage(1, 1, 1)], busyCores: .unavailable("a"), memoryUsed: .unavailable("b"), systemPower: .unavailable("c"))
+        #expect(!r.cpu.isAvailable && !r.memoryBytes.isAvailable && !r.energyWatts.isAvailable)
+    }
+
+    @Test func rowsAboveTheTotalAreHandledHonestly() {
+        let r = Remainder.compute(owners: [usage(2.05, 9 << 30, 3)], busyCores: .measured(2.0), memoryUsed: .measured(8 << 30), systemPower: .measured(2))
+        #expect(r.cpu == .estimated(0))              // jitter between two reads of the same window
+        #expect(!r.memoryBytes.isAvailable)          // shared memory counted twice: no false number
+        #expect(r.energyWatts == .estimated(0))
+    }
+
+    /// Random owners and totals, fixed seed: whenever the totals cover the rows, rows plus
+    /// remainder equal the total exactly.
+    @Test func invariantHoldsForRandomInputs() throws {
+        var state = UInt64(99)
+        func next() -> Double { state = state &* 6364136223846793005 &+ 1442695040888963407; return Double(state >> 11) / Double(1 << 53) }
+        for _ in 0..<1_000 {
+            let owners = (0..<Int(next() * 40)).map { _ in usage(next() * 2, UInt64(next() * 2e9), next() * 3) }
+            let rows = owners.compactMap(\.cpu.value).reduce(0, +)
+            let busy = rows + next() * 4
+            let r = Remainder.compute(owners: owners, busyCores: .measured(busy), memoryUsed: .unavailable(""), systemPower: .unavailable(""))
+            #expect(abs(try #require(r.cpu.value) + rows - busy) < 1e-9)
         }
     }
 }

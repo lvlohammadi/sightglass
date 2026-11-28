@@ -60,6 +60,15 @@ public enum Format {
         return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
     }
 
+    /// Power: one decimal in watts from 1 W, whole milliwatts below (a busy efficiency core
+    /// draws a few hundredths of a watt, which one decimal would round to a false 0.0 W).
+    public static func power(_ watts: Double) -> Quantity {
+        guard watts.isFinite, watts >= 0 else { return Quantity(value: "—", unit: "") }
+        if watts >= 100 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }
+        if watts >= 1 { return Quantity(value: String(format: "%.1f", watts), unit: "W") }
+        return Quantity(value: String(Int((watts * 1000).rounded())), unit: "mW")
+    }
+
     public static func watts(_ watts: Double) -> String { String(format: "%.1f", watts) }
 
     /// 1820 -> "1,820".

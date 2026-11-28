@@ -166,7 +166,7 @@ public struct OwnerClassifier: Sendable {
         var responsible: Int32?
     }
 
-    static let systemOwner = Owner(id: OwnerID(kind: .system, key: "system"), name: "System")
+    static let systemOwner = Owner(id: OwnerID(kind: .system, key: "system"), name: "macOS")
     private static let systemPrefixes = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"]
 
     public init(bundleNames: any BundleNameResolving = SystemBundleNames()) {
