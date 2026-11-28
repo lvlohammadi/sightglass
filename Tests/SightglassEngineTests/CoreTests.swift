@@ -115,3 +115,22 @@ import Testing
         #expect(Format.duration(seconds: 40) == "40 s")
     }
 }
+
+@Suite struct DefinitionsTests {
+    /// docs/ARCHITECTURE.md lists every figure the code defines.
+    @Test func architectureDocumentListsEveryFigure() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/ARCHITECTURE.md")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        for figure in FigureDefinition.all {
+            #expect(text.contains("| \(figure.name) |"), "docs/ARCHITECTURE.md is missing \(figure.name)")
+        }
+    }
+
+    @Test func diskSpaceUsesDecimalUnitsLikeFinder() {
+        #expect(Format.diskBytes(494_384_795_648) == Format.Quantity(value: "494", unit: "GB"))
+        #expect(Format.diskBytes(80_447_119_360) == Format.Quantity(value: "80.4", unit: "GB"))
+        #expect(Format.diskBytes(2_000_000_000_000) == Format.Quantity(value: "2", unit: "TB"))
+        #expect(Format.bytes(19_327_352_832) == Format.Quantity(value: "18", unit: "GB"))   // memory stays binary
+    }
+}

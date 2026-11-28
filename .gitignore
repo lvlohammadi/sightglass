@@ -17,3 +17,7 @@ build/
 *.sqlite-wal
 *.sqlite-shm
 .superpowers/
+
+# Working notes and throwaway code never live in the repository
+Spikes/
+docs/plans/

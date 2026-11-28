@@ -20,7 +20,7 @@ struct OverviewView: View {
                 card("Memory", "pressure \(s?.memory.pressure.value?.rawValue ?? "—")", .percent(s?.memory.usedFraction ?? .unavailable("")),
                      s?.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)" },
                      model.history.memoryUsedFraction, 1, Tokens.Palette.memory, .memory)
-                card("Disk", s?.disk.bootVolume.map { "\(Format.bytes($0.availableBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
+                card("Disk", s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
                      model.history.diskWrite, nil, Tokens.Palette.disk, .disk)
                 card("Network", s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), "down",
                      model.history.networkDown, nil, Tokens.Palette.network, .network)

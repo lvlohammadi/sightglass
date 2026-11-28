@@ -28,6 +28,16 @@ public enum Format {
         return Quantity(value: String(bytes), unit: "B")
     }
 
+    /// Storage capacity, decimal units as Finder reports them (1 GB = 10⁹ bytes).
+    public static func diskBytes(_ bytes: UInt64) -> Quantity {
+        let b = Double(bytes)
+        if b >= 1e12 { return Quantity(value: trimmed(b / 1e12), unit: "TB") }
+        if b >= 1e9 { return Quantity(value: trimmed(b / 1e9), unit: "GB") }
+        if b >= 1e6 { return Quantity(value: String(Int((b / 1e6).rounded())), unit: "MB") }
+        if b >= 1e3 { return Quantity(value: String(Int((b / 1e3).rounded())), unit: "KB") }
+        return Quantity(value: String(bytes), unit: "B")
+    }
+
     /// Throughput, decimal units as network tools report them.
     public static func rate(bytesPerSecond: Double) -> Quantity {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return Quantity(value: "—", unit: "") }

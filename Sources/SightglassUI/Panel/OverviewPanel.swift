@@ -82,7 +82,7 @@ struct OverviewPanel: View {
                      Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + (b.timeRemainingSeconds.isEstimated ? "≈" : "") + Format.duration(seconds: $0) } ?? ""), "Battery")
                 Spacer()
             }
-            item("internaldrive", s?.disk.bootVolume.map { "\(Format.bytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
+            item("internaldrive", s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
         }
         .font(Tokens.Typography.small)
         .foregroundStyle(Tokens.Palette.text1)

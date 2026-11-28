@@ -200,7 +200,7 @@ enum VitalsText {
         lines.append(row("Network", net))
 
         if let boot = s.disk.bootVolume {
-            lines.append(row("Disk", "\(Format.bytes(boot.availableBytes).text) free of \(Format.bytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
+            lines.append(row("Disk", "\(Format.diskBytes(boot.availableBytes).text) free of \(Format.diskBytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         } else {
             lines.append(row("Disk", "\(Text.dash)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         }
