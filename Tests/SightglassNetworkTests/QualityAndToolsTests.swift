@@ -113,6 +113,9 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(samples[0].count == 6)
         #expect(samples[0][0] == ToolParsers.NettopRow(name: "proc1", pid: 1, bytesIn: 0, bytesOut: 0))
         #expect(samples[0].contains { $0.pid == 631 && $0.bytesOut == 916 })
+        // The same output read through a pseudo-terminal, which prefixes "^D" and ends lines with CR LF.
+        let viaPTY = "^D" + (try fixture("nettop-P-L2.txt")).replacingOccurrences(of: "\n", with: "\r\n")
+        #expect(ToolParsers.nettopSamples(viaPTY) == samples)
     }
 
     @Test func pingOutput() throws {

@@ -109,6 +109,8 @@ public enum NetworkCLI {
 
     /// Runs `sightglass net <argv>`; returns the exit status.
     public static func run(_ argv: [String]) async -> Int32 {
+        // Hidden: the receiving end of `net verify`'s known transfer.
+        if argv == ["_receive"] { return LoopbackTransfer.receive() }
         let options: Options
         do { options = try parse(argv) } catch let failure as UsageFailure {
             FileHandle.standardError.write(Data("sightglass net: \(failure.message)\n\n\(usage)\n".utf8))

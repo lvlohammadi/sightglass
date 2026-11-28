@@ -22,6 +22,8 @@ enum NetworkVerify {
         var checks: [Check]
         var windows: [WindowRow]
         var cpuPerSampleMilliseconds: [Double]
+        var pollCPUMilliseconds: [Double]
+        var pollFlows: Int
     }
 
     struct WindowRow: Codable {
@@ -41,6 +43,8 @@ enum NetworkVerify {
         var inside: Bool
     }
 
+    nonisolated(unsafe) static var pollCost: (median: Double, max: Double, flows: Int) = (0, 0, 0)
+
     static func run(windows: Int, interval: Double, json: Bool, target: String? = nil) async throws {
         var checks: [Check] = []
         let link = LinkReader.read()
@@ -50,6 +54,27 @@ enum NetworkVerify {
                                      mediumInterfaces: LinkReader.mediumInterfaces(link))
         var rows: [WindowRow] = []
         var cpu: [Double] = []
+
+        // 0. Cost: samples one second apart with nothing else running in this process, so the
+        //    process-wide CPU time is the module's own (including the statistics callback queue).
+        _ = await monitor.sample(scope: .all)
+        for _ in 0..<20 {
+            try await Task.sleep(for: .seconds(1))
+            cpu.append(await monitor.sample(scope: .all).sampleCPUSeconds * 1000)
+        }
+
+        // The statistics query alone, on its own source.
+        let lone = NStatFlowSource()
+        _ = lone.poll()
+        var pollCPU: [Double] = []
+        var pollFlows = 0
+        for _ in 0..<20 {
+            let before = NetworkMonitor.processCPUSeconds()
+            if let batch = lone.poll().value { pollFlows = batch.observations.count }
+            pollCPU.append((NetworkMonitor.processCPUSeconds() - before) * 1000)
+            usleep(200_000)
+        }
+        pollCost = (median(pollCPU), pollCPU.max() ?? 0, pollFlows)
 
         // 1. Per-app + remainder against netstat -ib, bracketed: netstat runs right before and
         //    right after each of our reads, so the true value over our window lies between
@@ -65,7 +90,6 @@ enum NetworkVerify {
                 let pre = netstat()
                 let sample = await monitor.sample(scope: .all)
                 let post = netstat()
-                cpu.append(sample.sampleCPUSeconds * 1000)
                 for r in sample.reconciliation where ["lo0", link.primaryInterface ?? "en0"].contains(r.interface) || r.kind == .tunnel {
                     guard let a0 = before.pre[r.interface], let a1 = before.post[r.interface],
                           let b0 = pre[r.interface], let b1 = post[r.interface] else { continue }
@@ -116,7 +140,10 @@ enum NetworkVerify {
         // 5. Configuration against route, scutil and ifconfig.
         checks.append(contentsOf: configurationChecks(link: link, tunnel: tunnel))
 
-        if json { return try NetworkCLI.printJSON(Output(checks: checks, windows: rows, cpuPerSampleMilliseconds: cpu)) }
+        if json {
+            return try NetworkCLI.printJSON(Output(checks: checks, windows: rows, cpuPerSampleMilliseconds: cpu,
+                                                   pollCPUMilliseconds: [pollCost.median, pollCost.max], pollFlows: pollCost.flows))
+        }
         var table = NetworkText.Table(["CHECK", "REFERENCE", "N", "MEDIAN Δ", "WORST Δ", "TOLERANCE", "RESULT"], right: [2, 3, 4])
         table.maxWidth = 52
         for c in checks { table.add([c.name, c.reference, String(c.repetitions), c.medianDifference, c.worstDifference, c.tolerance, c.passed ? "pass" : "FAIL"]) }
@@ -125,8 +152,9 @@ enum NetworkVerify {
         for c in checks where !c.detail.isEmpty { print("\(c.name): \(c.detail)") }
         let sortedCPU = cpu.sorted()
         if !sortedCPU.isEmpty {
-            print(String(format: "\nCPU per sample (process rusage, includes netstat-free monitor work only): median %.2f ms, max %.2f ms over %d samples",
+            print(String(format: "\nCPU per sample at 1 s, idle phase (process rusage over the whole sample): median %.2f ms, max %.2f ms over %d samples",
                          median(sortedCPU), sortedCPU.last ?? 0, sortedCPU.count))
+            print(String(format: "Statistics query alone: median %.2f ms, max %.2f ms CPU for %d flows", pollCost.median, pollCost.max, pollCost.flows))
         }
     }
 
@@ -166,11 +194,16 @@ enum NetworkVerify {
         var compared = 0
         var within = 0
         var notes: [String] = []
+        var worst: [(Double, String)] = []
         for _ in 0..<rounds {
             let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/nettop")
-            p.arguments = ["-P", "-L", "2", "-x", "-n", "-s", String(Int(max(1, interval.rounded())))]
+            // Through a pseudo-terminal (`script`), so nettop writes each sample as it takes it
+            // instead of buffering both until it exits.
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/script")
+            p.arguments = ["-q", "/dev/null", "/usr/bin/nettop", "-P", "-L", "2", "-x", "-n", "-s", String(Int(max(1, interval.rounded())))]
             let pipe = Pipe()
+            let input = Pipe() // kept open, so `script` does not see end of input
+            p.standardInput = input
             p.standardOutput = pipe
             p.standardError = FileHandle.nullDevice
             guard (try? p.run()) != nil else { return Check(name: "Per-process bytes", reference: "nettop", repetitions: 0, medianDifference: "—", worstDifference: "—", tolerance: "—", passed: false, detail: "nettop could not start") }
@@ -192,11 +225,16 @@ enum NetworkVerify {
                 }
             }
             p.waitUntilExit()
+            try? input.fileHandleForWriting.close()
             _ = first
             let samples = ToolParsers.nettopSamples(text)
             guard samples.count == 2, let flows = second?.connections.value else { notes.append("a round produced no comparison"); continue }
             var ours: [Int32: UInt64] = [:]
-            for c in flows { ours[c.pid, default: 0] += c.window.totalBytes }
+            var closedFlows: [Int32: Int] = [:]
+            for c in flows {
+                ours[c.pid, default: 0] += c.window.totalBytes
+                if c.isClosed || c.isNewInWindow { closedFlows[c.pid, default: 0] += 1 }
+            }
             let a = Dictionary(samples[0].map { ($0.pid, $0.bytesIn + $0.bytesOut) }, uniquingKeysWith: +)
             for row in samples[1] {
                 guard let start = a[row.pid], let mine = ours[row.pid] else { continue }
@@ -205,11 +243,14 @@ enum NetworkVerify {
                 compared += 1
                 let d = abs(Double(mine) - Double(theirs))
                 diffs.append(d)
-                if d <= max(4096, 0.05 * Double(max(mine, theirs))) { within += 1 }
+                if d <= max(4096, 0.05 * Double(max(mine, theirs))) { within += 1 } else {
+                    worst.append((d, "\(row.name) pid \(row.pid): ours \(mine) B, nettop \(theirs) B, \(closedFlows[row.pid] ?? 0) flows opened or closed in the window"))
+                }
             }
         }
-        let rel = "\(within)/\(compared) processes within 5% or 4 KB"
-        return Check(name: "Per-process bytes (own processes)", reference: "nettop -P -L 2 -x -n", repetitions: compared,
+        let misses = worst.sorted { $0.0 > $1.0 }.prefix(6).map(\.1).joined(separator: "; ")
+        let rel = "\(within)/\(compared) processes within 5% or 4 KB" + (misses.isEmpty ? "" : "; largest misses: " + misses)
+        return Check(name: "Per-process bytes (own processes)", reference: "nettop -P -L 2 -x -n -s 2", repetitions: compared,
                      medianDifference: bytesText(median(diffs)), worstDifference: bytesText(diffs.max() ?? 0),
                      tolerance: "5% or 4 KB per process", passed: compared > 0 && within * 10 >= compared * 9,
                      detail: rel + (notes.isEmpty ? "" : "; " + notes.joined(separator: "; "))
@@ -222,6 +263,7 @@ enum NetworkVerify {
         let size = 50_000_000
         var payloadDiffs: [Double] = []
         var overheads: [Double] = []
+        var overheadOK = 0
         var exact = 0
         var details: [String] = []
         for _ in 0..<repetitions {
@@ -236,7 +278,8 @@ enum NetworkVerify {
             if sent == UInt64(size) && received == UInt64(size) { exact += 1 }
             if let lo = sample.reconciliation.first(where: { $0.interface == "lo0" }) {
                 overheads.append(Double(lo.remainderRx))
-                details.append("sent \(sent) B by pid \(getpid()), received \(received) B by nc pid \(result.childPid) (flow closed inside the window: \(closed)); lo0 remainder \(lo.remainderRx) B, ≈headers of counted packets \(lo.estimatedHeadersRx) B")
+                if lo.remainderRx >= 0 && lo.remainderRx <= 2 * Int64(lo.estimatedHeadersRx) + 65_536 { overheadOK += 1 }
+                details.append("sent \(sent) B by pid \(getpid()), received \(received) B by child pid \(result.childPid) (it read \(result.childRead) B) (flow closed inside the window: \(closed)); lo0 remainder \(lo.remainderRx) B, ≈headers of counted packets \(lo.estimatedHeadersRx) B")
             }
         }
         return [
@@ -245,8 +288,8 @@ enum NetworkVerify {
                   tolerance: "exact", passed: exact == repetitions && repetitions > 0, detail: details.joined(separator: " | ")),
             Check(name: "Same transfer, lo0 bytes beyond payload", reference: "lo0 interface counter", repetitions: overheads.count,
                   medianDifference: bytesText(median(overheads)), worstDifference: bytesText(overheads.max() ?? 0),
-                  tolerance: "≤ 1% of the transfer (headers and acks)", passed: !overheads.isEmpty && (overheads.max() ?? .infinity) <= 0.01 * Double(size) + 65536,
-                  detail: "The interface counts IP and TCP headers and pure acknowledgements; flows count payload only."),
+                  tolerance: "0 … 2 × estimated headers + 64 KB", passed: !overheads.isEmpty && overheadOK == overheads.count,
+                  detail: "The interface counts IP and TCP headers and pure acknowledgements for every loopback packet in the window (including other programs'); flows count payload only."),
         ]
     }
 
@@ -431,18 +474,58 @@ final class ManagedAtomicFlag: @unchecked Sendable {
     func get() -> Bool { lock.lock(); defer { lock.unlock() }; return value }
 }
 
-/// Sends an exact number of bytes from this process to a child `nc` listening on loopback.
+/// Sends an exact number of bytes from this process to a child copy of this program
+/// (`sightglass net _receive`) over loopback. The child reads to the end and prints what it read.
 enum LoopbackTransfer {
-    struct Result { var childPid: Int32; var port: UInt16 }
+    struct Result { var childPid: Int32; var port: UInt16; var childRead: Int }
+
+    /// The child side: listen on a free loopback port, print it, read one connection to the end,
+    /// print the byte count, exit.
+    static func receive() -> Int32 {
+        let server = socket(AF_INET, SOCK_STREAM, 0)
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        guard withUnsafePointer(to: &addr, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(server, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }) == 0,
+              listen(server, 1) == 0 else { return 1 }
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(server, $0, &length) } }
+        print(UInt16(bigEndian: addr.sin_port))
+        fflush(stdout)
+        let c = accept(server, nil, nil)
+        guard c >= 0 else { return 1 }
+        var buffer = [UInt8](repeating: 0, count: 1 << 16)
+        var total = 0
+        while true {
+            let n = recv(c, &buffer, buffer.count, 0)
+            if n <= 0 { break }
+            total += n
+        }
+        close(c)
+        close(server)
+        print(total)
+        fflush(stdout)
+        return 0
+    }
 
     static func run(bytes: Int) -> Result? {
-        let port = UInt16.random(in: 40_000...60_000)
+        guard let executable = Bundle.main.executablePath else { return nil }
         let child = Process()
-        child.executableURL = URL(fileURLWithPath: "/usr/bin/nc")
-        child.arguments = ["-l", "127.0.0.1", String(port)]
-        child.standardOutput = FileHandle.nullDevice
+        child.executableURL = URL(fileURLWithPath: executable)
+        child.arguments = ["net", "_receive"]
+        let out = Pipe()
+        child.standardOutput = out
         child.standardError = FileHandle.nullDevice
         guard (try? child.run()) != nil else { return nil }
+        let reader = out.fileHandleForReading
+        var text = ""
+        while !text.contains("\n") {
+            let chunk = reader.availableData
+            if chunk.isEmpty { break }
+            text += String(decoding: chunk, as: UTF8.self)
+        }
+        guard let port = UInt16(text.split(separator: "\n").first ?? "") else { child.terminate(); return nil }
         let s = socket(AF_INET, SOCK_STREAM, 0)
         defer { close(s) }
         var to = sockaddr_in()
@@ -450,13 +533,9 @@ enum LoopbackTransfer {
         to.sin_family = sa_family_t(AF_INET)
         to.sin_addr.s_addr = inet_addr("127.0.0.1")
         to.sin_port = port.bigEndian
-        var connected = false
-        for _ in 0..<50 {
-            let rc = withUnsafePointer(to: &to) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
-            if rc == 0 { connected = true; break }
-            usleep(20_000)
+        guard withUnsafePointer(to: &to, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }) == 0 else {
+            child.terminate(); return nil
         }
-        guard connected else { child.terminate(); return nil }
         let chunk = [UInt8](repeating: 0x41, count: 1 << 16)
         var left = bytes
         while left > 0 {
@@ -465,7 +544,9 @@ enum LoopbackTransfer {
             left -= n
         }
         shutdown(s, SHUT_WR)
+        let rest = String(decoding: reader.readDataToEndOfFile(), as: UTF8.self)
         child.waitUntilExit()
-        return left == 0 ? Result(childPid: child.processIdentifier, port: port) : nil
+        let read = Int((text + rest).split(separator: "\n").dropFirst().first ?? "") ?? -1
+        return left == 0 ? Result(childPid: child.processIdentifier, port: port, childRead: read) : nil
     }
 }

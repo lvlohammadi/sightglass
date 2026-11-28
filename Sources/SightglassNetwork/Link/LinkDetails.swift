@@ -38,7 +38,7 @@ public struct LinkDetails: Sendable, Codable, Equatable {
     public var wifi: WiFiDetails?
     /// Link speed of each up Ethernet-type interface (not Wi-Fi), bit/s, as the driver reports it.
     public var ethernetSpeeds: [String: UInt64]
-    /// Link rate of the primary interface as the driver reports it, bit/s.
+    /// Link rate of the primary interface, bit/s: CoreWLAN's transmit rate for Wi-Fi, the driver's rate otherwise.
     public var primaryLinkRate: Reading<UInt64>
     public var addresses: [LocalAddress]
     public var routerIPv4: IPAddress?
@@ -82,8 +82,15 @@ public enum LinkReader {
             && (flags[name] ?? 0) & UInt32(IFF_UP | IFF_RUNNING) == UInt32(IFF_UP | IFF_RUNNING) && rate > 0 {
             ethernet[name] = rate
         }
-        let primaryRate: Reading<UInt64> = primary.flatMap { rates[$0] }.map { $0 > 0 ? .measured($0) : .unavailable("The driver reports no link rate") }
-            ?? .unavailable("No primary interface")
+        // For Wi-Fi the driver's ifi_baudrate is stale (359 Mbit/s here while CoreWLAN reported a
+        // 1200 Mbit/s transmit rate and a test downloaded 550 Mbit/s), so CoreWLAN's rate is used.
+        let primaryRate: Reading<UInt64>
+        if let primary, primary == wifiName, let wifi {
+            primaryRate = wifi.transmitRateMbps.map { UInt64(($0 * 1e6).rounded()) }
+        } else {
+            primaryRate = primary.flatMap { rates[$0] }.map { $0 > 0 ? .measured($0) : .unavailable("The driver reports no link rate") }
+                ?? .unavailable("No primary interface")
+        }
         return LinkDetails(
             primaryInterface: primary, primaryDisplayName: primary.flatMap { names[$0] }, wifi: wifi,
             ethernetSpeeds: ethernet, primaryLinkRate: primaryRate, addresses: localAddresses(),

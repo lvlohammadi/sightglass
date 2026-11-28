@@ -13,6 +13,8 @@ public protocol OwnerLookup: Sendable {
 public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
     private struct Cache {
         var owners: [Int32: (name: String, owner: Owner)] = [:]
+        /// Pids a sweep did not find (exited, or another user's): not swept for again.
+        var missing: Set<String> = []
         var lastSweep: UInt64 = 0
     }
 
@@ -30,6 +32,8 @@ public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
         if let hit = cache.withLock({ $0.owners[pid] }), Self.sameProcess(hit.name, processName) {
             return hit.owner
         }
+        let missKey = "\(pid):\(processName)"
+        if cache.withLock({ $0.missing.contains(missKey) }) { return nil }
         let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         let shouldSweep = cache.withLock { c in
             if c.lastSweep != 0 && now - c.lastSweep < minimumSweepInterval { return false }
@@ -43,7 +47,11 @@ public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
         let names = Dictionary(sweep.processes.map { ($0.pid, $0.name) }, uniquingKeysWith: { a, _ in a })
         return cache.withLock { c in
             for (p, owner) in owners { c.owners[p] = (names[p] ?? "", owner) }
-            guard let hit = c.owners[pid], Self.sameProcess(hit.name, processName) else { return nil }
+            guard let hit = c.owners[pid], Self.sameProcess(hit.name, processName) else {
+                if c.missing.count > 4096 { c.missing.removeAll() }
+                c.missing.insert(missKey)
+                return nil
+            }
             return hit.owner
         }
     }

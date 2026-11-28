@@ -37,7 +37,8 @@ public enum ToolParsers {
                 current = []
                 inColumn = cells.firstIndex(of: "bytes_in") ?? 4
                 outColumn = cells.firstIndex(of: "bytes_out") ?? 5
-                nameColumn = cells.first == "time" ? 1 : 0
+                // Through a pseudo-terminal the header can carry a stray control prefix ("^Dtime").
+                nameColumn = cells.first?.hasSuffix("time") == true ? 1 : 0
                 continue
             }
             guard current != nil, cells.count > max(inColumn, outColumn) else { continue }

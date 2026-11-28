@@ -25,6 +25,8 @@ public struct ConnectionTraffic: Sendable, Codable, Equatable, Identifiable {
     public var rate: TrafficRate?
     /// Ended within the last window.
     public var isClosed: Bool
+    /// First seen within the last window.
+    public var isNewInWindow: Bool
 }
 
 /// The rate of one interface over the last window.
@@ -193,7 +195,7 @@ public actor NetworkMonitor {
                         site: privacy.isExcluded(app) ? .notRecorded : site, interface: d.metadata.interfaceName,
                         tcpState: d.metadata.tcpState, firstSeen: state.firstSeen, lastSeen: state.lastSeen,
                         total: TrafficAmount(d.cumulative), window: amount, rate: window.map { TrafficRate(amount, seconds: $0) },
-                        isClosed: d.isClosed))
+                        isClosed: d.isClosed, isNewInWindow: d.isNew))
                 }
                 slices = Array(merged.values)
                 connections.sort {
