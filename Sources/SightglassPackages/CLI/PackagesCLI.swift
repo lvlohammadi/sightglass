@@ -157,6 +157,7 @@ public enum PackagesCLI {
     // MARK: caches
 
     struct CachesOutput: Encodable {
+        var byEcosystem: [EcosystemSummary]
         var caches: [SharedCache]
         var tools: [DetectedTool]
         var runningJobs: [RunningJob]
@@ -167,7 +168,10 @@ public enum PackagesCLI {
         let (caches, metrics) = await scanner.caches(measure: o.measure)
         let tools = await scanner.detect().tools
         let jobs = await scanner.runningJobs()
-        if o.json { return try printJSON(CachesOutput(caches: caches, tools: tools, runningJobs: jobs, metrics: metrics)) }
+        let summary = PackagesScanner.summarize(tools: tools, caches: caches, folders: [], toolchains: [])
+        if o.json {
+            return try printJSON(CachesOutput(byEcosystem: summary, caches: caches, tools: tools, runningJobs: jobs, metrics: metrics))
+        }
         var table = Table(["ECOSYSTEM", "CACHE", "SIZE", "KB (du)", "PATH", "CLEAN-UP"], right: [2, 3])
         let home = NSHomeDirectory()
         let sorted = caches.sorted { ($0.ecosystem, $1.size?.allocatedBytes ?? 0) < ($1.ecosystem, $0.size?.allocatedBytes ?? 0) }
@@ -179,6 +183,10 @@ public enum PackagesCLI {
         print(table.render())
         let total = caches.reduce(UInt64(0)) { $0 + ($1.size?.allocatedBytes ?? 0) }
         print("\n\(caches.count) caches, \(Format.bytes(total).text) in total. Clean-up commands are shown, never run, by this command.")
+        if o.measure {
+            print("By ecosystem: " + summary.filter { $0.cacheBytes > 0 }.sorted { $0.cacheBytes > $1.cacheBytes }
+                .map { "\($0.ecosystem.displayName) \(Format.bytes($0.cacheBytes).text)" }.joined(separator: ", "))
+        }
         if !jobs.isEmpty { print("Running now: " + jobs.map { "\($0.toolID) \($0.action) (pid \($0.pid))" }.joined(separator: ", ")) }
         if let metrics { print(metricsLine(metrics, validation: nil)) }
     }
