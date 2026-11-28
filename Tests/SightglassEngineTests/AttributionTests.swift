@@ -375,28 +375,69 @@ final class CountingFiles: FileProbing, @unchecked Sendable {
     }
 }
 
-@Suite struct StableRankingTests {
-    @Test func aSwapMustPersistBeforeRowsMove() {
-        var ranking = StableRanking<String>(patience: 3)
-        #expect(ranking.order(["a", "b", "c"]) == ["a", "b", "c"])
-        #expect(ranking.order(["b", "a", "c"]) == ["a", "b", "c"])
-        #expect(ranking.order(["b", "a", "c"]) == ["a", "b", "c"])
-        #expect(ranking.order(["b", "a", "c"]) == ["b", "a", "c"])
+@Suite struct BandedRankingTests {
+    @Test func ordersByValue() {
+        var r = BandedRanking<String>(floor: 0.02)
+        #expect(r.order([("a", 0.1), ("b", 1.2), ("c", 0.4)]) == ["b", "c", "a"])
     }
 
-    @Test func aFlickerResetsThePatience() {
-        var ranking = StableRanking<String>(patience: 3)
-        _ = ranking.order(["a", "b"])
-        _ = ranking.order(["b", "a"])
-        _ = ranking.order(["b", "a"])
-        #expect(ranking.order(["a", "b"]) == ["a", "b"])
-        #expect(ranking.order(["b", "a"]) == ["a", "b"])
+    @Test func smallChangesKeepTheOrder() {
+        var r = BandedRanking<String>(floor: 0.02)
+        _ = r.order([("a", 1.00), ("b", 0.95)])
+        // b edges past a by 4%: not enough to swap rows.
+        #expect(r.order([("a", 0.97), ("b", 1.01)]) == ["a", "b"])
     }
 
-    @Test func newKeysAppearAtTheirRankAndRemovedKeysLeaveAtOnce() {
-        var ranking = StableRanking<String>(patience: 3)
-        _ = ranking.order(["a", "b", "c"])
-        #expect(ranking.order(["a", "c"]) == ["a", "c"])
-        #expect(ranking.order(["a", "x", "c"]) == ["a", "x", "c"])
+    @Test func clearChangesReorderAtOnce() {
+        var r = BandedRanking<String>(floor: 0.02)
+        _ = r.order([("System", 0.06), ("Docker", 0.12), ("Claude Code", 0.13)])
+        // The order the owner saw upside down: System 6%, Docker 12%, Claude Code 13%.
+        let order = r.order([("System", 0.06), ("Docker", 0.12), ("Claude Code", 0.13)])
+        #expect(order.last == "System")
+        let flipped = r.order([("System", 0.9), ("Docker", 0.12), ("Claude Code", 0.13)])
+        #expect(flipped.first == "System")
+    }
+
+    @Test func newAndRemovedRows() {
+        var r = BandedRanking<String>(floor: 0.02)
+        _ = r.order([("a", 1), ("b", 0.5)])
+        #expect(r.order([("b", 0.5), ("c", 0.7)]) == ["c", "b"])
+    }
+
+    /// Random walks, fixed seed: whatever happened before, a row is never shown above one
+    /// more than 1.5 bands larger (about 1.3× near each other on the default scale).
+    @Test func neverUpsideDownByMoreThanABandAndAHalf() {
+        var rng = UInt64(0x5EED)
+        func next() -> Double {
+            rng = rng &* 6364136223846793005 &+ 1442695040888963407
+            return Double(rng >> 11) / Double(1 << 53)
+        }
+        var r = BandedRanking<Int>(floor: 0.02)
+        var values = (0..<12).map { _ in next() * 2 }
+        for _ in 0..<5_000 {
+            for i in values.indices {
+                values[i] = max(0, values[i] * (0.8 + next() * 0.4) + (next() - 0.5) * 0.05)
+                if next() < 0.02 { values[i] = next() * 3 }
+            }
+            let order = r.order(values.enumerated().map { ($0.offset, $0.element) })
+            for (i, upper) in order.enumerated() {
+                for lower in order[(i + 1)...] {
+                    let gap = (r.scaled(values[lower]) - r.scaled(values[upper])) / r.width
+                    #expect(gap < 1.5, "\(values[upper]) above \(values[lower])")
+                }
+            }
+        }
+    }
+
+    @Test func jitterDoesNotReshuffle() {
+        var r = BandedRanking<Int>(floor: 0.02)
+        let base = [2.0, 1.0, 0.5, 0.25, 0.12]
+        let first = r.order(base.enumerated().map { ($0.offset, $0.element) })
+        var rng = UInt64(7)
+        for _ in 0..<200 {
+            rng = rng &* 6364136223846793005 &+ 1442695040888963407
+            let wobble = 1 + (Double(rng >> 11) / Double(1 << 53) - 0.5) * 0.04   // ±2%
+            #expect(r.order(base.enumerated().map { ($0.offset, $0.element * wobble) }) == first)
+        }
     }
 }
