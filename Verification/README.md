@@ -41,14 +41,14 @@ Each child exits when its parent goes away, and after 30 minutes at most.
 
 | Area | Sightglass | Reference |
 |---|---|---|
-| CPU | total, user, system, idle, each core, clusters | `host_processor_info` read every 10 ms in this process and interpolated to Sightglass's window; `top -l 2` |
+| CPU | total, user, system, idle, each core, clusters | `host_processor_info` read every 10 ms in this process and interpolated to Sightglass's window; `top -l 2` (info) |
 | Load | 1, 5, 15 minutes | `sysctl vm.loadavg` before and after |
 | Memory | used, app, wired, compressed, cached, free, pressure, swap, paging rates | `vm_stat` and `sysctl` before and after (a bracket), Activity Monitor's definitions |
 | Per process | CPU, footprint | `ps` CPU time, `footprint -p`, `vmmap --summary`, `proc_pid_rusage` of the load children |
 | Per owner | CPU sum, coverage, energy | host busy cores over the same window, `top -stats power` |
-| Disk | total, free, purgeable, read and write rates | `df -k`, Foundation volume keys, `iostat`, `ioreg IOBlockStorageDriver` |
-| Network | totals and rates per interface, route, DNS, VPN | `netstat -ib` before and after, `route -n get default`, `scutil --dns`, `scutil --nwi`, `netstat -rn` |
-| GPU | utilisation, memory | `ioreg IOAccelerator PerformanceStatistics` (the same counter; a consistency check) |
+| Disk | total, free, purgeable, read and write rates | `df -k`, Foundation volume keys; `IOBlockStorageDriver` every 10 ms (same window); `iostat` and `ioreg` (info) |
+| Network | totals and rates per interface, route, DNS, VPN | interface MIB every 10 ms (same window); `netstat -ib` before and after; `route -n get default`, `scutil --dns`, `scutil --nwi`, `netstat -rn` |
+| GPU | utilisation, memory | `IOAccelerator PerformanceStatistics` every 10 ms around the sample, and through `ioreg` (the same counter; a consistency check) |
 | Battery | charge, charging, AC, adapter, cycles, health, power | `pmset -g batt`, `pmset -g ac`, `ioreg AppleSmartBattery`, `system_profiler SPPowerDataType` |
 | Temperatures, fans | all | **No unprivileged reference exists.** Internal consistency, plausible range, stability, and a rise under load only |
 | Ports | listeners | `lsof -nP -iTCP -sTCP:LISTEN` |
@@ -66,7 +66,21 @@ defect is fixed.
 - `netstat -p tcp` prints nothing at all when started through Foundation's `Process`, so the tool
   never passes `-p`.
 - Sightglass's JSON timestamps have whole seconds, so its sampling window is placed from the start
-  and end times of its process instead (see the audit for the uncertainty this leaves).
+  and exit times of its process: each same-window reference is the bracket over every place the
+  window can be inside that span.
+- Rows marked **info** compare with a tool that measures a different window (`top`'s own samples,
+  `iostat`, before-and-after deltas, the battery gauge). They are shown for context and never decide
+  pass or fail.
+
+## The app's own cost
+
+```bash
+.build/release/sightglass-verify measure --pid "$(pgrep -x Sightglass)" --seconds 300
+```
+
+Reads the process's CPU time, energy, wakeups and physical footprint with `proc_pid_rusage` every
+10 s and prints the averages: the figures PRD §9's budget is stated in. The audit cross-checks it
+with `xctrace`'s Activity Monitor template.
 
 ## Tests
 

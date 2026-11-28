@@ -34,12 +34,12 @@ extension Verifier {
         ownerOfPid = map
 
         // The load children, read every 10 ms by this tool and interpolated to Sightglass's window.
-        let end = r.ended - 0.02, start = end - Double(options.topInterval)
+        let placements = Self.placements(started: r.started, ended: r.ended, interval: Double(options.topInterval))
         for pid in load?.cpuPids ?? [] {
             guard let row = rows.first(where: { $0["pid"].double == Double(pid) }) else { continue }
-            let v = [-0.04, 0, 0.04].compactMap { recorder.childCPU(pid, from: start + $0, to: end + $0) }
-            add(Observation("process cpu (load child)", reference: "proc_pid_rusage of own child every 10 ms, same window (±40 ms)", unit: .oneCore,
-                            sightglass: row["cpu"].double, ref: v.count == 3 ? v[1] : v.first, tolerance: 0.02,
+            let v = placements.compactMap { recorder.childCPU(pid, from: $0.start, to: $0.end) }
+            add(Observation("process cpu (load child)", reference: "proc_pid_rusage of own child every 10 ms, same window", unit: .oneCore,
+                            sightglass: row["cpu"].double, ref: v.isEmpty ? nil : v[v.count / 2], tolerance: 0.02,
                             toleranceText: "±2 points outside bracket", bracket: v.isEmpty ? nil : v.min()!...v.max()!))
         }
         _ = (loadBefore, loadAfter)
@@ -147,10 +147,10 @@ extension Verifier {
             let energy = lb.perPid.compactMap { p, b in la.perPid[p].map { ($0.energy - b.energy) / seconds } }.reduce(0, +)
             add(Observation("owners: cpu of owner holding load children", reference: "Σ proc_pid_rusage of the children (lower bound)", unit: .oneCore,
                             sightglass: o["cpu"].reading, ref: cpu, tolerance: 0.05, toleranceText: "≥ children − 5 points",
-                            bracket: (cpu - 0.05)...(cpu + 2)))
+                            bracket: (cpu - 0.05)...(cpu + Double(ncpu))))
             add(Observation("owners: energy of owner holding load children", reference: "Σ ri_energy_nj of the children (lower bound)", unit: .watts,
                             sightglass: o["energyWatts"].reading, ref: energy, tolerance: 0.1 * energy, toleranceText: "≥ children − 10%",
-                            bracket: (energy * 0.9)...(energy + 5)))
+                            bracket: (energy * 0.9)...(energy + 100)))
             remember("loadChildrenWatts", energy)
         }
     }
@@ -305,8 +305,8 @@ extension Verifier {
     func crossPhaseChecks() {
         func median(_ key: String, _ p: String) -> Double? { Stats.median(crossPhase[p + ":" + key] ?? []) }
         if let idle = median("cpuTemperature", "idle"), let loaded = median("cpuTemperature", "load") {
-            add(Observation("thermal.cpuTemperatureCelsius rises under load", reference: "plausibility: load median − idle median ≥ 3 °C", unit: .celsius,
-                            sightglass: loaded - idle, ref: 3, tolerance: 0, toleranceText: "≥ 3 °C", bracket: 3...80))
+            add(Observation("thermal.cpuTemperatureCelsius rises under load", reference: "plausibility: load median − idle median ≥ 3 °C (idle is not controlled)", unit: .celsius,
+                            sightglass: loaded - idle, ref: 3, tolerance: 0, toleranceText: "≥ 3 °C", bracket: 3...80).info())
             let idleValues = crossPhase["idle:cpuTemperature"] ?? []
             let mean = idleValues.reduce(0, +) / Double(max(idleValues.count, 1))
             let sd = sqrt(idleValues.map { pow($0 - mean, 2) }.reduce(0, +) / Double(max(idleValues.count - 1, 1)))

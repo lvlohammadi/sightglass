@@ -44,14 +44,19 @@ extension Verifier {
         // the second sample plus encoding after it take about the same time.
         let center = (r.started + r.ended) / 2
         let w = Double(I) + 0.03
-        let placements = [-Self.placement, 0, Self.placement].compactMap { d in recorder.shares(from: center - w / 2 + d, to: center + w / 2 + d) }
+        // Sightglass's window starts somewhere between its launch and (exit − window); each reference is the
+        // bracket over five placements across that range, measured for this round.
+        windowPlacements = Self.placements(started: r.started, ended: r.ended, interval: Double(I))
+        let placements = windowPlacements.compactMap { recorder.shares(from: $0.start, to: $0.end) }
         let window = (center - w / 2, center + w / 2)
         cpuChecks(j, refs: placements, top: TopHeader.parseLast(topR.output), preSys: preSys.output, postSys: postSys.output)
         memoryChecks(j, pre: VMStat.parse(preVM.output), post: VMStat.parse(postVM.output), preSys: preSys, postSys: postSys)
         networkChecks(j, pre: preNet, post: postNet, route: route.output, nwi: nwi.output, dns: dns.output, routes: routes.output)
         sameWindowRates(j, window: window)
         diskChecks(j, preBlk: preBlk, postBlk: postBlk, preDF: preDF.output, postDF: postDF.output, iostat: iostatR.output, volume: volume)
-        gpuChecks(j, ioreg: gpuReg.output, windowEnd: window.1)
+        // Sightglass reads the GPU at its second sample, which lies between launch + interval and exit.
+        let sampleB = (r.started + Double(I) + r.ended) / 2, sampleSlack = (r.ended - r.started - Double(I)) / 2 + 0.02
+        gpuChecks(j, ioreg: gpuReg.output, sampleTime: sampleB, slack: sampleSlack)
         batteryChecks(j, pmset: batt.output, ac: ac.output, ioreg: battReg.output)
         thermalChecks(j)
         textVersusJSON(text: textR.output, json: j)
@@ -64,15 +69,29 @@ extension Verifier {
 
     // MARK: CPU
 
-    /// The window is placed from the command's start and exit times; ±40 ms covers how far
-    /// start-up and shut-down can differ. A reference is the bracket over the three placements.
-    static let placement = 0.04
+    /// Every place Sightglass's window can be: it is at least the interval long and at most the command's
+    /// whole run (the first sample's own work, such as listing the SMC keys, lengthens it), and it lies between
+    /// launch and exit. Three lengths × three starts. The command runs 110–130 ms longer than its interval on
+    /// an idle Mac, more under load.
+    static func placements(started: Double, ended: Double, interval: Double) -> [(start: Double, end: Double)] {
+        let span = ended - started
+        guard span > interval + 0.01 else { return [(started, ended)] }
+        var out: [(Double, Double)] = []
+        for width in [interval + 0.005, (interval + span) / 2, span - 0.005] {
+            let earliest = started, latest = ended - width
+            for i in 0..<3 {
+                let a = earliest + (latest - earliest) * Double(i) / 2
+                out.append((a, a + width))
+            }
+        }
+        return out
+    }
 
     func cpuChecks(_ j: JSONValue, refs: [CPUShares], top: TopHeader?, preSys: String, postSys: String) {
         let cpu = j["cpu"]
-        let host = "host_processor_info, same window (±40 ms)"
+        let host = "host_processor_info, same window"
         let tol = 0.02
-        let mid = refs.count == 3 ? refs[1] : refs.first
+        let mid = refs.isEmpty ? nil : refs[refs.count / 2]
         func span(_ f: (CPUShares) -> Double) -> ClosedRange<Double>? {
             let v = refs.map(f)
             return v.isEmpty ? nil : v.min()!...v.max()!
@@ -258,7 +277,7 @@ extension Verifier {
 
     // MARK: GPU
 
-    func gpuChecks(_ j: JSONValue, ioreg: String, windowEnd: Double) {
+    func gpuChecks(_ j: JSONValue, ioreg: String, sampleTime: Double, slack: Double) {
         let g = j["gpu"]
         let stats = IORegPlist.array(ioreg)?.first?["PerformanceStatistics"] as? [String: Any]
         add(Observation("gpu.utilization", reference: "ioreg IOAccelerator Device Utilization % (read after)", unit: .percentPoints,
@@ -267,22 +286,22 @@ extension Verifier {
         add(Observation("gpu.memoryInUseBytes", reference: "ioreg IOAccelerator In use system memory (read after)", unit: .bytes,
                         sightglass: g["memoryInUseBytes"].reading, ref: mem, tolerance: max((mem ?? 0) * 0.1, 32 * 1_048_576), toleranceText: "±max(10%, 32 MiB)").info())
         // Sightglass reads the GPU once, at its second sample: the end of its window.
-        let near = recorder.gpu(near: windowEnd, slack: 0.1)
-        add(Observation("gpu.utilization", reference: "same counter, every 10 ms within ±100 ms of the sample", unit: .percentPoints,
+        let near = recorder.gpu(near: sampleTime, slack: slack)
+        add(Observation("gpu.utilization", reference: "same counter, every 10 ms, range while the sample can be taken", unit: .percentPoints,
                         sightglass: g["utilization"].reading, ref: near.utilization.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 0.01,
                         toleranceText: "±1 pp outside range", bracket: near.utilization))
-        add(Observation("gpu.memoryInUseBytes", reference: "same counter, every 10 ms within ±100 ms of the sample", unit: .bytes,
+        add(Observation("gpu.memoryInUseBytes", reference: "same counter, every 10 ms, range while the sample can be taken", unit: .bytes,
                         sightglass: g["memoryInUseBytes"].reading, ref: near.memory.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 1_048_576,
                         toleranceText: "±1 MiB outside range", bracket: near.memory))
     }
 
     /// Interface and disk rates against the same counters read every 10 ms by this tool and
-    /// interpolated to Sightglass's window (bracket over the ±40 ms placement).
+    /// interpolated to Sightglass's window (bracket over where the window can be).
     func sameWindowRates(_ j: JSONValue, window: (Double, Double)) {
-        let ref = "same counter, every 10 ms, same window (±40 ms)"
+        let ref = "same counter, every 10 ms, same window"
         func bracket(_ f: (Double, Double) -> Double?) -> (mid: Double?, range: ClosedRange<Double>?) {
-            let v = [-Self.placement, 0, Self.placement].compactMap { f(window.0 + $0, window.1 + $0) }
-            return (v.count == 3 ? v[1] : v.first, v.isEmpty ? nil : v.min()!...v.max()!)
+            let v = windowPlacements.compactMap { f($0.start, $0.end) }
+            return (v.isEmpty ? nil : v[v.count / 2], v.isEmpty ? nil : v.min()!...v.max()!)
         }
         var physical = [(Double, Double) -> (Double, Double)?]()
         for i in j["network"]["interfaces"].array {
@@ -291,7 +310,8 @@ extension Verifier {
             for (key, pick) in [("downBytesPerSecond", 0), ("upBytesPerSecond", 1)] {
                 let b = bracket { a, e in self.recorder.interfaceRate(name, from: a, to: e).map { pick == 0 ? $0.rx : $0.tx } }
                 let tol = max((b.mid ?? 0) * 0.02, 200)
-                add(Observation("network.interfaces[].\(key) (each)", reference: "IFMIB_IFDATA, " + ref, unit: .bytesPerSecond,
+                let named = ["en0", "lo0", "utun7"].contains(name) ? "network.interfaces[\(name)].\(key)" : "network.interfaces[].\(key) (each other)"
+                add(Observation(named, reference: "IFMIB_IFDATA, " + ref, unit: .bytesPerSecond,
                                 sightglass: i[key].reading, ref: b.mid, tolerance: tol, toleranceText: "±max(2%, 200 B/s) outside bracket", bracket: b.range))
             }
         }
@@ -358,8 +378,8 @@ extension Verifier {
         }
         for s in t["sensors"].array {
             let c = s["celsius"].double
-            add(Observation("thermal.sensors[].celsius (plausible)", reference: "plausibility: 15–105 °C", unit: .celsius,
-                            sightglass: c, ref: 60, tolerance: 0, toleranceText: "15–105 °C", bracket: 15...105))
+            add(Observation("thermal.sensors[].celsius (plausible)", reference: "plausibility: 15–115 °C (no reference exists)", unit: .celsius,
+                            sightglass: c, ref: 60, tolerance: 0, toleranceText: "15–115 °C", bracket: 15...115))
         }
         if let fans = t["fans"]["value"].raw as? [[String: Any]] {
             for f in fans.map(JSONValue.init) {

@@ -36,6 +36,8 @@ public final class Verifier: @unchecked Sendable {
     var lastVitalsTotal: Double?
     var lastVitalsPower: Double?
     var crossPhase: [String: [Double]] = [:]
+    /// Where Sightglass's vitals window can be in the current round.
+    var windowPlacements: [(start: Double, end: Double)] = []
 
     public init(options: VerifyOptions) {
         self.options = options
