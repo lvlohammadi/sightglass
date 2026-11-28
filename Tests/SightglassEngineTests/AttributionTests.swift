@@ -67,6 +67,21 @@ struct FakeBundleNames: BundleNameResolving {
         #expect(c.sessionRoots[agent.id]?.sorted() == [20, 30])
     }
 
+    @Test mutating func embeddedToolReExecIsPartOfTheSessionNotANewOne() throws {
+        let binary = "/Users/me/Library/Application Support/Claude/claude-code/2.1.0/abc/claude.app/Contents/MacOS/claude"
+        let ps = [
+            proc(5, name: "Claude", path: "/Applications/Claude.app/Contents/MacOS/Claude"),
+            proc(6, parent: 5, name: "disclaimer", path: "/Applications/Claude.app/Contents/Helpers/disclaimer"),
+            proc(20, parent: 6, responsible: 20, name: "claude", path: binary, args: [binary, "--output-format", "stream-json"]),
+            proc(21, parent: 20, responsible: 20, name: "claude", path: binary, args: ["ugrep", "-n"]),
+        ]
+        let c = classifier.classify(ps)
+        #expect(c.owners[21]?.name == "Claude Code")
+        #expect(c.owners[6]?.name == "Claude")
+        let agent = try #require(c.owners[20])
+        #expect(c.sessionRoots[agent.id] == [20])
+    }
+
     @Test mutating func helpersFoldIntoTheirApp() {
         let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
         let helper = "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/1/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"

@@ -4,7 +4,7 @@ What each data source does for an unprivileged, unsandboxed process, checked by 
 
 - **Machine:** MacBook Pro `Mac15,6`, Apple M3 Pro, 11 cores (6 efficiency `cpu0` to `cpu5`, 5 performance `cpu6` to `cpu10`), 18 GB, macOS 27.2.1 (26B131).
 - **Date:** 2026-11-28.
-- **Evidence:** the M0 spike in [`Spikes/hardware`](../Spikes/hardware/FINDINGS.md) and [`Spikes/process`](../Spikes/process/), plus the engine's own smoke tests (`Tests/SightglassEngineTests/SystemSourceTests.swift`).
+- **Evidence:** the M0 spike in [`Spikes/hardware`](../Spikes/hardware/FINDINGS.md) and [`Spikes/process`](../Spikes/process/FINDINGS.md), plus the engine's own smoke tests (`Tests/SightglassEngineTests/SystemSourceTests.swift`).
 - **Cost:** wall time per call, mean, from `ContinuousClock` over 200 to 1000 iterations. Where the thread mostly waits on another process (SMC, HID), the CPU cost is given too.
 
 ## System sources
@@ -51,10 +51,18 @@ What each data source does for an unprivileged, unsandboxed process, checked by 
 | Working directory, `PROC_PIDVNODEPATHINFO` | Yes, own user only | per process | Drives the worktree slice. |
 | Responsible process, `responsibility_get_pid_responsible_for_pid` | Yes | cached per process | Folds helpers, renderers and XPC services into their app. |
 | Listening ports, `PROC_PIDLISTFDS` + `PROC_PIDFDSOCKETINFO` | Yes, own user only | one pass over readable processes | Matches `lsof` for the user's processes; other users' ports are not visible. |
-| Per-process network bytes | **Pending** | | Being checked in the process spike (`NetworkStatistics.framework`, `nettop`). Until then the column shows a dash with a reason. |
-| Unprivileged ICMP ping | **Pending** | | Being checked in the process spike. |
-| Docker socket | **Pending** | | Docker Desktop is installed; `~/.docker/run/docker.sock` exists. |
-| Coding-tool local files | **Pending** | | Being checked in the process spike, key names only. |
+| Per-process network bytes, rusage or proc_info | **No** | n/a | No such field exists. |
+| Per-process network bytes, private `NetworkStatistics.framework` | Yes, own user only | 1.1 ms per refresh (about 190 flows) | No entitlement needed. Within 5% of `nettop` for every pid. Counts only open flows. Not wired into the engine yet: the network column shows a dash with a reason. |
+| Per-process network bytes, `nettop -P -L 1 -x -n` | Yes, all users | 84 ms wall, 16 ms CPU | Entitled system tool. Without `-n` one sample takes 5.1 s. Too dear for every sweep. |
+| Unprivileged ICMP, `socket(AF_INET, SOCK_DGRAM, IPPROTO_ICMP)` | Yes | one round trip (4.4 ms to the router here) | With a VPN tunnel up, a public target answered faster than the router: that number is not internet latency. |
+| Default gateway, `NET_RT_FLAGS` or `SCDynamicStore` | Yes | 0.03 ms | |
+| Docker socket `~/.docker/run/docker.sock` | Yes | ping 1 ms, list 26 ms (13 containers), one-shot stats 1.6 ms each | Docker Desktop 4.90.0, API 1.55. Stats without `one-shot` block for 1.4 to 1.9 s. OrbStack, Colima, Rancher and Podman sockets were absent, so they are untested. |
+| Apple `container` | Not installed | n/a | Untested. |
+| Claude Code local files | Yes | file read | `~/.claude.json` caches the 5-hour and 7-day windows with reset times; it was 264 h stale here, so it must be shown with its age. `~/.claude/sessions/<pid>.json` maps a pid to its session, project directory and busy or idle state. |
+| Codex local files | Yes | file tail | Session logs carry 5-hour and weekly `used_percent` and `resets_at`; only as fresh as the last Codex turn. |
+| Cursor local files | **No** | n/a | Only plan and subscription status; usage lives on the server. |
+| Root and other users' processes | **Names and paths only** | n/a | `proc_pid_rusage`, cwd, arguments and file descriptors fail with `EPERM` or `EINVAL` for them (203 of 676 pids, including WindowServer). |
+| Per-app CPU and memory against `top` | Yes | n/a | Within 0.84 percentage points of `top`'s steady samples (usually within 0.35); memory within 0.15%. `top -l 2`'s second sample under-reports by about 12% and is not a fair reference. |
 
 Measured with the engine on this Mac (`sightglass top`): a two-sweep window over 621 processes attributed 69% of the CPU activity seen by the core tick counters; the rest belongs to root and other users' processes, which need the optional helper.
 
@@ -67,6 +75,8 @@ Measured with the engine on this Mac (`sightglass top`): a two-sweep window over
 - **Battery temperature** comes from the SMC, not the power-source API.
 - **Cluster frequency** is not shown yet; the IOReport route works but costs about nine times the rest of the fast sample. It will be added to the CPU panel only while that panel is open.
 - **Coverage.** About 30% of processes (root and other users) cannot be read without the helper; the UI states the attributed share.
+- **Per-app network** is possible for the user's own processes through a private framework; until it is wired in, the column is a dash with a reason, never zero.
+- **Coding-tool quotas** can be shown for Claude Code and Codex from local files, with their age; Cursor shows an estimate or nothing until an opt-in network adapter exists.
 
 ## Not tested yet
 

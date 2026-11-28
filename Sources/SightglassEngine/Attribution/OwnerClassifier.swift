@@ -68,10 +68,13 @@ struct OwnerSignature: Sendable {
         },
 
         // Coding agents. Everything an agent starts is charged to it.
-        .init(kind: .agentSession, key: "claude-code", name: "Claude Code") {
-            $0.exe == "claude" || $0.name == "claude"
-                || $0.path.contains("/claude/versions/") || $0.path.contains("/claude-code/")
-                || $0.scriptContains("@anthropic-ai/claude-code") || $0.scriptNamed("claude")
+        .init(kind: .agentSession, key: "claude-code", name: "Claude Code") { p in
+            let binary = p.exe == "claude" || p.name == "claude"
+                || p.path.contains("/claude/versions/") || p.path.contains("/claude-code/")
+            // The binary re-executes itself as embedded tools with another argv[0] ("ugrep").
+            // Those run inside a session and are charged to it, but are not sessions themselves.
+            let isTool = p.args.first.map { !($0 == "claude" || $0.hasSuffix("/claude")) } ?? false
+            return (binary && !isTool) || p.scriptContains("@anthropic-ai/claude-code") || p.scriptNamed("claude")
         },
         .init(kind: .agentSession, key: "codex", name: "Codex") {
             $0.exe == "codex" || $0.exe.hasPrefix("codex-")
