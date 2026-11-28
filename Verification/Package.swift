@@ -18,7 +18,8 @@ let package = Package(
         .target(
             name: "VerifyKit",
             dependencies: [.product(name: "SightglassEngine", package: "Sightglass")],
-            swiftSettings: [.swiftLanguageMode(.v6)]
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedFramework("IOKit")]
         ),
         .executableTarget(
             name: "sightglass-verify",

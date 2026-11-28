@@ -44,12 +44,14 @@ extension Verifier {
         // the second sample plus encoding after it take about the same time.
         let center = (r.started + r.ended) / 2
         let w = Double(I) + 0.03
-        let ref = recorder.shares(from: center - w / 2, to: center + w / 2)
-        cpuChecks(j, ref: ref, top: TopHeader.parseLast(topR.output), preSys: preSys.output, postSys: postSys.output)
+        let placements = [-Self.placement, 0, Self.placement].compactMap { d in recorder.shares(from: center - w / 2 + d, to: center + w / 2 + d) }
+        let window = (center - w / 2, center + w / 2)
+        cpuChecks(j, refs: placements, top: TopHeader.parseLast(topR.output), preSys: preSys.output, postSys: postSys.output)
         memoryChecks(j, pre: VMStat.parse(preVM.output), post: VMStat.parse(postVM.output), preSys: preSys, postSys: postSys)
         networkChecks(j, pre: preNet, post: postNet, route: route.output, nwi: nwi.output, dns: dns.output, routes: routes.output)
+        sameWindowRates(j, window: window)
         diskChecks(j, preBlk: preBlk, postBlk: postBlk, preDF: preDF.output, postDF: postDF.output, iostat: iostatR.output, volume: volume)
-        gpuChecks(j, ioreg: gpuReg.output)
+        gpuChecks(j, ioreg: gpuReg.output, windowEnd: window.1)
         batteryChecks(j, pmset: batt.output, ac: ac.output, ioreg: battReg.output)
         thermalChecks(j)
         textVersusJSON(text: textR.output, json: j)
@@ -62,28 +64,40 @@ extension Verifier {
 
     // MARK: CPU
 
-    func cpuChecks(_ j: JSONValue, ref: CPUShares?, top: TopHeader?, preSys: String, postSys: String) {
+    /// The window is placed from the command's start and exit times; ±40 ms covers how far
+    /// start-up and shut-down can differ. A reference is the bracket over the three placements.
+    static let placement = 0.04
+
+    func cpuChecks(_ j: JSONValue, refs: [CPUShares], top: TopHeader?, preSys: String, postSys: String) {
         let cpu = j["cpu"]
-        let host = "host_processor_info, same window"
+        let host = "host_processor_info, same window (±40 ms)"
         let tol = 0.02
-        add(Observation("cpu.total", reference: host, unit: .percentPoints, sightglass: cpu["total"].reading, ref: ref?.total, tolerance: tol))
-        add(Observation("cpu.user", reference: host, unit: .percentPoints, sightglass: cpu["user"].reading, ref: ref?.user, tolerance: tol))
-        add(Observation("cpu.system", reference: host, unit: .percentPoints, sightglass: cpu["system"].reading, ref: ref?.system, tolerance: tol))
-        let idle = cpu["total"].reading.map { 1 - $0 }
-        add(Observation("cpu.idle (1 − total)", reference: host, unit: .percentPoints, sightglass: idle, ref: ref?.idle, tolerance: tol))
+        let mid = refs.count == 3 ? refs[1] : refs.first
+        func span(_ f: (CPUShares) -> Double) -> ClosedRange<Double>? {
+            let v = refs.map(f)
+            return v.isEmpty ? nil : v.min()!...v.max()!
+        }
+        func cpuObs(_ id: String, _ sg: Double?, _ f: @escaping (CPUShares) -> Double, tolerance: Double, reference: String = host) {
+            add(Observation(id, reference: reference, unit: .percentPoints, sightglass: sg, ref: mid.map(f), tolerance: tolerance,
+                            toleranceText: "±\(Int(tolerance * 100)) pp outside bracket", bracket: span(f)))
+        }
+        cpuObs("cpu.total", cpu["total"].reading, \.total, tolerance: tol)
+        cpuObs("cpu.user", cpu["user"].reading, \.user, tolerance: tol)
+        cpuObs("cpu.system", cpu["system"].reading, \.system, tolerance: tol)
+        cpuObs("cpu.idle (1 − total)", cpu["total"].reading.map { 1 - $0 }, \.idle, tolerance: tol)
 
         let cores = cpu["cores"].array
-        if let ref {
+        if let ref = mid {
             if cores.count != ref.perCore.count { note("core count differs: sightglass \(cores.count), host \(ref.perCore.count)") }
             for (i, c) in cores.enumerated() where i < ref.perCore.count {
-                add(Observation("cpu.cores[].usage (each core)", reference: host, unit: .percentPoints, sightglass: c["usage"].reading,
-                                ref: ref.perCore[i], tolerance: 0.05))
+                cpuObs("cpu.cores[].usage (each core)", c["usage"].reading, { $0.perCore[i] }, tolerance: 0.05)
             }
-            let e = Array(ref.perCore.prefix(efficiencyCount)), p = Array(ref.perCore.dropFirst(efficiencyCount))
-            add(Observation("cpu.efficiencyAverage", reference: host + ", cores 0–\(efficiencyCount - 1)", unit: .percentPoints,
-                            sightglass: cpu["efficiencyAverage"].reading, ref: e.isEmpty ? nil : e.reduce(0, +) / Double(e.count), tolerance: 0.03))
-            add(Observation("cpu.performanceAverage", reference: host + ", cores \(efficiencyCount)–\(ncpu - 1)", unit: .percentPoints,
-                            sightglass: cpu["performanceAverage"].reading, ref: p.isEmpty ? nil : p.reduce(0, +) / Double(p.count), tolerance: 0.03))
+            let e = efficiencyCount, n = ncpu
+            func avg(_ v: ArraySlice<Double>) -> Double { v.isEmpty ? 0 : v.reduce(0, +) / Double(v.count) }
+            cpuObs("cpu.efficiencyAverage", cpu["efficiencyAverage"].reading, { avg($0.perCore.prefix(e)) }, tolerance: 0.03,
+                   reference: host + ", cores 0–\(e - 1)")
+            cpuObs("cpu.performanceAverage", cpu["performanceAverage"].reading, { avg($0.perCore.dropFirst(e)) }, tolerance: 0.03,
+                   reference: host + ", cores \(e)–\(n - 1)")
             // The kinds the JSON assigns must match the perflevel layout.
             let kinds = cores.map { $0["kind"].string ?? "?" }
             let expected = (0..<ncpu).map { $0 < efficiencyCount ? "efficiency" : "performance" }
@@ -92,9 +106,9 @@ extension Verifier {
         }
         let topRef = "top -l 2, second sample (own window)"
         add(Observation("cpu.total", reference: topRef, unit: .percentPoints, sightglass: cpu["total"].reading,
-                        ref: top.map { $0.user + $0.system }, tolerance: 0.05))
-        add(Observation("cpu.user", reference: topRef, unit: .percentPoints, sightglass: cpu["user"].reading, ref: top?.user, tolerance: 0.05))
-        add(Observation("cpu.system", reference: topRef, unit: .percentPoints, sightglass: cpu["system"].reading, ref: top?.system, tolerance: 0.05))
+                        ref: top.map { $0.user + $0.system }, tolerance: 0.05).info())
+        add(Observation("cpu.user", reference: topRef, unit: .percentPoints, sightglass: cpu["user"].reading, ref: top?.user, tolerance: 0.05).info())
+        add(Observation("cpu.system", reference: topRef, unit: .percentPoints, sightglass: cpu["system"].reading, ref: top?.system, tolerance: 0.05).info())
 
         let pre = SysctlText.loadAverage(preSys), post = SysctlText.loadAverage(postSys)
         let load = cpu["loadAverage"].array.compactMap(\.double)
@@ -150,7 +164,7 @@ extension Verifier {
             let rate = Self.ratePerSecond(pre?.pages[vmKey], post?.pages[vmKey], dt)
             let tol = (rate ?? 0) * 0.5 + 50
             add(Observation("memory.\(key)", reference: "Δ vm_stat \(vmKey) ÷ Δt (longer window)", unit: .count,
-                            sightglass: m[key].reading, ref: rate, tolerance: tol, toleranceText: "±(50% + 50/s)"))
+                            sightglass: m[key].reading, ref: rate, tolerance: tol, toleranceText: "±(50% + 50/s)").info())
         }
     }
 
@@ -173,15 +187,15 @@ extension Verifier {
             if name.hasPrefix("en") { physical.down += down ?? 0; physical.up += up ?? 0 }
             if name == "lo0" || name == "en0" {
                 add(Observation("network.interfaces[\(name)].downBytesPerSecond", reference: "Δ netstat -ib ÷ Δt (longer window)", unit: .bytesPerSecond,
-                                sightglass: i["downBytesPerSecond"].reading, ref: down, tolerance: max((down ?? 0) * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)"))
+                                sightglass: i["downBytesPerSecond"].reading, ref: down, tolerance: max((down ?? 0) * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)").info())
                 add(Observation("network.interfaces[\(name)].upBytesPerSecond", reference: "Δ netstat -ib ÷ Δt (longer window)", unit: .bytesPerSecond,
-                                sightglass: i["upBytesPerSecond"].reading, ref: up, tolerance: max((up ?? 0) * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)"))
+                                sightglass: i["upBytesPerSecond"].reading, ref: up, tolerance: max((up ?? 0) * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)").info())
             }
         }
         add(Observation("network.downBytesPerSecond", reference: "Δ netstat -ib en* ÷ Δt", unit: .bytesPerSecond,
-                        sightglass: n["downBytesPerSecond"].reading, ref: physical.down, tolerance: max(physical.down * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)"))
+                        sightglass: n["downBytesPerSecond"].reading, ref: physical.down, tolerance: max(physical.down * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)").info())
         add(Observation("network.upBytesPerSecond", reference: "Δ netstat -ib en* ÷ Δt", unit: .bytesPerSecond,
-                        sightglass: n["upBytesPerSecond"].reading, ref: physical.up, tolerance: max(physical.up * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)"))
+                        sightglass: n["upBytesPerSecond"].reading, ref: physical.up, tolerance: max(physical.up * 0.15, 4_000), toleranceText: "±max(15%, 4 KB/s)").info())
 
         let r = RouteGet.parse(route)
         add(.text("network.primaryName", reference: "route -n get default", sightglass: n["primaryName"].string, ref: r.interface))
@@ -230,28 +244,70 @@ extension Verifier {
             let refRate = mib * 1_048_576
             let both = read.flatMap { r in write.map { r + $0 } }
             add(Observation("disk.read + write BytesPerSecond", reference: "iostat -d -K, second report (own window)", unit: .bytesPerSecond,
-                            sightglass: both, ref: refRate, tolerance: max(refRate * 0.25, 1_000_000), toleranceText: "±max(25%, 1 MB/s)"))
+                            sightglass: both, ref: refRate, tolerance: max(refRate * 0.25, 1_000_000), toleranceText: "±max(25%, 1 MB/s)").info())
         }
         if let a = IORegBlockStorage.totals(preBlk.output), let b = IORegBlockStorage.totals(postBlk.output) {
             let dt = max(postBlk.midpoint - preBlk.midpoint, 0.001)
             let r = (b.read - a.read) / dt, w = (b.written - a.written) / dt
             add(Observation("disk.readBytesPerSecond", reference: "Δ ioreg IOBlockStorageDriver ÷ Δt (longer window)", unit: .bytesPerSecond,
-                            sightglass: read, ref: r, tolerance: max(r * 0.25, 1_000_000), toleranceText: "±max(25%, 1 MB/s)"))
+                            sightglass: read, ref: r, tolerance: max(r * 0.25, 1_000_000), toleranceText: "±max(25%, 1 MB/s)").info())
             add(Observation("disk.writeBytesPerSecond", reference: "Δ ioreg IOBlockStorageDriver ÷ Δt (longer window)", unit: .bytesPerSecond,
-                            sightglass: write, ref: w, tolerance: max(w * 0.25, 1_000_000), toleranceText: "±max(25%, 1 MB/s)"))
+                            sightglass: write, ref: w, tolerance: max(w * 0.25, 1_000_000), toleranceText: "±max(25%, 1 MB/s)").info())
         }
     }
 
     // MARK: GPU
 
-    func gpuChecks(_ j: JSONValue, ioreg: String) {
+    func gpuChecks(_ j: JSONValue, ioreg: String, windowEnd: Double) {
         let g = j["gpu"]
         let stats = IORegPlist.array(ioreg)?.first?["PerformanceStatistics"] as? [String: Any]
-        add(Observation("gpu.utilization", reference: "ioreg IOAccelerator Device Utilization % (same counter, read after)", unit: .percentPoints,
-                        sightglass: g["utilization"].reading, ref: IORegPlist.number(stats, "Device Utilization %").map { $0 / 100 }, tolerance: 0.15))
+        add(Observation("gpu.utilization", reference: "ioreg IOAccelerator Device Utilization % (read after)", unit: .percentPoints,
+                        sightglass: g["utilization"].reading, ref: IORegPlist.number(stats, "Device Utilization %").map { $0 / 100 }, tolerance: 0.15).info())
         let mem = IORegPlist.number(stats, "In use system memory")
         add(Observation("gpu.memoryInUseBytes", reference: "ioreg IOAccelerator In use system memory (read after)", unit: .bytes,
-                        sightglass: g["memoryInUseBytes"].reading, ref: mem, tolerance: max((mem ?? 0) * 0.1, 32 * 1_048_576), toleranceText: "±max(10%, 32 MiB)"))
+                        sightglass: g["memoryInUseBytes"].reading, ref: mem, tolerance: max((mem ?? 0) * 0.1, 32 * 1_048_576), toleranceText: "±max(10%, 32 MiB)").info())
+        // Sightglass reads the GPU once, at its second sample: the end of its window.
+        let near = recorder.gpu(near: windowEnd, slack: 0.1)
+        add(Observation("gpu.utilization", reference: "same counter, every 10 ms within ±100 ms of the sample", unit: .percentPoints,
+                        sightglass: g["utilization"].reading, ref: near.utilization.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 0.01,
+                        toleranceText: "±1 pp outside range", bracket: near.utilization))
+        add(Observation("gpu.memoryInUseBytes", reference: "same counter, every 10 ms within ±100 ms of the sample", unit: .bytes,
+                        sightglass: g["memoryInUseBytes"].reading, ref: near.memory.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 1_048_576,
+                        toleranceText: "±1 MiB outside range", bracket: near.memory))
+    }
+
+    /// Interface and disk rates against the same counters read every 10 ms by this tool and
+    /// interpolated to Sightglass's window (bracket over the ±40 ms placement).
+    func sameWindowRates(_ j: JSONValue, window: (Double, Double)) {
+        let ref = "same counter, every 10 ms, same window (±40 ms)"
+        func bracket(_ f: (Double, Double) -> Double?) -> (mid: Double?, range: ClosedRange<Double>?) {
+            let v = [-Self.placement, 0, Self.placement].compactMap { f(window.0 + $0, window.1 + $0) }
+            return (v.count == 3 ? v[1] : v.first, v.isEmpty ? nil : v.min()!...v.max()!)
+        }
+        var physical = [(Double, Double) -> (Double, Double)?]()
+        for i in j["network"]["interfaces"].array {
+            guard let name = i["name"].string else { continue }
+            if name.hasPrefix("en") { physical.append { a, b in self.recorder.interfaceRate(name, from: a, to: b) } }
+            for (key, pick) in [("downBytesPerSecond", 0), ("upBytesPerSecond", 1)] {
+                let b = bracket { a, e in self.recorder.interfaceRate(name, from: a, to: e).map { pick == 0 ? $0.rx : $0.tx } }
+                let tol = max((b.mid ?? 0) * 0.02, 200)
+                add(Observation("network.interfaces[].\(key) (each)", reference: "IFMIB_IFDATA, " + ref, unit: .bytesPerSecond,
+                                sightglass: i[key].reading, ref: b.mid, tolerance: tol, toleranceText: "±max(2%, 200 B/s) outside bracket", bracket: b.range))
+            }
+        }
+        for (key, pick) in [("downBytesPerSecond", 0), ("upBytesPerSecond", 1)] {
+            let b = bracket { a, e in
+                let rates = physical.compactMap { $0(a, e) }
+                return rates.isEmpty ? nil : rates.map { pick == 0 ? $0.0 : $0.1 }.reduce(0, +)
+            }
+            add(Observation("network.\(key)", reference: "Σ en* IFMIB_IFDATA, " + ref, unit: .bytesPerSecond, sightglass: j["network"][key].reading,
+                            ref: b.mid, tolerance: max((b.mid ?? 0) * 0.02, 200), toleranceText: "±max(2%, 200 B/s) outside bracket", bracket: b.range))
+        }
+        for (key, pick) in [("readBytesPerSecond", 0), ("writeBytesPerSecond", 1)] {
+            let b = bracket { a, e in self.recorder.diskRate(from: a, to: e).map { pick == 0 ? $0.read : $0.written } }
+            add(Observation("disk.\(key)", reference: "IOBlockStorageDriver, " + ref, unit: .bytesPerSecond, sightglass: j["disk"][key].reading,
+                            ref: b.mid, tolerance: max((b.mid ?? 0) * 0.05, 50_000), toleranceText: "±max(5%, 50 KB/s) outside bracket", bracket: b.range))
+        }
     }
 
     // MARK: Battery and power
@@ -275,7 +331,7 @@ extension Verifier {
                         ref: IORegPlist.number(reg, "CycleCount"), tolerance: 0))
         let gauge = IORegPlist.number(reg, "PowerTelemetryData", "SystemPowerIn").map { $0 / 1000 }
         add(Observation("battery.systemPowerWatts", reference: "ioreg SystemPowerIn (battery gauge, ~60 s average; not independent)", unit: .watts,
-                        sightglass: b["systemPowerWatts"].reading, ref: gauge, tolerance: max((gauge ?? 0) * 0.35, 1.5), toleranceText: "±max(35%, 1.5 W)"))
+                        sightglass: b["systemPowerWatts"].reading, ref: gauge, tolerance: max((gauge ?? 0) * 0.35, 1.5), toleranceText: "±max(35%, 1.5 W)").info())
         // On AC with a full battery there is no time remaining; it must be a dash, never 0.
         if p?.onAC == true {
             add(.text("battery.timeRemainingSeconds state on AC", reference: "pmset: on AC, no discharge", sightglass: b["timeRemainingSeconds"]["state"].string, ref: "unavailable"))

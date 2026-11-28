@@ -71,12 +71,14 @@ public final class Verifier: @unchecked Sendable {
                 let generator = try LoadGenerator(executable: options.selfExecutable)
                 load = generator
                 try generator.start(options.load)
+                recorder.setChildren(generator.cpuPids)
                 note("load: \(options.load.cpuWorkers) busy children, \(options.load.memoryMiB) MiB held, \(options.load.diskMiBPerSecond) MiB/s written in \(generator.folder.path), \(options.load.loopbackMiBPerSecond) MiB/s over loopback port \(generator.loopbackPort.map(String.init) ?? "?")")
                 onceChecks()
                 for i in 0..<options.loadRounds {
                     options.log("load round \(i + 1)/\(options.loadRounds)")
                     round(index: i)
                 }
+                recorder.setChildren([])
                 generator.stop()
                 note("load removed; temporary folder deleted: \(!FileManager.default.fileExists(atPath: generator.folder.path))")
             } catch {

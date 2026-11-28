@@ -33,15 +33,16 @@ extension Verifier {
         }
         ownerOfPid = map
 
-        // The load children are steady, so they are the cleanest per-process reference.
-        if let lb = loadBefore, let la = loadAfter {
-            let seconds = la.time - lb.time
-            for (pid, before) in lb.perPid {
-                guard let after = la.perPid[pid], let row = rows.first(where: { $0["pid"].double == Double(pid) }) else { continue }
-                add(Observation("process cpu (load child)", reference: "proc_pid_rusage of own child (same window ± start-up)", unit: .oneCore,
-                                sightglass: row["cpu"].double, ref: (after.cpu - before.cpu) / seconds, tolerance: 0.02))
-            }
+        // The load children, read every 10 ms by this tool and interpolated to Sightglass's window.
+        let end = r.ended - 0.02, start = end - Double(options.topInterval)
+        for pid in load?.cpuPids ?? [] {
+            guard let row = rows.first(where: { $0["pid"].double == Double(pid) }) else { continue }
+            let v = [-0.04, 0, 0.04].compactMap { recorder.childCPU(pid, from: start + $0, to: end + $0) }
+            add(Observation("process cpu (load child)", reference: "proc_pid_rusage of own child every 10 ms, same window (±40 ms)", unit: .oneCore,
+                            sightglass: row["cpu"].double, ref: v.count == 3 ? v[1] : v.first, tolerance: 0.02,
+                            toleranceText: "±2 points outside bracket", bracket: v.isEmpty ? nil : v.min()!...v.max()!))
         }
+        _ = (loadBefore, loadAfter)
 
         // Footprint of the three largest of this user's processes, and of the memory child.
         var pids = byFootprint.sorted { $0.bytes > $1.bytes }.prefix(3).map(\.pid)
@@ -111,7 +112,7 @@ extension Verifier {
         if let busy {
             add(Observation("reference sanity: Σ top per-process %CPU", reference: "host busy cores (top is privileged and sees every process)",
                             unit: .oneCore, sightglass: topSum, ref: busy, tolerance: 0.15 * busy + 0.1, toleranceText: "±(15% + 10 points)",
-                            note: "checks the reference, not Sightglass"))
+                            note: "checks the reference, not Sightglass; top also misses processes that exit inside its window").info())
         }
 
         // The base of the two CPU figures a user sees side by side.

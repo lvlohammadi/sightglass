@@ -20,6 +20,11 @@ Options:
   -h, --help            Show this help
 
 Exit status: 0 when every check passes, 1 when any fails, 64 on a usage error.
+
+       sightglass-verify measure --pid <pid> [--seconds 300]
+
+Measures a running process from outside (CPU time, energy, wakeups and physical footprint
+read with proc_pid_rusage every 10 s): the check of the app's own cost against PRD §9.
 """
 
 let argv = CommandLine.arguments
@@ -35,6 +40,27 @@ if argv.count >= 2 {
     case "_loopback": LoadChild.loopback(mibPerSecond: Int(argv[safe: 2] ?? "") ?? 20, maxSeconds: Double(argv[safe: 3] ?? "") ?? 900)
     default: break
     }
+}
+
+// `measure`: the cost of a running process (the Sightglass app), from outside.
+if argv.count >= 2, argv[1] == "measure" {
+    var pid: Int32?, seconds = 300.0
+    var j = 2
+    while j < argv.count {
+        if argv[j] == "--pid", j + 1 < argv.count { pid = Int32(argv[j + 1]); j += 1 }
+        else if argv[j] == "--seconds", j + 1 < argv.count { seconds = Double(argv[j + 1]) ?? seconds; j += 1 }
+        j += 1
+    }
+    guard let pid else {
+        FileHandle.standardError.write(Data("usage: sightglass-verify measure --pid <pid> [--seconds 300]\n".utf8)); exit(64)
+    }
+    guard let r = Overhead.measure(pid: pid, seconds: seconds, log: { FileHandle.standardError.write(Data(($0 + "\n").utf8)) }) else {
+        FileHandle.standardError.write(Data("could not read process \(pid) for the whole run\n".utf8)); exit(1)
+    }
+    print(String(format: "pid %d over %.0f s (%d samples): CPU %.3f%% of one core, energy %.4f W, wakeups %.1f/s, footprint median %.1f MiB, peak %.1f MiB, last %.1f MiB",
+                 pid, r.seconds, r.samples, r.cpuShareOfOneCore * 100, r.watts, r.wakeupsPerSecond,
+                 r.footprintMedian / 1_048_576, r.footprintPeak / 1_048_576, r.footprintLast / 1_048_576))
+    exit(0)
 }
 
 func fail(_ message: String) -> Never {

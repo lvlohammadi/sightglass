@@ -43,6 +43,9 @@ public struct Observation: Sendable, Codable {
     /// Set when the reference is a bracket [low, high] taken before and after the window.
     public var bracket: ClosedRange<Double>?
     public var note: String?
+    /// The reference covers a different window (its own sampling, or a longer bracket), so the
+    /// row is shown for context and never decides pass or fail.
+    public var informational = false
 
     public var difference: Double? {
         guard let s = sightglass, let r = referenceValue else { return nil }
@@ -65,6 +68,9 @@ public struct Observation: Sendable, Codable {
         self.tolerance = tolerance; self.bracket = bracket; self.note = note
         self.toleranceText = toleranceText ?? "±" + unit.show(tolerance) + (unit == .count ? "" : " " + unit.rawValue)
     }
+
+    /// The same observation, marked as context only.
+    public func info() -> Observation { var o = self; o.informational = true; return o }
 
     public static func text(_ id: String, reference: String, sightglass: String?, ref: String?, note: String? = nil) -> Observation {
         var o = Observation(id, reference: reference, unit: .text, sightglass: nil, ref: nil, tolerance: 0, toleranceText: "exact", note: note)
@@ -89,10 +95,12 @@ public struct Summary: Sendable, Codable {
     public var toleranceText: String
     public var tolerance: Double
     public var note: String?
+    public var informational = false
 
     /// Passes when at least 90% of rounds are inside the tolerance and the median difference is too.
     public var passed: Bool {
         guard rounds > 0 else { return false }
+        if informational { return true }
         if unit == .text { return passedRounds == rounds }
         let medianOK = medianDifference.map { abs($0) <= tolerance + 1e-12 } ?? false
         return Double(passedRounds) >= 0.9 * Double(rounds) && medianOK
@@ -132,7 +140,8 @@ public enum Stats {
             return Summary(id: first.id, reference: first.reference, phase: phase, unit: first.unit, rounds: g.count,
                            passedRounds: g.filter(\.passed).count, medianSightglass: sgText, medianReference: refText,
                            medianDifference: first.unit == .text ? nil : signedMedian, worstDifference: worst,
-                           toleranceText: first.toleranceText, tolerance: first.tolerance, note: g.compactMap(\.note).last)
+                           toleranceText: first.toleranceText, tolerance: first.tolerance, note: g.compactMap(\.note).last,
+                           informational: first.informational)
         }
     }
 
@@ -151,7 +160,7 @@ public enum Report {
             let unit = s.unit == .text || s.unit == .count ? "" : " " + s.unit.rawValue
             let md = s.medianDifference.map { signed($0, s.unit) + unit } ?? "—"
             let wd = s.unit == .text ? "—" : (s.worstDifference.map { signed($0, s.unit) + unit } ?? "—")
-            out += "| `\(s.id)` | \(s.reference) | \(s.phase) | \(s.medianSightglass)\(s.unit == .text ? "" : unit) | \(s.medianReference)\(s.unit == .text ? "" : unit) | \(md) | \(wd) | \(s.toleranceText) | \(s.passedRounds)/\(s.rounds) | \(s.passed ? "pass" : "**FAIL**") |\n"
+            out += "| `\(s.id)` | \(s.reference) | \(s.phase) | \(s.medianSightglass)\(s.unit == .text ? "" : unit) | \(s.medianReference)\(s.unit == .text ? "" : unit) | \(md) | \(wd) | \(s.toleranceText) | \(s.passedRounds)/\(s.rounds) | \(s.informational ? "info" : (s.passed ? "pass" : "**FAIL**")) |\n"
         }
         return out
     }
@@ -167,7 +176,7 @@ public enum Report {
             rows.append([s.id, String(s.reference.prefix(34)), s.phase, s.medianSightglass, s.medianReference,
                          s.medianDifference.map { signed($0, s.unit) } ?? "—",
                          s.unit == .text ? "—" : (s.worstDifference.map { signed($0, s.unit) } ?? "—"),
-                         s.toleranceText, "\(s.passedRounds)/\(s.rounds)", s.passed ? "pass" : "FAIL"])
+                         s.toleranceText, "\(s.passedRounds)/\(s.rounds)", s.informational ? "info" : (s.passed ? "pass" : "FAIL")])
         }
         let widths = rows[0].indices.map { c in rows.map { $0[c].count }.max() ?? 0 }
         return rows.map { r in r.indices.map { r[$0].padding(toLength: widths[$0], withPad: " ", startingAt: 0) }.joined(separator: "  ") }
