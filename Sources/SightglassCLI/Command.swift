@@ -77,6 +77,8 @@ enum Commands {
         /// Share of one core over the window.
         var cpu: Double
         var footprintBytes: UInt64
+        /// CPU energy over the window, in watts.
+        var energyWatts: Double
     }
 
     /// Per-process CPU and memory over a measured window, for comparison with other tools.
@@ -96,7 +98,8 @@ enum Commands {
             guard let a = before[p.key], p.cpuTimeNanoseconds >= a.cpuTimeNanoseconds else { return nil }
             let owner = owners[p.pid]
             return ProcessRow(pid: p.pid, name: p.name, owner: owner?.name ?? "?", ownerKind: owner.map { kindLabel($0.id.kind) } ?? "?",
-                              cpu: Double(p.cpuTimeNanoseconds - a.cpuTimeNanoseconds) / 1e9 / elapsed, footprintBytes: p.footprintBytes)
+                              cpu: Double(p.cpuTimeNanoseconds - a.cpuTimeNanoseconds) / 1e9 / elapsed, footprintBytes: p.footprintBytes,
+                              energyWatts: Double(p.energyNanojoules &- a.energyNanojoules) / 1e9 / elapsed)
         }
         rows.sort { $0.cpu != $1.cpu ? $0.cpu > $1.cpu : $0.footprintBytes > $1.footprintBytes }
         rows = Array(rows.prefix(arguments.count))

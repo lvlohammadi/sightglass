@@ -5,7 +5,9 @@ import SwiftUI
 struct CPUPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
-    @State private var range: GraphRange = .live
+    @State private var range: GraphRange = LaunchOptions.initialRange
+    @State private var playhead: Int?
+    @State private var pinned = false
 
     var body: some View {
         let s = model.snapshot
@@ -13,8 +15,12 @@ struct CPUPanel: View {
         PanelFrame(module: .cpu, subtitle: machine.map { "\($0.shortChip) · \($0.performanceCores) performance + \($0.efficiencyCores) efficiency" } ?? "",
                    coordinator: coordinator) {
             headline(s)
-            PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
-                       label: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())")
+            if range == .live || model.ownerWindow == nil {
+                PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
+                           label: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())")
+            } else if let window = model.ownerWindow {
+                history(window, cores: s?.machine.coreCount ?? 1)
+            }
             cores(s)
             facts(s)
             owners(s)
@@ -26,12 +32,48 @@ struct CPUPanel: View {
                 SelfCostLine(cost: s?.selfCost)
             }
         }
+        .onChange(of: range, initial: true) { _, new in
+            playhead = nil; pinned = false
+            model.requestOwnerWindow(new == .live ? nil : .cpu)
+        }
+        .onDisappear { model.requestOwnerWindow(nil) }
+    }
+
+    /// The last hour stacked by owner, with a playhead and one activity strip per owner.
+    private func history(_ window: HistoryWindow, cores: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HistoryGraph(window: window, color: Tokens.Palette.cpu, ceiling: Double(max(cores, 1)), playhead: $playhead, pinned: $pinned)
+                .frame(height: 72)
+                .padding(6)
+                .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            ActivityStrips(window: window, color: Tokens.Palette.cpu, playhead: playhead)
+                .padding(.horizontal, 6)
+            if pinned {
+                HStack {
+                    Spacer()
+                    Button("Now") { playhead = nil; pinned = false }
+                        .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+        }
+    }
+
+    /// What the hero shows: now, the average of the range, or the moment under the playhead.
+    private func heroFigure(_ s: Snapshot?) -> Reading<Double> {
+        guard range != .live, let window = model.ownerWindow, let s else { return s?.cpu.total ?? .unavailable("Starting") }
+        let cores = Double(max(s.machine.coreCount, 1))
+        if let playhead {
+            return window.total[playhead].map { .measured($0 / cores) } ?? .unavailable("Nothing was recorded at that time")
+        }
+        let values = window.total.compactMap { $0 }
+        return values.isEmpty ? .unavailable("Nothing recorded in this range yet") : .measured(values.reduce(0, +) / Double(values.count) / cores)
     }
 
     private func headline(_ s: Snapshot?) -> some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 0) {
-                ValueText(shown: .percent(s?.cpu.total ?? .unavailable("Starting")), font: .system(size: 38, weight: .semibold), size: 38, tracking: -0.9, color: Tokens.Palette.cpu)
+                ValueText(shown: .percent(heroFigure(s)), font: .system(size: 38, weight: .semibold), size: 38, tracking: -0.9, color: Tokens.Palette.cpu)
                 if let s, let busy = CPUFigures.busyCores(s.cpu.total, cores: s.machine.coreCount) {
                     Text(busy).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                         .help(CPUFigures.scaleHelp(model.settings.cpuScale, cores: s.machine.coreCount))
@@ -92,7 +134,7 @@ struct CPUPanel: View {
                 Button("All ›") { coordinator.openInWindow(.cpu) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
-            let rows = Array(model.cpuOwners.prefix(5))
+            let rows = rowsForRange()
             if rows.isEmpty {
                 QuietNote(text: "Measuring who is using the CPU…")
             } else {
@@ -101,8 +143,20 @@ struct CPUPanel: View {
                     OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
                              detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)
                 }
-                remainder(s, top: top)
+                if range == .live { remainder(s, top: top) }
             }
+        }
+    }
+
+    /// Owners now, over the range by average, or at the playhead's moment.
+    private func rowsForRange() -> [OwnerUsage] {
+        guard range != .live, let window = model.ownerWindow else { return Array(model.cpuOwners.prefix(5)) }
+        let ranked: [(owner: Owner, value: Double)] = playhead.map { window.ranking(at: $0) }
+            ?? window.layers.map { ($0.owner, $0.average) }
+        return ranked.prefix(5).map { item in
+            var u = OwnerUsage.empty(owner: item.owner)
+            u.cpu = .measured(item.value)
+            return u
         }
     }
 

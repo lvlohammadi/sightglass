@@ -52,3 +52,21 @@ import Testing
         #expect(!live.isEmpty)
     }
 }
+
+@Suite struct PlayheadTests {
+    @Test func pointerMapsToTheNearestBucket() {
+        #expect(HistoryGraph.bucket(x: 0, width: 100, buckets: 11) == 0)
+        #expect(HistoryGraph.bucket(x: 100, width: 100, buckets: 11) == 10)
+        #expect(HistoryGraph.bucket(x: 54, width: 100, buckets: 11) == 5)
+        #expect(HistoryGraph.bucket(x: -20, width: 100, buckets: 11) == 0)
+        #expect(HistoryGraph.bucket(x: 500, width: 100, buckets: 11) == 10)
+        #expect(HistoryGraph.bucket(x: 50, width: 0, buckets: 11) == 0)
+    }
+
+    @Test func bandsBreakAtGaps() {
+        let band = BandShape(lower: [0, 0, nil, 0, 0], upper: [1, 1, nil, 1, 1], ceiling: 2)
+        #expect(!band.path(in: CGRect(x: 0, y: 0, width: 100, height: 10)).isEmpty)
+        let nothing = BandShape(lower: [nil, nil], upper: [nil, nil], ceiling: 2)
+        #expect(nothing.path(in: CGRect(x: 0, y: 0, width: 100, height: 10)).isEmpty)
+    }
+}

@@ -30,6 +30,8 @@ public struct VitalsHistory: Sendable {
     /// One hour at the default one-second vitals interval.
     public static let capacity = 3_600
 
+    /// When each vitals sample was taken, aligned with every series below.
+    public var times: [Date] = []
     public var cpuTotal: [Double?] = []
     public var cpuUser: [Double?] = []
     public var cpuSystem: [Double?] = []

@@ -20,6 +20,15 @@ footprint_mb() {
     footprint -p "$PID" 2>/dev/null | awk '/phys_footprint:/ { v = $2; u = $3; if (u == "KB") v /= 1024; if (u == "GB") v *= 1024; print v; exit }'
 }
 
+# The app's own CPU energy, from its rusage counter, in 60 s windows by the CLI.
+CLI="$(cd "$(dirname "$0")/.." && swift build -c release --show-bin-path)/sightglass"
+ENERGY_LOG="$(mktemp -t sightglass-energy)"
+if [ -x "$CLI" ]; then
+    ( while :; do "$CLI" top --processes --json --count 500 --interval 60 2>/dev/null \
+        | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin) if x['pid']==$PID]; print(r[0]['energyWatts'] if r else '')" >> "$ENERGY_LOG"; done ) &
+    ENERGY_LOOP=$!
+fi
+
 START_CPU="$(cputime)"; START=$(date +%s)
 PEAK=0; LAST=0
 END=$((START + SECONDS_TO_RUN))
@@ -29,5 +38,8 @@ while [ "$(date +%s)" -lt "$END" ]; do
     PEAK="$(echo "$LAST $PEAK" | awk '{ print ($1 > $2) ? $1 : $2 }')"
 done
 END_CPU="$(cputime)"; ELAPSED=$(( $(date +%s) - START ))
+[ -n "${ENERGY_LOOP:-}" ] && { kill "$ENERGY_LOOP" 2>/dev/null; pkill -f "sightglass top --processes" 2>/dev/null; } || true
 CPU_PCT="$(echo "$START_CPU $END_CPU $ELAPSED" | awk '{ printf "%.3f", ($2 - $1) / $3 * 100 }')"
-echo "$LABEL: ${ELAPSED} s, CPU ${CPU_PCT}% of one core (cpu time $(printf '%.2f' "$START_CPU") -> $(printf '%.2f' "$END_CPU") s), footprint last ${LAST} MB, peak ${PEAK} MB"
+ENERGY="$(awk 'NF { s += $1; n++ } END { if (n) printf "%.0f mW over %d windows", s / n * 1000, n; else print "not measured" }' "$ENERGY_LOG")"
+rm -f "$ENERGY_LOG"
+echo "$LABEL: ${ELAPSED} s, CPU ${CPU_PCT}% of one core (cpu time $(printf '%.2f' "$START_CPU") -> $(printf '%.2f' "$END_CPU") s), footprint last ${LAST} MB, peak ${PEAK} MB, CPU energy ${ENERGY}"

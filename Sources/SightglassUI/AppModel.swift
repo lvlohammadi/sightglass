@@ -14,6 +14,9 @@ final class AppModel {
     private(set) var memoryOwners: [OwnerUsage] = []
     private(set) var energyOwners: [OwnerUsage] = []
     private(set) var diskOwners: [OwnerUsage] = []
+    /// Per-owner history for the panel that asked for it (CPU, 1 h), refreshed on each sweep.
+    private(set) var ownerWindow: HistoryWindow?
+    @ObservationIgnored private var ownerWindowRequest: (resource: HistoryResource, length: TimeInterval)?
     /// Memory each owner held at the start of the growth window, for "+1.2 GB" deltas.
     private(set) var memoryGrowth: [OwnerID: Int64] = [:]
     private(set) var memoryGrowthMinutes: Int = 0
@@ -81,12 +84,28 @@ final class AppModel {
 
     var hasViewers: Bool { viewers > 0 }
 
+    /// A panel shows per-owner history for `length` seconds; nil stops the queries.
+    func requestOwnerWindow(_ resource: HistoryResource?, length: TimeInterval = 3_600) {
+        ownerWindowRequest = resource.map { ($0, length) }
+        if resource == nil { ownerWindow = nil } else { refreshOwnerWindow() }
+    }
+
+    private func refreshOwnerWindow() {
+        guard let request = ownerWindowRequest else { return }
+        let source: any HistoryReading = sampler
+        Task { [weak self] in
+            let window = await source.ownerWindow(request.resource, length: request.length, end: Date(), buckets: 180)
+            await MainActor.run { self?.ownerWindow = window }
+        }
+    }
+
     private func apply(_ snapshot: Snapshot) async {
         self.snapshot = snapshot
         // Owners change only when the process tier runs, every 2 to 5 s.
         if let attribution = snapshot.attribution, snapshot.attributionSequence != rankedSequence {
             rankedSequence = snapshot.attributionSequence
             rank(attribution)
+            refreshOwnerWindow()
         } else if snapshot.attribution == nil, !cpuOwners.isEmpty {
             // After a pause or a stall the engine starts a new window: old rows are not current.
             cpuOwners = []; memoryOwners = []; energyOwners = []; diskOwners = []
