@@ -109,6 +109,10 @@ public struct OwnerAggregator: Sendable {
         }
 
         let waiting = "Waiting for a second sample"
+        func energy(_ sums: Sums) -> Reading<Double> {
+            if let reason = sweep.energyUnavailableReason { return .unavailable(reason) }
+            return rate(sums, sums.energyNj, scale: 1e9)
+        }
         func rate(_ sums: Sums, _ value: Double, scale: Double = 1) -> Reading<Double> {
             sums.withBaseline > 0 ? .measured(value / scale / elapsed) : .unavailable(waiting)
         }
@@ -119,7 +123,7 @@ public struct OwnerAggregator: Sendable {
                 owner: owner, processCount: s.processes,
                 sessionCount: classification.sessionRoots[id]?.count ?? 0,
                 cpu: rate(s, s.cpuNs, scale: 1e9), memoryBytes: s.memory,
-                energyWatts: rate(s, s.energyNj, scale: 1e9),
+                energyWatts: energy(s),
                 diskReadBytesPerSecond: rate(s, s.read), diskWriteBytesPerSecond: rate(s, s.written),
                 wakeupsPerSecond: rate(s, s.wakeups),
                 networkBytesPerSecond: .unavailable(OwnerUsage.noNetwork),
@@ -131,7 +135,7 @@ public struct OwnerAggregator: Sendable {
             let names = entry.owners.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.map(\.key)
             return WorktreeUsage(path: slot.isEmpty ? nil : slot, repository: entry.ref?.repository, branch: entry.ref?.branch,
                                  processCount: entry.sums.processes, cpu: rate(entry.sums, entry.sums.cpuNs, scale: 1e9),
-                                 memoryBytes: entry.sums.memory, energyWatts: rate(entry.sums, entry.sums.energyNj, scale: 1e9),
+                                 memoryBytes: entry.sums.memory, energyWatts: energy(entry.sums),
                                  ownerNames: names)
         }
         // Worktrees busiest first; the remainder always last.

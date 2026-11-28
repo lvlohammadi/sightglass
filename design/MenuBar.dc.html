@@ -13,7 +13,7 @@
 body{margin:0}
 a{color:inherit}a:hover{color:inherit}
 .mb-strip{height:30px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 14px;border-radius:0}
-.mb-item{height:22px;padding:0 8px;border-radius:7px;display:inline-grid;align-items:center;column-gap:6px;font-size:12px;font-weight:600;color:var(--t1)}
+.mb-item{white-space:nowrap;height:22px;padding:0 8px;border-radius:7px;display:inline-grid;align-items:center;column-gap:6px;font-size:12px;font-weight:600;color:var(--t1)}
 .mb-item.open{background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line)}
 .mb-lab{font-weight:500;font-size:10px;color:var(--t3);margin-right:3px}
 .mb-ph{height:8px;border-radius:4px;background:var(--t2);opacity:.4;display:block}
@@ -38,13 +38,13 @@ a{color:inherit}a:hover{color:inherit}
 
       <div class="col" style="gap: 6px">
         <div class="mb-scene"><div class="glass flat mb-strip" style="border-width: 0 0 1px 0">
-          <span class="mb-item" style="grid-template-columns: 16px 40px 40px 58px">
+          <span class="mb-item" style="grid-template-columns: 16px 52px 54px 76px">
             <svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M4 13.5c2.7-2.2 5.3-2.2 8 0s5.3 2.2 8 0"/></svg>
             <span class="r"><span class="mb-lab">CPU</span>23%</span><span class="r"><span class="mb-lab">MEM</span>71%</span><span class="r">↓ 4.2<span class="mb-lab" style="margin: 0 0 0 2px">MB/s</span></span>
           </span>
           <span class="mb-ph" style="width: 16px"></span><span class="mb-ph" style="width: 60px"></span>
         </div><div style="height: 34px"></div></div>
-        <div class="row sp"><span class="h3">Combined <span class="chip acc" style="margin-left: 4px">Default</span></span><span class="spec">188 pt · glyph + 3 values</span></div>
+        <div class="row sp"><span class="h3">Combined <span class="chip acc" style="margin-left: 4px">Default</span></span><span class="spec">228 pt · glyph + 3 values</span></div>
         <p class="sm t2">The user picks up to three values. Columns are fixed, values right-aligned.</p>
       </div>
 
@@ -130,7 +130,7 @@ a{color:inherit}a:hover{color:inherit}
 
       <h2 class="h2" style="margin-top: 6px">Attention in the item</h2>
       <div class="mb-scene"><div class="glass flat mb-strip" style="border-width: 0 0 1px 0">
-        <span class="mb-item" style="grid-template-columns: 16px 40px 40px 58px">
+        <span class="mb-item" style="grid-template-columns: 16px 52px 54px 76px">
           <svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 5.6A8.5 8.5 0 1 0 20.2 10"/><path d="M4 13.5c2.7-2.2 5.3-2.2 8 0c1.3 1 2.6 1.6 3.9 1.7"/><circle cx="19" cy="6" r="3.2" style="fill: var(--warn); stroke: none"/></svg>
           <span class="r"><span class="mb-lab">CPU</span>23%</span><span class="r c-warn"><span class="mb-lab" style="color: inherit; opacity: .8">MEM</span>94%</span><span class="r">↓ 4.2<span class="mb-lab" style="margin: 0 0 0 2px">MB/s</span></span>
         </span>
@@ -145,16 +145,16 @@ a{color:inherit}a:hover{color:inherit}
     <div class="col" style="gap: 14px">
       <h2 class="h2">Anatomy of the combined item</h2>
       <div style="position: relative; padding: 34px 0 40px 0">
-        <div style="display: grid; grid-template-columns: 16px 40px 40px 58px; column-gap: 6px; padding: 0 8px; height: 22px; align-items: center; width: 188px; border-radius: 7px; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line-2); transform: scale(3); transform-origin: left top; font-size: 12px; font-weight: 600; margin-bottom: 44px">
+        <div style="display: grid; grid-template-columns: 16px 52px 54px 76px; column-gap: 6px; padding: 0 8px; height: 22px; align-items: center; width: 228px; border-radius: 7px; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line-2); transform: scale(3); transform-origin: left top; font-size: 12px; font-weight: 600; margin-bottom: 44px">
           <svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M4 13.5c2.7-2.2 5.3-2.2 8 0s5.3 2.2 8 0"/></svg>
           <span class="r" style="box-shadow: inset 0 0 0 .34px var(--accent)"><span class="mb-lab">CPU</span>23%</span>
           <span class="r" style="box-shadow: inset 0 0 0 .34px var(--accent)"><span class="mb-lab">MEM</span>71%</span>
           <span class="r" style="box-shadow: inset 0 0 0 .34px var(--accent)">↓ 4.2<span class="mb-lab" style="margin: 0 0 0 2px">MB/s</span></span>
         </div>
-        <div class="row spec" style="gap: 0; position: absolute; left: 0; top: 6px; width: 564px">
-          <span style="width: 24px">8</span><span style="width: 66px">glyph 16</span><span style="width: 138px">value 40</span><span style="width: 138px">value 40</span><span style="width: 174px">rate 58</span><span>8</span>
+        <div class="row spec" style="gap: 0; position: absolute; left: 0; top: 6px; width: 684px">
+          <span style="width: 24px">8</span><span style="width: 66px">glyph 16</span><span style="width: 174px">value 52</span><span style="width: 180px">value 54</span><span style="width: 228px">rate 76</span><span>8</span>
         </div>
-        <div class="spec" style="position: absolute; left: 0; bottom: 6px">Total 188 pt · gaps 6 pt · columns never resize; a longer value shortens its unit, not the column</div>
+        <div class="spec" style="position: absolute; left: 0; bottom: 6px">Total 228 pt · gaps 6 pt · columns never resize; a longer value shortens its unit, not the column</div>
       </div>
     </div>
     <div class="col" style="gap: 12px">

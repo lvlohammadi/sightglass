@@ -57,10 +57,14 @@ public struct ProcessSweep: Sendable, Equatable {
     public var unreadableCount: Int
     /// Wall-clock time of the sweep, comparable with process start times.
     public var takenAtMicroseconds: UInt64
+    /// Nil when per-process energy can be trusted; otherwise why it cannot.
+    public var energyUnavailableReason: String?
 
-    public init(processes: [ProcessCounters], totalCount: Int, unreadableCount: Int, takenAtMicroseconds: UInt64) {
+    public init(processes: [ProcessCounters], totalCount: Int, unreadableCount: Int, takenAtMicroseconds: UInt64,
+                energyUnavailableReason: String? = nil) {
         self.processes = processes; self.totalCount = totalCount
         self.unreadableCount = unreadableCount; self.takenAtMicroseconds = takenAtMicroseconds
+        self.energyUnavailableReason = energyUnavailableReason
     }
 }
 

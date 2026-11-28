@@ -124,7 +124,7 @@
 .mz .win-main{flex:999 1 560px;min-width:0;background:var(--surface);display:flex;flex-direction:column}
 .mz .win-bar{min-height:52px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 22px;border-bottom:1px solid var(--line)}
 .mz .win-body{padding:22px;display:flex;flex-direction:column;gap:18px}
-.mz .auto4{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.mz .auto4{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
 .mz .auto3{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 .mz .split{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
 .mz .split>.wide{flex:3 1 520px;min-width:0}
@@ -132,6 +132,22 @@
 .mz .pad{padding:14px 16px}
 .mz .vcard{padding:12px 14px 0 14px;overflow:hidden;display:flex;flex-direction:column;gap:4px}
 .mz .vcard svg.sparkline{display:block;width:calc(100% + 28px);margin:6px -14px 0 -14px;height:44px}
+
+/* ---------- Menu bar items and module panels ---------- */
+.mz .mstrip{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;justify-content:flex-end;gap:1px;padding:0 10px;border-width:0 0 1px 0;border-radius:0}
+.mz .mi{white-space:nowrap;height:22px;padding:0 7px;border-radius:7px;display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--t1)}
+.mz .mi b{font-weight:500;font-size:10px;color:var(--t3)}
+.mz .mi.open{background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line)}
+.mz .pn{position:absolute;top:38px;right:14px;width:400px;border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.mz .pn-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mz .pn-sec{display:flex;flex-direction:column;gap:6px}
+.mz .pn-row{display:flex;align-items:center;gap:9px;padding:5px 6px;border-radius:9px;text-decoration:none;color:inherit;transition:background .15s ease}
+.mz .pn-row:hover{background:var(--card)}
+.mz .pn-kv{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;padding:0 4px}
+.mz .pn-kv>span:first-child{color:var(--t2)}
+.mz .pn-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mz .pn svg.chart{display:block;width:100%;height:64px;border-radius:10px;background:var(--card)}
+.mz .pn .card{border-radius:12px}
 
 /* ---------- Data atoms ---------- */
 .mz .chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--card-2);color:var(--t2);white-space:nowrap;flex:none}

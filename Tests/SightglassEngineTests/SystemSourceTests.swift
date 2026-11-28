@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+@testable import SightglassEngine
+
+/// Smoke tests against the real machine: the calls succeed and the values are sane.
+/// They never assert a particular load, only what must be true on any supported Mac.
+@Suite struct SystemSourceTests {
+    @Test func cpuTicksCoverEveryCoreAndAdvance() throws {
+        let source = SystemCPUSource()
+        let first = try source.readCoreTicks()
+        #expect(first.count == Int(Sysctl.integer("hw.logicalcpu") ?? 0))
+        #expect(source.coreKinds.count == first.count)
+        #expect(source.coreKinds.contains(.performance))
+        usleep(120_000)
+        let second = try source.readCoreTicks()
+        let vitals = CPUCalculator.vitals(previous: first, current: second, kinds: source.coreKinds, load: source.loadAverage())
+        let total = try #require(vitals.total.value)
+        #expect(total >= 0 && total <= 1)
+        #expect(vitals.loadAverage.count == 3)
+    }
+
+    @Test func memoryAddsUp() throws {
+        let counters = try SystemMemorySource().readMemory()
+        #expect(counters.totalBytes == UInt64(Sysctl.integer("hw.memsize") ?? 0))
+        #expect(counters.pageSize == 16_384)
+        let vitals = MemoryCalculator.vitals(current: counters, previousSwapUsed: nil, elapsedSeconds: 1)
+        let used = try #require(vitals.usedBytes.value)
+        let cached = try #require(vitals.cachedBytes.value)
+        #expect(used > 0 && used < counters.totalBytes)
+        #expect(used + cached <= counters.totalBytes)
+        #expect(vitals.pressure.isAvailable)
+    }
+
+    @Test func networkHasLoopbackAndExactCounters() throws {
+        let interfaces = try SystemNetworkSource().readInterfaces()
+        let loopback = try #require(interfaces.first { $0.name == "lo0" })
+        #expect(loopback.kind == .loopback)
+        #expect(interfaces.filter(\.isPrimary).count <= 1)
+        #expect(!interfaces.contains { $0.kind == .physical && !$0.name.hasPrefix("en") && !$0.name.hasPrefix("pdp") })
+    }
+
+    @Test func machineInfoIsFilledIn() {
+        let machine = MachineInfo.current()
+        #expect(machine.memoryBytes > 0)
+        #expect(machine.coreCount == Int(Sysctl.integer("hw.logicalcpu") ?? 0))
+        #expect(!machine.chip.isEmpty)
+        #expect(machine.bootTime != nil)
+    }
+
+    @Test func processSweepSeesThisProcessAndAChild() throws {
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["5"]
+        child.currentDirectoryURL = URL(fileURLWithPath: "/private/tmp")
+        try child.run()
+        defer { child.terminate() }
+        usleep(50_000)
+
+        let source = SystemProcessSource()
+        let sweep = source.sweep()
+        #expect(sweep.totalCount >= sweep.processes.count + sweep.unreadableCount)
+        #expect(sweep.totalCount > 50)
+
+        let me = try #require(sweep.processes.first { $0.pid == getpid() })
+        #expect(!me.name.isEmpty)
+        #expect(me.cpuTimeNanoseconds > 0)
+        #expect(me.footprintBytes > 1_000_000)
+        #expect(me.threadCount >= 1)
+
+        let sleeper = try #require(sweep.processes.first { $0.pid == child.processIdentifier })
+        #expect(sleeper.parentPid == getpid())
+        #expect(sleeper.executablePath == "/bin/sleep")
+        #expect(sleeper.arguments == ["sleep", "5"] || sleeper.arguments == ["/bin/sleep", "5"])
+        #expect(sleeper.workingDirectory == "/private/tmp")
+        #expect(sleeper.startTimeMicroseconds > sweep.takenAtMicroseconds - 5_000_000)
+
+        #expect(source.counters(for: 2_000_000_000) == nil)   // a pid that cannot exist
+        #expect(source.counters(for: getpid())?.pid == getpid())
+    }
+
+    @Test func cpuTimeIsInNanoseconds() throws {
+        // Burn about 0.2 s of CPU and check the counter moved by about that much.
+        let source = SystemProcessSource()
+        let before = try #require(source.counters(for: getpid()))
+        let end = Date().addingTimeInterval(0.2)
+        var x: UInt64 = 1
+        while Date() < end { for _ in 0..<10_000 { x = x &* 6364136223846793005 &+ 1442695040888963407 } }
+        #expect(x != 0)
+        let after = try #require(source.counters(for: getpid()))
+        let burned = Double(after.cpuTimeNanoseconds - before.cpuTimeNanoseconds) / 1e9
+        #expect(burned > 0.1 && burned < 1.5)
+    }
+
+    @Test func portScannerFindsAListenerWeOpen() throws {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        try #require(fd >= 0)
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        address.sin_port = 0
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        try #require(bound == 0)
+        try #require(listen(fd, 1) == 0)
+        var actual = sockaddr_in()
+        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+        _ = withUnsafeMutablePointer(to: &actual) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &length) }
+        }
+        let port = UInt16(bigEndian: actual.sin_port)
+
+        let source = SystemPortSource()
+        let open = source.listeningPorts(includeUDP: false)
+        let mine = try #require(open.first { $0.port == port && $0.pid == getpid() })
+        #expect(mine.proto == "tcp")
+        #expect(mine.address == "127.0.0.1")
+        #expect(mine.isLocalOnly)
+
+        close(fd)
+        #expect(!source.listeningPorts(includeUDP: false).contains { $0.port == port && $0.pid == getpid() })
+    }
+}

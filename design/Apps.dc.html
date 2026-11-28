@@ -129,9 +129,9 @@ class Component extends DCLogic {
       ['Sa', 'Safari', 'App · 23 processes', 4, '3.4 GB', '1.9 W', '1 MB/s', '2.6 MB/s', '≈ 2%', 'est'],
       ['Si', 'Simulator', 'App · 31 processes', 3, '3.2 GB', '1.6 W', '1 MB/s', '0.1 MB/s', '≈ 3%', 'est'],
       ['Ol', 'Ollama', 'Model server · qwen3 loaded', 1, '14.0 GB', '0.8 W', '—', '—', '—', 'na'],
-      ['Te', 'Terminal', 'App · shells only, agents listed apart', 1, '0.4 GB', '0.3 W', '—', '—', '—', 'na'],
+      ['Te', 'Terminal', 'App · shells only', 1, '0.4 GB', '0.3 W', '—', '—', '—', 'na'],
       ['Me', 'Sightglass', 'This app', 0, '0.06 GB', '0.1 W', '—', '—', '—', 'na'],
-      ['Sy', 'System', 'Totals only · helper not installed', 2, '2.9 GB', '2.2 W', '3 MB/s', '0.1 MB/s', '—', 'na']
+      ['Sy', 'System', 'Totals only', 2, '2.9 GB', '2.2 W', '3 MB/s', '0.1 MB/s', '—', 'na']
     ];
     const rows = raw.map((r, i) => ({ mark: r[0], name: r[1], kind: r[2], cpu: r[3], w: Math.min(100, r[3] * 4.5) + '%', mem: r[4], pwr: r[5], disk: r[6], net: r[7], gpu: r[8], gpuCls: r[9], cls: i === 1 ? 'sel' : '' }));
     const stats = [

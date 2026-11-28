@@ -12,6 +12,13 @@
   "boards": {
     "Main.dc.html": {"x": 0, "y": 0, "w": 960, "h": 900, "title": "Panel on the desktop", "page": "panel", "is_interactive": true, "radius": 18},
     "MenuBar.dc.html": {"x": 1040, "y": 0, "w": 1440, "h": 1000, "title": "Menu bar item: forms and states", "page": "panel"},
+    "PanelCPU.dc.html": {"x": 0, "y": 2100, "w": 520, "h": 840, "title": "CPU and GPU panel", "page": "panel", "is_interactive": true, "radius": 18},
+    "PanelMemory.dc.html": {"x": 600, "y": 2100, "w": 520, "h": 840, "title": "Memory panel", "page": "panel", "radius": 18},
+    "PanelNetwork.dc.html": {"x": 1200, "y": 2100, "w": 520, "h": 840, "title": "Network panel", "page": "panel", "radius": 18},
+    "PanelDisk.dc.html": {"x": 1800, "y": 2100, "w": 520, "h": 840, "title": "Disk panel", "page": "panel", "radius": 18},
+    "PanelPower.dc.html": {"x": 2400, "y": 2100, "w": 520, "h": 840, "title": "Power and heat panel", "page": "panel", "radius": 18},
+    "PanelDeveloper.dc.html": {"x": 3000, "y": 2100, "w": 520, "h": 840, "title": "Developer panel", "page": "panel", "radius": 18},
+    "PanelAI.dc.html": {"x": 3600, "y": 2100, "w": 520, "h": 840, "title": "AI panel", "page": "panel", "radius": 18},
 
     "Overview.dc.html": {"x": 0, "y": 0, "w": 1360, "h": 900, "title": "Overview", "page": "window", "expand": "fill", "is_interactive": true},
     "Timeline.dc.html": {"x": 1440, "y": 0, "w": 1360, "h": 900, "title": "Timeline", "page": "window", "expand": "fill", "is_interactive": true},
@@ -38,6 +45,7 @@
   },
   "order": [
     "Main.dc.html", "MenuBar.dc.html",
+    "PanelCPU.dc.html", "PanelMemory.dc.html", "PanelNetwork.dc.html", "PanelDisk.dc.html", "PanelPower.dc.html", "PanelDeveloper.dc.html", "PanelAI.dc.html",
     "Overview.dc.html", "Timeline.dc.html", "Apps.dc.html", "Insights.dc.html", "Developer.dc.html", "AI.dc.html", "Network.dc.html", "DevTools.dc.html",
     "CPU.dc.html", "Memory.dc.html", "Connections.dc.html", "Worktree.dc.html", "Container.dc.html",
     "Settings.dc.html", "Alerts.dc.html", "Onboarding.dc.html", "States.dc.html",
@@ -48,6 +56,9 @@
     "n-panel-1": {"x": 0, "y": 1020, "w": 460, "page": "panel", "fill": "blue", "text": "Panel rules\n- One glass surface, 420 pt wide, anchored under the item.\n- Order is fixed: vitals, who is using the Mac, current finding, developer, AI, internet, own cost.\n- Graphs move once a second; numbers ease between samples and never change width.\n- Colour appears only on the finding and on a value that needs attention.\n- Every row opens its evidence in the main window."},
     "n-panel-2": {"x": 500, "y": 1020, "w": 460, "page": "panel", "fill": "gray", "text": "The name\nSightglass: the small window on a machine that shows the level inside. The glyph is that window, a ring with a liquid line, and it fits the glass material of the app.\n\nTweaks\nEach artboard has a Theme tweak (dark or light). Press Play on this one: the graphs and values run live."},
     "n-menubar": {"x": 1040, "y": 1120, "w": 520, "page": "panel", "fill": "orange", "text": "Menu bar item rules\n- Fixed width per form; digits are tabular, so neighbours never shift.\n- Three value states everywhere: measured, estimated (marked with ≈), unavailable (a dash, reason on hover).\n- The glyph is quiet by default. Amber means look when convenient, red means now.\n- Never rely on colour alone: the glyph changes shape as well."},
+
+    "t-panels": {"x": 0, "y": 1800, "text": "Everything from the menu bar: one full panel per module", "kind": "title1", "maxW": 4120, "page": "panel"},
+    "n-panels": {"x": 0, "y": 3060, "w": 560, "page": "panel", "fill": "green", "text": "Menu bar first\n- Every module can be its own menu bar item with its own full panel. Nothing needs the main window.\n- The combined item and its overview panel stay as the default for a crowded menu bar.\n- Each panel has the same frame: title, the main figure, a live graph, the breakdown, who is using it, actions, range.\n- The pin keeps a panel open as a small floating window; the window button opens the same view large.\n- Items are chosen and ordered in Settings, Menu bar; ⌘-drag reorders them in place."},
 
     "t-window": {"x": 0, "y": -300, "text": "Main window", "kind": "title1", "maxW": 7120, "page": "window"},
     "n-window-1": {"x": 0, "y": 3560, "w": 520, "page": "window", "fill": "blue", "text": "Window rules\n- Sidebar and toolbar are Liquid Glass; content sits on a solid surface so numbers stay readable.\n- The sidebar links work in Play, so the areas form a clickable prototype.\n- One owner per process: the main list always sums to the total. Worktrees are a second slice, never extra rows.\n- Every total opens what it is made of; every finding opens its stretch of the Timeline."},
