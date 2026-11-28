@@ -8,13 +8,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let model: AppModel
     private let panels: PanelCoordinator
     private let actions: AppActions
-    private var items: [Module: (item: NSStatusItem, layout: StatusItemRenderer.Layout, width: CGFloat)] = [:]
+    private var items: [Module: (item: NSStatusItem, spec: StatusItemSpec)] = [:]
     private var drawn: [Module: StatusContent] = [:]
     private var drawnDark: [Module: Bool] = [:]
     /// Diagnostics: `--freeze-menu-bar` draws the items once, to measure the engine alone.
     private static let frozen = ProcessInfo.processInfo.arguments.contains("--freeze-menu-bar")
     private var order: [Module] = []
     private var glyphOnly = false
+    private var combinedValues: [CombinedValue] = []
     private var drawnAt: [Module: Date] = [:]
 
     init(model: AppModel, panels: PanelCoordinator, actions: AppActions) {
@@ -38,7 +39,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if self.order != self.model.settings.enabledModules || self.glyphOnly != self.model.settings.glyphOnly { self.rebuild() }
+                let settings = self.model.settings
+                if self.order != settings.enabledModules || self.glyphOnly != settings.glyphOnly
+                    || self.combinedValues != settings.combinedValues { self.rebuild() }
                 self.refresh()
                 self.observe()
             }
@@ -53,11 +56,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         items.removeAll()
         order = model.settings.enabledModules
         glyphOnly = model.settings.glyphOnly
+        combinedValues = model.settings.combinedValues
         for module in order.reversed() {
-            let width: CGFloat = module == .overview
-                ? (glyphOnly ? Tokens.MenuBar.glyphOnlyWidth : Tokens.MenuBar.combinedWidth)
-                : StatusItemRenderer.moduleWidth(label: module.menuLabel, widestValue: StatusContentBuilder.widestValue(for: module))
-            let item = NSStatusBar.system.statusItem(withLength: width)
+            let spec = StatusItemSpec.make(module, values: combinedValues, glyphOnly: glyphOnly)
+            let item = NSStatusBar.system.statusItem(withLength: spec.width)
             item.autosaveName = "sightglass.\(module.rawValue)"
             guard let button = item.button else { continue }
             button.imagePosition = .imageOnly
@@ -67,7 +69,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.identifier = NSUserInterfaceItemIdentifier(module.rawValue)
             button.setAccessibilityRole(.button)
-            items[module] = (item, module == .overview ? (glyphOnly ? .glyph : .combined) : .module(width: width), width)
+            items[module] = (item, spec)
         }
         drawn.removeAll()
         drawnDark.removeAll()
@@ -105,7 +107,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 drawnDark[module] = key
                 drawnAt[module] = Date()
                 let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-                button.image = StatusItemRenderer.image(content, layout: entry.layout, width: entry.width, appearance: appearance, scale: scale)
+                button.image = StatusItemRenderer.image(content, layout: entry.spec.layout, width: entry.spec.width, appearance: appearance, scale: scale)
             }
             button.setAccessibilityLabel(StatusContentBuilder.spoken(module, s, values: model.settings.combinedValues))
         }
@@ -114,8 +116,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// Where a module's item sits on screen, for anchoring its panel.
     func anchor(for module: Module) -> NSRect? {
         guard let button = items[module]?.item.button, let window = button.window else {
-            // Hidden behind the menu bar's overflow control: anchor under the combined item instead.
-            return items.values.first?.item.button.flatMap { b in b.window.map { $0.convertToScreen(b.convert(b.bounds, to: nil)) } }
+            // Hidden behind the menu bar's overflow control: anchor under the combined item instead,
+            // or under any visible item; the panel coordinator falls back to the top right.
+            let fallback = items[.overview]?.item.button ?? items.values.compactMap { $0.item.button }.first { $0.window != nil }
+            return fallback.flatMap { b in b.window.map { $0.convertToScreen(b.convert(b.bounds, to: nil)) } }
         }
         return window.convertToScreen(button.convert(button.bounds, to: nil))
     }

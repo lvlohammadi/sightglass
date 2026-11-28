@@ -118,15 +118,15 @@ enum Tokens {
     enum MenuBar {
         static let height: CGFloat = 22
         static let corner: CGFloat = 7
+        /// Combined item: outer padding, the glyph column and the gap between columns.
+        /// Value columns are sized for their worst case by `StatusItemMetrics`.
         static let padding: CGFloat = 8
         static let gap: CGFloat = 6
         static let glyphColumn: CGFloat = 16
-        static let valueColumn: CGFloat = 40
-        static let rateColumn: CGFloat = 58
+        /// A module's own item: padding on each side of its one cell.
+        static let modulePadding: CGFloat = 7
         static let glyphSize: CGFloat = 14
         static let glyphStroke: CGFloat = 1.75
-        /// 8 + 16 + 6 + 40 + 6 + 40 + 6 + 58 + 8
-        static let combinedWidth: CGFloat = 188
         /// The glyph-only form.
         static let glyphOnlyWidth: CGFloat = 32
     }

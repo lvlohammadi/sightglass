@@ -231,8 +231,9 @@ struct OwnerRow: View {
             OwnerIcon(owner: owner.owner)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    (Text(owner.owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
-                        + Text(detail.map { " · \($0)" } ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(Tokens.Palette.text3))
+                    let name = Text(owner.owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                    let qualifier = Text(detail.map { " · \($0)" } ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(Tokens.Palette.text3)
+                    Text("\(name)\(qualifier)")
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 6)
                     if let note = trailingNote {

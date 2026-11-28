@@ -39,16 +39,28 @@ let package = Package(
             dependencies: ["SightglassCLI"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        // The menu bar app. AppKit for the status items and panels, SwiftUI for their content.
-        .executableTarget(
-            name: "SightglassApp",
+        // Everything the menu bar app shows: status items, panels, window, view models.
+        // A library so it can be tested without launching the app.
+        .target(
+            name: "SightglassUI",
             dependencies: ["SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("SwiftUI")]
         ),
+        // The menu bar app itself: only its entry point.
+        .executableTarget(
+            name: "SightglassApp",
+            dependencies: ["SightglassUI"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "SightglassCLITests",
             dependencies: ["SightglassCLI", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassUITests",
+            dependencies: ["SightglassUI", "SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

@@ -17,6 +17,36 @@ enum GlyphGeometry {
         return CGPath(ellipseIn: CGRect(x: rect.minX + 3.5 * s, y: rect.minY + 3.5 * s, width: 17 * s, height: 17 * s), transform: nil)
     }
 
+    /// The inside of the ring, concentric, for clipping the liquid.
+    static func inner(in rect: CGRect) -> CGPath {
+        let s = rect.width / 24
+        return CGPath(ellipseIn: CGRect(x: rect.minX + 4.6 * s, y: rect.minY + 4.6 * s, width: 14.8 * s, height: 14.8 * s), transform: nil)
+    }
+
+    /// The liquid at a level from 0 (empty) to 1 (full), in a y-down space. `wave` is 0
+    /// (flat), 1 (gentle) or 2 (lively). Returns the surface line and the body to fill.
+    static func liquid(in rect: CGRect, level: Double, wave: Int) -> (line: CGPath, fill: CGPath) {
+        let s = rect.width / 24
+        // Keep the surface inside the ring so it always reads as a line, never a point.
+        let clamped = min(max(level, 0.12), 0.9)
+        let y = 20.5 - clamped * 17               // 20.5 is the bottom of the ring, 3.5 the top
+        let dy = y - 12
+        let half = max(2, (8.5 * 8.5 - dy * dy).squareRoot() - 0.6)
+        let amplitude = [0.0, 1.1, 2.2][min(max(wave, 0), 2)]
+        func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
+        let left = 12 - half, right = 12 + half, mid = 12.0
+        let line = CGMutablePath()
+        line.move(to: p(left, y))
+        line.addCurve(to: p(mid, y), control1: p(left + half * 0.34, y - amplitude), control2: p(mid - half * 0.34, y - amplitude))
+        line.addCurve(to: p(right, y), control1: p(mid + half * 0.34, y + amplitude), control2: p(right - half * 0.34, y + amplitude))
+        let fill = CGMutablePath()
+        fill.addPath(line)
+        fill.addLine(to: p(right + 2, 22))
+        fill.addLine(to: p(left - 2, 22))
+        fill.closeSubpath()
+        return (line, fill)
+    }
+
     /// The wave, in a coordinate space whose y axis points down (SwiftUI).
     static func wave(in rect: CGRect, flipped: Bool) -> CGPath {
         let s = rect.width / 24

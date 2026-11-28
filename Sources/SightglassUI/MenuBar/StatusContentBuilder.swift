@@ -7,7 +7,9 @@ enum StatusContentBuilder {
     typealias Cell = StatusContent.Cell
 
     static func combined(_ s: Snapshot?, values: [CombinedValue], health: Health, isOpen: Bool, glyphOnly: Bool = false) -> StatusContent {
-        StatusContent(health: health, cells: glyphOnly ? [] : values.map { cell(for: $0, s) }, isOpen: isOpen)
+        let pressure = GlyphLevel.pressure(cpu: s?.cpu.total.value, memory: s?.memory.pressure.value, thermal: s?.thermal.pressure.value)
+        return StatusContent(health: health, cells: glyphOnly ? [] : values.map { cell(for: $0, s) }, isOpen: isOpen,
+                             level: GlyphLevel.step(pressure), wave: GlyphLevel.wave(cpu: s?.cpu.total.value))
     }
 
     static func module(_ module: Module, _ s: Snapshot?, isOpen: Bool) -> StatusContent {
@@ -27,19 +29,7 @@ enum StatusContentBuilder {
             cell = Cell(label: "", value: "—", tone: .unavailable)
         }
         cell.label = module.menuLabel
-        if module == .network { cell.unit = "" }
         return StatusContent(health: .calm, cells: [cell], isOpen: isOpen)
-    }
-
-    /// The widest value each module item can show, so its width never changes.
-    static func widestValue(for module: Module) -> String {
-        switch module {
-        case .cpu, .memory: "100%"
-        case .network: "↓ 999"
-        case .disk: "999 G"
-        case .power: "100°"
-        case .overview: ""
-        }
     }
 
     private static func cell(for value: CombinedValue, _ s: Snapshot?) -> Cell {

@@ -1,4 +1,5 @@
 import AppKit
+import SightglassEngine
 
 /// What one menu bar item draws. Built on the main actor from the latest snapshot.
 struct StatusContent: Equatable {
@@ -14,6 +15,48 @@ struct StatusContent: Equatable {
     var health: Health
     var cells: [Cell]
     var isOpen: Bool
+    /// The living glyph (DESIGN.md 15.1): liquid level 0...1 and wave liveliness 0...2,
+    /// both quantised so the item redraws only when they visibly change.
+    var level: Int = 2
+    var wave: Int = 0
+}
+
+/// What the living glyph shows, derived from one snapshot. Pure, so it is tested.
+public enum GlyphLevel {
+    /// Steps of the liquid line; the item is redrawn only when the step changes.
+    public static let steps = 8
+
+    /// Overall pressure: the highest of CPU use, memory pressure and thermal state, each 0...1.
+    public static func pressure(cpu: Double?, memory: MemoryPressure?, thermal: ThermalPressure?) -> Double {
+        let memoryScore: Double = switch memory {
+        case .normal: 0.25
+        case .warning: 0.7
+        case .critical: 1
+        case nil: 0
+        }
+        let thermalScore: Double = switch thermal {
+        case .nominal: 0
+        case .fair: 0.4
+        case .serious: 0.75
+        case .critical: 1
+        case nil: 0
+        }
+        let cpuScore = min(max(cpu ?? 0, 0), 1)
+        return max(cpuScore, memoryScore, thermalScore)
+    }
+
+    /// The pressure as a step from 1 to `steps`; never 0, so an idle Mac still shows liquid.
+    public static func step(_ pressure: Double) -> Int {
+        let clamped = min(max(pressure.isFinite ? pressure : 0, 0), 1)
+        return max(1, min(steps, Int((clamped * Double(steps)).rounded(.up))))
+    }
+
+    /// Wave liveliness from CPU activity: 0 flat, 1 gentle, 2 lively.
+    public static func wave(cpu: Double?) -> Int {
+        guard let cpu, cpu.isFinite else { return 0 }
+        if cpu < 0.08 { return 0 }
+        return cpu < 0.4 ? 1 : 2
+    }
 }
 
 /// Draws a menu bar item with a fixed width: the glyph, then fixed columns of
@@ -28,11 +71,11 @@ struct StatusContent: Equatable {
 @MainActor
 enum StatusItemRenderer {
     enum Layout: Equatable {
-        /// The combined item: glyph plus three columns of 40, 40 and 58 pt (188 pt in all).
-        case combined
+        /// The combined item: glyph plus one column per value, each sized for its worst case.
+        case combined(columns: [CGFloat])
         /// A module's own item: a 10 pt label and a value, sized for the widest value it can show.
         case module(width: CGFloat)
-        /// The combined item's crowded-menu-bar form: the health glyph alone, 32 pt.
+        /// The combined item's crowded-menu-bar form: the glyph alone.
         case glyph
     }
 
@@ -102,20 +145,19 @@ enum StatusItemRenderer {
         }
 
         switch layout {
-        case .combined:
-            drawGlyph(content.health, in: NSRect(x: 8 + 1, y: box.midY - 7, width: 14, height: 14), palette: palette)
-            let columns: [CGFloat] = [Tokens.MenuBar.valueColumn, Tokens.MenuBar.valueColumn, Tokens.MenuBar.rateColumn]
-            var x: CGFloat = 8 + Tokens.MenuBar.glyphColumn + Tokens.MenuBar.gap
+        case .combined(let columns):
+            drawGlyph(content, in: NSRect(x: Tokens.MenuBar.padding + 1, y: box.midY - 7, width: 14, height: 14), palette: palette)
+            var x: CGFloat = Tokens.MenuBar.padding + Tokens.MenuBar.glyphColumn + Tokens.MenuBar.gap
             for (index, width) in columns.enumerated() where index < content.cells.count {
                 drawCell(content.cells[index], in: NSRect(x: x, y: box.minY, width: width, height: height), palette: palette)
                 x += width + Tokens.MenuBar.gap
             }
         case .module:
             if let cell = content.cells.first {
-                drawCell(cell, in: box.insetBy(dx: 7, dy: 0), palette: palette)
+                drawCell(cell, in: box.insetBy(dx: Tokens.MenuBar.modulePadding, dy: 0), palette: palette)
             }
         case .glyph:
-            drawGlyph(content.health, in: NSRect(x: (size.width - 14) / 2, y: box.midY - 7, width: 14, height: 14), palette: palette)
+            drawGlyph(content, in: NSRect(x: (size.width - 14) / 2, y: box.midY - 7, width: 14, height: 14), palette: palette)
         }
     }
 
@@ -127,9 +169,16 @@ enum StatusItemRenderer {
         (text as NSString).size(withAttributes: [.font: font]).width
     }
 
-    /// The width of a module item: padding, label, gap, and the widest value it can show.
-    static func moduleWidth(label: String, widestValue: String) -> CGFloat {
-        (7 + width(of: label, font: labelFont) + 4 + width(of: widestValue, font: valueFont) + 7).rounded(.up)
+    /// Gaps inside a cell: between label and value, and between value and unit.
+    static let labelGap: CGFloat = 3
+    static let unitGap: CGFloat = 2
+
+    /// The width a cell needs with its label, value and unit all drawn.
+    static func cellWidth(_ cell: StatusContent.Cell) -> CGFloat {
+        var total = width(of: cell.value, font: valueFont)
+        if !cell.label.isEmpty { total += width(of: cell.label, font: labelFont) + labelGap }
+        if !cell.unit.isEmpty { total += unitGap + width(of: cell.unit, font: labelFont) }
+        return total
     }
 
     private static func color(_ tone: StatusContent.Cell.Tone, _ palette: Palette) -> NSColor {
@@ -141,44 +190,37 @@ enum StatusItemRenderer {
         }
     }
 
-    /// Label, value and unit as one run, right-aligned in its column.
+    /// Label, value and unit as one run, right-aligned in its column. Columns are sized
+    /// for their worst case (`StatusItemMetrics`), so nothing is ever dropped to fit.
     private static func drawCell(_ cell: StatusContent.Cell, in rect: NSRect, palette: Palette) {
-        let alignRight = true
         let attention = palette.colour && (cell.tone == .warn || cell.tone == .crit)
         let labelColor: NSColor = attention ? color(cell.tone, palette).withAlphaComponent(0.8) : palette.tertiary
         let label = NSAttributedString(string: cell.label, attributes: [.font: labelFont, .foregroundColor: labelColor])
         let value = NSAttributedString(string: cell.value, attributes: [.font: valueFont, .foregroundColor: color(cell.tone, palette)])
         let unit = NSAttributedString(string: cell.unit, attributes: [.font: labelFont, .foregroundColor: palette.tertiary])
 
-        let labelGap: CGFloat = cell.label.isEmpty ? 0 : 3
-        let unitGap: CGFloat = 2
-        var total = label.size().width + labelGap + value.size().width
-        var showUnit = !cell.unit.isEmpty
-        if showUnit, total + unitGap + unit.size().width > rect.width { showUnit = false }
-        if showUnit { total += unitGap + unit.size().width }
-        var showLabel = !cell.label.isEmpty
-        if total > rect.width, showLabel { total -= label.size().width + labelGap; showLabel = false }
-
-        var x = alignRight ? rect.maxX - total : rect.minX
+        var x = rect.maxX - cellWidth(cell)
         let baseline = rect.midY + valueFont.capHeight / 2
         func draw(_ text: NSAttributedString, font: NSFont) {
             text.draw(at: NSPoint(x: x, y: baseline - font.ascender))
             x += text.size().width
         }
-        if showLabel { draw(label, font: labelFont); x += labelGap }
+        if !cell.label.isEmpty { draw(label, font: labelFont); x += labelGap }
         draw(value, font: valueFont)
-        if showUnit { x += unitGap; draw(unit, font: labelFont) }
+        if !cell.unit.isEmpty { x += unitGap; draw(unit, font: labelFont) }
     }
 
-    private static func drawGlyph(_ health: Health, in rect: NSRect, palette: Palette) {
+    /// The Sightglass glyph as a gauge (DESIGN.md 15.1): a ring whose liquid line sits at
+    /// the machine's overall pressure, with a wave that grows livelier under load.
+    private static func drawGlyph(_ content: StatusContent, in rect: NSRect, palette: Palette) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let ink = palette.primary.cgColor
         context.saveGState()
-        // 1.75 pt at 14 pt, as the design specifies.
         context.setLineWidth(Tokens.MenuBar.glyphStroke * rect.width / 14)
         context.setLineCap(.round)
         context.setLineJoin(.round)
         let s = rect.width / 24
+        let health = content.health
         switch health {
         case .paused:
             context.setStrokeColor(palette.tertiary.cgColor)
@@ -192,7 +234,17 @@ enum StatusItemRenderer {
         case .calm, .notice, .critical:
             context.setStrokeColor(ink)
             context.addPath(GlyphGeometry.ring(in: rect))
-            context.addPath(GlyphGeometry.wave(in: rect, flipped: true))
+            context.strokePath()
+            // Liquid: clip to the inside of the ring and fill below the wave.
+            let liquid = GlyphGeometry.liquid(in: rect, level: Double(content.level) / Double(GlyphLevel.steps), wave: content.wave)
+            context.saveGState()
+            context.addPath(GlyphGeometry.inner(in: rect))
+            context.clip()
+            context.setFillColor(palette.primary.withAlphaComponent(palette.colour ? 0.35 : 0.4).cgColor)
+            context.addPath(liquid.fill)
+            context.fillPath()
+            context.restoreGState()
+            context.addPath(liquid.line)
             context.strokePath()
             if health != .calm {
                 // The status mark keeps a 1 pt gap from the ring so it reads at 14 pt.

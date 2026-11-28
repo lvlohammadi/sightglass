@@ -3,7 +3,8 @@ import SightglassEngine
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
+    public override init() { super.init() }
     private var model: AppModel!
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
@@ -11,7 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    public func applicationDidFinishLaunching(_ notification: Notification) {
         let settings = AppSettings()
         model = AppModel(settings: settings, sampler: Sampler(sources: .system()))
         panels = PanelCoordinator(model: model)
@@ -31,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
         if arguments.contains("--window") { openWindow(.overview) }
     }
 
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+    public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openWindow(.overview)
         return true
     }
@@ -79,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppA
 
     // MARK: NSWindowDelegate
 
-    func windowWillClose(_ notification: Notification) {
+    public func windowWillClose(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
         model.viewerDisappeared()
         NSApp.setActivationPolicy(.accessory)

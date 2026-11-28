@@ -164,7 +164,7 @@ While its panel is open, the wave may bob 1.5 pt every 1.6 s.
 
 - Height 22, corner 7, horizontal padding 7 to 8, 12 pt semibold tabular value, 10 pt medium label in `text3`.
 - An open item takes the `cardStrong` background with a 1 pt inner edge.
-- **Combined item (default):** glyph plus up to three values the user chooses. Fixed columns: glyph 16, then value columns sized for their worst case (for example `CPU 100%`, `MEM 100%`, `↓ 999 MB/s`), 6 pt gaps. Values are right-aligned in their columns.
+- **Combined item (default):** glyph plus up to three values the user chooses. Fixed columns: glyph 16, then value columns sized for their worst case (for example `CPU 100%`, `MEM 100%`, `↓ ≈999 MB/s`), 6 pt gaps. Values are right-aligned in their columns. The label and the unit are always drawn; a column is never narrowed by dropping them. Measured on macOS 27.2 with the system font: CPU and GPU 61 pt, memory and temperature 63 pt, power 70 pt, each rate 71 pt; the default combined item (CPU, memory, download) is 245 pt. `StatusItemMetrics` computes these from the fonts; tests check every worst case.
 - **Glyph only:** the glyph alone, for crowded menu bars.
 - **Per-module items:** short label plus value, each fixed width: `CPU 23%`, `MEM 71%`, `NET ↓ 4.2`, `SSD 212 G`, `PWR 62°`, `DEV 3`, `AI 62%`. A module may show a 44 pt mini graph instead of, or beside, its value.
 - A value that needs attention takes `warn` or `critical`; nothing else in the item changes colour.

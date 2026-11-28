@@ -6,8 +6,8 @@ import SwiftUI
 /// needs a window server compositor, so the PNGs draw the design's glass colours on
 /// its wallpaper gradient instead; the content is the real view.
 @MainActor
-enum SnapshotRenderer {
-    static func run(directory: URL) {
+public enum SnapshotRenderer {
+    public static func run(directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let model = AppModel(settings: AppSettings(defaults: UserDefaults(suiteName: "sightglass.render") ?? .standard),
                              sampler: Sampler(sources: .system()))
@@ -73,13 +73,18 @@ enum SnapshotRenderer {
         for dark in [true, false] {
             guard let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) else { continue }
             var parts: [(image: NSImage, width: CGFloat)] = []
-            let combined = StatusContentBuilder.combined(snapshot, values: model.settings.combinedValues, health: model.health, isOpen: false)
-            parts.append((StatusItemRenderer.image(combined, layout: .combined, width: Tokens.MenuBar.combinedWidth, appearance: appearance, scale: 2),
-                          Tokens.MenuBar.combinedWidth))
+            let values = model.settings.combinedValues
+            let combined = StatusContentBuilder.combined(snapshot, values: values, health: model.health, isOpen: false)
+            let spec = StatusItemSpec.make(.overview, values: values, glyphOnly: false)
+            parts.append((StatusItemRenderer.image(combined, layout: spec.layout, width: spec.width, appearance: appearance, scale: 2), spec.width))
+            let glyph = StatusItemSpec.make(.overview, values: values, glyphOnly: true)
+            let glyphContent = StatusContentBuilder.combined(snapshot, values: values, health: model.health, isOpen: false, glyphOnly: true)
+            parts.append((StatusItemRenderer.image(glyphContent, layout: glyph.layout, width: glyph.width, appearance: appearance, scale: 2), glyph.width))
             for module in Module.allCases where module != .overview {
-                let width = StatusItemRenderer.moduleWidth(label: module.menuLabel, widestValue: StatusContentBuilder.widestValue(for: module))
+                let moduleSpec = StatusItemSpec.make(module, values: values, glyphOnly: false)
                 let content = StatusContentBuilder.module(module, snapshot, isOpen: module == .cpu)
-                parts.append((StatusItemRenderer.image(content, layout: .module(width: width), width: width, appearance: appearance, scale: 2), width))
+                parts.append((StatusItemRenderer.image(content, layout: moduleSpec.layout, width: moduleSpec.width, appearance: appearance, scale: 2),
+                              moduleSpec.width))
             }
             let gap: CGFloat = 10, pad: CGFloat = 16, barHeight: CGFloat = 30, scale: CGFloat = 3
             let total = parts.reduce(pad * 2) { $0 + $1.width } + gap * CGFloat(parts.count - 1)
