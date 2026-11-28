@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass main window: Packages and toolchains</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div class="{{root}}" style="min-height: 1280px">
+
+  <nav class="glass flat win-side" aria-label="Areas">
+    <div class="row sp" style="height: 28px; padding: 0 4px"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm t3">Sightglass</span></div>
+    <label class="row in" style="gap: 7px; height: 30px; border-radius: 9px"><svg class="ic s14 t3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input aria-label="Search apps, containers, ports, worktrees" placeholder="Search" style="border: 0; background: transparent; color: inherit; font: inherit; outline: 0; width: 100%; min-width: 0"><span class="kbd">⌘K</span></label>
+    <div class="col" style="gap: 2px">
+      <a class="nav" href="Overview.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 16.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13 3.5-4.5"/><circle class="f" cx="12" cy="13" r="1.2"/></svg>Overview</a>
+      <a class="nav" href="Timeline.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M3 12h18M3 18h7M15 3.5v17"/><circle class="f" cx="15" cy="12" r="1.8"/></svg>Timeline</a>
+      <a class="nav" href="Apps.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Apps</a>
+      <a class="nav" href="Insights.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7h5.4c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3.5Z"/></svg>Insights<span class="badge c-warn">2</span></a>
+    </div>
+    <div class="col" style="gap: 2px">
+      <div class="cap" style="padding: 0 10px 4px 10px">Work</div>
+      <a class="nav on" href="Developer.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Developer<span class="badge">5</span></a>
+      <a class="nav" href="AI.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 2-5.7 2L12 18.5 10.2 13l-5.7-2 5.7-2L12 3.5ZM19 16.5v4M17 18.5h4"/></svg>AI</a>
+      <a class="nav" href="Network.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.8 2.3 2.8 14.7 0 17M12 3.5c-2.8 2.3-2.8 14.7 0 17"/></svg>Network</a>
+    </div>
+    <div class="col" style="gap: 2px; margin-top: auto">
+      <a class="nav" href="Alerts.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>Alerts</a>
+      <a class="nav" href="Settings.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>Settings</a>
+      <div class="card pad sm t2" style="margin-top: 8px; padding: 10px 12px"><div class="row" style="gap: 6px; color: var(--ok)"><span class="dot live"></span><span style="color: var(--t1); font-weight: 600">Recording</span></div><div style="margin-top: 3px">Own cost 0.3% CPU · 64 MB</div><div class="t3">History 41 of 200 MB</div></div>
+    </div>
+  </nav>
+
+  <main class="win-main">
+    <div class="win-bar">
+      <a class="btn ghost icon" href="Developer.dc.html" aria-label="Back to Developer"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
+      <h1 class="h2 grow"><span class="t3" style="font-weight: 500">Developer ›</span> Packages and toolchains</h1>
+      <div class="seg" role="group" aria-label="Show"><button class="on" aria-pressed="true">All</button><button aria-pressed="false">Project folders</button><button aria-pressed="false">Shared caches</button><button aria-pressed="false">Toolchains</button></div>
+      <button class="btn"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M19.5 4v4.5H15"/></svg>Scan now</button>
+    </div>
+
+    <div class="win-body">
+      <section class="card pad col" style="gap: 14px" aria-label="Summary">
+        <div class="row" style="gap: 34px; flex-wrap: wrap; align-items: flex-end">
+          <div><div class="cap">Dependencies and tools on disk</div><div class="big c-disk" style="font-size: 40px">47.9<span class="unit">GB</span></div></div>
+          <div><div class="cap">Can be removed safely</div><div class="big" style="font-size: 40px">18.4<span class="unit">GB</span></div></div>
+          <div><div class="cap">Project folders</div><div class="mid">125 <span class="sm t2">in 31 projects</span></div></div>
+          <div><div class="cap">Tools found</div><div class="mid">12 <span class="sm t2">across 7 languages</span></div></div>
+          <div style="margin-left: auto" class="sm t2 r">Scanned 4 min ago at low priority · took 38 s<br>Each file is counted once, however many projects link to it</div>
+        </div>
+        <div role="img" aria-label="Disk use by language: JavaScript 28.1 GB, Go 7.6 GB, Node versions 2.7 GB, Rust 1.4 GB, browsers for testing 1.1 GB, other 7 GB" style="display: flex; height: 22px; border-radius: 8px; overflow: hidden; gap: 2px"><span style="flex: 28.1 1 0; background: var(--disk)"></span><span style="flex: 7.6 1 0; background: var(--mem)"></span><span style="flex: 2.7 1 0; background: var(--net)"></span><span style="flex: 1.4 1 0; background: var(--pwr)"></span><span style="flex: 1.1 1 0; background: var(--gpu)"></span><span style="flex: 7 1 0; background: var(--card-2)"></span></div>
+        <div class="row sm" style="gap: 20px; flex-wrap: wrap"><span><span class="dot" style="color: var(--disk); margin-right: 6px"></span>JavaScript <span class="t2">28.1 GB</span></span><span><span class="dot" style="color: var(--mem); margin-right: 6px"></span>Go <span class="t2">7.6 GB</span></span><span><span class="dot" style="color: var(--net); margin-right: 6px"></span>Node versions <span class="t2">2.7 GB</span></span><span><span class="dot" style="color: var(--pwr); margin-right: 6px"></span>Rust <span class="t2">1.4 GB</span></span><span><span class="dot" style="color: var(--gpu); margin-right: 6px"></span>Test browsers <span class="t2">1.1 GB</span></span><span><span class="dot hollow" style="color: var(--t3); margin-right: 6px"></span>Python, Java, Ruby, Swift, Homebrew <span class="t2">7.0 GB</span></span></div>
+        <div class="row" style="gap: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent); flex-wrap: wrap">
+          <span class="dot live c-acc"></span><span class="grow"><span class="h3">pnpm install is running in api / feat-search</span> <span class="sm t2">· 41 s · 62% CPU · ↓ 3.1 MB/s · 214 packages added so far</span></span><a class="btn" href="Worktree.dc.html" style="height: 24px; font-size: 12px; padding: 0 10px">Show</a>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Package managers and shared caches">
+        <div class="row sp pad" style="padding-bottom: 6px; flex-wrap: wrap"><div><h2 class="h3">Package managers and shared caches</h2><div class="sm t2">Cleaned with each tool's own command, so nothing a project still needs is lost</div></div><span class="sm t2">7.9 GB of 23.6 GB is not referenced by any project</span></div>
+        <div class="scrollx">
+          <table class="tbl">
+            <thead><tr><th>Tool</th><th>Version</th><th>Shared store or cache</th><th style="width: 20%">Size</th><th class="r">Not referenced</th><th class="r">Used by</th><th><span style="position: absolute; left: -9999px">Actions</span></th></tr></thead>
+            <tbody>
+              <sc-for list="{{tools}}" as="t" hint-placeholder-count="12">
+                <tr>
+                  <td><span class="row" style="gap: 9px"><span class="tile"><span style="font-size: 10px; font-weight: 700; color: var(--t1)">{{t.mark}}</span></span><span><span class="h3" style="display: block">{{t.name}}</span><span class="sm t3">{{t.lang}}</span></span></span></td>
+                  <td class="mono t2">{{t.ver}}</td><td class="mono t2 clip" style="max-width: 220px">{{t.path}}</td>
+                  <td><span class="row" style="gap: 8px"><span class="r" style="width: 56px">{{t.size}}</span><span class="bar grow" style="color: var(--disk)"><i style="width: {{t.w}}"></i></span></span></td>
+                  <td class="r"><span class="{{t.freeCls}}">{{t.free}}</span></td><td class="r t2">{{t.used}}</td>
+                  <td class="r"><sc-if value="{{t.hasAction}}" hint-placeholder-val="{{ true }}"><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">{{t.action}}</button></sc-if></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="split">
+        <section class="card wide" aria-label="Dependency folders in projects">
+          <div class="row sp pad" style="padding-bottom: 6px; flex-wrap: wrap"><div><h2 class="h3">Dependency folders in projects</h2><div class="sm t2">125 folders · 24.3 GB of their own · 14 untouched for 30 days or more</div></div><div class="row" style="gap: 8px"><div class="seg" role="group" aria-label="Sort"><button class="on" aria-pressed="true">Largest</button><button aria-pressed="false">Oldest</button><button aria-pressed="false">By project</button></div><button class="btn">Select all stale · 10.5 GB</button></div></div>
+          <div class="scrollx">
+            <table class="tbl">
+              <thead><tr><th style="width: 28px"><span style="position: absolute; left: -9999px">Select</span></th><th>Folder</th><th>Made by</th><th class="r">Own size</th><th class="r">Linked from store</th><th class="r">Last used</th><th>State</th></tr></thead>
+              <tbody>
+                <sc-for list="{{folders}}" as="f" hint-placeholder-count="9">
+                  <tr class="{{f.rowCls}}">
+                    <td><input type="checkbox" aria-label="Select {{f.name}}" style="accent-color: var(--accent)"></td>
+                    <td><span class="h3" style="display: block">{{f.name}}</span><span class="sm t3 mono">{{f.path}}</span></td>
+                    <td class="t2">{{f.by}}</td><td class="r">{{f.own}}</td><td class="r t2">{{f.linked}}</td><td class="r t2">{{f.last}}</td>
+                    <td><span class="chip {{f.chipCls}}">{{f.state}}</span></td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+          <div class="row sp pad" style="border-top: 1px solid var(--line); flex-wrap: wrap; gap: 10px"><span class="sm t2 row" style="gap: 6px"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle class="f" cx="12" cy="7.8" r=".9"/></svg>Only folders a lockfile can rebuild are offered. Source, lockfiles and anything in use right now are never touched.</span><span class="row" style="gap: 8px"><span class="sm t2">3 selected · 7.4 GB</span><button class="btn danger">Remove selected…</button></span></div>
+        </section>
+
+        <div class="narrow col" style="gap: 14px; flex-basis: 330px">
+          <section class="card col" style="gap: 0" aria-label="Toolchains">
+            <div class="row sp pad" style="padding-bottom: 8px"><h2 class="h3">Toolchains and runtimes</h2><span class="sm t2">5.3 GB</span></div>
+            <sc-for list="{{chains}}" as="c" hint-placeholder-count="9">
+              <div class="row" style="gap: 10px; padding: 7px 16px; border-top: 1px solid var(--line)"><span class="grow"><span class="mono" style="font-weight: 600">{{c.name}}</span> <span class="sm t3">{{c.note}}</span></span><span class="sm t2">{{c.size}}</span><span class="chip {{c.chipCls}}">{{c.state}}</span></div>
+            </sc-for>
+            <div class="pad"><button class="btn">Remove 3 unused versions · 1.1 GB…</button></div>
+          </section>
+
+          <section class="card col" style="gap: 0" aria-label="Suggestions">
+            <div class="pad" style="padding-bottom: 8px"><h2 class="h3">When to suggest a clean-up</h2><p class="sm t2" style="margin-top: 2px">Sightglass only suggests. It never deletes by itself.</p></div>
+            <div class="row sp" style="padding: 9px 16px; border-top: 1px solid var(--line)"><span>Folders untouched for 30 days</span><button class="sw on" role="switch" aria-checked="true" aria-label="Suggest folders untouched for 30 days"></button></div>
+            <div class="row sp" style="padding: 9px 16px; border-top: 1px solid var(--line)"><span>Folders in merged worktrees</span><button class="sw on" role="switch" aria-checked="true" aria-label="Suggest folders in merged worktrees"></button></div>
+            <div class="row sp" style="padding: 9px 16px; border-top: 1px solid var(--line)"><span>Cache entries no project uses</span><button class="sw on" role="switch" aria-checked="true" aria-label="Suggest unused cache entries"></button></div>
+            <div class="row sp" style="padding: 9px 16px; border-top: 1px solid var(--line)"><span>Runtime versions unused for 60 days</span><button class="sw" role="switch" aria-checked="false" aria-label="Suggest unused runtime versions"></button></div>
+            <div class="row sp" style="padding: 9px 16px; border-top: 1px solid var(--line)"><span>When free space is under 30 GB</span><button class="sw on" role="switch" aria-checked="true" aria-label="Suggest when free space is low"></button></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1360,"height":1280}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tool = (mark, name, lang, ver, path, gb, free, used, action) => ({ mark, name, lang, ver, path, size: gb >= 1 ? gb.toFixed(1) + ' GB' : Math.round(gb * 1000) + ' MB', w: Math.min(100, gb * 18) + '%', free, freeCls: free === '—' ? 'na' : '', used, hasAction: !!action, action });
+    const tools = [
+      tool('pn', 'pnpm', 'JavaScript', '10.24', '~/Library/pnpm/store', 5.3, '1.9 GB', '96 folders', 'Prune store'),
+      tool('np', 'npm', 'JavaScript', '11.6', '~/.npm', 1.2, '1.2 GB', '21 folders', 'Clean cache'),
+      tool('ya', 'Yarn', 'JavaScript', '4.9', 'per project, .yarn/cache', 0.6, '0.2 GB', '6 folders', 'Clean cache'),
+      tool('bu', 'Bun', 'JavaScript', '1.3', '~/.bun/install/cache', 0.3, '0.1 GB', '2 folders', 'Clean cache'),
+      tool('go', 'Go modules', 'Go', '1.25', '~/go/pkg/mod', 3.8, '0.9 GB', '4 projects', 'Clean modules'),
+      tool('go', 'Go build cache', 'Go', '1.25', '~/Library/Caches/go-build', 3.8, '3.8 GB', 'rebuilt on demand', 'Clean'),
+      tool('ca', 'Cargo', 'Rust', '1.91', '~/.cargo/registry', 0.2, '—', '1 project', ''),
+      tool('pi', 'pip and pipx', 'Python', '25.3', '~/Library/Caches/pip', 0.1, '0.1 GB', '1 environment', 'Purge cache'),
+      tool('gr', 'Gradle', 'Java, Kotlin', '9.1', '~/.gradle/caches', 0.9, '0.4 GB', '1 project', 'Clean'),
+      tool('po', 'CocoaPods', 'Swift, Objective-C', '1.16', '~/Library/Caches/CocoaPods', 0.1, '—', '1 project', ''),
+      tool('br', 'Homebrew', 'System packages', '5.1', '~/Library/Caches/Homebrew', 0.1, '0.1 GB', '214 formulae', 'Clean up'),
+      tool('pw', 'Playwright browsers', 'Testing', '3 builds', '~/Library/Caches/ms-playwright', 1.1, '0.7 GB', '2 projects', 'Remove old')
+    ];
+    const folder = (name, path, by, own, linked, last, state, chipCls, sel) => ({ name, path, by, own, linked, last, state, chipCls, rowCls: sel ? 'sel' : '' });
+    const folders = [
+      folder('web / redesign', '~/code/web.worktrees/redesign/node_modules', 'pnpm', '4.1 GB', '2.3 GB', '6 days ago', 'worktree merged', 'ok', true),
+      folder('legacy-dashboard', '~/code/legacy-dashboard/node_modules', 'npm', '2.2 GB', '—', '94 days ago', 'stale', 'warn', true),
+      folder('api / feat-search', '~/code/api.worktrees/feat-search/node_modules', 'pnpm', '0.4 GB', '2.7 GB', 'now', 'in use', 'acc', false),
+      folder('ios', '~/code/ios/Pods', 'CocoaPods', '1.6 GB', '—', '25 min ago', 'active', 'line', false),
+      folder('search-indexer', '~/code/search-indexer/target', 'Cargo', '1.4 GB', '—', '12 days ago', 'build output', 'line', false),
+      folder('storybook', '~/code/sdk/apps/storybook/node_modules', 'pnpm', '0.3 GB', '1.9 GB', '3 days ago', 'active', 'line', false),
+      folder('docs-site', '~/code/docs-site/node_modules', 'Yarn', '1.1 GB', '—', '61 days ago', 'stale', 'warn', true),
+      folder('data-tools', '~/code/data-tools/.venv', 'pip', '0.8 GB', '—', '38 days ago', 'stale', 'warn', false),
+      folder('api / main', '~/code/api/node_modules', 'pnpm', '0.3 GB', '2.6 GB', 'yesterday', 'active', 'line', false)
+    ];
+    const chain = (name, note, size, state, chipCls) => ({ name, note, size, state, chipCls });
+    const chains = [
+      chain('node 24.15.0', 'nvm', '410 MB', 'default', 'acc'),
+      chain('node 26.7.0', 'nvm', '430 MB', 'used today', 'line'),
+      chain('node 24.22.2', 'nvm', '410 MB', 'used this week', 'line'),
+      chain('node 22.20.0', 'nvm', '380 MB', 'unused 71 d', 'warn'),
+      chain('node 22.11.0', 'nvm', '370 MB', 'unused 140 d', 'warn'),
+      chain('node 24.13.0', 'nvm', '400 MB', 'unused 66 d', 'warn'),
+      chain('rust stable', 'rustup', '1.2 GB', 'used this week', 'line'),
+      chain('go 1.25', 'system', '290 MB', 'used today', 'line'),
+      chain('python 3.14', 'Homebrew', '140 MB', 'used today', 'line')
+    ];
+    return { root: 'mz win wall ' + (this.props.theme ?? 'dark'), tools, folders, chains };
+  }
+}
+</script>
+</body>
+</html>

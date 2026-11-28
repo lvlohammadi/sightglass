@@ -419,9 +419,21 @@ public struct StableRanking<Key: Hashable & Sendable>: Sendable { public init(pa
 
 ---
 
+## Amendment, 2026-11-28: menu bar first
+
+The owner changed the interface requirement after this plan was written (PRD §18 item 10). Tasks 10 and 11 are replaced by:
+
+- **Task 10a: module items and panels.** One `NSStatusItem` per enabled module (CPU, Memory, Network, Disk, Power and heat; Developer and AI once their engines exist), each opening its own panel built on a shared `ModulePanel` frame: header (title, subtitle, pin, open in window), main figure, live graph, breakdown, "who is using it", actions, range control. Pinning turns the panel into a small floating window that stays open. CPU and Memory first, from `design/PanelCPU.dc.html` and `design/PanelMemory.dc.html`; then Network, Disk, Power from their panel designs.
+- **Task 10b: combined item and overview panel**, from `design/Main.dc.html` and `design/MenuBar.dc.html`. Default on; which items show and their order are settings.
+- **Task 11: main window**, secondary. Overview, CPU and Memory views; nothing in the app may require it.
+
 ## Decisions log
 
 Appended during execution.
 
 - 2026-11-28. `swift test` works with the command-line tools alone (Swift Testing, library version 2403). XCTest is not used.
 - 2026-11-28. The tools version must be 6.4 for `.macOS(.v27)`.
+- 2026-11-28. Swift Testing's macro plugin intermittently fails to resolve with the Command Line Tools; `scripts/test.sh` retries on that one error only.
+- 2026-11-28. M0: 11 cores (6E + 5P); interface counters from `IFMIB_IFDATA`; temperatures, fans and live system power from a read-only SMC reader; HID only for the SSD sensor. See `docs/capabilities.md`.
+- 2026-11-28. The command-line tool samples by itself (two samples over a measured window) instead of reading from the running app; the local socket is a follow-up. PRD 7.9 says it should read from the app.
+- 2026-11-28. Per-owner CPU uses the Activity Monitor convention (100% = one core); the coverage line compares it with busy cores from the tick counters over the same window.

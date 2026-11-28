@@ -117,7 +117,7 @@ From research on the current platform (appendix B). Items marked verified were c
 
 ### Surfaces
 
-1. **Menu bar item.** Default is one combined item: a health glyph plus one or two values the user picks. It has a fixed width and stays visually quiet until something needs attention. Users can add separate items per module.
+1. **Menu bar item.** (See section 18, item 10: every module can also have its own item and full panel.) Default is one combined item: a health glyph plus one or two values the user picks. It has a fixed width and stays visually quiet until something needs attention. Users can add separate items per module.
 2. **Panel.** Opens from the menu bar item. Shows an overview of vitals, the top consumers right now, current findings, and compact sections for the developer, AI and network views. Each section opens its detail.
 3. **Main window.** The professional surface, with these areas: Overview, Timeline, Apps, Developer, AI, Network, Insights.
 4. **Notifications.** Alerts from rules the user sets and from high-severity findings.
@@ -451,6 +451,13 @@ The owner asked for the work to continue without further confirmation. These dec
 7. **Repository.** `sightglass` under the owner's GitHub account, created private. It becomes public at the first tagged pre-release that builds and runs, because a public repository cannot be fully withdrawn once indexed. Commits use the account's GitHub no-reply address, not a work address.
 8. **Project location.** `~/Developer/sightglass`.
 9. **Coding-tool exact limits.** Not answered by the owner, so the recommended default stands: per-tool opt-in, off by default.
+10. **Menu bar first (owner, 2026-11-28).** The owner asked for everything to be usable from the menu bar ("I want all of it to be usable in menu bar form too"). So:
+   - Each module can be its own menu bar item with its own full panel: CPU (with GPU), Memory, Network, Disk, Power and heat (battery, temperatures, fan speed read-only), Developer, AI. The combined item with the overview panel stays the default; the user picks which items show and in what order.
+   - Every module panel has the same frame: a header with the title, a pin button that keeps the panel open as a small floating window, and a button that opens the same view in the main window; then the main figure, a live graph, the breakdown, "who is using it" (top owners), actions, and a range control.
+   - The main window is secondary: nothing may require it.
+   - Design sources: `design/Panel*.dc.html`, with the `.mstrip`, `.mi`, `.pn`, `.pn-row` and `.pn-kv` classes in `design/meridian.css`.
+   - Build order for the interface: per-module items and panels first (CPU and Memory first), then the combined overview panel, then the main window.
+11. **M0 corrections (call, from `docs/capabilities.md`).** This Mac has 11 cores (6 efficiency, 5 performance), not 12. Interface byte counters come from the interface MIB because `getifaddrs` returns 32-bit, rounded values on macOS 27. System power and temperatures come from the SMC (read only); the battery gauge's power figure is a minute old and its temperature key is gone. CPU, Neural Engine and memory power stay unavailable, as section 4 expected.
 
 ## Appendix A. Benchmark summary
 

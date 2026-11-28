@@ -33,6 +33,7 @@
     "Connections.dc.html": {"x": 2880, "y": 2380, "w": 1360, "h": 1060, "title": "Network in detail", "page": "window", "expand": "fill"},
     "Worktree.dc.html": {"x": 4320, "y": 2380, "w": 1360, "h": 1060, "title": "Worktree in detail", "page": "window", "expand": "fill"},
     "Container.dc.html": {"x": 5760, "y": 2380, "w": 1360, "h": 1060, "title": "Container in detail", "page": "window", "expand": "fill"},
+    "Dependencies.dc.html": {"x": 7200, "y": 2380, "w": 1360, "h": 1280, "title": "Packages and toolchains", "page": "window", "expand": "fill"},
 
     "Settings.dc.html": {"x": 0, "y": 0, "w": 1100, "h": 820, "title": "Settings: Privacy", "page": "flows", "expand": "fill"},
     "Alerts.dc.html": {"x": 1180, "y": 0, "w": 1100, "h": 820, "title": "Alert rules", "page": "flows", "expand": "fill"},
@@ -47,7 +48,7 @@
     "Main.dc.html", "MenuBar.dc.html",
     "PanelCPU.dc.html", "PanelMemory.dc.html", "PanelNetwork.dc.html", "PanelDisk.dc.html", "PanelPower.dc.html", "PanelDeveloper.dc.html", "PanelAI.dc.html",
     "Overview.dc.html", "Timeline.dc.html", "Apps.dc.html", "Insights.dc.html", "Developer.dc.html", "AI.dc.html", "Network.dc.html", "DevTools.dc.html",
-    "CPU.dc.html", "Memory.dc.html", "Connections.dc.html", "Worktree.dc.html", "Container.dc.html",
+    "CPU.dc.html", "Memory.dc.html", "Connections.dc.html", "Worktree.dc.html", "Container.dc.html", "Dependencies.dc.html",
     "Settings.dc.html", "Alerts.dc.html", "Onboarding.dc.html", "States.dc.html",
     "Foundations.dc.html", "Icons.dc.html", "Components.dc.html"
   ],
@@ -60,10 +61,11 @@
     "t-panels": {"x": 0, "y": 1800, "text": "Everything from the menu bar: one full panel per module", "kind": "title1", "maxW": 4120, "page": "panel"},
     "n-panels": {"x": 0, "y": 3060, "w": 560, "page": "panel", "fill": "green", "text": "Menu bar first\n- Every module can be its own menu bar item with its own full panel. Nothing needs the main window.\n- The combined item and its overview panel stay as the default for a crowded menu bar.\n- Each panel has the same frame: title, the main figure, a live graph, the breakdown, who is using it, actions, range.\n- The pin keeps a panel open as a small floating window; the window button opens the same view large.\n- Items are chosen and ordered in Settings, Menu bar; ⌘-drag reorders them in place."},
 
-    "t-window": {"x": 0, "y": -300, "text": "Main window", "kind": "title1", "maxW": 7120, "page": "window"},
+    "t-window": {"x": 0, "y": -300, "text": "Main window", "kind": "title1", "maxW": 8560, "page": "window"},
     "n-window-1": {"x": 0, "y": 3560, "w": 520, "page": "window", "fill": "blue", "text": "Window rules\n- Sidebar and toolbar are Liquid Glass; content sits on a solid surface so numbers stay readable.\n- The sidebar links work in Play, so the areas form a clickable prototype.\n- One owner per process: the main list always sums to the total. Worktrees are a second slice, never extra rows.\n- Every total opens what it is made of; every finding opens its stretch of the Timeline."},
     "n-window-2": {"x": 560, "y": 3560, "w": 520, "page": "window", "fill": "gray", "text": "Sample data\nApp names, branches, models and figures are illustrative. Real values come from the engine; anything the hardware test cannot confirm ships as unavailable, not as a guess."},
     "n-window-3": {"x": 1120, "y": 3560, "w": 520, "page": "window", "fill": "orange", "text": "Third row: detail views\nCPU, Memory and Network open from their cards on Overview. Worktree and Container open from rows in Developer. Each keeps its parent area lit in the sidebar and shows a way back."},
+    "n-window-4": {"x": 1680, "y": 3560, "w": 560, "page": "window", "fill": "green", "text": "Packages and toolchains\n- Finds every package manager, runtime and dependency folder on the Mac: JavaScript, Python, Rust, Go, Java, Ruby, Swift, Homebrew and test browsers.\n- Counts each file once. pnpm and similar tools link one copy into many projects, so a naive sum is wrong.\n- Cleans shared caches with each tool's own command; removes only folders a lockfile can rebuild.\n- Suggests, never deletes by itself. Scans at low priority and shows installs that are running now."},
 
     "t-flows": {"x": 0, "y": -300, "text": "Settings and flows", "kind": "title1", "maxW": 5320, "page": "flows"},
     "n-flows": {"x": 0, "y": 1020, "w": 520, "page": "flows", "fill": "green", "text": "Privacy by default\n- Every outbound connection has its own switch and starts off, except update checks and the local quality probe.\n- Permissions are asked at the moment a feature needs them, with the reason in plain words.\n- The helper is optional; the app says what it adds and how to remove it.\n- Destructive actions always confirm and say what will happen."},

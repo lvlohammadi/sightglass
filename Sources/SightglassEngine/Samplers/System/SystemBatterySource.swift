@@ -56,7 +56,7 @@ public final class SystemBatterySource: BatterySource {
                 vitals.cycleCount = .unavailable(reason); vitals.healthFraction = .unavailable(reason)
                 vitals.adapterWatts = .unavailable(reason); vitals.systemPowerWatts = .unavailable(reason)
             } else {
-                vitals.systemPowerWatts = .unavailable("Total system power is only reported on Macs with a battery")
+                vitals.systemPowerWatts = Self.systemPower(telemetry: nil)
             }
             return vitals
         }
@@ -81,14 +81,20 @@ public final class SystemBatterySource: BatterySource {
             vitals.adapterWatts = .unavailable("No power adapter is connected")
         }
 
-        // SystemLoad is the whole machine's draw in milliwatts. The gauge refreshes it
-        // every few seconds, not on every read.
-        if let telemetry = IOKitSupport.property(battery.handle, "PowerTelemetryData") as? [String: Any],
-           let load = number(telemetry["SystemLoad"]), load > 0 {
-            vitals.systemPowerWatts = .measured(load / 1000)
-        } else {
-            vitals.systemPowerWatts = .unavailable("The battery gauge did not report system power")
-        }
+        vitals.systemPowerWatts = Self.systemPower(telemetry: IOKitSupport.property(battery.handle, "PowerTelemetryData") as? [String: Any])
         return vitals
+    }
+
+    /// Whole-machine power. The SMC's `PSTR` key updates every second; the battery
+    /// gauge's `SystemLoad` only every 60 seconds, so it is the fallback and marked
+    /// as an estimate of the current draw.
+    static func systemPower(telemetry: [String: Any]?) -> Reading<Double> {
+        if let watts = SMCReader.shared.number("PSTR"), watts > 0, watts < 1_000 {
+            return .measured(watts)
+        }
+        if let load = (telemetry?["SystemLoad"] as? NSNumber)?.doubleValue, load > 0 {
+            return .estimated(load / 1000)
+        }
+        return .unavailable("This Mac did not report its total power draw")
     }
 }
