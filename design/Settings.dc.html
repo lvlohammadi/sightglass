@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass settings: Privacy</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div class="{{root}}" style="min-height: 820px">
+
+  <nav class="glass flat win-side" aria-label="Settings sections" style="flex-basis: 208px">
+    <div class="row sp" style="height: 28px; padding: 0 4px"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm t3">Settings</span></div>
+    <div class="col" style="gap: 2px">
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>General</a>
+      <a class="nav" href="/MenuBar.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9.5h18M14 7.3h4"/></svg>Menu bar</a>
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Modules</a>
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>History</a>
+      <a class="nav on" href="Settings.dc.html" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 2.9 8.1 7 9.800 4.100-1.700 7-5.400 7-9.800V5.800L12 3Z"/><path d="m9 12 2.2 2.200L15.200 10"/></svg>Privacy</a>
+      <a class="nav" href="Alerts.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>Alerts</a>
+      <a class="nav" href="#"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Integrations</a>
+      <a class="nav" href="/Onboarding.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>Helper</a>
+    </div>
+    <div class="sm t3" style="margin-top: auto; padding: 0 10px">Sightglass 0.1 · MIT licence<br>No account, no analytics</div>
+  </nav>
+
+  <main class="win-main">
+    <div class="win-bar"><h1 class="h2 grow">Privacy</h1><a class="btn ghost" href="/Overview.dc.html">Back to window</a></div>
+    <div class="win-body" style="max-width: 860px">
+
+      <div class="row" style="gap: 14px; align-items: flex-start">
+        <span class="tile lg c-ok" style="background: color-mix(in srgb, var(--ok) 14%, transparent)"><svg class="ic s24" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 5.8v5.4c0 4.4 2.9 8.1 7 9.800 4.100-1.700 7-5.400 7-9.800V5.800L12 3Z"/><path d="m9 12 2.2 2.200L15.200 10"/></svg></span>
+        <div><h2 class="h2">Nothing leaves this Mac unless you switch it on</h2><p class="t2" style="margin-top: 4px">This page lists every connection Sightglass can make to the outside. Each has its own switch. There is no telemetry, no crash upload and no Sightglass server.</p></div>
+      </div>
+
+      <section class="card col" style="gap: 0" aria-label="Outbound connections">
+        <div class="row sp pad" style="padding-bottom: 8px"><h3 class="h3">Outbound connections</h3><span class="sm t3">2 of 7 on</span></div>
+        <sc-for list="{{conns}}" as="c" hint-placeholder-count="7">
+          <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap">
+            <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">{{c.name}}</div><div class="sm t2">{{c.what}}</div></div>
+            <span class="mono t3 clip" style="flex: 0 1 220px">{{c.to}}</span>
+            <button class="{{c.sw}}" role="switch" aria-checked="{{c.on}}" aria-label="{{c.name}}"></button>
+          </div>
+        </sc-for>
+      </section>
+
+      <section class="card col" style="gap: 0" aria-label="Permissions">
+        <div class="pad" style="padding-bottom: 8px"><h3 class="h3">Permissions</h3></div>
+        <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap"><svg class="ic s20 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.500-6.200 6.500-11A6.500 6.500 0 0 0 5.500 10c0 4.800 6.500 11 6.500 11Z"/><circle cx="12" cy="10" r="2.3"/></svg><div style="flex: 1 1 300px; min-width: 0"><div style="font-weight: 600">Location</div><div class="sm t2">Only used so macOS will share the Wi-Fi network name. Sightglass never reads where you are.</div></div><span class="chip line">Not granted</span><button class="btn">Allow…</button></div>
+        <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap"><svg class="ic s20 t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg><div style="flex: 1 1 300px; min-width: 0"><div style="font-weight: 600">Notifications</div><div class="sm t2">For alert rules and high-severity findings.</div></div><span class="chip ok">Granted</span></div>
+        <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap"><svg class="ic s20 t2" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg><div style="flex: 1 1 300px; min-width: 0"><div style="font-weight: 600">Helper for system processes</div><div class="sm t2">Optional. Adds detail for processes owned by the system. Reads only; removable here at any time.</div></div><span class="chip line">Not installed</span><a class="btn" href="/Onboarding.dc.html">Install…</a></div>
+      </section>
+
+      <section class="card col" style="gap: 0" aria-label="Your data">
+        <div class="pad" style="padding-bottom: 8px"><h3 class="h3">Your data</h3></div>
+        <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap"><div style="flex: 1 1 300px; min-width: 0"><div style="font-weight: 600">History on this Mac</div><div class="sm t2 mono">~/Library/Application Support/Sightglass/history.db</div></div><span class="row" style="gap: 8px; flex: 0 1 220px"><span class="bar thick grow" style="color: var(--accent)"><i style="width: 20%"></i></span><span class="sm t2">41 of 200 MB</span></span><button class="btn danger">Erase…</button></div>
+        <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap"><div style="flex: 1 1 300px; min-width: 0"><div style="font-weight: 600">Sign-ins of other tools</div><div class="sm t2">Read only after you allow a tool above, used for that one request, never stored by Sightglass.</div></div><span class="chip line">None in use</span></div>
+        <div class="row" style="gap: 14px; padding: 12px 16px; border-top: 1px solid var(--line); flex-wrap: wrap"><div style="flex: 1 1 300px; min-width: 0"><div style="font-weight: 600">Settings file</div><div class="sm t2">Move your setup to another Mac. Contains no history and no sign-ins.</div></div><button class="btn">Export…</button><button class="btn">Import…</button></div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1100,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (name, what, to, on) => ({ name, what, to, on: on ? 'true' : 'false', sw: on ? 'sw on' : 'sw' });
+    const conns = [
+      c('Update checks', 'Asks once a day whether a newer release exists.', 'github.com', true),
+      c('Internet quality probe', 'One small ping every 5 s to your router and one public target you can change.', '1.1.1.1 (editable)', true),
+      c('Provider status', 'Reads the public status pages of the AI providers you pick.', 'status pages you enable', false),
+      c('Public address lookup', 'Asks a service you choose for your public IP, location and operator. That service sees your IP.', 'service you choose', false),
+      c('Claude Code exact limits', 'Uses the tool’s stored sign-in to ask its vendor for your limit and reset time.', 'vendor of the tool', false),
+      c('Codex exact limits', 'Same, for Codex. Without it you see an estimate from local logs.', 'vendor of the tool', false),
+      c('Cursor exact limits', 'Same, for Cursor.', 'vendor of the tool', false)
+    ];
+    return { root: 'mz win wall ' + (this.props.theme ?? 'dark'), conns };
+  }
+}
+</script>
+</body>
+</html>

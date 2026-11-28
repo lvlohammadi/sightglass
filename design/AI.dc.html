@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sightglass main window: AI</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="meridian.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div class="{{root}}" style="min-height: 1040px">
+
+  <nav class="glass flat win-side" aria-label="Areas">
+    <div class="row sp" style="height: 28px; padding: 0 4px"><span class="tl" aria-hidden="true"><i></i><i></i><i></i></span><span class="sm t3">Sightglass</span></div>
+    <label class="row in" style="gap: 7px; height: 30px; border-radius: 9px"><svg class="ic s14 t3" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input aria-label="Search apps, containers, ports, worktrees" placeholder="Search" style="border: 0; background: transparent; color: inherit; font: inherit; outline: 0; width: 100%; min-width: 0"><span class="kbd">⌘K</span></label>
+    <div class="col" style="gap: 2px">
+      <a class="nav" href="Overview.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 16.5a8.5 8.5 0 1 1 15.6 0"/><path d="m12 13 3.5-4.5"/><circle class="f" cx="12" cy="13" r="1.2"/></svg>Overview</a>
+      <a class="nav" href="Timeline.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9M3 12h18M3 18h7M15 3.5v17"/><circle class="f" cx="15" cy="12" r="1.8"/></svg>Timeline</a>
+      <a class="nav" href="Apps.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg>Apps</a>
+      <a class="nav" href="Insights.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.6 10.8c.6.5.9 1.1.9 1.7h5.4c0-.6.3-1.2.9-1.7A6 6 0 0 0 12 3.5Z"/></svg>Insights<span class="badge c-warn">2</span></a>
+    </div>
+    <div class="col" style="gap: 2px">
+      <div class="cap" style="padding: 0 10px 4px 10px">Work</div>
+      <a class="nav" href="Developer.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7.5-5 4.5 5 4.5M15.5 7.5l5 4.5-5 4.5M13.5 5l-3 14"/></svg>Developer<span class="badge">5</span></a>
+      <a class="nav on" href="AI.dc.html" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9l5.7 2-5.7 2L12 18.5 10.2 13l-5.7-2 5.7-2L12 3.5ZM19 16.5v4M17 18.5h4"/></svg>AI</a>
+      <a class="nav" href="Network.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.8 2.3 2.8 14.7 0 17M12 3.5c-2.8 2.3-2.8 14.7 0 17"/></svg>Network</a>
+    </div>
+    <div class="col" style="gap: 2px; margin-top: auto">
+      <a class="nav" href="Alerts.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></svg>Alerts</a>
+      <a class="nav" href="Settings.dc.html"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>Settings</a>
+      <div class="card pad sm t2" style="margin-top: 8px; padding: 10px 12px"><div class="row" style="gap: 6px; color: var(--ok)"><span class="dot live"></span><span style="color: var(--t1); font-weight: 600">Recording</span></div><div style="margin-top: 3px">Own cost 0.3% CPU · 64 MB</div><div class="t3">History 41 of 200 MB</div></div>
+    </div>
+  </nav>
+
+  <main class="win-main">
+    <div class="win-bar">
+      <h1 class="h2 grow">AI</h1>
+      <div class="seg" role="group" aria-label="Section"><button class="on" aria-pressed="true">All</button><button aria-pressed="false">Local models</button><button aria-pressed="false">Coding tools</button><button aria-pressed="false">Provider status</button></div>
+    </div>
+
+    <div class="win-body">
+
+      <!-- Coding-tool usage -->
+      <section class="col" style="gap: 10px" aria-label="Coding-tool usage">
+        <div class="row" style="gap: 8px; padding: 0 2px"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 7.4 12.7" stroke-width="2.6"/></svg><h2 class="h3">Coding-tool usage</h2><span class="sm t3">countdowns, not raw percentages</span></div>
+        <div class="auto3">
+          <sc-for list="{{tools}}" as="t" hint-placeholder-count="3">
+            <article class="card pad col" style="gap: 12px">
+              <div class="row sp"><span class="row" style="gap: 8px"><span class="tile"><span style="font-size: 11px; font-weight: 700; color: var(--t1)">{{t.mark}}</span></span><span><span class="h3" style="display: block">{{t.name}}</span><span class="sm t3">{{t.plan}}</span></span></span><span class="chip {{t.srcCls}}">{{t.src}}</span></div>
+              <div class="row" style="gap: 14px">
+                <svg viewBox="0 0 64 64" role="img" aria-label="{{t.aria}}" style="width: 64px; height: 64px; flex: none"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--card-2)" stroke-width="6"/><circle cx="32" cy="32" r="26" fill="none" stroke="{{t.color}}" stroke-width="6" stroke-linecap="round" stroke-dasharray="{{t.dash}}" transform="rotate(-90 32 32)"/><text x="32" y="36.5" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">{{t.pct}}</text></svg>
+                <div class="grow col" style="gap: 3px"><span class="mid">{{t.reset}}</span><span class="sm t2">{{t.resetNote}}</span></div>
+              </div>
+              <div class="col" style="gap: 5px"><div class="row sp sm"><span class="t2">{{t.weekLabel}}</span><span>{{t.weekVal}}</span></div><span class="bar" style="color: {{t.color}}"><i style="width: {{t.weekW}}"></i></span></div>
+              <div class="row sp sm t3"><span>{{t.age}}</span><sc-if value="{{t.offer}}" hint-placeholder-val="{{ false }}"><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">Allow exact limits…</button></sc-if></div>
+            </article>
+          </sc-for>
+        </div>
+      </section>
+
+      <!-- Local models -->
+      <section class="card" aria-label="Local models">
+        <div class="row sp pad" style="padding-bottom: 6px; flex-wrap: wrap"><div class="row" style="gap: 8px"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.5 8.5 4.5-8.5 4.5L3.5 8 12 3.5ZM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5"/></svg><h2 class="h3">Local models</h2><span class="sm t3">2 servers found · 19.4 GB held</span></div><span class="sm t2">System GPU load now <span style="color: var(--t1); font-weight: 600">8%</span>, shown beside each server as a correlation</span></div>
+        <div class="scrollx">
+          <table class="tbl">
+            <thead><tr><th>Model</th><th>Server</th><th>State</th><th style="width: 18%">Memory held</th><th class="r">Energy</th><th class="r">Speed</th><th><span style="position: absolute; left: -9999px">Actions</span></th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="h3" style="display: block">qwen3:14b</span><span class="sm t3">Q4_K_M · 100% on GPU · context 8k</span></td>
+                <td>Ollama <span class="mono t3">:11434</span></td>
+                <td><span class="row sm" style="gap: 6px; color: var(--warn)"><span class="dot"></span><span style="color: var(--t2)">Loaded, idle 40 min</span></span></td>
+                <td><span class="row" style="gap: 8px"><span class="r" style="width: 52px">14.0 GB</span><span class="bar grow" style="color: var(--gpu)"><i style="width: 78%"></i></span></span></td>
+                <td class="r">0.8 W</td><td class="r"><span style="display: block">41 tok/s</span><span class="sm t3">tested 12:10</span></td>
+                <td class="r"><span class="row" style="gap: 6px; justify-content: flex-end"><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">Test speed</button><button class="btn ghost" style="height: 24px; font-size: 12px; padding: 0 10px">Unload</button></span></td>
+              </tr>
+              <tr>
+                <td><span class="h3" style="display: block">nomic-embed-text</span><span class="sm t3">embedding · unloads in 4 min</span></td>
+                <td>Ollama <span class="mono t3">:11434</span></td>
+                <td><span class="row sm" style="gap: 6px; color: var(--ok)"><span class="dot live"></span><span style="color: var(--t2)">Answering</span></span></td>
+                <td><span class="row" style="gap: 8px"><span class="r" style="width: 52px">0.3 GB</span><span class="bar grow" style="color: var(--gpu)"><i style="width: 3%"></i></span></span></td>
+                <td class="r">1.9 W</td><td class="r na">—</td>
+                <td class="r"><span class="row" style="gap: 6px; justify-content: flex-end"><button class="btn ghost" style="height: 24px; font-size: 12px; padding: 0 10px">Unload</button></span></td>
+              </tr>
+              <tr>
+                <td><span class="h3" style="display: block">Llama-4-8B-Instruct-4bit</span><span class="sm t3">MLX · OpenAI-compatible server</span></td>
+                <td>mlx_lm.server <span class="mono t3">:8080</span></td>
+                <td><span class="row sm" style="gap: 6px; color: var(--t3)"><span class="dot hollow"></span><span style="color: var(--t2)">Loaded, idle 2 h</span></span></td>
+                <td><span class="row" style="gap: 8px"><span class="r" style="width: 52px">5.1 GB</span><span class="bar grow" style="color: var(--gpu)"><i style="width: 28%"></i></span></span></td>
+                <td class="r">0.1 W</td><td class="r na" title="Not tested yet">—</td>
+                <td class="r"><span class="row" style="gap: 6px; justify-content: flex-end"><button class="btn" style="height: 24px; font-size: 12px; padding: 0 10px">Test speed</button></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="row sp pad sm t2" style="border-top: 1px solid var(--line); flex-wrap: wrap"><span class="row" style="gap: 6px"><svg class="ic s14" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle class="f" cx="12" cy="7.8" r=".9"/></svg>Speed cannot be watched passively. "Test speed" sends one short prompt and reports tokens per second and tokens per watt-hour.</span><span>LM Studio <span class="t3">· not running</span> <button class="btn ghost" style="height: 22px; font-size: 12px; padding: 0 8px">Add endpoint</button></span></div>
+      </section>
+
+      <!-- Provider status -->
+      <section class="card" aria-label="Provider status">
+        <div class="row sp pad" style="padding-bottom: 6px"><div class="row" style="gap: 8px"><svg class="ic t2" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12h4l2.5-6 4 12 2.5-6h6"/></svg><h2 class="h3">Provider status</h2><span class="sm t3">from public status pages · checked 2 min ago</span></div><span class="chip warn">1 incident</span></div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0; border-top: 1px solid var(--line)">
+          <div class="row pad" style="gap: 10px; border-bottom: 1px solid var(--line)"><svg class="ic c-ok" viewBox="0 0 24 24" role="img" aria-label="Operational"><circle cx="12" cy="12" r="8.5"/><path d="m8.500 12.3 2.4 2.400 4.600-5"/></svg><span class="grow"><span class="h3" style="display: block">Anthropic</span><span class="sm t2">All systems operational</span></span><span class="sm t3">90 d · 99.9%</span></div>
+          <div class="row pad" style="gap: 10px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--warn) 9%, transparent)"><svg class="ic c-warn" viewBox="0 0 24 24" role="img" aria-label="Incident"><path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5"/><circle class="f" cx="12" cy="17" r=".9"/></svg><span class="grow"><span class="h3" style="display: block">OpenAI</span><span class="sm t2">Elevated error rates on the API · since 13:42</span></span><a class="sm c-warn" href="#" style="font-weight: 600; text-decoration: none">Details ›</a></div>
+          <div class="row pad" style="gap: 10px; border-bottom: 1px solid var(--line)"><svg class="ic c-ok" viewBox="0 0 24 24" role="img" aria-label="Operational"><circle cx="12" cy="12" r="8.5"/><path d="m8.500 12.3 2.4 2.400 4.600-5"/></svg><span class="grow"><span class="h3" style="display: block">Google AI</span><span class="sm t2">All systems operational</span></span><span class="sm t3">90 d · 99.8%</span></div>
+          <div class="row pad" style="gap: 10px; border-bottom: 1px solid var(--line)"><svg class="ic c-ok" viewBox="0 0 24 24" role="img" aria-label="Operational"><circle cx="12" cy="12" r="8.5"/><path d="m8.500 12.3 2.4 2.400 4.600-5"/></svg><span class="grow"><span class="h3" style="display: block">OpenRouter</span><span class="sm t2">All systems operational</span></span><span class="sm t3">90 d · 99.7%</span></div>
+          <div class="row pad" style="gap: 10px"><svg class="ic t3" viewBox="0 0 24 24" role="img" aria-label="Not watched"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3.2"/></svg><span class="grow"><span class="h3 t2" style="display: block">Cursor</span><span class="sm t3">Not watched</span></span><button class="sw" role="switch" aria-checked="false" aria-label="Watch Cursor status"></button></div>
+          <div class="row pad" style="gap: 10px"><svg class="ic t3" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="grow"><span class="h3 t2" style="display: block">Add a status page</span><span class="sm t3">Any public status page address</span></span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1360,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = 2 * Math.PI * 26;
+    const tool = (mark, name, plan, pct, est, reset, resetNote, weekLabel, weekVal, weekW, src, srcCls, age, offer, color) => ({
+      mark, name, plan, pct: (est ? '≈' : '') + pct + '%', dash: (C * pct / 100).toFixed(1) + ' ' + C.toFixed(1), reset, resetNote, weekLabel, weekVal, weekW: weekW + '%', src, srcCls, age, offer, color,
+      aria: name + ': ' + (est ? 'about ' : '') + pct + ' percent used'
+    });
+    const tools = [
+      tool('Cc', 'Claude Code', 'Max plan', 62, false, '2 h 14 m', 'until the 5-hour window resets', 'This week', '38% · resets Monday', 38, 'From local files', 'ok', 'Updated 40 s ago', false, 'var(--accent)'),
+      tool('Cx', 'Codex', 'Plus plan', 21, false, '4 h 02 m', 'until the 5-hour window resets', 'This week', '12% · resets Thursday', 12, 'From local files', 'ok', 'Updated 2 min ago', false, 'var(--accent)'),
+      tool('Cu', 'Cursor', 'Limit not known', 54, true, 'No countdown', 'estimated from 310 requests in local logs', 'This month', '≈ 310 requests', 54, 'Estimate', 'line', 'Updated 5 min ago', true, 'var(--t3)')
+    ];
+    return { root: 'mz win wall ' + (this.props.theme ?? 'dark'), tools };
+  }
+}
+</script>
+</body>
+</html>

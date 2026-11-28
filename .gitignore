@@ -1,0 +1,18 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+*.xcodeproj
+xcuserdata/
+DerivedData/
+
+# Built app bundle and scratch output
+build/
+*.dSYM
+
+# macOS
+.DS_Store
+
+# Local history databases used while developing
+*.sqlite-wal
+*.sqlite-shm
