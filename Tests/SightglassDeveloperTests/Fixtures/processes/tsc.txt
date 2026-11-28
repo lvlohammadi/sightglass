@@ -1,0 +1,17 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 16419
+---
+16419 16418 node /Users/dev/.nvm/versions/node/v24.15.0/bin/tsc -p .
+---
+16419 16418 node /Users/dev/.nvm/versions/node/v24.15.0/bin/tsc -p .
+---
+16419 16418 /Users/dev/.nvm/versions/node/v24.15.0/lib/node_modules/typescript/node_modules/@typescript/typescript-darwin-arm64/lib/tsc -p .
+---
+16419 16418 /Users/dev/.nvm/versions/node/v24.15.0/lib/node_modules/typescript/node_modules/@typescript/typescript-darwin-arm64/lib/tsc -p .
+---
+16419 16418 /Users/dev/.nvm/versions/node/v24.15.0/lib/node_modules/typescript/node_modules/@typescript/typescript-darwin-arm64/lib/tsc -p .
+---
+16419 16418 /Users/dev/.nvm/versions/node/v24.15.0/lib/node_modules/typescript/node_modules/@typescript/typescript-darwin-arm64/lib/tsc -p .
+---
+16419 16418 (tsc)
+---

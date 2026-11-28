@@ -20,6 +20,8 @@ struct AccuracyRow {
     var differences: [Double]
     var tolerance: Double
     var unit: String
+    /// Why an informational row has no tolerance.
+    var infoNote = "windows differ"
 
     var median: Double {
         let s = differences.sorted()
@@ -33,7 +35,7 @@ struct AccuracyRow {
 
     func report() {
         func f(_ v: Double) -> String { v == v.rounded() && abs(v) < 1e12 ? String(Int(v)) : String(format: "%.4g", v) }
-        let limit = informational ? "n/a (windows differ)" : "≤ \(f(tolerance)) \(unit)"
+        let limit = informational ? "n/a (\(infoNote))" : "≤ \(f(tolerance)) \(unit)"
         let result = informational ? "info" : passed ? "pass" : "FAIL"
         print("ACCURACY | \(metric) | \(reference) | \(differences.count) | \(f(median)) \(unit) | \(f(worst)) \(unit) | \(limit) | \(result)")
     }
@@ -489,6 +491,74 @@ final class RecordingProxy: @unchecked Sendable {
     }
 }
 
+@Suite(.tags(.live), .enabled(if: liveEnabled, "set SIGHTGLASS_LIVE=1 to read this Mac"), .serialized)
+struct LiveWorkUnitTests {
+    /// A real `swift build` of a small package, started from a watched shell, against a `ps`
+    /// sampler running every 10 ms over the same tree: every pid the sampler saw must be in the unit.
+    @Test func swiftBuildUnitAgainstPsSampler() async throws {
+        let tmp = try TempDir(); defer { tmp.cleanup() }
+        try tmp.write("pkg/Package.swift", "// swift-tools-version: 6.0\nimport PackageDescription\nlet package = Package(name: \"P\", targets: [.executableTarget(name: \"P\")])\n")
+        try tmp.write("pkg/Sources/P/main.swift", "print(1)\n")
+        var missing: [Double] = [], extra: [Double] = [], startDiff: [Double] = [], endDiff: [Double] = []
+        for round in 0..<3 {
+            try? FileManager.default.removeItem(atPath: tmp.path + "/pkg/.build")
+            let tracker = WorkUnitTracker(worktreeFor: { _ in nil })
+            let shell = try spawnShell("sleep 0.3; cd \(tmp.path)/pkg && exec swift build -q")
+            let identity = try #require(ProcessIdentityReader.read(shell))
+            let counters = ProcessCounters(pid: shell, parentPid: identity.parentPid, responsiblePid: nil, uid: getuid(),
+                                           startTimeMicroseconds: identity.startTimeMicroseconds, name: "sh", executablePath: "/bin/sh",
+                                           arguments: ["/bin/sh"], workingDirectory: tmp.path, cpuTimeNanoseconds: 0, footprintBytes: 0,
+                                           diskBytesRead: 0, diskBytesWritten: 0, energyNanojoules: 0, wakeups: 0, threadCount: 1)
+            var classifier = OwnerClassifier()
+            tracker.ingest(ProcessSweep(processes: [counters], totalCount: 1, unreadableCount: 0, takenAtMicroseconds: 0),
+                           classification: classifier.classify([counters]))
+            // The reference: ps every 10 ms, descendants of the shell.
+            let sampled = Mutex<Set<Int32>>([])
+            let sampling = Mutex(true)
+            let sampler = Thread {
+                while sampling.withLock({ $0 }) {
+                    if let out = try? sh("/bin/ps", ["-axo", "pid=,ppid="]) {
+                        var parent: [Int32: Int32] = [:]
+                        for line in out.split(separator: "\n") {
+                            let f = line.split(whereSeparator: \.isWhitespace)
+                            if f.count == 2, let a = Int32(f[0]), let b = Int32(f[1]) { parent[a] = b }
+                        }
+                        var tree: Set<Int32> = [shell]
+                        var grew = true
+                        while grew { grew = false; for (p, pp) in parent where tree.contains(pp) && !tree.contains(p) { tree.insert(p); grew = true } }
+                        sampled.withLock { $0.formUnion(tree) }
+                    }
+                    usleep(10_000)
+                }
+            }
+            sampler.start()
+            let status = waitFor(shell)
+            let waited = Date()
+            sampling.withLock { $0 = false }
+            while sampler.isExecuting { usleep(1_000) }
+            usleep(300_000)
+            tracker.stop()
+            #expect(status == 0)
+            let unit = try #require(tracker.drainFinished().first { $0.label == "swift build" })
+            let members = Set(unit.processes.map(\.pid))
+            let reference = sampled.withLock { $0 }.subtracting([shell]).union([unit.root.pid])
+            missing.append(Double(reference.subtracting(members).count))
+            extra.append(Double(members.subtracting(reference).count))
+            startDiff.append(abs(unit.startedAt.timeIntervalSince(identity.startedAt)))
+            endDiff.append(abs((unit.endedAt ?? .distantPast).timeIntervalSince(waited)))
+            print("UNIT round \(round): \(members.count) processes in the unit, \(reference.count) seen by ps every 10 ms, "
+                  + "\(reference.subtracting(members).count) missing from the unit, end exact \(unit.endExact)")
+        }
+        let rows = [
+            AccuracyRow(metric: "Work unit: ps-seen processes missing from the unit", reference: "ps -axo pid,ppid every 10 ms", differences: missing, tolerance: 0, unit: "pids"),
+            AccuracyRow(metric: "Work unit: processes only Sightglass saw (quick children)", reference: "ps -axo pid,ppid every 10 ms", differences: extra, tolerance: .infinity, unit: "pids", infoNote: "more is better"),
+            AccuracyRow(metric: "Work unit start vs the process's own start", reference: "kinfo_proc p_starttime", differences: startDiff, tolerance: 0.000001, unit: "s"),
+            AccuracyRow(metric: "Work unit end vs waitpid returning", reference: "waitpid in the test", differences: endDiff, tolerance: 0.05, unit: "s"),
+        ]
+        for r in rows { r.report(); #expect(r.informational || r.passed, "\(r.metric)") }
+    }
+}
+
 /// CPU time this process and its reaped children have used, in seconds.
 func cpuSeconds() -> (own: Double, children: Double) {
     var me = rusage(), kids = rusage()
@@ -542,6 +612,14 @@ struct LiveCostTests {
         let sweepOnly = DeveloperMonitor(configuration: DeveloperConfiguration(measureSizes: false), git: nil,
                                          locator: ContainerRuntimeLocator(candidates: []))
         report("no runtime or repository, real process sweep", try await measure(sweepOnly))
+
+        // Work units only: the real sweep plus the tracker (events run on their own thread).
+        let unitsOnly = DeveloperMonitor(configuration: DeveloperConfiguration(measureSizes: false), git: nil,
+                                         locator: ContainerRuntimeLocator(candidates: []))
+        report("no runtime or repository, real sweep + work-unit tracker", try await measure(unitsOnly))
+        let noUnits = DeveloperMonitor(configuration: DeveloperConfiguration(measureSizes: false), git: nil,
+                                       locator: ContainerRuntimeLocator(candidates: []), workUnits: nil)
+        report("same without the work-unit tracker", try await measure(noUnits))
 
         // Everything on this Mac (Docker Desktop, agents, ~/Developer repositories), git tier not due.
         let clock = ManualClock()

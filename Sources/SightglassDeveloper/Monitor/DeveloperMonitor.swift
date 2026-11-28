@@ -15,6 +15,10 @@ public struct DeveloperSnapshot: Sendable, Codable, Equatable {
     public var runtimes: [RuntimeState]
     /// Set when git is not installed; worktrees are then empty.
     public var gitUnavailableReason: String?
+    /// Builds, test runs, installs, pulls, agent and simulator sessions still running.
+    public var workUnits: [WorkUnit] = []
+    /// Units that ended since the previous snapshot, for the history store to record.
+    public var finishedWorkUnits: [WorkUnit] = []
 
     /// An empty snapshot.
     public static func empty(at date: Date = Date()) -> DeveloperSnapshot {
@@ -38,6 +42,8 @@ public struct DeveloperConfiguration: Sendable, Equatable {
     public var measureSizes: Bool
     /// Folders never read: repositories inside them are not discovered, from folders or from processes.
     public var excludedPaths: [String]
+    /// Where Xcode's DerivedData is; nil means Xcode's own setting or its default.
+    public var derivedDataRoot: String? = nil
 
     /// A configuration; the defaults poll every 2 s and read git every 15 s.
     public init(folders: [String] = [], interval: Duration = .seconds(2), gitInterval: Duration = .seconds(15),
@@ -78,6 +84,10 @@ public actor DeveloperMonitor {
     private var folderRoots: [String] = []
     private var worktrees: [Worktree] = []
     private var latest: DeveloperSnapshot?
+    private let workUnits: WorkUnitTracker?
+    private var recentUnits: [WorkUnit] = []
+    /// Finished units kept in memory for `previousSimilarRun(to:)`.
+    public static let recentUnitLimit = 500
     private let statusPolicy: StatusPolicy
 
     private var watchers: [UUID: AsyncStream<DeveloperSnapshot>.Continuation] = [:]
@@ -93,8 +103,10 @@ public actor DeveloperMonitor {
                 sampler: ContainerSampler = ContainerSampler(),
                 detector: AgentSessionDetector = AgentSessionDetector(),
                 statusPolicy: StatusPolicy = StatusPolicy(),
+                workUnits: WorkUnitTracker? = WorkUnitTracker(),
                 clock: any EngineClock = SystemClock()) {
         self.statusPolicy = statusPolicy
+        self.workUnits = workUnits
         self.configuration = configuration
         self.processes = processes
         self.portSource = ports
@@ -168,8 +180,12 @@ public actor DeveloperMonitor {
         lastSweepAt = now
         let classification = classifier.classify(sweep.processes)
 
-        // Agents.
+        // Agents, and units of work (events between polls, this sweep for what they missed).
         let agents = detector.sessions(in: window, classification: classification, resolver: &resolver)
+        workUnits?.ingest(sweep, classification: classification)
+        let finishedUnits = workUnits?.drainFinished() ?? []
+        recentUnits.append(contentsOf: finishedUnits)
+        if recentUnits.count > Self.recentUnitLimit { recentUnits.removeFirst(recentUnits.count - Self.recentUnitLimit) }
 
         // Runtimes: look for sockets only now and then while none is found.
         if endpoints.isEmpty {
@@ -213,12 +229,15 @@ public actor DeveloperMonitor {
                 worktrees = candidates.isEmpty ? [] : await scanner.scan(candidates: candidates,
                                                                          measureSizes: configuration.measureSizes,
                                                                          policy: statusPolicy, excluded: excluded)
+                DerivedData.attach(DerivedData.folders(in: derivedDataRoot), to: &worktrees,
+                                   sizes: configuration.measureSizes ? scanner.sizes : nil)
                 lastGit = now
             } else if configuration.measureSizes {
                 for i in worktrees.indices where !worktrees[i].isPrunable {
                     let (size, at) = scanner.sizes.size(of: worktrees[i].path)
                     worktrees[i].size = size; worktrees[i].sizeMeasuredAt = at
                 }
+                DerivedData.attach(DerivedData.folders(in: derivedDataRoot), to: &worktrees, sizes: scanner.sizes)
             }
         }
         var mapped = worktrees
@@ -238,10 +257,22 @@ public actor DeveloperMonitor {
         let snapshot = DeveloperSnapshot(
             takenAt: Date(), windowSeconds: window.previous == nil ? nil : elapsed,
             worktrees: mapped, agents: agents, runtimes: runtimes,
-            gitUnavailableReason: git == nil ? "git is not installed (looked in \(GitLocator.candidates.joined(separator: ", ")))" : nil)
+            gitUnavailableReason: git == nil ? "git is not installed (looked in \(GitLocator.candidates.joined(separator: ", ")))" : nil,
+            workUnits: workUnits?.active ?? [], finishedWorkUnits: finishedUnits)
         latest = snapshot
         return snapshot
     }
+
+    /// The most recent finished unit like `unit` (same kind, worktree and command shape, or
+    /// failing that the same tool and first word) among the last `recentUnitLimit`.
+    public func previousSimilarRun(to unit: WorkUnit) -> WorkUnitHistory.Match? {
+        WorkUnitHistory.previous(similarTo: unit, in: recentUnits)
+    }
+
+    /// Finished units still in memory, oldest first.
+    public var recentWorkUnits: [WorkUnit] { recentUnits }
+
+    private var derivedDataRoot: String { configuration.derivedDataRoot ?? DerivedData.defaultRoot() }
 
     static func seconds(_ d: Duration) -> Double {
         Double(d.components.seconds) + Double(d.components.attoseconds) / 1e18

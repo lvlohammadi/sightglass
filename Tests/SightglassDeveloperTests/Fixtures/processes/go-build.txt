@@ -1,0 +1,83 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 16303
+---
+16303 16302 go build -o out .
+---
+16303 16302 go build -o out .
+---
+16303 16302 go build -o out .
+---
+16303 16302 go build -o out .
+---
+16303 16302 go build -o out .
+16314 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -V=full
+---
+16303 16302 go build -o out .
+16318 16303 (asm)
+16319 16303 (compile)
+16320 16303 (compile)
+16321 16303 (compile)
+16322 16303 (compile)
+16323 16303 (compile)
+16324 16303 (compile)
+16325 16303 (compile)
+16326 16303 (compile)
+16327 16303 (compile)
+16328 16303 (compile)
+---
+16303 16302 go build -o out .
+16336 16303 (compile)
+---
+16303 16302 go build -o out .
+16360 16303 (compile)
+16361 16303 (asm)
+---
+16303 16302 go build -o out .
+16364 16303 (compile)
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16369 16303 /usr/local/go/pkg/tool/darwin_arm64/compile -o /var/folders/x -trimpath /var/folders/x -p runtime -lang=go1.25 -std -buildid OPtG2MfyWFP8D1sD5z_3/OPtG2MfyWFP8D1sD5z_3 -goversion go1.25.6 -symabis /var/folders/x -c=4 -shared -nolocalimports -importcfg /var/folders/x -pack -asmhdr /var/folders/x /usr/local/go/src/runtime/alg.go /usr/local/go/src/runtime/arena.go /usr/local/go/src/runtime/asan0.go /u
+---
+16303 16302 go build -o out .
+16396 16303 (asm)
+---
+16303 16302 go build -o out .
+---
+16303 16302 go build -o out .
+16411 16303 (link)
+---
+16303 16302 (go)
+---

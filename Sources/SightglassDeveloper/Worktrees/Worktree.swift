@@ -48,6 +48,10 @@ public struct Worktree: Sendable, Codable, Equatable, Identifiable {
     public var sizeMeasuredAt: Date?
     /// Processes, ports and containers started from this worktree.
     public var activity: WorktreeActivity
+    /// Xcode DerivedData folders whose workspace is in this worktree.
+    public var derivedData: [String] = []
+    /// Their total size, kept apart from `size` (which is the worktree folder alone, as `du` sees it).
+    public var derivedDataSize: Reading<UInt64> = .unavailable("Not looked for")
 
     /// The path.
     public var id: String { path }

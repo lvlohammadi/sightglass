@@ -1,0 +1,214 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 16057
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16062 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -print-target-info
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16062 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16074 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -h
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16074 16057 (swift-driver)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16078 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -h
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16091 16057 (xcrun)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16102 16057 (xcrun)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16111 16057 (vtool)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16120 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --version
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16120 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16129 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/swiftpkg/.build/out/SDKStatCaches.noindex/macosx27.2-26B118-a0facfad118c1a7a18f0aad9463f6549a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16129 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/swiftpkg/.build/out/SDKStatCaches.noindex/macosx27.2-26B118-a0facfad118c1a7a18f0aad9463f6549a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16129 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/swiftpkg/.build/out/SDKStatCaches.noindex/macosx27.2-26B118-a0facfad118c1a7a18f0aad9463f6549a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16138 16057 (swift-frontend)
+16139 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16159 16057 (swift-frontend)
+16160 16057 (swift-frontend)
+16162 16057 (swift-frontend)
+16163 16057 (swift-frontend)
+16164 16057 (swift-frontend)
+16165 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16168 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16172 16057 (swift-frontend)
+16173 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name _DarwinFoundation2 -o /Users/dev/proj/swiftpkg/.build/out/SDKExplicitPrecompiledModules/_DarwinFoundation2-D96Z3FQDEX9BAZN8OAJMMQUWW.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/us
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16178 16057 (swift-frontend)
+16179 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16181 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name _DarwinFoundation3 -o /Users/dev/proj/swiftpkg/.build/out/SDKExplicitPrecompiledModules/_DarwinFoundation3-7G6D3C571H6US8EPSH9QY2UU0.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/us
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16185 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16187 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name Darwin -o /Users/dev/proj/swiftpkg/.build/out/SDKExplicitPrecompiledModules/Darwin-DGJG6QT9M1DBA9IFLJV6WM6EG.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/Darwin.modulem
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16187 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name Darwin -o /Users/dev/proj/swiftpkg/.build/out/SDKExplicitPrecompiledModules/Darwin-DGJG6QT9M1DBA9IFLJV6WM6EG.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/Darwin.modulem
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16187 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name Darwin -o /Users/dev/proj/swiftpkg/.build/out/SDKExplicitPrecompiledModules/Darwin-DGJG6QT9M1DBA9IFLJV6WM6EG.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/Darwin.modulem
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16187 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16196 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16199 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16202 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -compile-module-from-interface -target arm64-apple-macos14.0 -clang-target arm64-apple-macos27.2 -target-sdk-name macosx27.2 -target-sdk-version 27.2 -swift-version 6 -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -suppress-warning
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16202 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -compile-module-from-interface -target arm64-apple-macos14.0 -clang-target arm64-apple-macos27.2 -target-sdk-name macosx27.2 -target-sdk-version 27.2 -swift-version 6 -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -suppress-warning
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16202 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -compile-module-from-interface -target arm64-apple-macos14.0 -clang-target arm64-apple-macos27.2 -target-sdk-name macosx27.2 -target-sdk-version 27.2 -swift-version 6 -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -suppress-warning
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16202 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -compile-module-from-interface -target arm64-apple-macos14.0 -clang-target arm64-apple-macos27.2 -target-sdk-name macosx27.2 -target-sdk-version 27.2 -swift-version 6 -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -suppress-warning
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16213 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift -primary-file /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16214 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16215 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-module -experimental-skip-non-inlinable-function-bodies-without-types /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -target arm64-apple-macos14.0
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16213 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift -primary-file /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16214 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16215 16057 (swift-frontend)
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16213 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift -primary-file /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16214 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16213 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift -primary-file /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16214 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16213 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift -primary-file /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+16214 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/DerivedSources/test_entry_point.swift /Users/dev/proj/swiftpkg/Tests/HelloTests/T.swift -emit-dependencies-path /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16231 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -Xlinker -reproducible -target arm64-apple-macos14.0 -Xlinker -bundle -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platf
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16231 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/Objects-normal/arm64/test_entry_point.o /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/Objects-normal/arm64/T.o /Users/dev/proj/swiftpkg/.build/out/Products/Debug/E
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16231 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/Objects-normal/arm64/test_entry_point.o /Users/dev/proj/swiftpkg/.build/out/Intermediates.noindex/Hello.build/Debug/HelloTests-p.build/Objects-normal/arm64/T.o /Users/dev/proj/swiftpkg/.build/out/Products/Debug/E
+16246 16231 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -demangle -export_dynamic -lto_library /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/libLTO.dylib -dynamic -arch arm64 -platform_version macos 14.0.0 14.0.0 -syslibroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16257 16057 /Applications/Xcode.app/Contents/Developer/usr/bin/xctest /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest
+---
+16057 16056 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-test
+16296 16057 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper --test-bundle-path /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest/Contents/MacOS/HelloTests /Users/dev/proj/swiftpkg/.build/out/Products/Debug/HelloTests.xctest/Contents/MacOS/HelloTests --testing-library swift-testing
+---
+16057 16056 (swift-package)
+16296 16057 (swiftpm-testing-)
+---

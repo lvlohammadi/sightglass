@@ -4,13 +4,14 @@ import SightglassEngine
 /// The `worktrees`, `agents` and `containers` commands of the `sightglass` tool.
 public enum DeveloperCLI {
     /// Commands this module answers.
-    public static let commands: Set<String> = ["worktrees", "agents", "containers"]
+    public static let commands: Set<String> = ["worktrees", "agents", "containers", "units"]
 
     /// Lines for the tool's usage text.
     public static let usage = """
       worktrees   Git worktrees: branch, changes, ahead/behind, merged, size, what runs there
       agents      Running coding agents with their processes, CPU, memory, energy and state
       containers  Containers per runtime, computed as docker stats does, and the runtime's own cost
+      units       Builds, tests, installs, pulls and agent sessions seen while watching
     """
 
     /// Runs `arguments` (command first) and returns the exit status.
@@ -20,6 +21,7 @@ public enum DeveloperCLI {
             switch options.command {
             case "worktrees": try await worktrees(options)
             case "agents": try await agents(options)
+            case "units": try await units(options)
             default: try await containers(options)
             }
             return 0
@@ -40,16 +42,19 @@ public enum DeveloperCLI {
         var folders: [String] = []
         var excluded: [String] = []
         var size = false
+        var duration: Double?
 
         static let help = """
         Usage: sightglass worktrees [--folder <path>]... [--exclude <path>]... [--size] [--json]
                sightglass agents [--interval <s>] [--json]
                sightglass containers [--interval <s>] [--json]
+               sightglass units [--duration <s>] [--json]
 
           --folder <path>  Also look for repositories in this folder (three levels down)
           --exclude <path> Never read repositories or worktrees inside this folder
           --size           Measure each worktree's size on disk now (can take a while)
           --interval <s>   Seconds between the two samples a rate needs (0.2 to 60)
+          --duration <s>   units: how long to watch (1 to 3600, default 10)
           --json           Machine-readable output
         """
 
@@ -68,6 +73,12 @@ public enum DeveloperCLI {
                 case "--size": o.size = true
                 case "--folder": o.folders.append(try value(a))
                 case "--exclude": o.excluded.append(Paths.real(try value(a)))
+                case "--duration":
+                    let text = try value(a)
+                    guard let d = Double(text), d >= 1, d <= 3600 else {
+                        throw Problem(message: "--duration must be between 1 and 3600 seconds, got \"\(text)\"")
+                    }
+                    o.duration = d
                 case "--interval":
                     let text = try value(a)
                     guard let s = Double(text), s >= 0.2, s <= 60 else {
@@ -124,6 +135,9 @@ public enum DeveloperCLI {
         if !o.size {
             for i in list.indices { list[i].size = .unavailable("Not measured; pass --size") }
         }
+        let derived = DerivedData.folders()
+        if o.size { for f in derived where list.contains(where: { Paths.contains($0.path, f.workspacePath) }) { _ = try? sizes.measureNow(f.path) } }
+        DerivedData.attach(derived, to: &list, sizes: o.size ? sizes : nil)
 
         var classifier = OwnerClassifier()
         let owners = classifier.classify(sweep.processes).owners
@@ -138,18 +152,20 @@ public enum DeveloperCLI {
             print("No git worktrees found. Add a folder with --folder, or run from inside a repository.")
             return
         }
-        var t = Table(["WORKTREE", "BRANCH", "CHANGED", "AHEAD", "BEHIND", "LAST COMMIT", "MERGED", "SIZE", "PROCS", "PORTS", "CTRS", "PATH"],
-                      right: [2, 3, 4, 7, 8, 9, 10])
+        var t = Table(["WORKTREE", "BRANCH", "CHANGED", "AHEAD", "BEHIND", "LAST COMMIT", "MERGED", "SIZE", "DERIVED", "PROCS", "PORTS", "CTRS", "PATH"],
+                      right: [2, 3, 4, 7, 8, 9, 11])
         for w in list {
             let merged: String = w.isDefaultBranch ? "default" : text(w.merged) { $0 ? "yes" : "no" }
             t.add([w.repository + (w.isMain ? "" : " ⋯"), w.branch ?? "(detached \(w.head.map { String($0.prefix(7)) } ?? "?"))",
                    text(w.changedFiles) { String($0) }, text(w.ahead) { String($0) }, text(w.behind) { String($0) },
                    text(w.lastCommit) { age($0) }, merged, text(w.size) { Format.bytes($0).text },
+                   w.derivedData.isEmpty ? "" : text(w.derivedDataSize) { Format.bytes($0).text },
                    String(w.activity.processes.count), w.activity.ports.map { String($0.port) }.joined(separator: ","),
                    String(w.activity.containers.count), shortenHome(w.path)])
         }
         print(t.render())
-        print("\n⋯ linked worktree. Behind is as of the last fetch (never fetched here). — unavailable; run with --json for reasons.")
+        print("\n⋯ linked worktree. Behind is as of the last fetch (never fetched here). DERIVED is Xcode's DerivedData for it, not in SIZE.")
+        print("— unavailable; run with --json for reasons.")
     }
 
     // MARK: agents
@@ -250,6 +266,56 @@ public enum DeveloperCLI {
             print("")
         }
         print(String(format: "CPU %% and memory as docker stats computes them, over %.2f s. CPU %% is of one VM CPU; the Mac line is of one Mac core.", elapsed))
+    }
+
+    // MARK: units
+
+    struct UnitsOutput: Encodable {
+        var watchedSeconds: Double
+        var finished: [UnitRow]
+        var running: [WorkUnit]
+        var note = "processes are identities (pid and start time) for the history store to total; nothing is totalled here"
+    }
+
+    struct UnitRow: Encodable {
+        var unit: WorkUnit
+        var previousSimilarRun: String?
+        var similarity: String?
+    }
+
+    static func units(_ o: Options) async throws {
+        let duration = o.duration ?? 10
+        let tracker = WorkUnitTracker()
+        let source = SystemProcessSource()
+        var classifier = OwnerClassifier()
+        let clock = SystemClock()
+        let start = clock.now()
+        var finished: [WorkUnit] = []
+        while true {
+            let sweep = source.sweep(includeThreads: false)
+            tracker.ingest(sweep, classification: classifier.classify(sweep.processes))
+            finished += tracker.drainFinished()
+            if clock.now().seconds(since: start) >= duration { break }
+            try await Task.sleep(for: .seconds(1))
+        }
+        let rows = finished.map { u -> UnitRow in
+            let match = WorkUnitHistory.previous(similarTo: u, in: finished)
+            return UnitRow(unit: u, previousSimilarRun: match?.unit.id, similarity: match?.similarity.rawValue)
+        }
+        tracker.stop()
+        if o.json { return try printJSON(UnitsOutput(watchedSeconds: duration, finished: rows, running: tracker.active)) }
+        var t = Table(["KIND", "UNIT", "STATE", "DURATION", "PROCS", "WORKTREE", "SHAPE"], right: [3, 4])
+        func add(_ u: WorkUnit, _ state: String) {
+            let mark = u.certain ? "" : "≈"
+            t.add([u.kind.rawValue, mark + u.label, state, Format.duration(seconds: u.duration()) + (u.endedAt != nil && !u.endExact ? " ≤" : ""),
+                   String(u.processes.count), u.worktree.map(shortenHome) ?? u.workingDirectory.map(shortenHome) ?? "—",
+                   String(u.commandShape.prefix(48))])
+        }
+        for u in finished { add(u, "ended") }
+        for u in tracker.active { add(u, "running") }
+        guard !finished.isEmpty || !tracker.active.isEmpty else { print("No units of work in \(Int(duration)) s."); return }
+        print(t.render())
+        print("\n≈ heuristic match. ≤ end found by a sweep (an upper bound), not by the exit event. --json lists every process.")
     }
 
     // MARK: helpers

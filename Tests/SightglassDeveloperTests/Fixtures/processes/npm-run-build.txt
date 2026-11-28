@@ -1,0 +1,10 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 16477
+---
+16477 16476 node /Users/dev/.nvm/versions/node/v26.7.0/bin/npm run build
+---
+16477 16476 npm run build   
+---
+16477 16476 (node)
+16507 16477 (node)
+---

@@ -1,0 +1,56 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 16728
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+16731 16728 (rustc)
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+16776 16728 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc --crate-name rs --edition=2024 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg cfg(docsrs,test) --check-cfg cfg(feature, values()) -C metadata=3c2b58462a73e717 -C extra-filename
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+16776 16728 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc --crate-name rs --edition=2024 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg cfg(docsrs,test) --check-cfg cfg(feature, values()) -C metadata=3c2b58462a73e717 -C extra-filename
+---
+16728 16727 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/cargo build
+16776 16728 /Users/dev/.rustup/toolchains/stable-aarch64-apple-darwin/bin/rustc --crate-name rs --edition=2024 src/main.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 -C split-debuginfo=unpacked --check-cfg cfg(docsrs,test) --check-cfg cfg(feature, values()) -C metadata=3c2b58462a73e717 -C extra-filename
+---
+16728 16727 (cargo)
+16776 16728 (rustc)
+16790 16776 (clang)
+16791 16790 (ld)
+---

@@ -1,0 +1,79 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 16582
+---
+16582 16581 make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 make
+16584 16582 sh -c /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk '' -find make 2> /dev/null
+16585 16584 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -sdk  -find make
+---
+16582 16581 (gnumake)
+---
