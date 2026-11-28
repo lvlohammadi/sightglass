@@ -1,0 +1,145 @@
+import Foundation
+import SightglassEngine
+
+/// Traffic history held in memory: one-minute buckets for the last day, hourly buckets before
+/// that, up to `maximumAge`. Totals for a range add every bucket that starts inside it, so a range
+/// edge is exact to the minute (to the hour for data older than a day).
+public actor InMemoryTrafficHistory: TrafficHistory {
+    private struct SliceKey: Hashable {
+        var app: String
+        var site: String
+        var interface: String
+        var transport: TransportProtocol
+        var isIPv6: Bool
+    }
+
+    private struct Bucket {
+        var start: Date
+        var end: Date
+        var seconds: Int
+        var slices: [SliceKey: TrafficSlice] = [:]
+        var interfaces: [String: InterfaceAmount] = [:]
+        var attributionAvailable = true
+        var firstData: Date
+        var lastData: Date
+    }
+
+    private var buckets: [Int: Bucket] = [:]  // keyed by bucket start (seconds since 1970)
+    private let fineSeconds = 60
+    private let coarseSeconds = 3600
+    private let fineSpan: TimeInterval
+    private let maximumAge: TimeInterval
+
+    /// Creates an empty history.
+    /// - Parameters:
+    ///   - fineSpan: how long one-minute buckets are kept before they are merged into hours.
+    ///   - maximumAge: data older than this is dropped.
+    public init(fineSpan: TimeInterval = 24 * 3600, maximumAge: TimeInterval = 40 * 24 * 3600) {
+        self.fineSpan = fineSpan
+        self.maximumAge = maximumAge
+    }
+
+    public func record(_ batch: TrafficBatch) {
+        let key = Int(floor(batch.end.timeIntervalSince1970 / Double(fineSeconds))) * fineSeconds
+        var bucket = buckets[key] ?? Bucket(start: Date(timeIntervalSince1970: Double(key)),
+                                            end: Date(timeIntervalSince1970: Double(key + fineSeconds)),
+                                            seconds: fineSeconds, firstData: batch.start, lastData: batch.end)
+        add(batch.slices, interfaces: batch.interfaces, available: batch.attributionAvailable, into: &bucket)
+        bucket.firstData = min(bucket.firstData, batch.start)
+        bucket.lastData = max(bucket.lastData, batch.end)
+        buckets[key] = bucket
+        compact(now: batch.end)
+    }
+
+    private func add(_ slices: [TrafficSlice], interfaces: [InterfaceAmount], available: Bool, into bucket: inout Bucket) {
+        for s in slices {
+            let k = SliceKey(app: s.app.key, site: s.site.key, interface: s.interface, transport: s.transport, isIPv6: s.isIPv6)
+            if var existing = bucket.slices[k] {
+                existing.amount += s.amount
+                bucket.slices[k] = existing
+            } else {
+                bucket.slices[k] = s
+            }
+        }
+        for i in interfaces {
+            if var existing = bucket.interfaces[i.interface] {
+                existing.rxBytes += i.rxBytes; existing.txBytes += i.txBytes
+                bucket.interfaces[i.interface] = existing
+            } else {
+                bucket.interfaces[i.interface] = i
+            }
+        }
+        bucket.attributionAvailable = bucket.attributionAvailable && available
+    }
+
+    private func compact(now: Date) {
+        let oldest = now.addingTimeInterval(-maximumAge).timeIntervalSince1970
+        let fineLimit = now.addingTimeInterval(-fineSpan).timeIntervalSince1970
+        for (key, bucket) in buckets {
+            if bucket.end.timeIntervalSince1970 <= oldest {
+                buckets[key] = nil
+                continue
+            }
+            guard bucket.seconds == fineSeconds, bucket.end.timeIntervalSince1970 <= fineLimit else { continue }
+            buckets[key] = nil
+            let hourKey = Int(floor(Double(key) / Double(coarseSeconds))) * coarseSeconds
+            var hour = buckets[hourKey] ?? Bucket(start: Date(timeIntervalSince1970: Double(hourKey)),
+                                                  end: Date(timeIntervalSince1970: Double(hourKey + coarseSeconds)),
+                                                  seconds: coarseSeconds, firstData: bucket.firstData, lastData: bucket.lastData)
+            add(Array(bucket.slices.values), interfaces: Array(bucket.interfaces.values), available: bucket.attributionAvailable, into: &hour)
+            hour.firstData = min(hour.firstData, bucket.firstData)
+            hour.lastData = max(hour.lastData, bucket.lastData)
+            buckets[hourKey] = hour
+        }
+    }
+
+    public func report(_ query: TrafficQuery) -> TrafficReport {
+        var slices: [TrafficSlice] = []
+        var interfaces: [InterfaceAmount] = []
+        var available = true
+        var first: Date?
+        var last: Date?
+        for bucket in buckets.values where bucket.start >= query.range.start && bucket.start < query.range.end {
+            slices.append(contentsOf: bucket.slices.values)
+            interfaces.append(contentsOf: bucket.interfaces.values)
+            available = available && bucket.attributionAvailable
+            first = min(first ?? bucket.firstData, bucket.firstData)
+            last = max(last ?? bucket.lastData, bucket.lastData)
+        }
+        let covered = first.flatMap { f in last.map { DateInterval(start: f, end: max(f, $0)) } }
+        return TrafficReport.build(range: query.range, covered: covered, windowSeconds: nil, slices: slices,
+                                   interfaces: interfaces, scope: query.scope, grouping: query.grouping,
+                                   attributionAvailable: available)
+    }
+
+    public func clearSites() {
+        dropSites { _ in true }
+    }
+
+    public func clearAll() {
+        buckets.removeAll()
+    }
+
+    public func applyRetention(_ privacy: PrivacySettings, now: Date) {
+        guard let cutoff = privacy.siteCutoff(now: now) else { return }
+        dropSites { $0.end <= cutoff }
+    }
+
+    private func dropSites(where match: (Bucket) -> Bool) {
+        for (key, bucket) in buckets where match(bucket) {
+            var cleaned = bucket
+            cleaned.slices = [:]
+            let flattened = bucket.slices.values.map { s -> TrafficSlice in
+                var copy = s
+                copy.site = .notRecorded
+                return copy
+            }
+            add(flattened, interfaces: [], available: true, into: &cleaned)
+            cleaned.attributionAvailable = bucket.attributionAvailable
+            buckets[key] = cleaned
+        }
+    }
+
+    /// Number of buckets held; for tests and the memory figure.
+    public var bucketCount: Int { buckets.count }
+}

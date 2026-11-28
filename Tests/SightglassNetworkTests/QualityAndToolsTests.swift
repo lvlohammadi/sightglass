@@ -1,0 +1,186 @@
+import Foundation
+import SightglassEngine
+@testable import SightglassNetwork
+import Testing
+
+private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
+    ProbeResult(target: IPAddress("192.168.1.1")!, sentAt: Date(), sequence: UInt16(seq), roundTrip: rtt, ttl: 64, error: nil)
+}
+
+@Suite struct QualityTests {
+    @Test func statisticsOverKnownRoundTrips() throws {
+        let s = QualityStats([probe(0.010), probe(0.012), probe(nil), probe(0.011), probe(0.017)])
+        #expect(s.sent == 5 && s.received == 4)
+        #expect(s.loss == 0.2)
+        #expect(s.minimum == 0.010 && s.maximum == 0.017)
+        #expect(abs(try #require(s.median) - 0.0115) < 1e-12)
+        #expect(abs(try #require(s.mean) - 0.0125) < 1e-12)
+        // Consecutive differences among replies: 2, 1, 6 ms → mean 3 ms.
+        #expect(abs(try #require(s.jitter) - 0.003) < 1e-12)
+        // Population standard deviation of 10, 12, 11, 17 ms.
+        #expect(abs(try #require(s.standardDeviation) - 0.002_692_582_4) < 1e-9)
+        #expect(s.rating == .poor)
+    }
+
+    @Test func ratingsAndEmptyCases() {
+        #expect(QualityStats([]).rating == .unknown)
+        #expect(QualityStats([]).loss == nil)
+        #expect(QualityStats([probe(nil), probe(nil)]).rating == .down)
+        #expect(QualityStats([probe(0.004), probe(0.005), probe(0.0045)]).rating == .good)
+        #expect(QualityStats([probe(0.080), probe(0.081)]).rating == .fair)
+        // A probe that could not be sent is not counted as lost.
+        let unsent = ProbeResult(target: IPAddress("1.1.1.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil, error: "no socket")
+        #expect(QualityStats([unsent, probe(0.01)]).sent == 1)
+    }
+
+    @Test func dropDetectorRecordsWhetherTheRouterStayedReachable() {
+        var d = DropDetector(threshold: 2)
+        let t = Date(timeIntervalSince1970: 0)
+        d.feed(at: t, publicReplied: true, routerReplied: true)
+        d.feed(at: t.addingTimeInterval(5), publicReplied: false, routerReplied: true)
+        #expect(d.events.isEmpty) // one loss is not a drop
+        d.feed(at: t.addingTimeInterval(10), publicReplied: false, routerReplied: true)
+        #expect(d.events.count == 1)
+        #expect(d.events[0].start == t.addingTimeInterval(5))
+        #expect(d.events[0].end == nil)
+        #expect(d.events[0].routerReachable == true)
+        d.feed(at: t.addingTimeInterval(15), publicReplied: true, routerReplied: true)
+        #expect(d.events[0].duration == 10)
+
+        // Second drop: the router goes silent too (the local link is down).
+        d.feed(at: t.addingTimeInterval(20), publicReplied: false, routerReplied: false)
+        d.feed(at: t.addingTimeInterval(25), publicReplied: false, routerReplied: false)
+        d.feed(at: t.addingTimeInterval(30), publicReplied: true, routerReplied: true)
+        #expect(d.events.count == 2)
+        #expect(d.events[1].routerReachable == false)
+
+        // Router not probed.
+        d.feed(at: t.addingTimeInterval(35), publicReplied: false, routerReplied: nil)
+        d.feed(at: t.addingTimeInterval(40), publicReplied: false, routerReplied: nil)
+        #expect(d.events[2].routerReachable == nil)
+    }
+
+    @Test func echoRequestChecksumAndReplyMatching() {
+        let packet = ICMPProbe.echoRequest(identifier: 0x1234, sequence: 7, v6: false)
+        #expect(packet.count == 64)
+        #expect(packet[0] == 8 && packet[1] == 0)
+        #expect(ICMPProbe.checksum(packet) == 0) // a correct checksum sums to zero
+        // RFC 1071 example bytes.
+        #expect(ICMPProbe.checksum([0x00, 0x01, 0xf2, 0x03, 0xf4, 0xf5, 0xf6, 0xf7]) == ~UInt16(0xddf2))
+
+        // A reply as an IPv4 datagram socket delivers it: 20-byte IP header first, TTL at byte 8.
+        var reply = [UInt8](repeating: 0, count: 20) + packet
+        reply[0] = 0x45; reply[8] = 57
+        reply[20] = 0 // echo reply
+        let m = ICMPProbe.matchReply(reply, identifier: 0x1234, sequence: 7, v6: false)
+        #expect(m.matched && m.ttl == 57)
+        #expect(!ICMPProbe.matchReply(reply, identifier: 0x1234, sequence: 8, v6: false).matched)
+        #expect(!ICMPProbe.matchReply(reply, identifier: 0x9999, sequence: 7, v6: false).matched)
+        #expect(!ICMPProbe.matchReply([0x45, 0, 0], identifier: 0x1234, sequence: 7, v6: false).matched)
+        var v6 = ICMPProbe.echoRequest(identifier: 1, sequence: 3, v6: true)
+        #expect(v6[0] == 128)
+        v6[0] = 129
+        #expect(ICMPProbe.matchReply(v6, identifier: 1, sequence: 3, v6: true).matched)
+    }
+
+    @Test func probeRoundsArePausedInLowPowerMode() async {
+        let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true), router: { nil }, route: { _ in nil }, lowPower: { true })
+        let round = await monitor.runRound()
+        #expect(round == nil)
+        #expect(await monitor.report().paused == "Paused while Low Power Mode is on")
+    }
+
+    @Test func defaultsProbeNothing() {
+        let s = QualitySettings()
+        #expect(!s.probeRouter && s.publicTarget == nil && s.dnsTestHost == nil)
+        #expect(s.interval == 5 && s.pauseInLowPowerMode)
+    }
+}
+
+@Suite struct ToolParserTests {
+    @Test func netstatInterfaceBytes() throws {
+        let bytes = ToolParsers.netstatInterfaceBytes(try fixture("netstat-ib.txt"))
+        #expect(bytes["lo0"]?.rx == 9_191_991_648) // above 4 GB: netstat's counters are 64-bit
+        #expect(bytes["lo0"]?.rx == bytes["lo0"]?.tx)
+        #expect(bytes["en0"]?.rx == 6_184_440_455)
+        #expect(bytes["en0"]?.tx == 1_734_253_672)
+        #expect(bytes["utun7"]?.rx == 461_871_175)
+    }
+
+    @Test func nettopTwoSamples() throws {
+        let samples = ToolParsers.nettopSamples(try fixture("nettop-P-L2.txt"))
+        #expect(samples.count == 2)
+        #expect(samples[0].count == 6)
+        #expect(samples[0][0] == ToolParsers.NettopRow(name: "proc1", pid: 1, bytesIn: 0, bytesOut: 0))
+        #expect(samples[0].contains { $0.pid == 631 && $0.bytesOut == 916 })
+    }
+
+    @Test func pingOutput() throws {
+        let p = ToolParsers.ping(try fixture("ping-router.txt"))
+        #expect(p.transmitted == 5 && p.received == 5)
+        #expect(p.roundTrips.count == 5)
+        #expect(abs(p.roundTrips[0] - 0.004520) < 1e-9)
+    }
+
+    @Test func routeGetDefault() throws {
+        let r = ToolParsers.routeGet(try fixture("route-get-default.txt"))
+        #expect(r.gateway == "192.168.50.1")
+        #expect(r.interface == "en0")
+    }
+
+    @Test func scutilDNS() throws {
+        let resolvers = ToolParsers.scutilDNS(try fixture("scutil-dns.txt"))
+        #expect(resolvers.count >= 4)
+        #expect(resolvers[0].nameservers == ["127.0.0.1"])
+        #expect(resolvers[0].interfaceIndex == 26)
+        #expect(resolvers.contains { $0.domain == "local" })
+    }
+
+    @Test func scutilNWI() throws {
+        let n = ToolParsers.scutilNWI(try fixture("scutil-nwi.txt"))
+        #expect(n.primaryIPv4 == "en0")
+        #expect(n.interfaces == ["en0", "utun7"])
+    }
+
+    @Test func ifconfigInterfaces() throws {
+        let interfaces = ToolParsers.ifconfig(try fixture("ifconfig.txt"))
+        let utun7 = try #require(interfaces.first { $0.name == "utun7" })
+        #expect(utun7.isPointToPoint && utun7.isUp)
+        #expect(utun7.addresses.contains("198.18.0.1"))
+        let en0 = try #require(interfaces.first { $0.name == "en0" })
+        #expect(!en0.isPointToPoint)
+        #expect(en0.addresses.contains("192.168.50.35"))
+        #expect(interfaces.filter { $0.name.hasPrefix("utun") }.count >= 7)
+    }
+
+    @Test func networkQualityJSON() throws {
+        let r = try #require(SpeedTestRunner.parse(try fixtureData("networkquality.json")))
+        #expect(r.downloadBitsPerSecond == 529_681_184)
+        #expect(r.uploadBitsPerSecond == 111_431_872)
+        #expect(abs((r.responsivenessRPM ?? 0) - 281.4224853515625) < 1e-9)
+        #expect(abs((r.baseRTTMilliseconds ?? 0) - 113.0185546875) < 1e-9)
+        #expect(r.downloadBytes == 663_628_092)
+        #expect(r.interface == "lo0")
+        #expect(r.proxied)
+        #expect(r.caveats.count == 2)
+        #expect(r.startedAt != nil && r.endedAt != nil)
+        #expect(SpeedTestRunner.parse(Data("{}".utf8)) == nil)
+        #expect(SpeedTestRunner.parse(Data("not json".utf8)) == nil)
+    }
+
+    @Test func speedHistoryKeepsTheNewest() {
+        var h = SpeedTestHistory(capacity: 3)
+        for i in 0..<5 {
+            h.add(SpeedTestResult(downloadBitsPerSecond: Double(i), proxied: false))
+        }
+        #expect(h.results.map(\.downloadBitsPerSecond) == [2, 3, 4])
+    }
+}
+
+extension SpeedTestResult {
+    init(downloadBitsPerSecond: Double, proxied: Bool) {
+        self.init(startedAt: nil, endedAt: nil, downloadBitsPerSecond: downloadBitsPerSecond, uploadBitsPerSecond: nil,
+                  responsivenessRPM: nil, baseRTTMilliseconds: nil, downloadBytes: nil, uploadBytes: nil, interface: nil,
+                  endpoint: nil, proxied: proxied, osVersion: nil)
+    }
+}

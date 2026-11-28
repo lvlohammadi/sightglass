@@ -24,6 +24,7 @@ public struct Arguments: Equatable, Sendable {
       vitals    CPU, memory, GPU, network, disk, power and temperature right now
       top       Who is using the Mac: one row per owner (app, agent, runtime, model server)
       ports     Listening ports and the owner behind each
+      net       Network: speed, quality, and how much each app and site used (sightglass net --help)
 
     Options:
       --json              Machine-readable output

@@ -1,8 +1,11 @@
 import Foundation
 import SightglassEngine
+import SightglassNetwork
 
 public enum SightglassCommand {
     public static func main() async {
+        let argv = Array(CommandLine.arguments.dropFirst())
+        if argv.first == "net" { exit(await NetworkCLI.run(Array(argv.dropFirst()))) }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))
             switch arguments.command {
