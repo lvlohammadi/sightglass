@@ -33,9 +33,15 @@ enum DeveloperAction: Equatable, Identifiable {
 /// use `PreviewDeveloperFeed`. Replaced by an adapter over `model.developer` once that store exists.
 protocol DeveloperFeed: Sendable {
     /// Snapshots for as long as the stream is iterated; polling stops when it ends.
-    func snapshots() -> AsyncStream<DeveloperUpdate>
+    func snapshots() -> AsyncStream<DeveloperEvent>
     /// Carries out a confirmed action.
     func perform(_ action: DeveloperAction) async throws
+}
+
+/// What a feed's stream carries.
+enum DeveloperEvent: Sendable {
+    case update(DeveloperUpdate)
+    case unavailable(String)
 }
 
 /// One update: the module's snapshot plus every listening port.
@@ -54,12 +60,12 @@ final class LiveDeveloperFeed: DeveloperFeed {
         self.monitor = monitor; self.ports = ports
     }
 
-    func snapshots() -> AsyncStream<DeveloperUpdate> {
+    func snapshots() -> AsyncStream<DeveloperEvent> {
         let monitor = monitor, ports = ports
         return AsyncStream { continuation in
             let task = Task.detached(priority: .utility) {
                 for await snapshot in await monitor.snapshots() {
-                    continuation.yield(DeveloperUpdate(snapshot: snapshot, ports: ports.listeningPorts(includeUDP: false)))
+                    continuation.yield(.update(DeveloperUpdate(snapshot: snapshot, ports: ports.listeningPorts(includeUDP: false))))
                 }
                 continuation.finish()
             }
@@ -67,7 +73,12 @@ final class LiveDeveloperFeed: DeveloperFeed {
         }
     }
 
-    func perform(_ action: DeveloperAction) async throws {
+    func perform(_ action: DeveloperAction) async throws { try await DeveloperActions.perform(action) }
+}
+
+/// Carries out confirmed actions against the real Mac.
+enum DeveloperActions {
+    static func perform(_ action: DeveloperAction) async throws {
         switch action {
         case .restartContainer(let id, _, let runtime):
             try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).restart(id)
@@ -95,10 +106,10 @@ final class PreviewDeveloperFeed: DeveloperFeed {
 
     var actions: [DeveloperAction] { performed.withLock { $0 } }
 
-    func snapshots() -> AsyncStream<DeveloperUpdate> {
+    func snapshots() -> AsyncStream<DeveloperEvent> {
         let update = update
         return AsyncStream { continuation in
-            if let update { continuation.yield(update) }
+            if let update { continuation.yield(.update(update)) }
         }
     }
 
@@ -130,8 +141,11 @@ final class DeveloperViewModel {
         isActive = true
         let stream = feed.snapshots()
         task = Task { [weak self] in
-            for await update in stream {
-                self?.receive(update)
+            for await event in stream {
+                switch event {
+                case .update(let update): self?.receive(update)
+                case .unavailable(let reason): self?.markUnavailable(reason)
+                }
             }
         }
     }
@@ -166,4 +180,52 @@ final class DeveloperViewModel {
         pending = nil
         do { try await feed.perform(action); lastError = nil } catch { lastError = "\(error)" }
     }
+}
+
+/// The app's developer store (`model.developer`) as a feed. Activating the stream activates the
+/// store, so it polls only while a developer view is open; ports are read with each new snapshot.
+final class StoreDeveloperFeed: DeveloperFeed {
+    let store: ModuleStore<DeveloperSnapshot>
+    private let ports: any PortSource
+
+    init(store: ModuleStore<DeveloperSnapshot>, ports: any PortSource = SystemPortSource()) {
+        self.store = store; self.ports = ports
+    }
+
+    func snapshots() -> AsyncStream<DeveloperEvent> {
+        let store = store, ports = ports
+        return AsyncStream { continuation in
+            let task = Task { @MainActor in
+                store.activate()
+                var delivered: Date?
+                while !Task.isCancelled {
+                    if case .unavailable(let reason) = store.state { continuation.yield(.unavailable(reason)) }
+                    if let value = store.value, let at = store.updatedAt, at != delivered {
+                        delivered = at
+                        let open = await Task.detached(priority: .utility) { ports.listeningPorts(includeUDP: false) }.value
+                        DeveloperPortCache.latest = open
+                        continuation.yield(.update(DeveloperUpdate(snapshot: value, ports: open)))
+                    }
+                    // Checks the store's own timestamp; the store itself reads every 2 s.
+                    try? await Task.sleep(for: .milliseconds(500))
+                }
+                store.deactivate()
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    func perform(_ action: DeveloperAction) async throws { try await DeveloperActions.perform(action) }
+
+    /// What the store already holds, so a view drawn right away shows it instead of "loading".
+    /// Ports are the last list read (views are rebuilt often; reading ports each time would cost).
+    @MainActor var current: DeveloperUpdate? {
+        store.value.map { DeveloperUpdate(snapshot: $0, ports: DeveloperPortCache.latest) }
+    }
+}
+
+/// The last listening ports a developer view read.
+@MainActor enum DeveloperPortCache {
+    static var latest: [ListeningPort] = []
 }

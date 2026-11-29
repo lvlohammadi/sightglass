@@ -11,7 +11,7 @@ struct DeveloperPanel: View {
     init(model: AppModel, coordinator: PanelCoordinator? = nil, feed: (any DeveloperFeed)? = nil) {
         self.model = model
         self.coordinator = coordinator
-        _vm = State(initialValue: DeveloperViewModel(feed: feed ?? DeveloperFeeds.live))
+        _vm = State(initialValue: DeveloperViewModel.make(model: model, feed: feed))
     }
 
     var body: some View {
@@ -21,9 +21,15 @@ struct DeveloperPanel: View {
     }
 }
 
-/// One live feed for the app, so closing and reopening the panel keeps the monitor's caches.
-@MainActor enum DeveloperFeeds {
-    static let live: any DeveloperFeed = LiveDeveloperFeed()
+extension DeveloperViewModel {
+    /// A view model over `feed`, or over the app's developer store, filled with what the store already has.
+    static func make(model: AppModel, feed: (any DeveloperFeed)?) -> DeveloperViewModel {
+        if let feed { return DeveloperViewModel(feed: feed) }
+        let store = StoreDeveloperFeed(store: model.developer)
+        let vm = DeveloperViewModel(feed: store)
+        if let current = store.current { vm.receive(current) }
+        return vm
+    }
 }
 
 /// The panel's content, separate from the feed so renders and tests can drive it.
@@ -80,8 +86,10 @@ struct DeveloperPanelContent: View {
         }
     }
 
+    /// Counts only once the first scan returned: an unknown count is never shown as zero.
     private func subtitle(_ rows: DeveloperRows) -> String {
-        "\(rows.agents.count) agents · \(rows.worktrees.count) worktrees · \(rows.containers.filter(\.running).count) containers"
+        guard vm.update != nil else { return "—" }
+        return "\(rows.agents.count) agents · \(rows.worktrees.count) worktrees · \(rows.containers.filter(\.running).count) containers"
     }
 
     @ViewBuilder private func sections(_ rows: DeveloperRows) -> some View {
@@ -190,9 +198,9 @@ struct WorktreeLine: View {
         HStack(spacing: 8) {
             StateDot(state: row.state)
             Text(row.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
-                .layoutPriority(1)
             Spacer(minLength: 6)
-            Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+            // The status is short and must stay whole; the title gives way.
+            Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
             InlineValue(shown: row.memory).font(Tokens.Typography.small).frame(width: 60, alignment: .trailing)
             // A fixed slot keeps the columns aligned whether or not Remove is offered.
             Group {
@@ -260,12 +268,16 @@ struct ContainerLine: View {
 /// Ports as chips; one reachable from the network is marked in `warn`.
 struct PortChips: View {
     var ports: [DeveloperRows.PortChip]
+    var limit = 12
     var body: some View {
+        // Network-reachable ports first; at most `limit`, the rest counted.
+        let ordered = ports.sorted { ($0.reachable ? 0 : 1, $0.port) < ($1.reachable ? 0 : 1, $1.port) }
         FlowRows(spacing: 6) {
-            ForEach(ports) { p in
+            ForEach(ordered.prefix(limit)) { p in
                 Chip(text: "\(p.port) \(p.process)", style: p.reachable ? .warn : .outline)
                     .help(p.reachable ? "Reachable from the network" : "This Mac only")
             }
+            if ordered.count > limit { Chip(text: "+\(ordered.count - limit)", style: .plain) }
         }
     }
 }
