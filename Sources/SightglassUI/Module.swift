@@ -6,11 +6,14 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
     /// The combined item: health glyph and up to three values, opening the overview panel.
     case overview
     case cpu, memory, network, disk, power
+    case developer, ai
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
+        case .developer: "Developer"
+        case .ai: "AI"
         case .overview: "This Mac"
         case .cpu: "CPU"
         case .memory: "Memory"
@@ -23,6 +26,8 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
     /// The short label inside a separate menu bar item.
     var menuLabel: String {
         switch self {
+        case .developer: "DEV"
+        case .ai: "AI"
         case .overview: ""
         case .cpu: "CPU"
         case .memory: "MEM"
@@ -34,6 +39,8 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var settingsTitle: String {
         switch self {
+        case .developer: "Developer"
+        case .ai: "AI"
         case .overview: "Combined item (overview)"
         case .cpu: "CPU and GPU"
         case .memory: "Memory"
@@ -51,11 +58,14 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
         case .network: "network"
         case .disk: "internaldrive"
         case .power: "bolt"
+        case .developer: "chevron.left.forwardslash.chevron.right"
+        case .ai: "sparkles"
         }
     }
 
     var color: Color {
         switch self {
+        case .developer, .ai: Tokens.Palette.accent
         case .overview: Tokens.Palette.text1
         case .cpu: Tokens.Palette.cpu
         case .memory: Tokens.Palette.memory
@@ -74,6 +84,8 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
         case .network: .network
         case .disk: .disk
         case .power: .power
+        case .developer: .developer
+        case .ai: .ai
         }
     }
 }
@@ -81,7 +93,7 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
 /// Areas of the main window. The window is secondary: every area also has a panel.
 enum WindowArea: String, CaseIterable, Identifiable, Sendable {
     case overview, cpu, memory, network, disk, power
-    case timeline, apps, insights, developer, ai
+    case timeline, apps, insights, developer, ai, packages, alerts
 
     var id: String { rawValue }
 
@@ -98,6 +110,8 @@ enum WindowArea: String, CaseIterable, Identifiable, Sendable {
         case .insights: "Insights"
         case .developer: "Developer"
         case .ai: "AI"
+        case .packages: "Packages"
+        case .alerts: "Alerts"
         }
     }
 
@@ -114,17 +128,13 @@ enum WindowArea: String, CaseIterable, Identifiable, Sendable {
         case .insights: "lightbulb"
         case .developer: "chevron.left.forwardslash.chevron.right"
         case .ai: "sparkles"
+        case .packages: "shippingbox"
+        case .alerts: "bell"
         }
     }
 
-    /// Areas that exist in this build. The others are listed, marked as coming later,
-    /// and cannot be opened: no page is shown with invented content.
-    var isAvailable: Bool {
-        switch self {
-        case .overview, .cpu, .memory, .network, .disk, .power: true
-        default: false
-        }
-    }
+    /// Every area can be opened; an area still being built shows the standard empty state.
+    var isAvailable: Bool { true }
 
     var module: Module? { Module(rawValue: rawValue) }
 }

@@ -16,7 +16,7 @@ struct MainWindowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Sidebar(model: model, state: state)
+            Sidebar(model: model, coordinator: coordinator, state: state)
                 .frame(width: Tokens.Space.sidebarWidth)
             Rectangle().fill(Tokens.Palette.line).frame(width: 1)
             VStack(spacing: 0) {
@@ -39,10 +39,16 @@ struct MainWindowView: View {
         case .overview: OverviewView(model: model, state: state)
         case .cpu: CPUDetailView(model: model)
         case .memory: MemoryDetailView(model: model, coordinator: coordinator)
-        case .network: NetworkPanel(model: model, coordinator: coordinator)
         case .disk: DiskPanel(model: model, coordinator: coordinator)
         case .power: PowerPanel(model: model, coordinator: coordinator)
-        default: EmptyView()
+        case .timeline: TimelineArea(model: model)
+        case .apps: AppsArea(model: model)
+        case .insights: InsightsArea(model: model)
+        case .alerts: AlertsArea(model: model)
+        case .developer: DeveloperArea(model: model)
+        case .packages: PackagesArea(model: model)
+        case .ai: AIArea(model: model)
+        case .network: NetworkArea(model: model)
         }
     }
 }
@@ -72,6 +78,7 @@ private struct TitleBar: View {
 
 private struct Sidebar: View {
     var model: AppModel
+    var coordinator: PanelCoordinator
     @Bindable var state: WindowState
 
     var body: some View {
@@ -81,9 +88,11 @@ private struct Sidebar: View {
                 Text("Sightglass").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             }
             .frame(height: 28)
-            group([.overview, .cpu, .memory, .network, .disk, .power], title: nil)
-            group([.timeline, .apps, .insights, .developer, .ai], title: "Later milestones")
+            group([.overview, .timeline, .apps, .insights], title: nil)
+            group([.developer, .packages, .ai, .network], title: "Work")
             Spacer()
+            group([.alerts], title: nil)
+            settingsButton
             recordingCard
         }
         .padding(.horizontal, 12)
@@ -127,13 +136,31 @@ private struct Sidebar: View {
     private func shortcut(_ area: WindowArea) -> KeyEquivalent {
         switch area {
         case .overview: "1"
-        case .cpu: "2"
-        case .memory: "3"
-        case .network: "4"
-        case .disk: "5"
-        case .power: "6"
+        case .timeline: "2"
+        case .apps: "3"
+        case .insights: "4"
+        case .developer: "5"
+        case .packages: "6"
+        case .ai: "7"
+        case .network: "8"
+        case .alerts: "9"
         default: "0"
         }
+    }
+
+    private var settingsButton: some View {
+        Button { coordinator.actions?.openSettings() } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(Tokens.Palette.text2).frame(width: 18)
+                Text("Settings").font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                Spacer()
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(",", modifiers: .command)
     }
 
     private var recordingCard: some View {

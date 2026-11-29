@@ -163,6 +163,8 @@ extension Module {
         case .network: [.download, .network, .upload]
         case .disk: [.disk]
         case .power: [.temperature, .power, .battery]
+        // Placeholder until the Developer and AI items get metrics of their own.
+        case .developer, .ai: [.cpu]
         }
     }
 

@@ -29,6 +29,7 @@ enum ScreenDemand {
             case .network: feeds.insert(.network)
             case .disk: feeds.insert(.diskSpace)
             case .power: feeds.insert(.sensors)
+            case .developer, .ai: feeds.insert(.processes)
             }
         }
         return feeds
@@ -43,6 +44,7 @@ enum ScreenDemand {
         case .network: [.network, .processes]
         case .disk: [.diskIO, .diskSpace, .processes]
         case .power: [.sensors, .battery, .processes]
+        case .developer, .ai: [.processes]
         }
     }
 
