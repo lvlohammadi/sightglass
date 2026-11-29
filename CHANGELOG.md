@@ -46,6 +46,14 @@ Nothing has been released yet. This is what exists on `main`.
   `docs/accuracy-audit.md`.
 - **Overhead.** `scripts/measure-overhead.sh` and the measured cost of the app itself in
   `docs/overhead.md`.
+- **App shell.** A single-instance guard; start at login through the system's login-item
+  service, off by default; a first-run screen with the menu bar choice and every outbound
+  connection's switch; Location and Notifications asked at the moment of need; a guide for
+  Allow in the Menu Bar; pinned panels that remember their place; Lens for the app in
+  front; search with a global shortcut; a daily update check against GitHub releases
+  that never downloads anything; quit and restart in the item's menu.
+- **Localisation.** A String Catalog (`Packaging/Localizable.xcstrings`) kept in step with
+  the sources by `scripts/update-strings.sh` and compiled into the bundle.
 - **Release tooling.** An app icon in the system's layered format with light, dark and
   tinted appearances; `scripts/make-app.sh` builds a signed, checked bundle with usage
   descriptions and the hardened runtime; continuous integration on GitHub Actions;

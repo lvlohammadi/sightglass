@@ -63,6 +63,10 @@ jobs:
             exit 1
           fi
 
+      - name: String catalog
+        # New strings belong in Packaging/Localizable.xcstrings; a warning, not a failure.
+        run: scripts/update-strings.sh --check || echo "::warning::Run scripts/update-strings.sh and commit Packaging/Localizable.xcstrings"
+
       - name: Test
         run: |
           skip=()
