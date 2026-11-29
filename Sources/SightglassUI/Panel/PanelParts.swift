@@ -217,13 +217,19 @@ struct PanelGraph: View {
     var label: String
     var times: [Date] = []
     var format: (Double) -> String = { "\(Format.percent($0))%" }
+    /// Pinning and stretch selection (DESIGN.md 7.1.1); nil for hover only.
+    var playhead: GraphPlayhead? = nil
+    /// "Normal for this Mac" behind the line (DESIGN.md 15.4), placed on this graph's ceiling.
+    var band: [BandStep] = []
 
     var body: some View {
         let shown = range.slice(values)
         ZStack {
             GridLines().stroke(Tokens.Palette.line.opacity(0.6), lineWidth: 1)
+            if !band.isEmpty { BaselineBandView(steps: band, color: color).help("Usual for this hour on this Mac") }
             Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.3)
-            GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color, format: format)
+            GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color,
+                          format: format, playhead: playhead)
         }
         .frame(height: height * Look.current.graphScale)
         .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -245,7 +251,7 @@ struct RecordedNote: View {
             case .unavailable(let reason):
                 Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             case .loading where series.times.isEmpty:
-                ProgressView().controlSize(.small)
+                Text("Reading history…").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             default:
                 EmptyView()
             }

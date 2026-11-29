@@ -79,6 +79,16 @@
         }
       }
     },
+    "%arg over %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg over %2$arg"
+          }
+        }
+      }
+    },
     "%arg percent" : {
 
     },
@@ -115,6 +125,9 @@
       }
     },
     "%arg%%" : {
+
+    },
+    "%arg%% CPU" : {
 
     },
     "%arg%% of the total" : {
@@ -176,6 +189,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg, process %2$arg%3$arg, %4$arg"
+          }
+        }
+      }
+    },
+    "%arg, process %arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, process %2$arg, %3$arg"
           }
         }
       }
@@ -278,6 +301,9 @@
     "Agent session" : {
 
     },
+    "Agents and containers" : {
+
+    },
     "Alerts" : {
 
     },
@@ -309,6 +335,9 @@
 
     },
     "Area" : {
+
+    },
+    "At %arg" : {
 
     },
     "At most every" : {
@@ -363,6 +392,9 @@
 
     },
     "CPU energy of this owner's processes" : {
+
+    },
+    "CPU of the busiest owners of this kind in the range, from recorded history; ones outside the busiest are not counted." : {
 
     },
     "CPU over the selected stretch" : {
@@ -433,6 +465,9 @@
 
     },
     "Clear sites" : {
+
+    },
+    "Clear the selection" : {
 
     },
     "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
@@ -588,6 +623,9 @@
     "Export" : {
 
     },
+    "Export the stretch's figures, one row per step, as %arg" : {
+
+    },
     "Export…" : {
 
     },
@@ -672,6 +710,12 @@
     "History" : {
 
     },
+    "History could not be read" : {
+
+    },
+    "History keeps the ten busiest processes of each interval, not every process; the last row is the rest of those ten." : {
+
+    },
     "Holding memory" : {
 
     },
@@ -739,6 +783,12 @@
 
     },
     "Last hour" : {
+
+    },
+    "Last hour · usual from the last 7 days at this hour" : {
+
+    },
+    "Last hour · usual from the last hour" : {
 
     },
     "Last minute" : {
@@ -883,6 +933,9 @@
     "Model server" : {
 
     },
+    "Model servers" : {
+
+    },
     "Mono" : {
 
     },
@@ -961,6 +1014,9 @@
     "No previous run" : {
 
     },
+    "No processes recorded then" : {
+
+    },
     "No public releases yet" : {
 
     },
@@ -988,6 +1044,9 @@
     "None" : {
 
     },
+    "None recorded in this range" : {
+
+    },
     "None running" : {
 
     },
@@ -1013,6 +1072,9 @@
 
     },
     "Nothing recorded at this moment." : {
+
+    },
+    "Nothing recorded yet" : {
 
     },
     "Nothing running here." : {
@@ -1106,6 +1168,9 @@
 
     },
     "Open the main window" : {
+
+    },
+    "Open this stretch in the Timeline" : {
 
     },
     "Overall" : {
@@ -1298,6 +1363,9 @@
     "Reading and writing" : {
 
     },
+    "Reading history…" : {
+
+    },
     "Reading images, volumes and build cache…" : {
 
     },
@@ -1320,6 +1388,9 @@
 
     },
     "Reclaimable" : {
+
+    },
+    "Recorded top processes · %arg" : {
 
     },
     "Refresh" : {
@@ -1709,6 +1780,12 @@
 
     },
     "Usual" : {
+
+    },
+    "Usual download for this hour on this Mac" : {
+
+    },
+    "Usual for this hour on this Mac" : {
 
     },
     "Value" : {

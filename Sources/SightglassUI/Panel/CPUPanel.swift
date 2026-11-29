@@ -12,6 +12,9 @@ struct CPUPanel: View {
     @State private var recorded = RecordedSeries()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
+    @State private var graphPlayhead = GraphPlayhead()
+    @State private var baseline = BaselineLoader()
+    @State private var pastProcesses = RecordedProcesses()
 
     var body: some View {
         let s = model.snapshot
@@ -22,12 +25,17 @@ struct CPUPanel: View {
             if range.isRecorded {
                 let cores = Double(max(s?.machine.coreCount ?? 1, 1))
                 PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
-                           label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times)
+                           label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times, playhead: graphPlayhead,
+                           band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores))
                     .overlay { RecordedNote(series: recorded, range: range) }
+                PlayheadBar(playhead: graphPlayhead, model: model)
             } else if range == .live || model.ownerWindow == nil {
+                let cores = Double(max(s?.machine.coreCount ?? 1, 1))
                 PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
                            label: String(localized: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())"),
-                           times: model.history.times)
+                           times: model.history.times, playhead: graphPlayhead,
+                           band: baseline.steps(times: range.sliceTimes(model.history.times), ceiling: 1, scale: 1 / cores))
+                PlayheadBar(playhead: graphPlayhead, model: model)
             } else if let window = model.ownerWindow {
                 history(window, cores: s?.machine.coreCount ?? 1)
             }
@@ -45,11 +53,28 @@ struct CPUPanel: View {
         }
         .onChange(of: range, initial: true) { _, new in
             playhead = nil; pinned = false
+            graphPlayhead.reset()
             model.requestOwnerWindow(new == .hour ? .cpu : nil)
             recorded.load([.cpuTotal, .gpuUtilization], range: new, store: model.historyStore)
+            baseline.load(.series(.cpuTotal), span: new.span, store: model.historyStore)
         }
-        .onDisappear { model.requestOwnerWindow(nil); recorded.clear() }
+        .onChange(of: pastInterval) { _, interval in
+            if listMode == .processes { pastProcesses.load(.cpuTime, in: interval, store: model.historyStore, limit: Look.current.ownerRows) }
+        }
+        .onChange(of: listMode) { _, mode in
+            pastProcesses.load(.cpuTime, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
+        }
+        .onDisappear { model.requestOwnerWindow(nil); recorded.clear(); graphPlayhead.reset() }
         .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+    }
+
+    /// The past stretch the process list shows: the 1 h graph's pinned bucket, the other
+    /// graphs' pinned moment or selection, or the chosen range; nil for now.
+    private var pastInterval: DateInterval? {
+        if range == .hour, pinned, let playhead, let window = model.ownerWindow {
+            return DateInterval(start: window.time(ofBucket: playhead).addingTimeInterval(-window.step / 2), duration: window.step)
+        }
+        return RecordedProcesses.interval(playhead: graphPlayhead, range: range)
     }
 
     /// The last hour stacked by owner, with a playhead and one activity strip per owner.
@@ -174,8 +199,10 @@ struct CPUPanel: View {
             }
             let rows = rowsForRange()
             let measure = ProcessMeasure.cpu(cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
-            if listMode == .processes {
-                // Single processes are measured live; the range's history is kept per app.
+            if listMode == .processes, pastInterval != nil {
+                RecordedProcessRows(recorded: pastProcesses, owners: model.cpuOwners, color: Tokens.Palette.cpu, limit: Look.current.ownerRows,
+                                    shown: { CPUFigures.owner(.measured($0), cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale) })
+            } else if listMode == .processes {
                 ProcessRows(attribution: s?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: Look.current.ownerRows)
                 remainder(s, top: max(s?.attribution?.processes?.compactMap(\.cpu.value).max() ?? 1, 0.25))
             } else if rows.isEmpty {

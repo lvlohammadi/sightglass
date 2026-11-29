@@ -15,6 +15,7 @@ struct AIPanel: View {
         PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
             AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil)
             AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
+            KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model)
             AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
             AIProvidersSection(feed: feed)
         } footer: {
