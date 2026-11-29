@@ -33,6 +33,7 @@ struct NetworkPanel: View {
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }
+            .fixedSize(horizontal: false, vertical: true)
 
             NetworkTrafficList(model: feed, mode: $mode)
 

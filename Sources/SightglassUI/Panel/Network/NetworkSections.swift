@@ -24,9 +24,8 @@ struct NetworkQualityCard: View {
                     figure("Loss", stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
                     Spacer(minLength: 0)
                 }
-                Sparkline(values: latencies, color: Tokens.Palette.network, ceiling: nil, slots: 60, fillOpacity: 0.18)
-                    .frame(height: 26)
-                    .accessibilityLabel("Router latency over the last \(latencies.count) probes")
+                LatencyLine(values: latencies)
+                    .frame(height: 22)
                 Text(dropsToday == 0 ? "No drops today" : "\(dropsToday) drops today")
                     .font(Tokens.Typography.small)
                     .foregroundStyle(dropsToday == 0 ? Tokens.Palette.text3 : Tokens.Palette.warn)
@@ -36,7 +35,7 @@ struct NetworkQualityCard: View {
             }
         }
         .padding(10)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card(radius: 12)
     }
 
@@ -112,7 +111,7 @@ struct NetworkSpeedCard: View {
             }
         }
         .padding(10)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card(radius: 12)
     }
 

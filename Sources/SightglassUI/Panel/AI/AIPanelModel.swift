@@ -109,7 +109,7 @@ enum AIRows {
 /// What the AI panel and area show. Model servers and limit files are read only while a view is open.
 @MainActor @Observable
 final class AIPanelModel {
-    private(set) var snapshot: AISnapshot?
+    fileprivate(set) var snapshot: AISnapshot?
     private(set) var providers: [ProviderStatus] = []
     private(set) var speed: [String: Result<SightglassAI.SpeedTestResult, SourceError>] = [:]
     private(set) var busy: Set<String> = []
@@ -133,7 +133,14 @@ final class AIPanelModel {
         self.interval = interval
     }
 
-    static let shared = AIPanelModel(source: LiveAISource())
+    static let shared: AIPanelModel = {
+        let model = AIPanelModel(source: LiveAISource())
+        if RenderPrefill.isRendering {
+            let source = model.source
+            model.snapshot = RenderPrefill.wait(timeout: 20) { await source.poll() }
+        }
+        return model
+    }()
 
     func activate() {
         users += 1

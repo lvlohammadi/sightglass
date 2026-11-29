@@ -127,16 +127,16 @@ final class FakeNetworkSource: NetworkFeedSource {
                                      baseRTTMilliseconds: 20, downloadBytes: nil, uploadBytes: nil, interface: "lo0", endpoint: nil, proxied: true, osVersion: nil)
         let model = NetworkPanelModel(source: FakeNetworkSource(speed: .measured(result)))
         #expect(model.speed.results.isEmpty)
-        model.runSpeedTest()
+        let task = model.runSpeedTest()
         #expect(model.speedRunning)
-        await waitUntil { !model.speedRunning }
+        #expect(model.runSpeedTest() == nil) // one test at a time
+        await task?.value
         #expect(!model.speedRunning)
         #expect(model.speed.results.count == 1)
         #expect(NetworkSpeedCard.mbps(500e6) == Shown(text: "500", unit: "Mb/s"))
 
         let failing = NetworkPanelModel(source: FakeNetworkSource(speed: .unavailable("networkQuality is not on this Mac")))
-        failing.runSpeedTest()
-        await waitUntil { !failing.speedRunning }
+        await failing.runSpeedTest()?.value
         #expect(failing.speedError == "networkQuality is not on this Mac")
     }
 

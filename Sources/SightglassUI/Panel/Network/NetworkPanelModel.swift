@@ -99,9 +99,30 @@ final class NetworkPanelModel {
         self.interval = interval
     }
 
-    /// The one live source and model shared by the panel and the window.
+    /// The one live source and model shared by the panel and the window. A `--render` run fills it
+    /// before the first image so the pictures show real content.
     static let sharedSource: any NetworkFeedSource = LiveNetworkSource()
-    static let shared = NetworkPanelModel(source: sharedSource)
+    static let shared: NetworkPanelModel = {
+        let model = NetworkPanelModel(source: sharedSource)
+        if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }
+        return model
+    }()
+
+    /// Everything one fill read.
+    struct Filled: Sendable {
+        var sample: NetworkSample?
+        var link: LinkDetails?
+        var tunnel: Reading<TunnelState>
+        var latencies: [Double?]
+        var quality: QualityReport?
+        var today: TrafficReport?
+        var usage: [UsagePeriod]
+    }
+
+    func apply(_ f: Filled) {
+        sample = f.sample; link = f.link; tunnel = f.tunnel; latencies = f.latencies
+        quality = f.quality; rangeReport = f.today; usage = f.usage
+    }
 
     /// A view opened. Reading starts with the first one.
     func activate() {
@@ -155,11 +176,13 @@ final class NetworkPanelModel {
     }
 
     /// Runs the speed test now. It loads the connection for about 15 s, so only on request.
-    func runSpeedTest() {
-        guard !speedRunning else { return }
+    @discardableResult
+    func runSpeedTest() -> Task<Void, Never>? {
+        guard !speedRunning else { return nil }
         speedRunning = true
         speedError = nil
-        Task {
+        let source = self.source
+        return Task {
             let result = await source.speedTest()
             if let r = result.value { speed.add(r) } else { speedError = result.reason }
             speedRunning = false

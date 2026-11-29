@@ -43,7 +43,7 @@ struct AIHeader: View {
 
     var subtitle: String {
         switch state {
-        case .idle, .loading: "Reading"
+        case .idle, .loading: takenAt.map { "Read at \(AIRows.stamp($0, now: Date()))" } ?? "Reading"
         case .ready: "Live"
         case .stale(let since): "Stale since \(AIRows.stamp(since, now: Date()))"
         case .unavailable(let reason): reason
@@ -197,7 +197,7 @@ struct AIProvidersSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle(title: "Provider status") {
-                Toggle("", isOn: $feed.providerStatusOn).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+                DrawnSwitch(isOn: $feed.providerStatusOn, label: "Provider status")
                     .help("Reads the providers' public status pages every 5 minutes")
             }
             if !feed.providerStatusOn {

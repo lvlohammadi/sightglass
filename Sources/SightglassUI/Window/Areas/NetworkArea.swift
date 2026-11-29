@@ -17,6 +17,7 @@ struct NetworkArea: View {
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }
+            .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .top, spacing: 12) {
                 NetworkUsageCard(usage: feed.usage).padding(10).frame(maxWidth: .infinity, alignment: .topLeading).card(radius: 12)
                 interfacesCard
@@ -195,7 +196,7 @@ struct NetworkPublicAddressCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: "Public address") {
-                Toggle("", isOn: $explorer.publicSettings.enabled).toggleStyle(.switch).controlSize(.mini).labelsHidden()
+                DrawnSwitch(isOn: $explorer.publicSettings.enabled, label: "Public address lookup")
             }
             if explorer.publicSettings.enabled {
                 TextField("Lookup URL (answers JSON)", text: $urlText)

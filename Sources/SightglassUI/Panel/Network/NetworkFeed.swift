@@ -50,6 +50,53 @@ final class LiveNetworkSource: NetworkFeedSource {
     func clearSites() async { await monitor.store.clearSites() }
 }
 
+extension UsagePeriod: @unchecked Sendable {}
+
+/// Fills the shared models before a `--render` image is drawn: the renderer draws views offscreen,
+/// where `onAppear` never runs, so nothing would be read otherwise. Blocks the caller up to `timeout`.
+enum RenderPrefill {
+    static var isRendering: Bool { CommandLine.arguments.contains("--render") }
+
+    /// Runs `work` off the main thread and waits for it, or gives up after `timeout` seconds.
+    static func wait<T: Sendable>(timeout: Double, _ work: @escaping @Sendable () async -> T) -> T? {
+        let box = ResultBox<T>()
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { box.set(await work()); done.signal() }
+        return done.wait(timeout: .now() + timeout) == .success ? box.get() : nil
+    }
+
+    static func network(_ source: any NetworkFeedSource, timeout: Double = 15) -> NetworkPanelModel.Filled {
+        wait(timeout: timeout) {
+            _ = await source.sample()
+            let link = await source.link()
+            let tunnel = await source.tunnel()
+            var latencies: [Double?] = []
+            for _ in 0..<4 {
+                if let round = await source.qualityRound() { latencies.append(round.router?.roundTrip) }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            let sample = await source.sample()
+            let now = Date()
+            func usage(_ label: String, _ range: DateInterval) async -> UsagePeriod {
+                UsagePeriod.from(label, await source.report(TrafficQuery(range: range, scope: .all)))
+            }
+            return NetworkPanelModel.Filled(
+                sample: sample, link: link, tunnel: tunnel, latencies: latencies, quality: await source.qualityReport(),
+                today: await source.report(TrafficQuery(range: TrafficRange.today(now: now), scope: .external)),
+                usage: [await usage("Today", TrafficRange.today(now: now)), await usage("Week", TrafficRange.thisWeek(now: now)),
+                        await usage("Month", TrafficRange.thisMonth(now: now))])
+        } ?? NetworkPanelModel.Filled(sample: nil, link: nil, tunnel: .unavailable("Not read in time"), latencies: [], quality: nil,
+                                      today: nil, usage: [])
+    }
+}
+
+final class ResultBox<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T?
+    func set(_ v: T) { lock.lock(); value = v; lock.unlock() }
+    func get() -> T? { lock.lock(); defer { lock.unlock() }; return value }
+}
+
 /// Totals for one period, split by interface (display name → bytes).
 struct UsagePeriod: Equatable, Identifiable {
     var label: String
