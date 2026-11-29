@@ -193,6 +193,12 @@ struct MemoryTables: RowSource {
 
     func slot(for subject: SubjectID) -> Int64? { slots[subject] }
 
+    func subject(_ slot: Int64) -> SubjectInfo? { names[slot] }
+
+    func hasRows(from: Int64, to: Int64) -> Bool {
+        descriptors.values.contains { !seriesRows($0, from: from, to: to, overlapping: true).isEmpty }
+    }
+
     func hourly(_ subject: HourlySubject, from: Int64, to: Int64) -> [HourValue] {
         (hourlyValues[subject] ?? [:]).values.filter { $0.hour >= from && $0.hour < to }.sorted { $0.hour < $1.hour }
     }
@@ -329,6 +335,17 @@ public actor InMemoryHistory: HistoryWriting, HistoryQuerying {
     /// See `HistoryQuerying.receipt(_:in:)`.
     public func receipt(_ subject: ReceiptSubject, in range: DateInterval) throws -> Receipt {
         try QueryFront.receipt(tables, subject, in: range)
+    }
+
+    /// See `HistoryQuerying.hasHistory(in:)`.
+    public func hasHistory(in range: DateInterval) async throws -> Bool {
+        let (a, b) = QueryFront.bounds(range)
+        return tables.hasRows(from: a, to: b)
+    }
+
+    /// See `HistoryQuerying.stackedWorktrees(_:in:step:top:)`.
+    public func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> StackedWorktrees {
+        try QueryFront.stackedWorktrees(tables, measure, in: range, step: step, top: top)
     }
 
     /// See `HistoryQuerying.replayFrames(series:measures:in:step:top:)`.

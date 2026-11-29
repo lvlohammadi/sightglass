@@ -233,6 +233,13 @@ public protocol HistoryQuerying: Sendable {
     /// `ReplayCursor` to page through long ranges.
     func replayFrames(series: [SeriesDescriptor], measures: [OwnerMeasure], in range: DateInterval,
                       step: TimeInterval, top: Int) async throws -> [ReplayFrame]
+
+    /// True when any vitals bucket was recorded in the range (a cheap check before a query).
+    func hasHistory(in range: DateInterval) async throws -> Bool
+
+    /// Worktrees stacked over a range, like `stackedOwners`.
+    func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval,
+                          top: Int) async throws -> StackedWorktrees
 }
 
 extension HistoryQuerying {
