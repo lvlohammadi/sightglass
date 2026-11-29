@@ -4,7 +4,7 @@ import SwiftUI
 /// What an owner list shows: one row per app (owner), or one row per process.
 enum OwnerListMode: String, CaseIterable, Hashable {
     case apps, processes
-    var label: String { self == .apps ? "Apps" : "Processes" }
+    var label: String { self == .apps ? String(localized: "Apps") : String(localized: "Processes") }
 }
 
 /// The Apps | Processes switch in an owner list's title.
@@ -12,7 +12,7 @@ struct OwnerListSwitch: View {
     @Binding var mode: OwnerListMode
 
     var body: some View {
-        Segmented(options: OwnerListMode.allCases.map { ($0, $0.label, true) }, selection: $mode, label: "List")
+        Segmented(options: OwnerListMode.allCases.map { ($0, $0.label, true) }, selection: $mode, label: String(localized: "List"))
             .fixedSize()
     }
 }
@@ -100,7 +100,7 @@ struct ProcessRows: View {
                 }
             }
         } else {
-            QuietNote(text: "Listing processes…")
+            QuietNote(text: String(localized: "Listing processes…"))
         }
     }
 }

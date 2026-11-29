@@ -95,10 +95,10 @@ else
 fi
 
 step "Strings"
-# Packaging/Localizable.xcstrings (scripts/update-strings.sh) becomes <lang>.lproj/Localizable.strings.
+# Sources/SightglassUI/Resources/Localizable.xcstrings (scripts/update-strings.sh) becomes <lang>.lproj/Localizable.strings.
 # Without Xcode there is no compiler for it; the English text in the code is shown, as it is now.
 if XCSTRINGS="$(xcrun --find xcstringstool 2>/dev/null)"; then
-    "$XCSTRINGS" compile Packaging/Localizable.xcstrings --output-directory "$APP/Contents/Resources"
+    "$XCSTRINGS" compile Sources/SightglassUI/Resources/Localizable.xcstrings --output-directory "$APP/Contents/Resources"
     echo "Compiled: $(cd "$APP/Contents/Resources" && ls -d *.lproj | tr '\n' ' ')"
 else
     echo "No xcstringstool (Command Line Tools only): English only"

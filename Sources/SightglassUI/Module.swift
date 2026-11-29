@@ -12,41 +12,41 @@ enum Module: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .developer: "Developer"
-        case .ai: "AI"
-        case .overview: "This Mac"
-        case .cpu: "CPU"
-        case .memory: "Memory"
-        case .network: "Network"
-        case .disk: "Disk"
-        case .power: "Power and heat"
+        case .developer: String(localized: "Developer")
+        case .ai: String(localized: "AI")
+        case .overview: String(localized: "This Mac")
+        case .cpu: String(localized: "CPU")
+        case .memory: String(localized: "Memory")
+        case .network: String(localized: "Network")
+        case .disk: String(localized: "Disk")
+        case .power: String(localized: "Power and heat")
         }
     }
 
     /// The short label inside a separate menu bar item.
     var menuLabel: String {
         switch self {
-        case .developer: "DEV"
-        case .ai: "AI"
+        case .developer: String(localized: "DEV")
+        case .ai: String(localized: "AI")
         case .overview: ""
-        case .cpu: "CPU"
-        case .memory: "MEM"
-        case .network: "NET"
-        case .disk: "SSD"
-        case .power: "PWR"
+        case .cpu: String(localized: "CPU")
+        case .memory: String(localized: "MEM")
+        case .network: String(localized: "NET")
+        case .disk: String(localized: "SSD")
+        case .power: String(localized: "PWR")
         }
     }
 
     var settingsTitle: String {
         switch self {
-        case .developer: "Developer"
-        case .ai: "AI"
-        case .overview: "Combined item (overview)"
-        case .cpu: "CPU and GPU"
-        case .memory: "Memory"
-        case .network: "Network"
-        case .disk: "Disk"
-        case .power: "Power and heat"
+        case .developer: String(localized: "Developer")
+        case .ai: String(localized: "AI")
+        case .overview: String(localized: "Combined item (overview)")
+        case .cpu: String(localized: "CPU and GPU")
+        case .memory: String(localized: "Memory")
+        case .network: String(localized: "Network")
+        case .disk: String(localized: "Disk")
+        case .power: String(localized: "Power and heat")
         }
     }
 
@@ -99,19 +99,19 @@ enum WindowArea: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .overview: "Overview"
-        case .cpu: "CPU"
-        case .memory: "Memory"
-        case .network: "Network"
-        case .disk: "Disk"
-        case .power: "Power and heat"
-        case .timeline: "Timeline"
-        case .apps: "Apps"
-        case .insights: "Insights"
-        case .developer: "Developer"
-        case .ai: "AI"
-        case .packages: "Packages"
-        case .alerts: "Alerts"
+        case .overview: String(localized: "Overview")
+        case .cpu: String(localized: "CPU")
+        case .memory: String(localized: "Memory")
+        case .network: String(localized: "Network")
+        case .disk: String(localized: "Disk")
+        case .power: String(localized: "Power and heat")
+        case .timeline: String(localized: "Timeline")
+        case .apps: String(localized: "Apps")
+        case .insights: String(localized: "Insights")
+        case .developer: String(localized: "Developer")
+        case .ai: String(localized: "AI")
+        case .packages: String(localized: "Packages")
+        case .alerts: String(localized: "Alerts")
         }
     }
 
@@ -145,25 +145,25 @@ enum CombinedValue: String, CaseIterable, Codable, Sendable {
 
     var label: String {
         switch self {
-        case .cpu: "CPU"
-        case .memory: "MEM"
+        case .cpu: String(localized: "CPU")
+        case .memory: String(localized: "MEM")
         case .download: "↓"
         case .upload: "↑"
-        case .gpu: "GPU"
-        case .temperature: "TMP"
-        case .power: "PWR"
+        case .gpu: String(localized: "GPU")
+        case .temperature: String(localized: "TMP")
+        case .power: String(localized: "PWR")
         }
     }
 
     var title: String {
         switch self {
-        case .cpu: "CPU use"
-        case .memory: "Memory used"
-        case .download: "Download rate"
-        case .upload: "Upload rate"
-        case .gpu: "GPU use"
-        case .temperature: "CPU temperature"
-        case .power: "System power"
+        case .cpu: String(localized: "CPU use")
+        case .memory: String(localized: "Memory used")
+        case .download: String(localized: "Download rate")
+        case .upload: String(localized: "Upload rate")
+        case .gpu: String(localized: "GPU use")
+        case .temperature: String(localized: "CPU temperature")
+        case .power: String(localized: "System power")
         }
     }
 }

@@ -15,12 +15,12 @@ struct AlertTarget: Identifiable, Hashable, Sendable {
     var factor: Double
 
     static let series: [AlertTarget] = [
-        AlertTarget(id: "cpu.total", title: "CPU", subject: .series(.cpuTotal), unit: "cores busy", factor: 1),
+        AlertTarget(id: "cpu.total", title: String(localized: "CPU"), subject: .series(.cpuTotal), unit: "cores busy", factor: 1),
         AlertTarget(id: "memory.used", title: "memory used", subject: .series(.memoryUsed), unit: "GB", factor: 1_073_741_824),
         AlertTarget(id: "memory.swap", title: "swap", subject: .series(.swapUsed), unit: "GB", factor: 1_073_741_824),
         AlertTarget(id: "memory.pressure", title: "memory pressure", subject: .series(.memoryPressure), unit: "(1 warning, 2 critical)", factor: 1),
         AlertTarget(id: "thermal.pressure", title: "thermal state", subject: .series(.thermalPressure), unit: "(1 fair, 2 serious, 3 critical)", factor: 1),
-        AlertTarget(id: "thermal.cpu", title: "CPU temperature", subject: .series(.cpuTemperature), unit: "°C", factor: 1),
+        AlertTarget(id: "thermal.cpu", title: String(localized: "CPU temperature"), subject: .series(.cpuTemperature), unit: "°C", factor: 1),
         AlertTarget(id: "power.system", title: "system power", subject: .series(.systemEnergy), unit: "W", factor: 1),
         AlertTarget(id: "network.in", title: "download", subject: .series(.networkIn), unit: "MB/s", factor: 1e6),
         AlertTarget(id: "disk.write", title: "disk writes", subject: .series(.diskWrite), unit: "MB/s", factor: 1e6),

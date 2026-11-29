@@ -30,7 +30,7 @@ struct AreaPhaseNote: View {
     var phase: AreaPhase
     var body: some View {
         switch phase {
-        case .loading: QuietNote(text: "Reading recorded history…")
+        case .loading: QuietNote(text: String(localized: "Reading recorded history…"))
         case .empty(let text): QuietNote(text: text)
         case .unavailable(let reason): Chip(text: reason, style: .warn)
         case .stale(let since): Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn)

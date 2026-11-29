@@ -64,8 +64,8 @@ jobs:
           fi
 
       - name: String catalog
-        # New strings belong in Packaging/Localizable.xcstrings; a warning, not a failure.
-        run: scripts/update-strings.sh --check || echo "::warning::Run scripts/update-strings.sh and commit Packaging/Localizable.xcstrings"
+        # New strings belong in Sources/SightglassUI/Resources/Localizable.xcstrings; a warning, not a failure.
+        run: scripts/update-strings.sh --check || echo "::warning::Run scripts/update-strings.sh and commit Sources/SightglassUI/Resources/Localizable.xcstrings"
 
       - name: Test
         run: |

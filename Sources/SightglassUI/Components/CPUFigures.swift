@@ -9,8 +9,8 @@ public enum CPUScale: String, CaseIterable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .oneCore: "Share of one core (Activity Monitor)"
-        case .wholeMachine: "Share of the whole Mac"
+        case .oneCore: String(localized: "Share of one core (Activity Monitor)")
+        case .wholeMachine: String(localized: "Share of the whole Mac")
         }
     }
 }
@@ -35,8 +35,8 @@ public enum CPUFigures {
 
     static func scaleHelp(_ scale: CPUScale, cores: Int) -> String {
         switch scale {
-        case .oneCore: "Per app, 100% is one core fully busy; this Mac has \(cores) cores, so all of them busy is \(cores * 100)%."
-        case .wholeMachine: "Per app, 100% is all \(cores) cores fully busy, the same scale as the total."
+        case .oneCore: String(localized: "Per app, 100% is one core fully busy; this Mac has \(cores) cores, so all of them busy is \(cores * 100)%.")
+        case .wholeMachine: String(localized: "Per app, 100% is all \(cores) cores fully busy, the same scale as the total.")
         }
     }
 }

@@ -13,18 +13,18 @@ struct OverviewPanel: View {
         VStack(alignment: .leading, spacing: Look.current.sectionGap) {
             header
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                VitalCard(module: .cpu, title: "CPU", note: s.map { "\($0.machine.performanceCores)P + \($0.machine.efficiencyCores)E" } ?? "",
+                VitalCard(module: .cpu, title: String(localized: "CPU"), note: s.map { "\($0.machine.performanceCores)P + \($0.machine.efficiencyCores)E" } ?? "",
                           shown: .percent(s?.cpu.total ?? .unavailable("Starting")), level: s?.cpu.total.value,
                           sub: s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) },
                           values: model.history.cpuTotal, color: Tokens.Palette.cpu, coordinator: coordinator)
-                VitalCard(module: .memory, title: "Memory", chip: pressureChip(s?.memory.pressure),
+                VitalCard(module: .memory, title: String(localized: "Memory"), chip: pressureChip(s?.memory.pressure),
                           shown: .percent(s?.memory.usedFraction ?? .unavailable("Starting")), level: s?.memory.usedFraction.value,
                           sub: s.flatMap { snap in snap.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(snap.memory.totalBytes).text)" } },
                           values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, coordinator: coordinator)
-                VitalCard(module: .cpu, title: "GPU", note: s.flatMap { $0.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } } ?? "",
+                VitalCard(module: .cpu, title: String(localized: "GPU"), note: s.flatMap { $0.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } } ?? "",
                           shown: .percent(s?.gpu.utilization ?? .unavailable("Starting")), level: s?.gpu.utilization.value, sub: nil,
                           values: model.history.gpu, color: Tokens.Palette.gpu, coordinator: coordinator)
-                VitalCard(module: .network, title: "Network", note: s?.network.primaryDisplayName ?? "",
+                VitalCard(module: .network, title: String(localized: "Network"), note: s?.network.primaryDisplayName ?? "",
                           shown: .rate(s?.network.downBytesPerSecond ?? .unavailable("Starting")),
                           level: s?.network.downBytesPerSecond.value.map(StatusContentBuilder.rateLevel),
                           sub: s.map { "↑ \(Shown.rate($0.network.upBytesPerSecond).inline)" },
@@ -60,8 +60,8 @@ struct OverviewPanel: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            IconButton(symbol: "macwindow", label: "Open the main window") { coordinator.openInWindow(.overview) }
-            IconButton(symbol: "gearshape", label: "Settings") {
+            IconButton(symbol: "macwindow", label: String(localized: "Open the main window")) { coordinator.openInWindow(.overview) }
+            IconButton(symbol: "gearshape", label: String(localized: "Settings")) {
                 coordinator.closeAll()
                 coordinator.actions?.openSettings()
             }
@@ -70,9 +70,9 @@ struct OverviewPanel: View {
 
     private func pressureChip(_ p: Reading<MemoryPressure>?) -> Chip? {
         switch p?.value {
-        case .normal: Chip(text: "Normal", style: .ok, height: 17)
-        case .warning: Chip(text: "Pressure", style: .warn, height: 17)
-        case .critical: Chip(text: "Critical", style: .crit, height: 17)
+        case .normal: Chip(text: String(localized: "Normal"), style: .ok, height: 17)
+        case .warning: Chip(text: String(localized: "Pressure"), style: .warn, height: 17)
+        case .critical: Chip(text: String(localized: "Critical"), style: .crit, height: 17)
         case nil: nil
         }
     }
@@ -106,7 +106,7 @@ struct OverviewPanel: View {
 
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
-            SectionTitle(title: "Using your Mac now") {
+            SectionTitle(title: String(localized: "Using your Mac now")) {
                 OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.overview) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -116,7 +116,7 @@ struct OverviewPanel: View {
             if listMode == .processes {
                 ProcessRows(attribution: model.snapshot?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: 3)
             } else if rows.isEmpty {
-                QuietNote(text: "Measuring who is using the Mac…")
+                QuietNote(text: String(localized: "Measuring who is using the Mac…"))
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
@@ -139,7 +139,7 @@ struct OverviewPanel: View {
                 SelfCostLine(cost: s?.selfCost)
                 Spacer()
                 WhyEntry(model: model)
-                if model.isPaused { Chip(text: "Paused", style: .plain) }
+                if model.isPaused { Chip(text: String(localized: "Paused"), style: .plain) }
             }
         }
         .padding(.horizontal, 4)

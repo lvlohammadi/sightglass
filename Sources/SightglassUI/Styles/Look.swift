@@ -67,33 +67,33 @@ enum Resource: String, CaseIterable, Sendable {
     case cpu, gpu, memory, disk, network, power, heat
 }
 
-extension Look.Theme { var title: String { self == .glass ? "Glass" : "Solid" } }
+extension Look.Theme { var title: String { self == .glass ? String(localized: "Glass") : String(localized: "Solid") } }
 extension Look.PaletteStyle {
     var title: String {
         switch self {
-        case .spectrum: "Spectrum"
-        case .mono: "Mono"
-        case .system: "Accent"
+        case .spectrum: String(localized: "Spectrum")
+        case .mono: String(localized: "Mono")
+        case .system: String(localized: "Accent")
         }
     }
 }
 extension Look.GraphStyle {
     var title: String {
         switch self {
-        case .area: "Area"
-        case .line: "Line"
-        case .bars: "Bars"
-        case .step: "Step"
+        case .area: String(localized: "Area")
+        case .line: String(localized: "Line")
+        case .bars: String(localized: "Bars")
+        case .step: String(localized: "Step")
         }
     }
 }
-extension Look.Density { var title: String { self == .regular ? "Regular" : "Compact" } }
+extension Look.Density { var title: String { self == .regular ? String(localized: "Regular") : String(localized: "Compact") } }
 extension Look.Figures {
     var title: String {
         switch self {
-        case .standard: "Standard"
-        case .rounded: "Rounded"
-        case .monospaced: "Mono"
+        case .standard: String(localized: "Standard")
+        case .rounded: String(localized: "Rounded")
+        case .monospaced: String(localized: "Mono")
         }
     }
 }

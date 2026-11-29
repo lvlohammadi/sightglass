@@ -13,18 +13,18 @@ struct OverviewView: View {
         let s = model.snapshot
         VStack(alignment: .leading, spacing: 18) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 12)], spacing: 12) {
-                card("CPU", s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
+                card(String(localized: "CPU"), s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
                      model.history.cpuTotal, 1, Tokens.Palette.cpu, .cpu)
-                card("GPU", s?.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } ?? "", .percent(s?.gpu.utilization ?? .unavailable("")), nil,
+                card(String(localized: "GPU"), s?.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } ?? "", .percent(s?.gpu.utilization ?? .unavailable("")), nil,
                      model.history.gpu, 1, Tokens.Palette.gpu, .cpu)
-                card("Memory", "pressure \(s?.memory.pressure.value?.rawValue ?? "—")", .percent(s?.memory.usedFraction ?? .unavailable("")),
+                card(String(localized: "Memory"), "pressure \(s?.memory.pressure.value?.rawValue ?? "—")", .percent(s?.memory.usedFraction ?? .unavailable("")),
                      s?.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)" },
                      model.history.memoryUsedFraction, 1, Tokens.Palette.memory, .memory)
-                card("Disk", s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
+                card(String(localized: "Disk"), s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
                      model.history.diskWrite, nil, Tokens.Palette.disk, .disk)
-                card("Network", s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), "down",
+                card(String(localized: "Network"), s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), "down",
                      model.history.networkDown, nil, Tokens.Palette.network, .network)
-                card("Power", Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), "system",
+                card(String(localized: "Power"), Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), "system",
                      model.history.systemPowerWatts, nil, Tokens.Palette.power, .power)
             }
             if let note = ResolutionNote.text(model.history, feed: .cpu, points: 120, mode: model.settings.performanceMode) {
@@ -81,7 +81,7 @@ struct OverviewView: View {
             HStack {
                 Text("Using your Mac now").font(Tokens.Typography.h3)
                 Spacer()
-                Segmented(options: [(Slice.owner, "By owner", true), (Slice.worktree, "By worktree", true)], selection: $slice, label: "Slice")
+                Segmented(options: [(Slice.owner, "By owner", true), (Slice.worktree, "By worktree", true)], selection: $slice, label: String(localized: "Slice"))
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
             if slice == .owner {
@@ -119,9 +119,9 @@ struct OverviewView: View {
             }
             CoreBars(cores: s?.cpu.cores ?? [], height: 64)
             HStack {
-                legend("Performance \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline)", Tokens.Palette.cpu)
+                legend(String(localized: "Performance \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline)"), Tokens.Palette.cpu)
                 Spacer()
-                legend("Efficiency \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)", Tokens.Palette.memory)
+                legend(String(localized: "Efficiency \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)"), Tokens.Palette.memory)
             }
         }
         .padding(.vertical, 14).padding(.horizontal, 16)
@@ -150,7 +150,7 @@ struct OwnersTable: View, Equatable {
         let top = max(owners.compactMap(\.cpu.value).max() ?? 1, 0.25)
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 0) {
             GridRow {
-                header("Owner")
+                header(String(localized: "Owner"))
                 ForEach(columns, id: \.self) { header(title($0), right: $0 != .cpu) }
             }
             .padding(.vertical, 8)
@@ -207,14 +207,14 @@ struct OwnersTable: View, Equatable {
 
     private func title(_ c: Column) -> String {
         switch c {
-        case .cpu: "CPU"
-        case .memory: "Memory"
-        case .energy: "Energy"
-        case .disk: "Disk"
-        case .network: "Network"
-        case .threads: "Threads"
-        case .cpuTime: "CPU time"
-        case .wakeups: "Wakeups / s"
+        case .cpu: String(localized: "CPU")
+        case .memory: String(localized: "Memory")
+        case .energy: String(localized: "Energy")
+        case .disk: String(localized: "Disk")
+        case .network: String(localized: "Network")
+        case .threads: String(localized: "Threads")
+        case .cpuTime: String(localized: "CPU time")
+        case .wakeups: String(localized: "Wakeups / s")
         }
     }
 

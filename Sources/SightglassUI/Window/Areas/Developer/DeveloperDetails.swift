@@ -20,7 +20,7 @@ struct WorktreeDetail: View {
                 KeyValueRow(key: "DerivedData", value: .bytes(worktree.derivedDataSize))
             }
             SectionTitle("Processes")
-            if worktree.activity.processes.isEmpty { QuietNote(text: "Nothing running here.") }
+            if worktree.activity.processes.isEmpty { QuietNote(text: String(localized: "Nothing running here.")) }
             ForEach(worktree.activity.processes, id: \.pid) { p in
                 HStack {
                     Text(p.name).foregroundStyle(Tokens.Palette.text1)
@@ -139,7 +139,7 @@ struct LogTail: View {
             SectionTitle("Log")
             switch lines {
             case .measured(let l), .estimated(let l):
-                if l.isEmpty { QuietNote(text: "No output.") } else {
+                if l.isEmpty { QuietNote(text: String(localized: "No output.")) } else {
                     ScrollView {
                         Text(l.suffix(40).joined(separator: "\n"))
                             .font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2)

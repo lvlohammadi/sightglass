@@ -107,7 +107,7 @@ private struct Sidebar: View {
             }
             .frame(height: 28)
             group([.overview, .timeline, .apps, .insights], title: nil)
-            group([.developer, .packages, .ai, .network], title: "Work")
+            group([.developer, .packages, .ai, .network], title: String(localized: "Work"))
             Spacer()
             group([.alerts], title: nil)
             settingsButton

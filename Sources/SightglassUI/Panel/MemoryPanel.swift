@@ -22,8 +22,8 @@ struct MemoryPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(title: range.title) {
                     HStack(spacing: 10) {
-                        legend("In use", Tokens.Palette.memory)
-                        legend("Swap", Tokens.Palette.warn)
+                        legend(String(localized: "In use"), Tokens.Palette.memory)
+                        legend(String(localized: "Swap"), Tokens.Palette.warn)
                     }
                 }
                 ZStack {
@@ -31,7 +31,7 @@ struct MemoryPanel: View {
                     let times = range.isRecorded ? recorded.times : model.history.times
                     PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
                                color: Tokens.Palette.memory, range: range,
-                               label: "Memory in use over \(range.spokenSpan)", times: times, playhead: graphPlayhead,
+                               label: String(localized: "Memory in use over \(range.spokenSpan)"), times: times, playhead: graphPlayhead,
                                band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total))
                     SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
                                slots: range.slots, ceiling: 1)
@@ -159,10 +159,10 @@ struct MemoryPanel: View {
 
     private func pressureChip(_ p: Reading<MemoryPressure>?) -> some View {
         switch p?.value {
-        case .normal: Chip(text: "Normal", style: .ok)
-        case .warning: Chip(text: "Pressure", style: .warn)
-        case .critical: Chip(text: "Critical", style: .crit)
-        case nil: Chip(text: "Pressure —", style: .plain)
+        case .normal: Chip(text: String(localized: "Normal"), style: .ok)
+        case .warning: Chip(text: String(localized: "Pressure"), style: .warn)
+        case .critical: Chip(text: String(localized: "Critical"), style: .crit)
+        case nil: Chip(text: String(localized: "Pressure —"), style: .plain)
         }
     }
 
@@ -196,7 +196,7 @@ struct MemoryPanel: View {
 
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
-            SectionTitle(title: "Holding memory") {
+            SectionTitle(title: String(localized: "Holding memory")) {
                 OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.memory) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -209,7 +209,7 @@ struct MemoryPanel: View {
                 ProcessRows(attribution: model.snapshot?.attribution, measure: .memory, color: Tokens.Palette.memory, limit: Look.current.ownerRows)
                 remainderRow(top: Double(max(model.snapshot?.attribution?.processes?.map(\.memoryBytes).max() ?? 1, 1)))
             } else if rows.isEmpty {
-                QuietNote(text: "Measuring who is holding memory…")
+                QuietNote(text: String(localized: "Measuring who is holding memory…"))
             } else {
                 let top = Double(max(rows.map(\.memoryBytes).max() ?? 1, 1))
                 ForEach(rows) { o in

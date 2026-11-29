@@ -17,7 +17,7 @@ final class KindActivity {
     func load(_ kinds: Set<OwnerKind>, range: GraphRange, store: RecordedHistoryStore, now: Date = Date()) {
         task?.cancel()
         store.open()
-        guard let reader = store.reader else { state = .unavailable("Nothing recorded yet"); values = []; return }
+        guard let reader = store.reader else { state = .unavailable(String(localized: "Nothing recorded yet")); values = []; return }
         state = .loading
         let interval = DateInterval(start: now.addingTimeInterval(-range.span), end: now)
         let step = range.span / Double(range.slots)
@@ -29,7 +29,7 @@ final class KindActivity {
     }
 
     private func apply(_ stacked: StackedOwners?, kinds: Set<OwnerKind>, interval: DateInterval, slots: Int) {
-        guard let stacked else { state = .unavailable("History could not be read"); values = []; return }
+        guard let stacked else { state = .unavailable(String(localized: "History could not be read")); values = []; return }
         let columns = stacked.owners.enumerated().filter { kinds.contains($0.element.id.kind) }.map(\.offset)
         let points = stacked.points.map { point in
             (start: point.start, end: point.start.addingTimeInterval(point.width),
@@ -37,7 +37,7 @@ final class KindActivity {
         }
         values = RecordedSeries.bucket(points, in: interval, slots: slots)
         times = (0..<slots).map { interval.start.addingTimeInterval(interval.duration / Double(slots) * (Double($0) + 0.5)) }
-        state = columns.isEmpty ? .unavailable("None recorded in this range") : .ready
+        state = columns.isEmpty ? .unavailable(String(localized: "None recorded in this range")) : .ready
     }
 }
 
@@ -53,14 +53,14 @@ struct KindActivityCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: title) {
-                Segmented(options: [GraphRange.hour, .sixHours, .day, .week].map { ($0, $0.label, true) }, selection: $range, label: "Range")
+                Segmented(options: [GraphRange.hour, .sixHours, .day, .week].map { ($0, $0.label, true) }, selection: $range, label: String(localized: "Range"))
                     .fixedSize()
             }
             ZStack {
                 GridLines().stroke(Tokens.Palette.line.opacity(0.6), lineWidth: 1)
                 Sparkline(values: activity.values, color: color, ceiling: nil, slots: max(activity.values.count, 2), fillOpacity: 0.3)
                 GraphScrubber(values: activity.values, times: activity.times, slots: max(activity.values.count, 2), ceiling: nil, color: color,
-                              format: { Format.cpuPercent($0) + "% CPU" })
+                              format: { String(localized: "\(Format.cpuPercent($0))% CPU") })
                 switch activity.state {
                 case .unavailable(let reason): Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                 case .loading where activity.values.isEmpty: Text("Reading history…").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
@@ -72,7 +72,7 @@ struct KindActivityCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .help("CPU of the busiest owners of this kind in the range, from recorded history; ones outside the busiest are not counted.")
             .accessibilityElement()
-            .accessibilityLabel("\(title) over \(range.spokenSpan)")
+            .accessibilityLabel(String(localized: "\(title) over \(range.spokenSpan)"))
         }
         .onChange(of: range, initial: true) { _, new in activity.load(kinds, range: new, store: model.historyStore) }
     }

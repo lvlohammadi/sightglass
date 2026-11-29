@@ -29,7 +29,7 @@ struct WorktreesTable: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Worktrees")
-            if worktrees.isEmpty { EmptyLine(text: "No worktrees. Add a folder in Settings.") } else {
+            if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
                 TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 56, .trailing),
                                       ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing), ("DERIVED", 70, .trailing), ("PROCS", 44, .trailing)])
                 VStack(spacing: 0) {
@@ -76,7 +76,7 @@ struct AgentCards: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Agent sessions")
-            if agents.isEmpty { EmptyLine(text: "No coding agents running.") } else {
+            if agents.isEmpty { EmptyLine(text: String(localized: "No coding agents running.")) } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10) {
                     ForEach(agents) { a in
                         VStack(alignment: .leading, spacing: 6) {
@@ -91,11 +91,11 @@ struct AgentCards: View {
                             Text(DeveloperRows.shortPath(a.worktree ?? a.workingDirectory)).font(Tokens.Typography.small)
                                 .foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.head)
                             HStack(spacing: 12) {
-                                Metric(label: "CPU", shown: Shown.from(a.cpu, unit: "%") { Format.cpuPercent($0) })
-                                Metric(label: "Memory", shown: .bytes(.measured(a.memoryBytes)))
-                                Metric(label: "Energy", shown: .watts(a.energyWatts))
-                                Metric(label: "Up", shown: Shown(text: Format.duration(seconds: a.elapsedSeconds)))
-                                Metric(label: "Procs", shown: Shown(text: String(a.processCount)))
+                                Metric(label: String(localized: "CPU"), shown: Shown.from(a.cpu, unit: "%") { Format.cpuPercent($0) })
+                                Metric(label: String(localized: "Memory"), shown: .bytes(.measured(a.memoryBytes)))
+                                Metric(label: String(localized: "Energy"), shown: .watts(a.energyWatts))
+                                Metric(label: String(localized: "Up"), shown: Shown(text: Format.duration(seconds: a.elapsedSeconds)))
+                                Metric(label: String(localized: "Procs"), shown: Shown(text: String(a.processCount)))
                             }
                         }
                         .padding(12).card(radius: 12)
@@ -128,7 +128,7 @@ struct ContainersTable: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(title: "Containers") {
+            SectionTitle(title: String(localized: "Containers")) {
                 HStack(spacing: 10) {
                     ForEach(runtimes, id: \.endpoint) { r in
                         if let cost = r.hostCost {
@@ -155,7 +155,7 @@ struct ContainersTable: View {
                             Text(c.ports.map { String($0.hostPort) }.joined(separator: ",")).foregroundStyle(Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
                             Text(c.health ?? "").foregroundStyle(c.health == "unhealthy" ? Tokens.Palette.crit : Tokens.Palette.text3).frame(width: 64, alignment: .trailing)
                             if c.state == "running", let runtime {
-                                IconButton(symbol: "arrow.clockwise", label: "Restart \(c.name)…") { onRestart(c, runtime.endpoint) }
+                                IconButton(symbol: "arrow.clockwise", label: String(localized: "Restart \(c.name)…")) { onRestart(c, runtime.endpoint) }
                             } else { Color.clear.frame(width: 28, height: 28) }
                         }
                         .font(Tokens.Typography.small).monospacedDigit()
@@ -181,7 +181,7 @@ struct PortsTable: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Listening ports")
-            if ports.isEmpty { EmptyLine(text: "No listening ports visible. Other users' ports need elevated access.") } else {
+            if ports.isEmpty { EmptyLine(text: String(localized: "No listening ports visible. Other users' ports need elevated access.")) } else {
                 VStack(spacing: 0) {
                     ForEach(ports) { p in
                         HStack(spacing: 10) {
@@ -189,9 +189,9 @@ struct PortsTable: View {
                             Text(p.processName).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
                             Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).frame(width: 140, alignment: .trailing)
                             Chip(text: p.isLocalOnly ? "this Mac" : "network", style: p.isLocalOnly ? .outline : .warn)
-                            IconButton(symbol: "safari", label: "Open \(DeveloperOpener.url(for: p).absoluteString) in the browser") { DeveloperOpener.run(.openInBrowser(port: p)) }
-                            IconButton(symbol: "doc.on.doc", label: "Copy \(DeveloperOpener.url(for: p).absoluteString)") { DeveloperOpener.run(.copyURL(port: p)) }
-                            IconButton(symbol: "xmark.circle", label: "Quit \(p.processName)…") { onQuit(p) }
+                            IconButton(symbol: "safari", label: String(localized: "Open \(DeveloperOpener.url(for: p).absoluteString) in the browser")) { DeveloperOpener.run(.openInBrowser(port: p)) }
+                            IconButton(symbol: "doc.on.doc", label: String(localized: "Copy \(DeveloperOpener.url(for: p).absoluteString)")) { DeveloperOpener.run(.copyURL(port: p)) }
+                            IconButton(symbol: "xmark.circle", label: String(localized: "Quit \(p.processName)…")) { onQuit(p) }
                         }
                         .font(Tokens.Typography.small)
                         .padding(.horizontal, 10).padding(.vertical, 2)
@@ -220,7 +220,7 @@ struct WorkUnitsSection: View {
                 }
                 .font(Tokens.Typography.small).padding(.horizontal, 10)
             }
-            if running.isEmpty && receipts.isEmpty { EmptyLine(text: "No builds, tests or installs since this view opened.") }
+            if running.isEmpty && receipts.isEmpty { EmptyLine(text: String(localized: "No builds, tests or installs since this view opened.")) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
                 ForEach(receipts) { ReceiptCard(receipt: $0) }
             }
@@ -241,12 +241,12 @@ struct ReceiptCard: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
                 GridRow { Text("").gridColumnAlignment(.leading); Text("This run"); Text("Previous") }
                     .font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
-                row("Duration", receipt.duration, receipt.previousDuration)
-                row("Core-time", receipt.coreTime, nil)
-                row("Peak memory", receipt.peakMemory, nil)
-                row("Energy", receipt.energy, nil)
-                row("Written", receipt.bytes, nil)
-                row("Processes", Shown(text: String(receipt.processes)), nil)
+                row(String(localized: "Duration"), receipt.duration, receipt.previousDuration)
+                row(String(localized: "Core-time"), receipt.coreTime, nil)
+                row(String(localized: "Peak memory"), receipt.peakMemory, nil)
+                row(String(localized: "Energy"), receipt.energy, nil)
+                row(String(localized: "Written"), receipt.bytes, nil)
+                row(String(localized: "Processes"), Shown(text: String(receipt.processes)), nil)
             }
             .font(Tokens.Typography.small)
         }
@@ -269,8 +269,8 @@ struct RuntimeDiskSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Runtime disk")
-            if !loaded { EmptyLine(text: "Reading images, volumes and build cache…") }
-            else if rows.isEmpty { EmptyLine(text: "No container runtime found.") }
+            if !loaded { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
+            else if rows.isEmpty { EmptyLine(text: String(localized: "No container runtime found.")) }
             ForEach(rows) { row in
                 Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
                 if let disk = row.disk.value {

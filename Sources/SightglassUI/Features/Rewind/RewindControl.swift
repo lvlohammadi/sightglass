@@ -9,15 +9,19 @@ struct RewindControl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                IconButton(symbol: "backward.frame.fill", label: "Step back") { Task { await model.step(-1) } }
-                    .disabled(!canStep)
-                playButton
-                IconButton(symbol: "forward.frame.fill", label: "Step forward") { Task { await model.step(1) } }
-                    .disabled(!canStep)
+                // Playback controls keep their order right to left, as media controls do.
+                HStack(spacing: 6) {
+                    IconButton(symbol: "backward.frame.fill", label: String(localized: "Step back")) { Task { await model.step(-1) } }
+                        .disabled(!canStep)
+                    playButton
+                    IconButton(symbol: "forward.frame.fill", label: String(localized: "Step forward")) { Task { await model.step(1) } }
+                        .disabled(!canStep)
+                }
+                .environment(\.layoutDirection, .leftToRight)
                 timeLabel
                 Spacer(minLength: 8)
                 Segmented(options: RewindModel.Speed.allCases.map { ($0, $0.label, true) },
-                          selection: $model.speed, label: "Replay speed")
+                          selection: $model.speed, label: String(localized: "Replay speed"))
             }
             track
             content
@@ -117,10 +121,10 @@ struct RewindFigures: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 18) {
-                figure("CPU", .percent(frame.cpu))
-                figure("Memory", .bytes(frame.memoryUsedBytes))
-                figure("Power", .watts(frame.powerWatts))
-                figure("Down", .rate(frame.networkInBytesPerSecond))
+                figure(String(localized: "CPU"), .percent(frame.cpu))
+                figure(String(localized: "Memory"), .bytes(frame.memoryUsedBytes))
+                figure(String(localized: "Power"), .watts(frame.powerWatts))
+                figure(String(localized: "Down"), .rate(frame.networkInBytesPerSecond))
             }
             if frame.owners.isEmpty {
                 Text("—").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).help("No owners recorded at this moment")

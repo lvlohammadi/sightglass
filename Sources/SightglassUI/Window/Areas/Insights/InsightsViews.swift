@@ -20,7 +20,7 @@ struct InsightsContent: View {
                     }
                     let shown = vm.shown
                     if shown.isEmpty, vm.phase == .ready || vm.evaluatedAt != nil {
-                        QuietNote(text: "No findings in the last hour.")
+                        QuietNote(text: String(localized: "No findings in the last hour."))
                     }
                     ForEach(shown) { f in
                         FindingCard(finding: f, graph: vm.graphs[f.id], onDismiss: { vm.dismiss(f) }, onOpen: { openTimeline(f.evidence.range) })
@@ -42,7 +42,7 @@ struct WhyControl: View {
     var openTimeline: (TimeRange) -> Void
 
     var body: some View {
-        AreaSection(title: "Why") {
+        AreaSection(title: String(localized: "Why")) {
             HStack(spacing: 8) {
                 ForEach(WhyQuestion.allCases, id: \.self) { q in
                     Button { Task { await vm.ask(q) } } label: {
@@ -146,7 +146,7 @@ struct FindingCard: View {
         switch f.entity {
         case .owner, .worktree: f.entity.name
         case .volume(let mount): mount == "/" ? "Startup disk" : mount
-        case .series, .machine: "This Mac"
+        case .series, .machine: String(localized: "This Mac")
         }
     }
 
@@ -178,7 +178,7 @@ struct RuleList: View {
     var vm: InsightsViewModel
     @State private var notify = InsightsPreferences.notifyFindings
     var body: some View {
-        AreaSection(title: "Rules") {
+        AreaSection(title: String(localized: "Rules")) {
             Toggle("Notify for critical findings", isOn: $notify)
                 .toggleStyle(.checkbox).font(Tokens.Typography.small)
                 .onChange(of: notify) { InsightsPreferences.notifyFindings = notify }

@@ -9,16 +9,16 @@ enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .general: "General"
-        case .menuBar: "Menu bar"
-        case .appearance: "Appearance"
-        case .performance: "Performance"
-        case .privacy: "Privacy"
-        case .notifications: "Notifications"
-        case .history: "History"
-        case .about: "About"
+        case .general: String(localized: "General")
+        case .menuBar: String(localized: "Menu bar")
+        case .appearance: String(localized: "Appearance")
+        case .performance: String(localized: "Performance")
+        case .privacy: String(localized: "Privacy")
+        case .notifications: String(localized: "Notifications")
+        case .history: String(localized: "History")
+        case .about: String(localized: "About")
         }
     }
 
@@ -49,10 +49,8 @@ struct SettingsRoot: View {
     var body: some View {
         let _ = Look.observed
         NavigationSplitView {
-            List(SettingsSection.allCases, selection: $section) { section in
-                Label(section.title, systemImage: section.symbol).tag(section)
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            SettingsSidebar(selection: $section)
+                .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
         } detail: {
             ScrollView(.vertical) {
                 content
@@ -113,21 +111,21 @@ struct GeneralSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsGroup(title: "Start") {
+            SettingsGroup(title: String(localized: "Start")) {
                 LoginItemToggle(loginItem: .shared).padding(.horizontal, 12).padding(.vertical, 8)
                 Hairline()
                 UpdateSettingsRow(checker: .shared).padding(.horizontal, 12).padding(.vertical, 8)
             }
-            SettingsGroup(title: "Figures") {
-                AdaptiveRow("CPU per app") {
+            SettingsGroup(title: String(localized: "Figures")) {
+                AdaptiveRow(String(localized: "CPU per app")) {
                     Picker("CPU per app", selection: $settings.cpuScale) {
                         ForEach(CPUScale.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .labelsHidden().fixedSize()
                 }
             }
-            SettingsGroup(title: "Settings file") {
-                AdaptiveRow("Move settings to another Mac") {
+            SettingsGroup(title: String(localized: "Settings file")) {
+                AdaptiveRow(String(localized: "Move settings to another Mac")) {
                     Button("Export…") { SettingsTransfer.exportWithPanel() }
                     Button("Import…") { SettingsTransfer.importWithPanel() }
                 }
@@ -144,10 +142,10 @@ struct PerformanceSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             PerformanceModeSection(settings: settings, effective: effective)
-            SettingsGroup(title: "Update rate") {
+            SettingsGroup(title: String(localized: "Update rate")) {
                 ForEach(Array(UpdateRates.Group.allCases.enumerated()), id: \.element) { index, group in
                     if index > 0 { Hairline() }
-                    AdaptiveRow(LocalizedStringKey(group.title)) {
+                    AdaptiveRow(group.title) {
                         Picker(group.title, selection: Binding(get: { rates.minimum(group) }, set: { rates.set(group, $0) })) {
                             ForEach(UpdateRates.choices, id: \.self) { choice in
                                 Text(choice.map { "\(Int($0)) s" } ?? String(localized: "Auto")).tag(choice)
@@ -170,10 +168,10 @@ struct PrivacySettingsView: View {
         VStack(alignment: .leading, spacing: 18) {
             Label("No telemetry. Nothing else leaves this Mac.", systemImage: "lock.shield")
                 .foregroundStyle(Tokens.Palette.text2)
-            SettingsGroup(title: "Connections") {
+            SettingsGroup(title: String(localized: "Connections")) {
                 OutboundConnectionsList(connections: connections).padding(12)
             }
-            SettingsGroup(title: "Permissions") {
+            SettingsGroup(title: String(localized: "Permissions")) {
                 PermissionRow(kind: .location, center: permissions)
             }
         }
@@ -184,7 +182,7 @@ struct NotificationSettings: View {
     @Bindable var permissions: PermissionCenter
 
     var body: some View {
-        SettingsGroup(title: "Permission") {
+        SettingsGroup(title: String(localized: "Permission")) {
             PermissionRow(kind: .notifications, center: permissions)
         }
     }
@@ -196,7 +194,7 @@ struct PermissionRow: View {
     @Bindable var center: PermissionCenter
 
     var body: some View {
-        AdaptiveRow(LocalizedStringKey(kind.title)) {
+        AdaptiveRow(kind.title) {
             switch center.state(kind) {
             case .granted: Text("Allowed").foregroundStyle(Tokens.Palette.text2)
             case .notAsked: Button("Allow") { Task { await center.allow(kind) } }
@@ -215,15 +213,15 @@ struct HistorySettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsGroup(title: "On disk") {
-                AdaptiveRow("Keep") {
+            SettingsGroup(title: String(localized: "On disk")) {
+                AdaptiveRow(String(localized: "Keep")) {
                     Picker("Keep", selection: $history.retentionDays) {
                         ForEach(HistorySettings.retentionChoices, id: \.self) { Text("\($0) days").tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden()
                 }
                 Hairline()
-                AdaptiveRow("Largest file") {
+                AdaptiveRow(String(localized: "Largest file")) {
                     Picker("Largest file", selection: $history.capMB) {
                         ForEach(HistorySettings.capChoicesMB, id: \.self) { Text($0 >= 1_000 ? "1 GB" : "\($0) MB").tag($0) }
                     }
@@ -231,7 +229,7 @@ struct HistorySettingsView: View {
                 }
                 .help("When the file reaches this size, the oldest history is dropped first.")
                 Hairline()
-                AdaptiveRow("Now") {
+                AdaptiveRow(String(localized: "Now")) {
                     Text(size.map { Format.diskBytes(UInt64($0)).text } ?? "—").monospacedDigit()
                         .foregroundStyle(Tokens.Palette.text2)
                     Button("Show in Finder") {
@@ -263,17 +261,65 @@ struct AboutSettings: View {
                     Text("What is using this Mac, and why.").foregroundStyle(Tokens.Palette.text2)
                 }
             }
-            SettingsGroup(title: "Version") {
-                AdaptiveRow("Version") { Text(SightglassVersion.current).monospacedDigit().textSelection(.enabled) }
+            SettingsGroup(title: String(localized: "Version")) {
+                AdaptiveRow(String(localized: "Version")) { Text(SightglassVersion.current).monospacedDigit().textSelection(.enabled) }
                 Hairline()
-                AdaptiveRow("Build") { Text(build).monospacedDigit().textSelection(.enabled) }
+                AdaptiveRow(String(localized: "Build")) { Text(build).monospacedDigit().textSelection(.enabled) }
                 Hairline()
-                AdaptiveRow("Licence") { Text("MIT") }
+                AdaptiveRow(String(localized: "Licence")) { Text("MIT") }
             }
             HStack(spacing: 16) {
                 Link("Source code", destination: URL(string: "https://github.com/lvlohammadi/sightglass")!)
                 Link("Report a problem", destination: URL(string: "https://github.com/lvlohammadi/sightglass/issues")!)
             }
         }
+    }
+}
+
+/// The section list. Drawn with its own highlight and colours rather than a `List`
+/// selection, whose material is grey in an inactive window and absent from captures: the
+/// chosen section reads the same in the live window, an inactive one and a render.
+/// ↑ and ↓ move the selection once the list has keyboard focus.
+struct SettingsSidebar: View {
+    @Binding var selection: SettingsSection
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollView(.vertical) {
+            VStack(spacing: 2) {
+                ForEach(SettingsSection.allCases) { section in
+                    let selected = section == selection
+                    Button { selection = section } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: section.symbol).symbolRenderingMode(.hierarchical).frame(width: 20)
+                            Text(section.title).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(selected ? Tokens.Palette.onAccent : Tokens.Palette.text1)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(selected ? Tokens.Palette.accent : Color.clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(10)
+        }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.downArrow) { move(1) }
+        .onKeyPress(.upArrow) { move(-1) }
+        .accessibilityLabel("Settings sections")
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        let all = SettingsSection.allCases
+        guard let index = all.firstIndex(of: selection) else { return .ignored }
+        selection = all[min(max(index + step, 0), all.count - 1)]
+        return .handled
     }
 }

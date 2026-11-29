@@ -17,7 +17,7 @@ struct AlertsContent: View {
             HStack(alignment: .top, spacing: 16) {
                 AlertRuleList(vm: vm).frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(spacing: 16) {
-                    if vm.draft != nil { AlertEditor(vm: vm) } else { AreaSection(title: "Editor") { QuietNote(text: "Select a rule or add one.") } }
+                    if vm.draft != nil { AlertEditor(vm: vm) } else { AreaSection(title: String(localized: "Editor")) { QuietNote(text: String(localized: "Select a rule or add one.")) } }
                 }
                 .frame(width: 440)
             }
@@ -30,8 +30,8 @@ struct AlertsContent: View {
 struct AlertRuleList: View {
     var vm: AlertsViewModel
     var body: some View {
-        AreaSection(title: "Rules", trailing: "\(vm.rules.count)") {
-            if vm.rules.isEmpty { QuietNote(text: "No rules.") }
+        AreaSection(title: String(localized: "Rules"), trailing: "\(vm.rules.count)") {
+            if vm.rules.isEmpty { QuietNote(text: String(localized: "No rules.")) }
             if vm.rules.contains(where: \.enabled) { PermissionPrompt(kind: .notifications, center: .shared) }
             ForEach(vm.rules) { rule in
                 HStack(alignment: .top, spacing: 10) {
@@ -62,12 +62,12 @@ struct AlertEditor: View {
     var body: some View {
         if let draft = vm.draft {
             let target = vm.target(of: draft)
-            AreaSection(title: "Editor") {
+            AreaSection(title: String(localized: "Editor")) {
                 TextField("Name", text: Binding(get: { vm.draft?.name ?? "" }, set: { vm.draft?.name = $0 }))
                     .textFieldStyle(.roundedBorder)
                 Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 10) {
                     GridRow {
-                        word("When")
+                        word(String(localized: "When"))
                         Picker("", selection: Binding(get: { target.id }, set: { id in
                             if let t = vm.targets.first(where: { $0.id == id }) { vm.setTarget(t) }
                         })) {
@@ -92,11 +92,11 @@ struct AlertEditor: View {
                         Stepper(AlertText.duration(draft.duration), value: Binding(get: { draft.duration / 60 }, set: { vm.draft?.duration = max(1, $0) * 60 }), in: 1...240)
                     }
                     GridRow {
-                        word("Then")
+                        word(String(localized: "Then"))
                         Text("notify, and mark it on the Timeline").font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2)
                     }
                     GridRow {
-                        word("But not")
+                        word(String(localized: "But not"))
                         HStack {
                             Toggle("between", isOn: Binding(get: { draft.quietHours != nil }, set: {
                                 vm.draft?.quietHours = $0 ? QuietHours(from: (22, 0), to: (7, 0)) : nil
@@ -112,7 +112,7 @@ struct AlertEditor: View {
                         }
                     }
                     GridRow {
-                        word("At most every")
+                        word(String(localized: "At most every"))
                         Stepper(AlertText.duration(draft.minimumInterval),
                                 value: Binding(get: { draft.minimumInterval / 900 }, set: { vm.draft?.minimumInterval = max(1, $0) * 900 }), in: 1...96)
                     }
@@ -139,7 +139,7 @@ struct NotificationPreview: View {
     var firing: AlertFiring?
     var body: some View {
         let text = AlertText.notification(rule, firing: firing)
-        AreaSection(title: "Notification preview") {
+        AreaSection(title: String(localized: "Notification preview")) {
             HStack(alignment: .top, spacing: 10) {
                 GlyphView(size: 28)
                 VStack(alignment: .leading, spacing: 2) {

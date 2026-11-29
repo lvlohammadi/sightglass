@@ -21,13 +21,13 @@ struct PowerPanel: View {
             if b?.isPresent ?? false { battery(b!) }
 
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: "System power") {
+                SectionTitle(title: String(localized: "System power")) {
                     InlineValue(shown: .watts(b?.systemPowerWatts ?? .unavailable("")), color: Tokens.Palette.power)
                         .font(Tokens.Typography.h3)
                 }
                 PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
                            color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
-                           label: "System power over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times,
+                           label: String(localized: "System power over \(range.spokenSpan)"), times: range.isRecorded ? recorded.times : model.history.times,
                            format: { Format.power($0).text }, playhead: graphPlayhead)
                     .overlay { RecordedNote(series: recorded, range: range) }
                 if range == .hour, let window = model.ownerWindow {
@@ -43,7 +43,7 @@ struct PowerPanel: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: "Temperatures") {
+                SectionTitle(title: String(localized: "Temperatures")) {
                     Text(fanText(t)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                         .help("Fan speed is read only; Sightglass never changes it.")
                 }
@@ -68,7 +68,7 @@ struct PowerPanel: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                SectionTitle(title: "Using energy") {
+                SectionTitle(title: String(localized: "Using energy")) {
                     OwnerListSwitch(mode: $listMode)
                     Button("All ›") { coordinator.openInWindow(.power) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -77,7 +77,7 @@ struct PowerPanel: View {
                 if listMode == .processes {
                     ProcessRows(attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power, limit: Look.current.ownerRows - 1)
                 } else if rows.isEmpty {
-                    QuietNote(text: "Measuring energy per app…")
+                    QuietNote(text: String(localized: "Measuring energy per app…"))
                 } else {
                     let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
                     let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
@@ -90,7 +90,7 @@ struct PowerPanel: View {
                         }
                     }
                     if let r = model.snapshot?.attribution?.remainder {
-                        RemainderRow(title: "Rest of the system", value: .watts(r.energyWatts),
+                        RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
                                      share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
                                      help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
                     }
@@ -118,7 +118,7 @@ struct PowerPanel: View {
     /// "Not connected" only when the battery said so; any other missing reading is a dash.
     private func adapterText(_ b: BatteryVitals) -> Shown {
         if let watts = b.adapterWatts.value { return Shown(text: Format.power(watts).text) }
-        if b.isOnACPower.value == false { return Shown(text: "Not connected") }
+        if b.isOnACPower.value == false { return Shown(text: String(localized: "Not connected")) }
         return .dash(b.adapterWatts.reason ?? "")
     }
 

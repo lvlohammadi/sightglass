@@ -25,14 +25,14 @@ struct CPUPanel: View {
             if range.isRecorded {
                 let cores = Double(max(s?.machine.coreCount ?? 1, 1))
                 PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
-                           label: "CPU use over \(range.spokenSpan)", times: recorded.times, playhead: graphPlayhead,
+                           label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times, playhead: graphPlayhead,
                            band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores))
                     .overlay { RecordedNote(series: recorded, range: range) }
                 PlayheadBar(playhead: graphPlayhead, model: model)
             } else if range == .live || model.ownerWindow == nil {
                 let cores = Double(max(s?.machine.coreCount ?? 1, 1))
                 PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
-                           label: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())",
+                           label: String(localized: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())"),
                            times: model.history.times, playhead: graphPlayhead,
                            band: baseline.steps(times: range.sliceTimes(model.history.times), ceiling: 1, scale: 1 / cores))
                 PlayheadBar(playhead: graphPlayhead, model: model)
@@ -136,9 +136,9 @@ struct CPUPanel: View {
             .frame(width: size, height: size)
             .help(hourPeak.map { "Peak in the last hour: \(Format.percent($0))%" } ?? "")
             VStack(alignment: .leading, spacing: 9) {
-                statBar("User", s?.cpu.user, color: Tokens.Palette.cpu)
-                statBar("System", s?.cpu.system, color: Tokens.Palette.cpu.opacity(0.6))
-                statBar("Idle", s?.cpu.idle, color: Tokens.Palette.text3, quiet: true)
+                statBar(String(localized: "User"), s?.cpu.user, color: Tokens.Palette.cpu)
+                statBar(String(localized: "System"), s?.cpu.system, color: Tokens.Palette.cpu.opacity(0.6))
+                statBar(String(localized: "Idle"), s?.cpu.idle, color: Tokens.Palette.text3, quiet: true)
             }
         }
         .padding(.horizontal, 4)
@@ -160,7 +160,7 @@ struct CPUPanel: View {
 
     private func cores(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(title: "Cores") {
+            SectionTitle(title: String(localized: "Cores")) {
                 Text("P \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline) · E \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
@@ -192,7 +192,7 @@ struct CPUPanel: View {
 
     private func owners(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            SectionTitle(title: "Using the CPU") {
+            SectionTitle(title: String(localized: "Using the CPU")) {
                 OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.cpu) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -206,7 +206,7 @@ struct CPUPanel: View {
                 ProcessRows(attribution: s?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: Look.current.ownerRows)
                 remainder(s, top: max(s?.attribution?.processes?.compactMap(\.cpu.value).max() ?? 1, 0.25))
             } else if rows.isEmpty {
-                QuietNote(text: "Measuring who is using the CPU…")
+                QuietNote(text: String(localized: "Measuring who is using the CPU…"))
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in

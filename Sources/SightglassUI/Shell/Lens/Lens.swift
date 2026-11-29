@@ -87,10 +87,10 @@ struct LensCard: View {
             if let usage = summary.usage {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     GridRow {
-                        figure("CPU", usage.cpu.map { Format.cpuPercent($0) + "%" })
-                        figure("Memory", .measured(Format.bytes(usage.memoryBytes).text))
-                        figure("Energy", usage.energyWatts.map { Format.power($0).text })
-                        figure("Network", usage.networkBytesPerSecond.map { Format.rate(bytesPerSecond: $0).text + "/s" })
+                        figure(String(localized: "CPU"), usage.cpu.map { Format.cpuPercent($0) + "%" })
+                        figure(String(localized: "Memory"), .measured(Format.bytes(usage.memoryBytes).text))
+                        figure(String(localized: "Energy"), usage.energyWatts.map { Format.power($0).text })
+                        figure(String(localized: "Network"), usage.networkBytesPerSecond.map { Format.rate(bytesPerSecond: $0).text + "/s" })
                     }
                 }
                 HourLine(values: summary.hour)
@@ -101,7 +101,7 @@ struct LensCard: View {
                             Text("Not among this hour's busiest").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                Text(summary.basis == .learned ? "Last hour · usual from the last 7 days at this hour" : "Last hour · usual from the last hour")
+                Text(summary.basis == .learned ? String(localized: "Last hour · usual from the last 7 days at this hour") : String(localized: "Last hour · usual from the last hour"))
                     .font(.caption2).foregroundStyle(.tertiary)
             } else {
                 Text("No readable processes").foregroundStyle(.secondary)
@@ -126,20 +126,20 @@ struct LensCard: View {
 
     @ViewBuilder private var verdictChip: some View {
         switch summary.verdict {
-        case .usual: chip("Usual", .secondary)
-        case .higher: chip("Higher than usual", .orange)
-        case .lower: chip("Lower than usual", .secondary)
+        case .usual: chip(String(localized: "Usual"), .secondary)
+        case .higher: chip(String(localized: "Higher than usual"), .orange)
+        case .lower: chip(String(localized: "Lower than usual"), .secondary)
         case .unknown: EmptyView()
         }
     }
 
-    private func chip(_ text: LocalizedStringKey, _ color: Color) -> some View {
+    private func chip(_ text: String, _ color: Color) -> some View {
         Text(text).font(.caption.weight(.medium)).foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(Capsule().fill(color.opacity(0.12)))
     }
 
-    private func figure(_ label: LocalizedStringKey, _ reading: Reading<String>) -> some View {
+    private func figure(_ label: String, _ reading: Reading<String>) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).font(.caption2).foregroundStyle(.secondary)
             switch reading {

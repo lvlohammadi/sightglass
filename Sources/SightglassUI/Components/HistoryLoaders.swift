@@ -93,14 +93,14 @@ struct RecordedProcessRows: View {
                                        value: shown(p.average), fraction: p.average / top, color: color)
                 }
             } else if recorded.interval != nil {
-                QuietNote(text: recorded.totals == nil ? "Reading history…" : "No processes recorded then")
+                QuietNote(text: recorded.totals == nil ? String(localized: "Reading history…") : String(localized: "No processes recorded then"))
             }
         }
     }
 
     private var caption: String {
         guard let interval = recorded.interval else { return "" }
-        return "Recorded top processes · \(PlayheadBar.span(interval))"
+        return String(localized: "Recorded top processes · \(PlayheadBar.span(interval))")
     }
 }
 
@@ -131,6 +131,6 @@ private struct RecordedProcessRow: View {
         .padding(.vertical, Look.current.rowPadding)
         .padding(.horizontal, 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name), process \(pid), \(value.spoken())")
+        .accessibilityLabel(String(localized: "\(name), process \(pid), \(value.spoken())"))
     }
 }
