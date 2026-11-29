@@ -56,3 +56,41 @@ import Testing
         #expect(model.modelsState == "Open to look")
     }
 }
+
+/// Fixed answers in place of the AI module.
+final class FakeAISource: AIFeedSource {
+    func poll() async -> AISnapshot { AISnapshot(takenAt: Date(), models: nil, usage: [], providers: [], agents: []) }
+    func setProviders(_ providers: [StatusProvider]) async {}
+    func providerStatuses() async -> [ProviderStatus] { [] }
+    func speedTest(_ endpoint: ModelServerEndpoint, model: String) async -> Result<SightglassAI.SpeedTestResult, SourceError> { .failure(SourceError("no")) }
+    func unload(_ endpoint: ModelServerEndpoint, model: String) async -> String? { nil }
+    func models(_ endpoints: [ModelServerEndpoint]) async -> ModelServersReport {
+        ModelServersReport(servers: endpoints.map { ModelServer(endpoint: $0, name: $0.kind.displayName, version: nil, reachable: true,
+                                                                 unreachableReason: nil, models: [], process: nil, checkedAt: Date()) },
+                           systemGPU: .unavailable("test"), systemGPUNote: "", noneFoundReason: nil, takenAt: Date())
+    }
+}
+
+@MainActor @Suite struct AIEndpointTests {
+    @Test func addRemoveRefuseRememberAndMerge() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.endpoints"))
+        defaults.removePersistentDomain(forName: "sightglass.test.endpoints")
+        let model = AIPanelModel(source: FakeAISource(), defaults: defaults)
+        #expect(model.endpoints.isEmpty)
+        #expect(model.addEndpoint(kind: .ollama, host: "127.0.0.1", port: "11500") == nil)
+        #expect(model.addEndpoint(kind: .ollama, host: "127.0.0.1", port: "11500") == "Already added")
+        #expect(model.addEndpoint(kind: .lmStudio, host: "example.com", port: "1234")?.contains("not localhost") == true)
+        #expect(model.addEndpoint(kind: .lmStudio, host: "localhost", port: "0") == "Port must be 1 to 65535")
+        #expect(model.endpoints.map(\.id) == ["ollama@127.0.0.1:11500"])
+
+        await model.refresh()
+        let merged = try #require(model.mergedModels(nil))
+        #expect(merged.servers.map(\.id) == ["ollama@127.0.0.1:11500"])
+
+        let restored = AIPanelModel(source: FakeAISource(), defaults: defaults)
+        #expect(restored.endpoints.map(\.id) == ["ollama@127.0.0.1:11500"])
+        restored.removeEndpoint("ollama@127.0.0.1:11500")
+        #expect(AIPanelModel(source: FakeAISource(), defaults: defaults).endpoints.isEmpty)
+        defaults.removePersistentDomain(forName: "sightglass.test.endpoints")
+    }
+}

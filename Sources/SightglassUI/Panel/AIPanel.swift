@@ -14,7 +14,7 @@ struct AIPanel: View {
         let snapshot = model.ai.value ?? feed.snapshot
         PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
             AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil)
-            AIModelsSection(report: snapshot?.models, feed: feed)
+            AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
             AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
             AIProvidersSection(feed: feed)
         } footer: {
@@ -23,8 +23,8 @@ struct AIPanel: View {
                 SelfCostLine(cost: model.snapshot?.selfCost)
             }
         }
-        .onAppear { model.ai.activate() }
-        .onDisappear { model.ai.deactivate() }
+        .onAppear { model.ai.activate(); feed.activate() }
+        .onDisappear { model.ai.deactivate(); feed.deactivate() }
     }
 }
 
