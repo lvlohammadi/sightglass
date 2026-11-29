@@ -17,6 +17,20 @@ PRD §9 sets a budget for the monitor's own use of the machine and asks that eve
 
 Where the time goes was found with `sample(1)` and the Time Profiler (`xcrun xctrace record --template 'Time Profiler' --attach <pid>`), which counts only time on a CPU.
 
+## The CPU panel on a busy Mac (2026-11-30)
+
+Three runs of the pinned CPU panel, Efficient (the default mode), 180 s each, `ps` CPU time, while other sessions were building and testing on the same Mac:
+
+| Build | CPU, share of one core | Footprint, peak | Load average at start |
+|---|---|---|---|
+| `main` (629f15d) | 1.86% | 43 MB | 8.6 |
+| `perf/cpu-panel-layers` | 2.03% | 51 MB | 46.6 |
+| `perf/cpu-panel-layers` | 3.46% | 76 MB | 5.4 |
+
+**The CPU panel's figure ranged from 1.86% to 3.46% across runs, so whether it meets its 2% budget is open** until it is measured on a quiet Mac with three runs per build.
+
+Tried and not kept: drawing the gauges, share bars, core map and live graphs as one Core Graphics bitmap each (`perf/cpu-panel-layers`, kept locally, not pushed). It showed no measurable CPU gain, raised the footprint, and differed by a few levels on antialiased edges, so it does not earn its place. The process sweep was timed as well: it already caches each process's name, path, arguments and responsible process, and the sweep plus owner aggregation costs about 0.2 to 0.4% of a core every 2 s.
+
 ## The CPU panel, comparable sections (2026-11-30, `perf/cpu-panel-cost`)
 
 Four runs on this Mac with a renamed copy (own bundle id and preferences, first run done), started by path with the CPU panel pinned on screen and stopped by its pid; the owner's copy kept running.
