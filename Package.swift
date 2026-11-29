@@ -138,5 +138,18 @@ let package = Package(
             resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // Insights: findings, alert rules, "why" cause chains, baseline marks and battery impact,
+        // as deterministic rules over recorded history.
+        .target(
+            name: "SightglassInsights",
+            dependencies: ["SightglassEngine", "SightglassHistory"],
+            exclude: ["README.md"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassInsightsTests",
+            dependencies: ["SightglassInsights", "SightglassHistory", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
     ]
 )
