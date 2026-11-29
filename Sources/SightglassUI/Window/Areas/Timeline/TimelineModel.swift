@@ -72,6 +72,8 @@ struct Lane: Identifiable, Equatable, Sendable {
     var ceiling: Double
     /// The widest bucket history answered with, in seconds.
     var coarsestStep: TimeInterval
+    /// The usual range on this Mac (DESIGN 15.4), drawn behind the line; empty without enough history.
+    var band: [BandStep] = []
     var id: String { kind.rawValue }
     var isEmpty: Bool { points.isEmpty && stack.isEmpty }
 }
@@ -238,22 +240,27 @@ enum TimelineLoader {
             compare = try await history.previousPeriod(.cpuTotal, in: range, step: step, period: period)
         }
 
+        let cpuBand = (try? await BaselineBands.load(history, .series(.cpuTotal), in: range, step: max(step, 300))) ?? []
+        let memoryBand = (try? await BaselineBands.load(history, .series(.memoryUsed), in: range, step: max(step, 300))) ?? []
         func coarsest(_ series: [SeriesPoint]) -> TimeInterval { series.map(\.width).max() ?? step }
 
         // CPU: owners stacked, as cores; the ceiling covers the busiest step of the total.
-        let cpuValues = cpuTotal.points.map(\.maximum) + owners.points.map(\.total)
+        let cpuValues = cpuTotal.points.map(\.maximum) + owners.points.map(\.total) + [BaselineBands.top(cpuBand)]
         let cpuCeiling = TimelineMath.ceiling(cpuValues, floor: 1)
         var cpu = Lane(kind: .cpu, title: "CPU", unit: .cores, points: TimelineMath.place(cpuTotal.points, range: range, ceiling: cpuCeiling),
                        secondary: [], stack: owners.points.isEmpty ? [] : TimelineMath.stack(owners, range: range, ceiling: cpuCeiling, layers: 4),
                        compare: compare.map { TimelineMath.place($0.points, range: range, ceiling: cpuCeiling) } ?? [],
                        ceiling: cpuCeiling, coarsestStep: max(coarsest(cpuTotal.points), owners.points.map(\.width).max() ?? step))
         if cpu.points.isEmpty, cpu.stack.isEmpty { cpu.compare = [] }
+        cpu.band = BaselineBands.place(cpuBand, range: range, ceiling: cpuCeiling)
 
-        let memCeiling = TimelineMath.ceiling(memory.points.map(\.maximum) + swap.points.map(\.maximum), floor: 1_073_741_824)
-        let mem = Lane(kind: .memory, title: "Memory", unit: .bytes,
+        let memCeiling = TimelineMath.ceiling(memory.points.map(\.maximum) + swap.points.map(\.maximum) + [BaselineBands.top(memoryBand)],
+                                              floor: 1_073_741_824)
+        var mem = Lane(kind: .memory, title: "Memory", unit: .bytes,
                        points: TimelineMath.place(memory.points, range: range, ceiling: memCeiling),
                        secondary: TimelineMath.place(swap.points, range: range, ceiling: memCeiling), stack: [], compare: [],
                        ceiling: memCeiling, coarsestStep: coarsest(memory.points))
+        mem.band = BaselineBands.place(memoryBand, range: range, ceiling: memCeiling)
         let powerCeiling = TimelineMath.ceiling(power.points.map(\.maximum), floor: 5)
         let energy = Lane(kind: .energy, title: "Energy", unit: .watts, points: TimelineMath.place(power.points, range: range, ceiling: powerCeiling),
                           secondary: [], stack: [], compare: [], ceiling: powerCeiling, coarsestStep: coarsest(power.points))

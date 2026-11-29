@@ -145,6 +145,9 @@ struct LaneRow: View {
                 Text(lane.title).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2)
                 Text(shownValue).font(Tokens.Typography.figure(14)).monospacedDigit()
                     .foregroundStyle(shownValue == "—" ? Tokens.Palette.text3 : Tokens.Palette.text1)
+                if !lane.band.isEmpty {
+                    Text("band: usual here").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                }
                 if lane.coarsestStep > requestedStep + 0.5 {
                     Text("step \(TimelineMath.stepLabel(lane.coarsestStep))").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                 }
@@ -178,6 +181,7 @@ struct LaneRow: View {
     @ViewBuilder private var graph: some View {
         ZStack {
             Rectangle().fill(Tokens.Palette.card)
+            BaselineBandView(steps: lane.band, color: color)
             if !lane.stack.isEmpty {
                 // Back to front: the highest cumulative layer first, each lower layer over it.
                 ForEach(Array(lane.stack.enumerated().reversed()), id: \.element.id) { index, layer in
