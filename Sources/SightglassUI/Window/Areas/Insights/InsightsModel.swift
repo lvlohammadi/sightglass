@@ -148,7 +148,7 @@ final class InsightsViewModel {
     func ask(_ question: WhyQuestion) async {
         guard let reader = history() else {
             chains[question] = CauseChain(question: question, window: TimeRange(start: now(), end: now()), links: [],
-                                          stop: ChainStop(kind: .notEnoughData, text: "No recorded history yet.", facts: []))
+                                          stop: ChainStop(kind: .notEnoughData, text: String(localized: "No recorded history yet."), facts: []))
             return
         }
         asking = question

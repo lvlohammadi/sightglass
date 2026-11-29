@@ -8,31 +8,31 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
     var label: String {
         switch self {
         case .pressure: ""
-        case .cpu: "CPU"
-        case .gpu: "GPU"
-        case .memory: "MEM"
+        case .cpu: String(localized: "CPU")
+        case .gpu: String(localized: "GPU")
+        case .memory: String(localized: "MEM")
         case .download, .upload: ""
-        case .network: "NET"
-        case .disk: "SSD"
-        case .temperature: "TMP"
-        case .power: "PWR"
-        case .battery: "BAT"
+        case .network: String(localized: "NET")
+        case .disk: String(localized: "SSD")
+        case .temperature: String(localized: "TMP")
+        case .power: String(localized: "PWR")
+        case .battery: String(localized: "BAT")
         }
     }
 
     var title: String {
         switch self {
-        case .pressure: "Overall"
-        case .cpu: "CPU"
-        case .gpu: "GPU"
-        case .memory: "Memory"
-        case .download: "Download"
-        case .upload: "Upload"
-        case .network: "Network"
-        case .disk: "Free disk"
-        case .temperature: "Temperature"
-        case .power: "Power"
-        case .battery: "Battery"
+        case .pressure: String(localized: "Overall")
+        case .cpu: String(localized: "CPU")
+        case .gpu: String(localized: "GPU")
+        case .memory: String(localized: "Memory")
+        case .download: String(localized: "Download")
+        case .upload: String(localized: "Upload")
+        case .network: String(localized: "Network")
+        case .disk: String(localized: "Free disk")
+        case .temperature: String(localized: "Temperature")
+        case .power: String(localized: "Power")
+        case .battery: String(localized: "Battery")
         }
     }
 
@@ -85,14 +85,14 @@ enum ItemStyle: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .value: "Value"
-        case .graph: "Graph"
-        case .bars: "Bars"
-        case .ring: "Ring"
-        case .split: "Split"
-        case .segments: "Segments"
-        case .level: "Level"
-        case .dot: "Dot"
+        case .value: String(localized: "Value")
+        case .graph: String(localized: "Graph")
+        case .bars: String(localized: "Bars")
+        case .ring: String(localized: "Ring")
+        case .split: String(localized: "Split")
+        case .segments: String(localized: "Segments")
+        case .level: String(localized: "Level")
+        case .dot: String(localized: "Dot")
         }
     }
 
@@ -111,9 +111,9 @@ enum ItemColour: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .monochrome: "Mono"
-        case .tint: "Tint"
-        case .attention: "Alerts"
+        case .monochrome: String(localized: "Mono")
+        case .tint: String(localized: "Tint")
+        case .attention: String(localized: "Alerts")
         }
     }
 }

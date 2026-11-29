@@ -102,6 +102,9 @@ struct ValueText: View {
         }
         .lineLimit(1)
         .fixedSize()
+        // A figure and its unit read as one token ("78%", "2.8 KB/s") in every layout
+        // direction: right to left they must not swap.
+        .environment(\.layoutDirection, .leftToRight)
         .fontDesign(Look.current.fontDesign)
         .help(reason ?? "")
         .accessibilityElement(children: .ignore)

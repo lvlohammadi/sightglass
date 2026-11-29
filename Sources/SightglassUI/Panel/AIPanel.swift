@@ -47,8 +47,8 @@ struct AIHeader: View {
     var subtitle: String {
         switch state {
         case .idle, .loading: takenAt.map { "Read at \(AIRows.stamp($0, now: Date()))" } ?? "Reading"
-        case .ready: "Live"
-        case .stale(let since): "Stale since \(AIRows.stamp(since, now: Date()))"
+        case .ready: String(localized: "Live")
+        case .stale(let since): String(localized: "Stale since \(AIRows.stamp(since, now: Date()))")
         case .unavailable(let reason): reason
         }
     }
@@ -134,7 +134,7 @@ struct AIModelsSection: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Local models")
             if report == nil {
-                QuietNote(text: "Looking")
+                QuietNote(text: String(localized: "Looking"))
             } else if servers.isEmpty {
                 QuietNote(text: report?.noneFoundReason ?? "No model server running")
             }
@@ -186,7 +186,7 @@ struct AIAgentsSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Agents now")
-            if agents.isEmpty { QuietNote(text: "None running") }
+            if agents.isEmpty { QuietNote(text: String(localized: "None running")) }
             ForEach(agents) { a in
                 HStack {
                     OwnerIcon(owner: a.owner, size: 20)
@@ -208,22 +208,22 @@ struct AIProvidersSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(title: "Provider status") {
-                DrawnSwitch(isOn: $feed.providerStatusOn, label: "Provider status")
+            SectionTitle(title: String(localized: "Provider status")) {
+                DrawnSwitch(isOn: $feed.providerStatusOn, label: String(localized: "Provider status"))
                     .help("Reads the providers' public status pages every 5 minutes")
             }
             if feed.providerStatusOn {
                 HStack {
                     Text("Notify on incidents").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                     Spacer()
-                    DrawnSwitch(isOn: $feed.notifyIncidents, label: "Notify on provider incidents")
+                    DrawnSwitch(isOn: $feed.notifyIncidents, label: String(localized: "Notify on provider incidents"))
                 }
                 .padding(.horizontal, 4)
             }
             if !feed.providerStatusOn {
-                QuietNote(text: "Off")
+                QuietNote(text: String(localized: "Off"))
             } else if feed.providers.isEmpty {
-                QuietNote(text: "Reading")
+                QuietNote(text: String(localized: "Reading"))
             }
             ForEach(feed.providers) { p in
                 HStack {

@@ -95,7 +95,7 @@ public enum SnapshotRenderer {
                 case .window, .mainWindow:
                     let size = entry.size ?? CGSize(width: 900, height: 640)
                     writeWindow(entry.build(context), size: NSSize(width: size.width, height: size.height), dark: dark,
-                                title: "Sightglass", mainWindow: entry.frame == .mainWindow, to: url)
+                                title: String(localized: "Sightglass"), mainWindow: entry.frame == .mainWindow, to: url)
                 }
             }
         }

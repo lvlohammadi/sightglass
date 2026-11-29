@@ -21,13 +21,13 @@ struct ReceiptUnit: Sendable, Equatable, Identifiable {
 
         var label: String {
             switch self {
-            case .build: "Build"
-            case .test: "Tests"
-            case .install: "Install"
-            case .pull: "Pull"
-            case .agentSession: "Agent session"
-            case .simulator: "Simulator"
-            case .worktreeDay: "Day"
+            case .build: String(localized: "Build")
+            case .test: String(localized: "Tests")
+            case .install: String(localized: "Install")
+            case .pull: String(localized: "Pull")
+            case .agentSession: String(localized: "Agent session")
+            case .simulator: String(localized: "Simulator")
+            case .worktreeDay: String(localized: "Day")
             }
         }
     }

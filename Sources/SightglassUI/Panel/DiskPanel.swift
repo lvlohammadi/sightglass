@@ -16,11 +16,11 @@ struct DiskPanel: View {
         let d = s?.disk
         PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator) {
             ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
-            if d?.volumes.isEmpty ?? true { QuietNote(text: "Reading volume space…") }
+            if d?.volumes.isEmpty ?? true { QuietNote(text: String(localized: "Reading volume space…")) }
             PanelFindings(model: model, rules: PanelFindings.disk)
 
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: "Activity") {
+                SectionTitle(title: String(localized: "Activity")) {
                     HStack(spacing: 4) {
                         Text("Read \(Shown.rate(d?.readBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.disk)
                         Text("· Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
@@ -40,7 +40,7 @@ struct DiskPanel: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                SectionTitle(title: "Reading and writing") {
+                SectionTitle(title: String(localized: "Reading and writing")) {
                     OwnerListSwitch(mode: $listMode)
                     Button("All ›") { coordinator.openInWindow(.disk) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -49,7 +49,7 @@ struct DiskPanel: View {
                 if listMode == .processes {
                     ProcessRows(attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk, limit: Look.current.ownerRows - 1)
                 } else if rows.isEmpty, model.diskOwners.isEmpty {
-                    QuietNote(text: "Measuring…")
+                    QuietNote(text: String(localized: "Measuring…"))
                 } else if !rows.isEmpty {
                     let top = max(rows.map(total).max() ?? 1, 1)
                     ForEach(Array(rows)) { o in
@@ -116,8 +116,8 @@ struct VolumeCard: View, Equatable {
             GlassTank(used: used / total, purgeable: purgeable / total, color: Tokens.Palette.disk,
                       tilt: reduceMotion ? 0 : sin(Double((volume.availableBytes / 100_000_000) % 64) * 1.3))
             HStack(spacing: 12) {
-                legend("Used \(Format.diskBytes(UInt64(used)).text)", Tokens.Palette.disk)
-                if volume.purgeableBytes.isAvailable { legend("Purgeable \(Format.diskBytes(UInt64(purgeable)).text)", Tokens.Palette.disk.opacity(0.4)) }
+                legend(String(localized: "Used \(Format.diskBytes(UInt64(used)).text)"), Tokens.Palette.disk)
+                if volume.purgeableBytes.isAvailable { legend(String(localized: "Purgeable \(Format.diskBytes(UInt64(purgeable)).text)"), Tokens.Palette.disk.opacity(0.4)) }
                 Spacer()
                 Text("\(Format.percent(used / total))%").font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2)
                     .monospacedDigit().fontDesign(Look.current.fontDesign)

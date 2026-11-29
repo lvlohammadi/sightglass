@@ -46,6 +46,10 @@ let package = Package(
             name: "SightglassUI",
             dependencies: ["SightglassEngine", "SightglassNetwork", "SightglassHistory", "SightglassDeveloper",
                            "SightglassPackages", "SightglassAI", "SightglassInsights"],
+            // The String Catalog lives with the code it translates; scripts/update-strings.sh keeps
+            // it in step and scripts/make-app.sh compiles it into the app's main bundle, where
+            // SwiftUI looks. Processing it here would need Xcode for every build.
+            exclude: ["Resources/Localizable.xcstrings"],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("SwiftUI")]
         ),

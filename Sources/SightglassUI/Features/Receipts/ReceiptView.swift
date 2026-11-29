@@ -73,7 +73,7 @@ struct ReceiptView: View {
             Chip(text: (percent >= 0 ? "+" : "−") + "\(abs(percent))% core time vs previous",
                  style: percent > 15 ? .warn : (percent < -15 ? .ok : .plain))
         } else {
-            Chip(text: "No previous run", style: .plain)
+            Chip(text: String(localized: "No previous run"), style: .plain)
         }
     }
 

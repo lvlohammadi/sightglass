@@ -11,14 +11,14 @@ struct CPUDetailView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 0) {
                 HStack(alignment: .bottom, spacing: 30) {
-                    stat("Total", .percent(s?.cpu.total ?? .unavailable("")), hero: true)
-                    stat("User", .percent(s?.cpu.user ?? .unavailable("")))
-                    stat("System", .percent(s?.cpu.system ?? .unavailable("")))
-                    stat("Idle", .percent(s?.cpu.idle ?? .unavailable("")))
+                    stat(String(localized: "Total"), .percent(s?.cpu.total ?? .unavailable("")), hero: true)
+                    stat(String(localized: "User"), .percent(s?.cpu.user ?? .unavailable("")))
+                    stat(String(localized: "System"), .percent(s?.cpu.system ?? .unavailable("")))
+                    stat(String(localized: "Idle"), .percent(s?.cpu.idle ?? .unavailable("")))
                     Spacer()
-                    stat("Load 1 · 5 · 15 min", Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
-                    stat("Processes · threads", s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
-                    stat("Uptime", s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
+                    stat(String(localized: "Load 1 · 5 · 15 min"), Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
+                    stat(String(localized: "Processes · threads"), s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
+                    stat(String(localized: "Uptime"), s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 14)
                 StackedAreaGraph(total: range.slice(model.history.cpuTotal), lower: range.slice(model.history.cpuSystem),
@@ -87,11 +87,11 @@ struct CPUDetailView: View {
     private func powerAndHeat(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Power and heat").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
-            row("CPU temperature", .celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")))
-            row("Thermal pressure", Shown(text: s?.thermal.pressure.value?.rawValue.capitalized ?? "—"))
-            row("System power", .watts(s?.battery.systemPowerWatts ?? .unavailable("")))
-            row("CPU power", .dash("This Mac does not report CPU power to apps on macOS 27"))
-            row("Fans", fans(s))
+            row(String(localized: "CPU temperature"), .celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")))
+            row(String(localized: "Thermal pressure"), Shown(text: s?.thermal.pressure.value?.rawValue.capitalized ?? "—"))
+            row(String(localized: "System power"), .watts(s?.battery.systemPowerWatts ?? .unavailable("")))
+            row(String(localized: "CPU power"), .dash("This Mac does not report CPU power to apps on macOS 27"))
+            row(String(localized: "Fans"), fans(s))
             Text("CPU power shows a dash because macOS 27 stopped reporting it to apps on this chip. Energy per app still works.")
                 .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                 .padding(16)

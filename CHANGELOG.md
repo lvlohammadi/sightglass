@@ -90,7 +90,7 @@ toolchain (Xcode 27.2 or its Command Line Tools).
   an update rate per module, history retention and storage cap, and export and import
   of settings. Reduce Transparency forces the solid theme, Increase Contrast strengthens
   lines and secondary text, and Reduce Motion holds the menu bar glyph's wave still.
-- **Localisation.** A String Catalog (`Packaging/Localizable.xcstrings`) kept in step with
+- **Localisation.** A String Catalog (`Sources/SightglassUI/Resources/Localizable.xcstrings`) kept in step with
   the sources by `scripts/update-strings.sh` and compiled into the bundle.
 - **Release tooling.** An app icon in the system's layered format with light, dark and
   tinted appearances; `scripts/make-app.sh` builds a signed, checked bundle with usage

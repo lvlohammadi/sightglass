@@ -281,7 +281,7 @@ final class AppsViewModel {
     }
 
     static func quitConfirmation(_ owner: Owner) -> Confirmation {
-        Confirmation(title: "Quit \(owner.name)?", lines: ["Asks \(owner.name) to quit, as the Dock does", "Unsaved work prompts as usual"],
+        Confirmation(title: String(localized: "Quit \(owner.name)?"), lines: ["Asks \(owner.name) to quit, as the Dock does", "Unsaved work prompts as usual"],
                      total: nil, verb: "Quit", irreversible: false)
     }
 }

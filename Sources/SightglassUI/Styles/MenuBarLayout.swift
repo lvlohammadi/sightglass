@@ -12,7 +12,7 @@ struct MenuBarLayout: Codable, Equatable, Sendable {
         /// Each cell is as wide as the widest value it can show; nothing ever moves.
         case fixed
 
-        var title: String { self == .fit ? "Fit value" : "Widest value" }
+        var title: String { self == .fit ? String(localized: "Fit value") : String(localized: "Widest value") }
         var help: String {
             self == .fit
                 ? "Tightest. Digits are tabular, so a change of one digit moves the cells to its right by at most one digit."
@@ -24,9 +24,9 @@ struct MenuBarLayout: Codable, Equatable, Sendable {
         case off, short, icon
         var title: String {
             switch self {
-            case .off: "Off"
-            case .short: "Short"
-            case .icon: "Icon"
+            case .off: String(localized: "Off")
+            case .short: String(localized: "Short")
+            case .icon: String(localized: "Icon")
             }
         }
     }
