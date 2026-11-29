@@ -184,7 +184,7 @@ final class SearchPaletteController {
 
     func toggle(model: AppModel, actions: AppActions) {
         if let panel, panel.isVisible { close(); return }
-        let ports = SystemPortSource().listeningPorts()
+        let ports = DemoMode.isOn ? DemoMode.listeningPorts : SystemPortSource().listeningPorts()
         let items = SearchItems.all(model: model, actions: actions, ports: ports)
         self.items = items
         let view = SearchPalette(items: items) { [weak self] in self?.close() }

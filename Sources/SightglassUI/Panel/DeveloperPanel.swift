@@ -42,8 +42,8 @@ extension DeveloperViewModel {
     /// A view model over `feed`, or over the app's developer store, filled with what the store already has.
     static func make(model: AppModel, feed: (any DeveloperFeed)?) -> DeveloperViewModel {
         if let feed { return DeveloperViewModel(feed: feed) }
-        let store = StoreDeveloperFeed(store: model.developer)
-        let vm = DeveloperViewModel(feed: store)
+        let store = StoreDeveloperFeed(store: model.developer, ports: DemoMode.isOn ? DemoPortSource() : SystemPortSource())
+        let vm = DeveloperViewModel(feed: DemoMode.isOn ? DemoDeveloperFeed(store) : store)
         if let current = store.current { vm.receive(current) }
         return vm
     }

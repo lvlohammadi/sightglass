@@ -54,6 +54,14 @@ public enum SnapshotRenderer {
                 write(SymbolSheet(model: model), scheme: .dark, appearance: .darkAqua, to: directory.appendingPathComponent("symbols-dark.png"))
                 write(SymbolSheet(model: model), scheme: .light, appearance: .aqua, to: directory.appendingPathComponent("symbols-light.png"))
             }
+            // --readme <folder>: the README's composed images, from the captures just written.
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "--readme-candidates"), i + 1 < args.count {
+                ReadmeComposer.candidates(model: model, coordinator: coordinator, to: URL(fileURLWithPath: args[i + 1]))
+            }
+            if let i = args.firstIndex(of: "--readme"), i + 1 < args.count {
+                ReadmeComposer.run(model: model, coordinator: coordinator, captures: directory, to: URL(fileURLWithPath: args[i + 1]))
+            }
             print("Rendered panels to \(directory.path)")
             exit(0)
         }
