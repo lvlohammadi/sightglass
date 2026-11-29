@@ -32,7 +32,7 @@ What each data source does for an unprivileged, unsandboxed process, checked by 
 | Temperatures, SMC `Tp*`, `Te*`, `Tg*`, `TB*T` | Yes | 182 µs wall, 16 µs CPU per key | Mapped to performance cores, efficiency cores and GPU by load tests. 79 keys every 5 s ≈ 1.3 ms CPU. |
 | Fan speed, SMC `FNum`, `F<n>Ac`, `Mn`, `Mx` | Yes, read only | 182 µs per key | 2 fans. Nothing in the app can write to the SMC. |
 | CPU, ANE and DRAM energy, IOReport Energy Model | **No (frozen)** | n/a | 195 of 196 channels did not move under load. Confirms PRD §4.5. |
-| GPU energy, IOReport `GPU Energy` | Yes | 1.4 to 1.9 ms with residency | Not used yet: SMC `PG0C` and `PSTR` cover the panel. |
+| GPU energy, IOReport `GPU Energy` | Yes | 1.4 to 1.9 ms with residency | Used for GPU power while a view shows it (Power panel, `vitals`). Unit nJ. Checked 2026-11-30 against the SMC's instant GPU power key `PG0C` averaged over the same seconds: 0.43 W against 0.42 W at idle over five 1 s windows. |
 | Cluster frequency, IOReport CPU residency + `pmgr` tables | Yes | part of the 1.9 ms sample | Not used yet (the panel shows a dash). Costs about 0.19% of a core at 1 Hz. |
 | Thermal state, `ProcessInfo.thermalState` | Yes | < 0.1 µs | Only "nominal" was seen. |
 | Volume space, `volumeAvailableCapacityForImportantUsage` | Yes, slow | 7 ms | Read on the 30 s tier only. `URL` caches values, so a new URL is built each time. |

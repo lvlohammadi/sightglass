@@ -28,6 +28,32 @@ extension View {
     }
 }
 
+/// Reads GPU power only while a view that shows it is open; counted in the engine.
+struct GPUPowerDemand: ViewModifier {
+    var sampler: Sampler
+    @State private var held = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { set(true) }
+            .onDisappear { set(false) }
+    }
+
+    private func set(_ on: Bool) {
+        guard on != held else { return }
+        held = on
+        let sampler = sampler
+        Task { await sampler.setGPUPowerActive(on) }
+    }
+}
+
+extension View {
+    /// Asks the engine for GPU power while this view is on screen.
+    func gpuPower(model: AppModel) -> some View {
+        modifier(GPUPowerDemand(sampler: model.sampler))
+    }
+}
+
 extension Shown {
     /// "P 3.84 · E 2.66 GHz": both clusters' average running frequency, or a dash with the reason.
     static func clusterFrequency(performance: Reading<Double>, efficiency: Reading<Double>) -> Shown {

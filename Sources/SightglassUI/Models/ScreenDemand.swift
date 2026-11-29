@@ -43,7 +43,8 @@ enum ScreenDemand {
         case .memory: [.memory, .processes]
         case .network: [.network, .processes]
         case .disk: [.diskIO, .diskSpace, .processes]
-        case .power: [.sensors, .battery, .processes]
+        // GPU power is read on the GPU feed, at full rate while the panel shows it.
+        case .power: [.sensors, .battery, .processes, .gpu]
         case .developer, .ai: [.processes]
         }
     }
