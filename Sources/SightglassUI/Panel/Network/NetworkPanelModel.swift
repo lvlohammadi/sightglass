@@ -110,6 +110,26 @@ final class NetworkPanelModel {
         }
     }
     static let dnsHostKey = "network.dnsTestHost.v1"
+
+    /// A public target probed beside the router, so a drop past the router shows. Off (nil) by
+    /// default: it is an outbound connection.
+    var publicTarget: String? {
+        didSet {
+            let target = publicTarget.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+            defaults.set(target, forKey: Self.publicTargetKey)
+            Task { await source.setPublicTarget(target) }
+        }
+    }
+    static let publicTargetKey = "network.qualityTarget.v1"
+
+    /// Latency and loss to the public target, or why there is none.
+    var targetSummary: Shown {
+        guard publicTarget != nil else { return Shown(text: "Off", state: .unavailable("Set a public target in the Network window")) }
+        guard let stats = quality?.publicStats, let median = stats.median else { return .dash("No reply yet") }
+        let ms = NetworkRows.milliseconds(median)
+        let loss = stats.loss.map { " · loss \(Format.percent($0))%" } ?? ""
+        return Shown(text: ms.text + " ms" + loss, state: quality?.publicPathIsTunnel == true ? .estimated : .measured)
+    }
     @ObservationIgnored private let defaults: UserDefaults
 
     init(source: any NetworkFeedSource, interval: Double = 2, defaults: UserDefaults = .standard) {
@@ -119,6 +139,10 @@ final class NetworkPanelModel {
         if let data = defaults.data(forKey: Self.privacyKey), let saved = try? JSONDecoder().decode(PrivacySettings.self, from: data) {
             privacy = saved
             Task { await source.setPrivacy(saved) }
+        }
+        if let saved = defaults.string(forKey: Self.publicTargetKey) {
+            publicTarget = saved
+            Task { await source.setPublicTarget(saved) }
         }
         if let saved = defaults.string(forKey: Self.dnsHostKey) {
             dnsHost = saved

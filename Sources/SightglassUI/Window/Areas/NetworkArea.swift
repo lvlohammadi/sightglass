@@ -13,7 +13,7 @@ struct NetworkArea: View {
         VStack(alignment: .leading, spacing: 16) {
             explorerSection
             HStack(alignment: .top, spacing: 12) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime)
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime, target: feed.targetSummary)
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }
@@ -275,23 +275,35 @@ struct NetworkPrivacyCard: View {
     static func history(_ tag: Int) -> PrivacySettings.SiteHistory { tag == 0 ? .off : .hours(tag) }
 }
 
-/// The host whose lookup time the quality probe measures; empty turns it off.
+/// What the quality probe reaches beyond the router: a public target (drops past the router show)
+/// and a host whose lookup is timed. Both off until set; both go out of this Mac.
 struct NetworkDNSHostCard: View {
     @Bindable var feed: NetworkPanelModel
     @State private var text = ""
+    @State private var target = ""
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text("DNS test host").capStyle()
-            TextField("Off", text: $text)
-                .textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 200)
-                .onSubmit { feed.dnsHost = text }
-            InlineValue(shown: feed.dnsTime)
-            Spacer()
-            Text("Lookups go to the DNS servers while Sightglass is open").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Text("Public target").capStyle().frame(width: 120, alignment: .leading)
+                TextField("Off", text: $target)
+                    .textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 200)
+                    .onSubmit { feed.publicTarget = target }
+                InlineValue(shown: feed.targetSummary)
+                Spacer()
+            }
+            HStack(spacing: 12) {
+                Text("DNS test host").capStyle().frame(width: 120, alignment: .leading)
+                TextField("Off", text: $text)
+                    .textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 200)
+                    .onSubmit { feed.dnsHost = text }
+                InlineValue(shown: feed.dnsTime)
+                Spacer()
+            }
+            Text("Probes go out of this Mac every few seconds while Sightglass is open").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
         }
         .padding(10)
         .card(radius: 12)
-        .onAppear { text = feed.dnsHost ?? "" }
+        .onAppear { text = feed.dnsHost ?? ""; target = feed.publicTarget ?? "" }
     }
 }

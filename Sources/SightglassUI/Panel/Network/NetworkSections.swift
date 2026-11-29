@@ -9,6 +9,7 @@ struct NetworkQualityCard: View {
     var isActive: Bool
     var dropsToday = 0
     var dns: Shown = .dash("Off")
+    var target: Shown?
 
     var body: some View {
         let stats = quality?.routerStats
@@ -28,6 +29,15 @@ struct NetworkQualityCard: View {
                 }
                 LatencyLine(values: latencies)
                     .frame(height: 22)
+                if let target, target.text != "Off" {
+                    HStack {
+                        Text("Internet").foregroundStyle(Tokens.Palette.text3)
+                        Spacer()
+                        InlineValue(shown: target)
+                    }
+                    .font(Tokens.Typography.small)
+                    .help(target.state == .estimated ? "Routed through a tunnel: the tunnel app may answer itself" : "")
+                }
                 Text(dropsToday == 0 ? "No drops today" : "\(dropsToday) drops today")
                     .font(Tokens.Typography.small)
                     .foregroundStyle(dropsToday == 0 ? Tokens.Palette.text3 : Tokens.Palette.warn)

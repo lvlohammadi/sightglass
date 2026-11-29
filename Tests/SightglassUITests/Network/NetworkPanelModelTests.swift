@@ -67,6 +67,8 @@ final class FakeNetworkSource: NetworkFeedSource {
     func speedTest() async -> Reading<SpeedTestResult> { speedResult }
     let dnsHosts = Mutex<[String?]>([])
     func setDNSHost(_ host: String?) async { dnsHosts.withLock { $0.append(host) } }
+    let targets = Mutex<[String?]>([])
+    func setPublicTarget(_ target: String?) async { targets.withLock { $0.append(target) } }
     let privacySet = Mutex<[PrivacySettings]>([])
     func setPrivacy(_ settings: PrivacySettings) async { privacySet.withLock { $0.append(settings) } }
     func clearSites() async {}
@@ -164,6 +166,27 @@ final class FakeNetworkSource: NetworkFeedSource {
         await waitUntil { !again.dnsHosts.withLock { $0 }.isEmpty }
         #expect(again.dnsHosts.withLock { $0 }.contains("example.com"))
         defaults.removePersistentDomain(forName: "sightglass.test.dns")
+    }
+
+    @Test func publicTargetIsOffByDefaultRememberedAndProbed() async throws {
+        let name = "sightglass.test.target"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let source = FakeNetworkSource()
+        let model = NetworkPanelModel(source: source, defaults: defaults)
+        #expect(model.publicTarget == nil)
+        #expect(model.targetSummary.text == "Off")
+        model.publicTarget = "1.1.1.1"
+        await waitUntil { source.targets.withLock { $0 } == ["1.1.1.1"] }
+        #expect(source.targets.withLock { $0 } == ["1.1.1.1"])
+        await model.refresh(tick: 0)
+        #expect(model.targetSummary.text == "—") // the fake has no public probes: no reply yet, not zero
+        let again = FakeNetworkSource()
+        let relaunched = NetworkPanelModel(source: again, defaults: defaults)
+        #expect(relaunched.publicTarget == "1.1.1.1")
+        await waitUntil { !again.targets.withLock { $0 }.isEmpty }
+        #expect(again.targets.withLock { $0 }.contains("1.1.1.1"))
+        defaults.removePersistentDomain(forName: name)
     }
 
     @Test func formattingStates() {
