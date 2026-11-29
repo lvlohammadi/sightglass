@@ -88,7 +88,11 @@ import Testing
         #expect(x != 0)
         let after = try #require(source.counters(for: getpid()))
         let burned = Double(after.cpuTimeNanoseconds - before.cpuTimeNanoseconds) / 1e9
-        #expect(burned > 0.1 && burned < 1.5)
+        // The counter is the whole process's, and other tests run beside this one: allow from a
+        // starved loop up to every core busy for the window. Mach ticks read as nanoseconds would
+        // be about 42 times off on Apple silicon, well outside either bound.
+        let cores = Double(ProcessInfo.processInfo.activeProcessorCount)
+        #expect(burned > 0.02 && burned < 0.3 * cores + 0.5)
     }
 
     @Test func portScannerFindsAListenerWeOpen() throws {
