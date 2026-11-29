@@ -15,7 +15,11 @@ struct DeveloperPanel: View {
     }
 
     var body: some View {
-        DeveloperPanelContent(vm: vm, openArea: { area in coordinator?.actions?.openWindow(area) })
+        VStack(alignment: .leading, spacing: 0) {
+            DeveloperPanelContent(vm: vm, openArea: { area in coordinator?.actions?.openWindow(area) })
+            RecentReceipts(model: model)
+                .padding([.horizontal, .bottom], Look.current.panelPadding)
+        }
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
     }

@@ -15,7 +15,14 @@ struct TimelineArea: View {
     }
 
     var body: some View {
-        TimelineContent(vm: vm)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                RewindEntry(model: model)
+                Spacer()
+                ShareEntry(model: model)
+            }
+            TimelineContent(vm: vm)
+        }
             .onAppear {
                 if let focus = TimelineFocus.shared.take() { vm.focus(focus) }
                 vm.activate()
