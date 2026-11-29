@@ -158,3 +158,20 @@ import SightglassInsights
         #expect(count == 1)
     }
 }
+
+@MainActor @Suite struct PanelFindingsTests {
+    @Test func moduleFindingsOnlyOpenMostSevereFirst() async throws {
+        let h = await areaHistory()
+        let report = try await InsightsEngine(history: h, coreCount: 11).evaluate(.allFindings, at: areaAt(25))
+        let cpu = try #require(report.findings.first { $0.rule == .sustainedCPU })
+        func finding(_ rule: FindingRule, _ severity: Severity, ongoing: Bool) -> Finding {
+            Finding(rule: rule, severity: severity, entity: .volume("/"), summary: "x.", facts: [], episode: cpu.episode,
+                    evidence: cpu.evidence, ongoing: ongoing)
+        }
+        let all = [cpu, finding(.diskFilling, .warning, ongoing: true), finding(.leakSuspect, .critical, ongoing: true),
+                   finding(.swapGrowth, .warning, ongoing: false)]
+        #expect(PanelFindings.select(all, rules: PanelFindings.disk).map(\.rule) == [.diskFilling])
+        #expect(PanelFindings.select(all, rules: PanelFindings.memory).map(\.rule) == [.leakSuspect], "resolved swap growth is not shown")
+        #expect(PanelFindings.select([], rules: PanelFindings.memory).isEmpty)
+    }
+}

@@ -17,6 +17,7 @@ struct DiskPanel: View {
         PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator) {
             ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
             if d?.volumes.isEmpty ?? true { QuietNote(text: "Reading volume space…") }
+            PanelFindings(model: model, rules: PanelFindings.disk)
 
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(title: "Activity") {
