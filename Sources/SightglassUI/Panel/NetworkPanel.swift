@@ -1,12 +1,14 @@
 import SightglassEngine
 import SwiftUI
 
-/// Network: `design/PanelNetwork.dc.html`. The internet-quality probe and per-app
-/// traffic belong to later milestones; their places say so instead of showing numbers.
+/// Network (DESIGN.md 7.5): how fast now, who is using it, where it goes. Flows, probes and link
+/// details are read only while this panel (or the Network area) is open.
 struct NetworkPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
+    var feed: NetworkPanelModel = .shared
     @State private var range: GraphRange = .live
+    @State private var mode: NetworkPanelModel.ListMode = .apps
 
     var body: some View {
         let s = model.snapshot
@@ -26,14 +28,27 @@ struct NetworkPanel: View {
                 .accessibilityElement()
                 .accessibilityLabel("Download above the line and upload below it, over \(range.spokenSpan)")
 
+            HStack(alignment: .top, spacing: 8) {
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday)
+                NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
+                                 linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            NetworkTrafficList(model: feed, mode: $mode)
+
+            NetworkUsageCard(usage: feed.usage)
+
             KeyValueCard {
                 KeyValueRow(key: "Interface", value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? "No default route"))
+                if let w = feed.link?.wifi {
+                    KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) },
+                                note: w.noise.value.map { "noise \($0)" })
+                    KeyValueRow(key: "Channel", value: Shown.from(w.channel) { String($0) }, note: w.band.value)
+                }
                 KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
                 KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
-                // Only when it was decided: no row is better than a wrong one.
-                if let t = n?.tunnel.value {
-                    KeyValueRow(key: "VPN", value: Shown(text: t.active ? (t.interface.map { "On · \($0)" } ?? "On") : "Off", state: .estimated))
-                }
+                KeyValueRow(key: "Tunnel", value: tunnelShown(feed.tunnel))
             }
 
             interfaces(n)
@@ -45,6 +60,8 @@ struct NetworkPanel: View {
                 SelfCostLine(cost: s?.selfCost)
             }
         }
+        .onAppear { feed.activate() }
+        .onDisappear { feed.deactivate() }
     }
 
     private func subtitle(_ n: NetworkVitals?) -> String {
