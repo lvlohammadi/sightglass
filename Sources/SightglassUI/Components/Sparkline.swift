@@ -258,12 +258,24 @@ struct GraphScrubber: View {
     var flipped = false
     var format: (Double) -> String
     @State private var index: Int?
+    /// The graph's width, stored when it changes, so a one-second update reads no geometry.
+    @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
 
     var body: some View {
-        GeometryReader { proxy in
-            let rect = CGRect(origin: .zero, size: proxy.size)
-            ZStack(alignment: .topLeading) {
-                Color.clear.contentShape(Rectangle())
+        Color.clear
+            .contentShape(Rectangle())
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    index = SeriesLayout.index(atX: location.x, count: min(values.count, slots), slots: slots, width: width)
+                case .ended:
+                    index = nil
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                let rect = CGRect(x: 0, y: 0, width: width, height: height)
                 if let index, let point = SeriesLayout.point(at: index, values, slots: slots, ceiling: ceiling, in: rect) {
                     let y = flipped ? rect.height - point.y : point.y
                     Rectangle().fill(Tokens.Palette.text3.opacity(0.6)).frame(width: 1, height: rect.height).offset(x: point.x - 0.5)
@@ -271,8 +283,7 @@ struct GraphScrubber: View {
                         .background(Circle().fill(color.opacity(0.25)).frame(width: 12, height: 12))
                         .offset(x: point.x - 3, y: y - 3)
                     let shown = Array(values.suffix(slots))
-                    let label = label(for: index, value: shown[index])
-                    Text(label)
+                    Text(label(for: index, value: shown[index]))
                         .font(.system(size: 10, weight: .semibold)).monospacedDigit()
                         .fontDesign(Look.current.fontDesign)
                         .foregroundStyle(Tokens.Palette.text1)
@@ -283,15 +294,6 @@ struct GraphScrubber: View {
                         .offset(x: min(max(point.x - 40, 2), max(rect.width - 96, 2)), y: 3)
                 }
             }
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let location):
-                    index = SeriesLayout.index(atX: location.x, count: min(values.count, slots), slots: slots, width: rect.width)
-                case .ended:
-                    index = nil
-                }
-            }
-        }
     }
 
     private func label(for index: Int, value: Double?) -> String {

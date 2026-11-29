@@ -262,24 +262,35 @@ struct DualMicroBars: View {
     }
 }
 
-/// A share bar with a gradient that brightens toward its end (DESIGN.md 16.3).
+/// A share bar with a gradient that brightens toward its end (DESIGN.md 16.3). Shapes, no
+/// geometry reader: owner rows and the CPU figures redraw every second.
 struct ShareBar: View {
     var fraction: Double
     var color: Color
     var height: CGFloat = 4
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Tokens.Palette.card2)
-                let f = max(0, min(1, fraction.isFinite ? fraction : 0))
-                if f > 0 {
-                    Capsule().fill(LinearGradient(colors: [color.opacity(0.45), color], startPoint: .leading, endPoint: .trailing))
-                        .frame(width: max(height, f * proxy.size.width))
-                }
+        let f = max(0, min(1, fraction.isFinite ? fraction : 0))
+        ZStack {
+            Capsule().fill(Tokens.Palette.card2)
+            if f > 0 {
+                LeadingBar(fraction: f, minimum: height)
+                    .fill(LinearGradient(colors: [color.opacity(0.45), color], startPoint: .leading, endPoint: .trailing))
             }
         }
         .frame(height: height)
         .accessibilityHidden(true)
+    }
+}
+
+/// A capsule from the leading edge to a fraction of the width.
+struct LeadingBar: Shape {
+    var fraction: Double
+    var minimum: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let w = max(minimum, rect.width * CGFloat(fraction))
+        return Path(roundedRect: CGRect(x: rect.minX, y: rect.minY, width: min(w, rect.width), height: rect.height),
+                    cornerRadius: rect.height / 2, style: .continuous)
     }
 }

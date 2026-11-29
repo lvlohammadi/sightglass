@@ -40,37 +40,57 @@ struct ArcGauge<Content: View>: View {
     static var sweep: Double { 0.75 }
 
     var body: some View {
-        GeometryReader { proxy in
-            let size = min(proxy.size.width, proxy.size.height)
-            let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-            let radius = size / 2 - lineWidth / 2
-            ZStack {
-                ArcShape(start: Self.startTurn, end: Self.startTurn + Self.sweep, inset: lineWidth / 2)
-                    .stroke(Tokens.Palette.card2, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                if let value {
-                    let f = min(max(value, 0), 1)
-                    ArcShape(start: Self.startTurn, end: Self.startTurn + Self.sweep * max(f, 0.004), inset: lineWidth / 2)
-                        .stroke(AngularGradient(colors: [color.opacity(0.35), color], center: .center,
-                                                startAngle: .degrees(Self.startTurn * 360 - 90),
-                                                endAngle: .degrees((Self.startTurn + Self.sweep) * 360 - 90)),
-                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                        .opacity(estimated ? 0.6 : 1)
-                    // A soft glow under the head of the arc.
-                    Circle().fill(color.opacity(0.28))
-                        .frame(width: lineWidth * 1.9, height: lineWidth * 1.9)
-                        .position(pointOnCircle(Self.startTurn + Self.sweep * f, center: center, radius: radius))
-                }
-                if let peak, value != nil {
-                    let p = min(max(peak, 0), 1)
-                    let outer = pointOnCircle(Self.startTurn + Self.sweep * p, center: center, radius: radius + lineWidth / 2 + 3)
-                    let inner = pointOnCircle(Self.startTurn + Self.sweep * p, center: center, radius: radius + lineWidth / 2 - 1)
-                    Path { path in path.move(to: inner); path.addLine(to: outer) }
+        ZStack {
+            ArcShape(start: Self.startTurn, end: Self.startTurn + Self.sweep, inset: lineWidth / 2)
+                .stroke(Tokens.Palette.card2, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            if let value {
+                let f = min(max(value, 0), 1)
+                ArcShape(start: Self.startTurn, end: Self.startTurn + Self.sweep * max(f, 0.004), inset: lineWidth / 2)
+                    .stroke(AngularGradient(colors: [color.opacity(0.35), color], center: .center,
+                                            startAngle: .degrees(Self.startTurn * 360 - 90),
+                                            endAngle: .degrees((Self.startTurn + Self.sweep) * 360 - 90)),
+                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .opacity(estimated ? 0.6 : 1)
+                // A soft glow under the head of the arc.
+                ArcDot(turn: Self.startTurn + Self.sweep * f, inset: lineWidth / 2, radius: lineWidth * 0.95)
+                    .fill(color.opacity(0.28))
+                if let peak {
+                    ArcTick(turn: Self.startTurn + Self.sweep * min(max(peak, 0), 1), inner: lineWidth - 1, outer: -3)
                         .stroke(Tokens.Palette.text2, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 }
-                content
             }
+            content
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+/// A dot centred on the arc's line at a turn.
+struct ArcDot: Shape {
+    var turn: Double
+    var inset: CGFloat
+    var radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(rect.width, rect.height) / 2 - inset
+        let p = pointOnCircle(turn, center: CGPoint(x: rect.midX, y: rect.midY), radius: r)
+        return Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
+    }
+}
+
+/// A short radial tick across the arc at a turn: `inner` and `outer` are insets from the edge.
+struct ArcTick: Shape {
+    var turn: Double
+    var inner: CGFloat
+    var outer: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let half = min(rect.width, rect.height) / 2
+        let c = CGPoint(x: rect.midX, y: rect.midY)
+        var p = Path()
+        p.move(to: pointOnCircle(turn, center: c, radius: half - inner))
+        p.addLine(to: pointOnCircle(turn, center: c, radius: half - outer))
+        return p
     }
 }
 
