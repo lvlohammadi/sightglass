@@ -4,9 +4,9 @@ A macOS menu bar monitor that answers one question: **what is using this Mac, an
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png">
-    <img src="docs/screenshots/hero-light.png" width="720" alt="Sightglass in the menu bar with its overview panel open: CPU, memory, GPU and network, then the apps, agents and runtimes using the Mac now">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.jpg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.jpg">
+    <img src="docs/screenshots/hero-light.jpg" width="720" alt="Sightglass in the menu bar with its overview panel open: CPU, memory, GPU and network, then the apps, agents and runtimes using the Mac now">
   </picture>
 </p>
 
@@ -69,9 +69,9 @@ Every route, updating and uninstalling: [Installation](https://github.com/lvloha
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/modules-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/modules-light.png">
-    <img src="docs/screenshots/modules-light.png" width="720" alt="The module panels side by side: CPU and GPU, Memory, Network, Disk, Power and heat">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/modules-dark.jpg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/modules-light.jpg">
+    <img src="docs/screenshots/modules-light.jpg" width="720" alt="The module panels side by side: CPU and GPU, Memory, Network, Disk, Power and heat">
   </picture>
 </p>
 
@@ -84,9 +84,9 @@ it: one owner per process, with a remainder row so the rows add up to the machin
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/window-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/window-light.png">
-    <img src="docs/screenshots/window-light.png" width="720" alt="The main window: the Overview area with history graphs and the owners using the Mac">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/window-dark.jpg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/window-light.jpg">
+    <img src="docs/screenshots/window-light.jpg" width="720" alt="The main window: the Overview area with history graphs and the owners using the Mac">
   </picture>
 </p>
 
@@ -103,9 +103,9 @@ own clean-up command, shown and confirmed before it runs.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/developer-ai-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/developer-ai-light.png">
-    <img src="docs/screenshots/developer-ai-light.png" width="720" alt="The Developer and AI panels: worktrees, agents and containers; local models and coding-tool usage">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/developer-ai-dark.jpg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/developer-ai-light.jpg">
+    <img src="docs/screenshots/developer-ai-light.jpg" width="720" alt="The Developer and AI panels: worktrees, agents and containers; local models and coding-tool usage">
   </picture>
 </p>
 
@@ -119,7 +119,7 @@ you ask for one.
 dark, Reduce Transparency, Increase Contrast and Reduce Motion honoured.
 
 <p align="center">
-  <img src="docs/screenshots/styles.png" width="720" alt="The same panel in the available styles: glass and solid themes, palettes and graph styles">
+  <img src="docs/screenshots/styles.jpg" width="720" alt="The same panel in the available styles: glass and solid themes, palettes and graph styles">
 </p>
 
 **Command line.** `sightglass vitals`, `top`, `ports`, `history`, `why` and more, each with
