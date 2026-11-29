@@ -1,0 +1,100 @@
+import Foundation
+import SightglassEngine
+@testable import SightglassUI
+import Testing
+
+/// Counts reads so a test can check pages, not frames, are queried.
+final class RewindCountingSource: RewindSource, @unchecked Sendable {
+    let base: StaticRewindSource
+    private let lock = NSLock()
+    private var _reads = 0
+    var reads: Int { lock.withLock { _reads } }
+    init(frames: [RewindFrame]) { base = StaticRewindSource(frames: frames) }
+    func hasHistory(in range: DateInterval) async throws -> Bool { try await base.hasHistory(in: range) }
+    func frames(in range: DateInterval) async throws -> [RewindFrame] {
+        lock.withLock { _reads += 1 }
+        return try await base.frames(in: range)
+    }
+}
+
+@MainActor
+@Suite struct RewindTests {
+    func model(_ frames: [RewindFrame] = RewindPreview.frames()) -> (RewindModel, RewindCountingSource, RewindPlayhead) {
+        let source = RewindCountingSource(frames: frames)
+        let playhead = RewindPlayhead()
+        let end = RewindPreview.end
+        return (RewindModel(source: source, playhead: playhead, now: { end }), source, playhead)
+    }
+
+    @Test func noHistoryIsAStateNotZero() async {
+        let (model, _, playhead) = model([])
+        await model.prepare()
+        #expect(model.phase == .noHistory)
+        #expect(model.frame == nil)
+        #expect(!playhead.isRewinding)
+    }
+
+    @Test func replaysAnHourInPagesNotFrames() async {
+        let (model, source, playhead) = model()
+        await model.prepare()
+        #expect(model.phase == .paused)
+        #expect(model.frame?.time == RewindPreview.range.start)
+        // Thirty minutes of history at ×120 in 15 s of ticks of 0.1 s: 150 ticks of 12 s each.
+        for _ in 0..<150 { await model.advance(by: 12) }
+        #expect(model.position == RewindPreview.range.start.addingTimeInterval(1_800))
+        #expect(model.frame?.time == RewindPreview.range.start.addingTimeInterval(1_800))
+        #expect(source.reads <= 8)          // 1 800 frames read in 5-minute pages
+        #expect(playhead.time == model.position)
+        #expect(playhead.frame == model.frame)
+    }
+
+    @Test func showsTheFrameAtTheBuildSpike() async {
+        let (model, _, _) = model()
+        await model.prepare()
+        await model.seek(to: 1_250.0 / 3_600)
+        #expect(model.frame?.cpu == .measured(0.71))
+        #expect(model.frame?.owners.first?.name == "swift-build")
+    }
+
+    @Test func stepsOneFrameAndPauses() async {
+        let (model, _, _) = model()
+        await model.prepare()
+        await model.step(1)
+        await model.step(1)
+        #expect(model.position == RewindPreview.range.start.addingTimeInterval(2))
+        await model.step(-1)
+        #expect(model.position == RewindPreview.range.start.addingTimeInterval(1))
+        #expect(model.phase == .paused)
+        #expect(!model.isTimerRunning)
+    }
+
+    @Test func timerExistsOnlyWhilePlayingAndEndPauses() async throws {
+        let (model, _, playhead) = model()
+        await model.prepare()
+        #expect(!model.isTimerRunning)
+        model.speed = .x120
+        model.play()
+        #expect(model.isTimerRunning)
+        #expect(model.phase == .playing)
+        try await Task.sleep(for: .milliseconds(350))
+        model.pause()
+        #expect(!model.isTimerRunning)
+        let moved = model.position?.timeIntervalSince(RewindPreview.range.start) ?? 0
+        #expect(moved > 12)                 // at least one tick of 0.1 s at ×120
+        await model.seek(to: 1)
+        #expect(model.phase == .paused)
+        model.stop()
+        #expect(!playhead.isRewinding)
+        #expect(!model.isTimerRunning)
+    }
+
+    @Test func unavailableSourceShowsTheReason() async {
+        let model = RewindModel(source: UnavailableRewindSource(reason: "No recorded history yet"), playhead: RewindPlayhead())
+        await model.prepare()
+        guard case .unavailable(let reason) = model.phase else {
+            Issue.record("expected unavailable, got \(model.phase)")
+            return
+        }
+        #expect(reason.contains("No recorded history yet"))
+    }
+}

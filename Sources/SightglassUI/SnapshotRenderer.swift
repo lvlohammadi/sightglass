@@ -95,10 +95,10 @@ public enum SnapshotRenderer {
                 case .panel:
                     let view = entry.build(context).frame(width: entry.size?.width, height: entry.size?.height)
                     write(view, scheme: scheme, appearance: dark ? .darkAqua : .aqua, to: url)
-                case .window:
+                case .window, .mainWindow:
                     let size = entry.size ?? CGSize(width: 900, height: 640)
                     writeWindow(entry.build(context), size: NSSize(width: size.width, height: size.height), dark: dark,
-                                title: "Sightglass", to: url)
+                                title: "Sightglass", mainWindow: entry.frame == .mainWindow, to: url)
                 }
             }
         }
@@ -213,10 +213,12 @@ public enum SnapshotRenderer {
 
     /// A view hosted in a real window and drawn by AppKit, for views (forms, lists) that the
     /// SwiftUI image renderer cannot draw.
-    private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, title: String = "Sightglass Settings", to url: URL) {
+    private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, title: String = "Sightglass Settings",
+                                             mainWindow: Bool = false, to url: URL) {
         NSApp.setActivationPolicy(.accessory)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
         window.title = title
+        if mainWindow { MainWindowChrome.apply(to: window) }
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let hosting = NSHostingView(rootView: view.frame(height: size.height))
         hosting.sizingOptions = []

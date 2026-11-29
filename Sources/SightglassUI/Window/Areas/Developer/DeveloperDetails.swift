@@ -59,7 +59,8 @@ struct WorktreeDetail: View {
     /// Why removal is not offered, or nil when it is.
     var removalBlocked: String? {
         if worktree.isMain { return "The main worktree holds the repository" }
-        if (worktree.changedFiles.value ?? 1) > 0 { return "Has uncommitted changes" }
+        guard let changed = worktree.changedFiles.value, !worktree.changedFiles.isEstimated else { return "Changes not read yet" }
+        if changed > 0 { return "Has uncommitted changes" }
         if !worktree.activity.processes.isEmpty || agents.contains(where: { $0.worktree == worktree.path }) { return "Something is running in it" }
         if worktree.isLocked { return "Locked" }
         return nil

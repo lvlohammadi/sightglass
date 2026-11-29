@@ -73,12 +73,14 @@ struct DeveloperRows {
         worktrees = s.worktrees.filter { matches($0.repository, $0.branch, $0.path) }.map { w in
             let busy = !w.activity.processes.isEmpty || byPath[w.path] != nil
             let changed = w.changedFiles.value ?? 0
+            // Remove needs a measured "no changes": an unread or cached count is not enough.
+            let knownClean = w.changedFiles == .measured(0)
             let state: WorktreeRow.State = w.isPrunable ? .missing : busy ? .active : changed > 0 ? .changed
                 : w.merged.value == true ? .merged : .clean
             return WorktreeRow(id: w.path, title: w.title, state: state, status: Self.status(w),
                                cpu: .dash("Per-worktree CPU comes from the attribution"),
                                memory: w.size.isAvailable ? Shown.bytes(w.size) : .dash(w.size.reason ?? ""),
-                               removable: !w.isMain && !busy && w.merged.value == true && changed == 0 && !w.isLocked)
+                               removable: !w.isMain && !busy && w.merged.value == true && knownClean && !w.isLocked)
         }
 
         for r in s.runtimes {

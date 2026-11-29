@@ -1,0 +1,237 @@
+import SightglassEngine
+import SightglassInsights
+import SwiftUI
+
+/// Apps (DESIGN 8.2): the owner table with totals and remainder, an Apps | Processes switch,
+/// sort and filter, and an inspector for the selected owner.
+struct AppsContent: View {
+    @Bindable var vm: AppsViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Segmented(options: AppsViewModel.Mode.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.mode, label: "View")
+                    .frame(width: 200)
+                SearchField(text: $vm.filter).frame(maxWidth: 260)
+                Spacer()
+                AreaPhaseNote(phase: vm.phase)
+            }
+            if let owner = vm.pendingQuit {
+                ConfirmationCard(confirmation: AppsViewModel.quitConfirmation(owner), onCancel: { vm.pendingQuit = nil }, onConfirm: { vm.confirmQuit() })
+                    .frame(maxWidth: 520)
+            }
+            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            HStack(alignment: .top, spacing: 16) {
+                Group {
+                    switch vm.mode {
+                    case .apps: OwnerTable(vm: vm)
+                    case .processes: ProcessTable(vm: vm)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                AppInspector(vm: vm).frame(width: 300)
+            }
+        }
+        .padding(Tokens.Space.windowPad)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// A clickable column header that sorts by its column.
+struct SortHeader: View {
+    var title: String
+    var column: AppsSort
+    @Binding var sort: AppsSort
+    var width: CGFloat?
+    var body: some View {
+        Button { sort = column } label: {
+            HStack(spacing: 3) {
+                Text(title)
+                if sort == column { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)) }
+            }
+            .capStyle()
+            .foregroundStyle(sort == column ? Tokens.Palette.text1 : Tokens.Palette.text3)
+            .frame(width: width, alignment: width == nil ? .leading : .trailing)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct OwnerTable: View {
+    @Bindable var vm: AppsViewModel
+    static let column: CGFloat = 82
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                SortHeader(title: "Owner", column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
+                SortHeader(title: "CPU", column: .cpu, sort: $vm.sort, width: Self.column)
+                SortHeader(title: "Memory", column: .memory, sort: $vm.sort, width: Self.column)
+                SortHeader(title: "Energy", column: .energy, sort: $vm.sort, width: Self.column)
+                SortHeader(title: "Disk", column: .disk, sort: $vm.sort, width: Self.column)
+                Text("Network").capStyle().frame(width: Self.column, alignment: .trailing)
+                Text("GPU").capStyle().frame(width: 52, alignment: .trailing).help(AppsTable.gpuReason)
+            }
+            .padding(.bottom, 8)
+            Hairline()
+            if vm.current?.attribution == nil {
+                QuietNote(text: "Waiting for the first process sweep…").padding(.vertical, 12)
+            } else {
+                let rows = vm.rows
+                if rows.isEmpty { QuietNote(text: "No owner matches.").padding(.vertical, 12) }
+                LazyVStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        AppRowView(row: row, selected: vm.selection == row.id).onTapGesture { vm.selection = row.id }
+                    }
+                }
+                Hairline()
+                if let remainder = AppsTable.remainder(vm.current?.attribution) { AppRowView(row: remainder, selected: false, quiet: true) }
+                if let total = AppsTable.totals(vm.current) { AppRowView(row: total, selected: false, bold: true) }
+            }
+        }
+        .padding(Tokens.Space.cardPadH)
+        .card()
+    }
+}
+
+struct AppRowView: View {
+    var row: AppRow
+    var selected: Bool
+    var quiet = false
+    var bold = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if let owner = row.owner { Tile(mark: owner.mark, size: 22) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.name).font(bold ? Tokens.Typography.bodyMedium : Tokens.Typography.body)
+                        .foregroundStyle(quiet ? Tokens.Palette.text2 : Tokens.Palette.text1).lineLimit(1)
+                    Text(row.kind).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            cell(row.cpu); cell(row.memory); cell(row.energy); cell(row.disk); cell(row.network)
+            InlineValue(shown: row.gpu).font(Tokens.Typography.mono).frame(width: 52, alignment: .trailing)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 6)
+        .background(selected ? Tokens.Palette.accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm))
+        .contentShape(Rectangle())
+    }
+
+    private func cell(_ shown: Shown) -> some View {
+        InlineValue(shown: shown).font(Tokens.Typography.mono).frame(width: OwnerTable.column, alignment: .trailing)
+    }
+}
+
+struct ProcessTable: View {
+    @Bindable var vm: AppsViewModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                SortHeader(title: "Process", column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Owner").capStyle().frame(width: 150, alignment: .leading)
+                SortHeader(title: "CPU", column: .cpu, sort: $vm.sort, width: 70)
+                SortHeader(title: "Memory", column: .memory, sort: $vm.sort, width: 80)
+                SortHeader(title: "Energy", column: .energy, sort: $vm.sort, width: 70)
+            }
+            .padding(.bottom, 8)
+            Hairline()
+            if vm.processes == nil {
+                QuietNote(text: "Measuring processes over two seconds…").padding(.vertical, 12)
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(vm.processRows.prefix(200)) { p in
+                        HStack(spacing: 8) {
+                            Text(p.name).font(Tokens.Typography.body).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.owner).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 150, alignment: .leading)
+                            Text(Format.cpuPercent(p.cpu) + "%").font(Tokens.Typography.mono).frame(width: 70, alignment: .trailing)
+                            Text(Format.bytes(p.memory).text).font(Tokens.Typography.mono).frame(width: 80, alignment: .trailing)
+                            Text(Format.power(p.energy).text).font(Tokens.Typography.mono).frame(width: 70, alignment: .trailing)
+                        }
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                        .onTapGesture { vm.selection = p.ownerKey }
+                    }
+                }
+                Text("Window 2 s; processes of other users are not readable without elevated access.")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).padding(.top, 8)
+            }
+        }
+        .padding(Tokens.Space.cardPadH)
+        .card()
+    }
+}
+
+/// The selected owner: four small graphs, its processes, what else it belongs to, its usual
+/// range, and actions.
+struct AppInspector: View {
+    @Bindable var vm: AppsViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let usage = vm.selectedOwner {
+                let owner = usage.owner
+                HStack(spacing: 10) {
+                    Tile(mark: owner.mark, size: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                        Text(usage.kindDescription).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    }
+                }
+                if let h = vm.inspector {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                        mini("CPU", h.cpu, Tokens.Palette.cpu, AppsTable.row(usage).cpu)
+                        mini("Memory", h.memory, Tokens.Palette.memory, AppsTable.row(usage).memory)
+                        mini("Energy", h.energy, Tokens.Palette.power, AppsTable.row(usage).energy)
+                        mini("Disk writes", h.disk, Tokens.Palette.disk, AppsTable.row(usage).disk)
+                    }
+                    ForEach(h.marks, id: \.self) { Chip(text: $0, style: .warn) }
+                    ForEach(h.unclaimed.prefix(1), id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3) }
+                } else {
+                    AreaPhaseNote(phase: vm.inspectorPhase)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Processes").capStyle()
+                    let own = (vm.processes ?? []).filter { $0.ownerKey == vm.selection }
+                    if own.isEmpty {
+                        Text(usage.processCount == 1 ? "1 process" : "\(usage.processCount) processes" + (usage.topProcessName.isEmpty ? "" : " · busiest \(usage.topProcessName)"))
+                            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    } else {
+                        ForEach(own.prefix(8)) { p in
+                            HStack { Text(p.name).lineLimit(1); Spacer(); Text(Format.cpuPercent(p.cpu) + "%").font(Tokens.Typography.mono) }
+                                .font(Tokens.Typography.small)
+                        }
+                    }
+                }
+                let belongs = AppsTable.belongsTo(owner, in: vm.current?.attribution)
+                if !belongs.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Belongs to").capStyle()
+                        ForEach(belongs, id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2) }
+                    }
+                }
+                if AppsViewModel.runningApp(owner) != nil {
+                    Button("Quit \(owner.name)…") { vm.pendingQuit = owner }
+                }
+            } else {
+                QuietNote(text: "Select an owner.")
+            }
+        }
+        .padding(Tokens.Space.cardPadH)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .card()
+    }
+
+    private func mini(_ title: String, _ values: [Double?], _ color: Color, _ now: Shown) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack { Text(title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3); Spacer(); InlineValue(shown: now).font(Tokens.Typography.small) }
+            if values.allSatisfy({ $0 == nil }) {
+                Text("—").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).frame(height: 34)
+            } else {
+                Sparkline(values: values, color: color, ceiling: nil, slots: 60, lineWidth: 1.2, showsNewest: false).frame(height: 34)
+            }
+        }
+    }
+}

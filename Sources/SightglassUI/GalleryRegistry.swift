@@ -14,13 +14,16 @@ struct GalleryContext {
 /// One view `--render` draws, in dark and light, to `<name>-dark.png` and `<name>-light.png`.
 @MainActor
 struct GalleryEntry {
-    enum Frame: Sendable {
+    enum Frame: Sendable, Equatable {
         /// Drawn by the SwiftUI image renderer on a panel's glass over the wallpaper; the size
         /// is the view's own unless `size` is given.
         case panel
         /// Hosted in a real window and captured from the window server, for views the image
         /// renderer cannot draw (forms, lists, scroll views, AppKit controls). Needs `size`.
         case window
+        /// Like `window`, framed as the main window (content under a transparent title bar),
+        /// to show the top edge exactly as the app does. Needs `size`.
+        case mainWindow
     }
 
     let name: String

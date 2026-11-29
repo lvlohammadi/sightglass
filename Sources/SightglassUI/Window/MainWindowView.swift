@@ -1,3 +1,4 @@
+import AppKit
 import SightglassEngine
 import SwiftUI
 
@@ -31,6 +32,10 @@ struct MainWindowView: View {
             .background(Tokens.Palette.surface)
         }
         .frame(minWidth: 980, minHeight: 640)
+        // The window's content runs under its transparent title bar (MainWindowChrome); the
+        // sidebar's first row and the title bar are sized for the window buttons, so the
+        // title bar's safe area must not push everything down a second time.
+        .ignoresSafeArea(.container, edges: .top)
         .environment(\.isInWindow, true)
     }
 
@@ -183,5 +188,32 @@ private struct Sidebar: View {
         .padding(.vertical, 10).padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+}
+
+
+/// How the main window is framed: content under a transparent, hidden title bar. One place,
+/// so the app and `--render` draw the same window.
+@MainActor
+enum MainWindowChrome {
+    static let styleMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+
+    static func apply(to window: NSWindow) {
+        window.styleMask = styleMask
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+    }
+}
+
+/// The top of the main window, for `--render`: every area must start at the same top edge.
+final class MainWindowGallery: GalleryEntries {
+    override class var entries: [GalleryEntry] {
+        [WindowArea.overview, .ai].map { area in
+            GalleryEntry("window-\(area.rawValue)", size: CGSize(width: 1100, height: 700), frame: .mainWindow) { context in
+                let state = WindowState()
+                let _ = state.area = area
+                MainWindowView(model: context.model, coordinator: context.coordinator, state: state)
+            }
+        }
     }
 }

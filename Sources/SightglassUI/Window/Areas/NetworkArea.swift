@@ -1,11 +1,256 @@
+import SightglassEngine
+import SightglassNetwork
 import SwiftUI
 
-/// Network: a placeholder until its view is built. Shows only the standard empty state.
+/// Network area (DESIGN.md 8.2): the traffic explorer with three views of the same data, interfaces,
+/// quality and speed history, usage, link and address cards, and the privacy controls.
 struct NetworkArea: View {
     var model: AppModel
+    var feed: NetworkPanelModel = .shared
+    @Bindable var explorer: NetworkExplorer = .shared
 
     var body: some View {
-        ContentUnavailableView("Network", systemImage: "network", description: Text("Apps, sites, connection quality and speed appear here."))
-            .frame(maxWidth: .infinity, minHeight: 420)
+        VStack(alignment: .leading, spacing: 16) {
+            explorerSection
+            HStack(alignment: .top, spacing: 12) {
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday)
+                NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
+                                 linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: 12) {
+                NetworkUsageCard(usage: feed.usage).padding(10).frame(maxWidth: .infinity, alignment: .topLeading).card(radius: 12)
+                interfacesCard
+            }
+            HStack(alignment: .top, spacing: 12) {
+                NetworkLinkCard(link: feed.link, tunnel: feed.tunnel)
+                NetworkPublicAddressCard(explorer: explorer)
+            }
+            NetworkPrivacyCard(feed: feed)
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .onAppear { feed.activate() }
+        .onDisappear { feed.deactivate() }
+        .task(id: "\(explorer.range.rawValue)\(explorer.grouping.rawValue)") { await explorer.refresh() }
     }
+
+    private var explorerSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Segmented(options: NetworkExplorer.View.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.view, label: "View")
+                Spacer()
+                if explorer.view == .sites {
+                    Toggle("Group by domain", isOn: Binding(get: { explorer.grouping == .registrableDomain },
+                                                            set: { explorer.grouping = $0 ? .registrableDomain : .fullName }))
+                        .toggleStyle(.checkbox).controlSize(.small)
+                }
+                Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.range, label: "Range")
+            }
+            if let note = feed.tunnelNote, explorer.view != .apps {
+                Text("≈ \(note)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            }
+            if explorer.view == .connections {
+                NetworkConnectionsTable(connections: feed.sample?.connections)
+            } else {
+                let rows = explorer.rows(sample: feed.sample)
+                if rows.isEmpty {
+                    QuietNote(text: feed.listState(explorer.view == .apps ? .apps : .sites) ?? "Nothing recorded in this range")
+                } else {
+                    VStack(spacing: 2) {
+                        ForEach(rows) { row in
+                            NetworkExplorerRow(row: row, excluded: feed.privacy.excludedApps.contains(row.id), isApp: explorer.view == .apps) {
+                                feed.toggleExclusion(row.id)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .card(radius: 14)
+    }
+
+    private var interfacesCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Interfaces")
+            let rows = feed.sample?.reconciliation ?? []
+            if rows.isEmpty { QuietNote(text: feed.isActive ? "Starting" : "Open to start") }
+            ForEach(rows) { r in
+                HStack {
+                    Text(r.displayName == r.interface ? r.interface : "\(r.displayName) (\(r.interface))").foregroundStyle(Tokens.Palette.text1)
+                    Spacer()
+                    Text("↓ \(Format.bytes(r.measuredRx).text)  ↑ \(Format.bytes(r.measuredTx).text)").monospacedDigit()
+                    Text("not attributed \(Format.bytes(UInt64(max(0, r.remainderRx + r.remainderTx))).text)")
+                        .foregroundStyle(Tokens.Palette.text3).monospacedDigit()
+                }
+                .font(.system(size: 12)).padding(.horizontal, 4)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .card(radius: 12)
+    }
+}
+
+/// One explorer row: name, share, total; opens into the other dimension; apps can be excluded.
+struct NetworkExplorerRow: View {
+    var row: TrafficRow
+    var excluded: Bool
+    var isApp: Bool
+    var toggleExclusion: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 10) {
+                Button { open.toggle() } label: {
+                    Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold)).frame(width: 10)
+                }
+                .buttonStyle(.plain).foregroundStyle(Tokens.Palette.text3)
+                Text((row.isEstimated ? "≈ " : "") + row.name).foregroundStyle(excluded ? Tokens.Palette.text3 : Tokens.Palette.text1)
+                    .lineLimit(1).truncationMode(.middle).frame(width: 260, alignment: .leading)
+                ShareBar(fraction: row.share, color: Tokens.Palette.network, height: 4)
+                Text(row.rate.map { "↓ " + Format.rate(bytesPerSecond: $0.rxBytesPerSecond).text } ?? "—")
+                    .monospacedDigit().foregroundStyle(Tokens.Palette.text2).frame(width: 90, alignment: .trailing)
+                Text(NetworkRows.bytes(row.total)).monospacedDigit().frame(width: 80, alignment: .trailing)
+                if isApp {
+                    Button(excluded ? "Include" : "Exclude", action: toggleExclusion).controlSize(.mini)
+                        .help("Excluded apps keep their totals but no sites")
+                }
+            }
+            if open {
+                ForEach(row.children) { c in
+                    HStack {
+                        Text((c.isEstimated ? "≈ " : "") + c.name).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(NetworkRows.bytes(c.total)).monospacedDigit()
+                    }
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).padding(.leading, 20)
+                }
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.vertical, 3)
+    }
+}
+
+/// By connection: one row per flow.
+struct NetworkConnectionsTable: View {
+    var connections: Reading<[ConnectionTraffic]>?
+
+    var body: some View {
+        if let list = connections?.value {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(list.prefix(60)) { c in
+                    HStack(spacing: 8) {
+                        Text(c.app.name).foregroundStyle(Tokens.Palette.text1).frame(width: 150, alignment: .leading).lineLimit(1)
+                        Text(c.transport.rawValue).foregroundStyle(Tokens.Palette.text3).frame(width: 30, alignment: .leading)
+                        Text((c.site.isEstimated ? "≈ " : "") + c.site.label).lineLimit(1).truncationMode(.middle)
+                            .frame(width: 240, alignment: .leading)
+                        Text(c.interface ?? "—").foregroundStyle(Tokens.Palette.text3).frame(width: 50, alignment: .leading)
+                        Text(c.isClosed ? "closed" : (c.tcpState ?? "")).foregroundStyle(Tokens.Palette.text3).frame(width: 80, alignment: .leading)
+                        Spacer()
+                        Text("↓ \(Format.bytes(c.total.rxBytes).text)  ↑ \(Format.bytes(c.total.txBytes).text)").monospacedDigit()
+                    }
+                    .font(.system(size: 11.5))
+                }
+            }
+        } else {
+            QuietNote(text: connections?.reason ?? "Starting")
+        }
+    }
+}
+
+/// Wi-Fi and addresses; the network name behind the Location permission.
+struct NetworkLinkCard: View {
+    var link: LinkDetails?
+    var tunnel: Reading<TunnelState>
+
+    var body: some View {
+        KeyValueCard {
+            SectionTitle("Link")
+            if let w = link?.wifi {
+                KeyValueRow(key: "Network", value: Shown.from(w.networkName) { $0 })
+                KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) }, note: w.noise.value.map { "noise \($0)" })
+                KeyValueRow(key: "Channel", value: Shown.from(w.channel) { String($0) }, note: [w.band.value, w.widthMHz.value.map { "\($0) MHz" }].compactMap { $0 }.joined(separator: " · "))
+                KeyValueRow(key: "Security", value: Shown.from(w.security) { $0 })
+            }
+            ForEach((link?.ethernetSpeeds ?? [:]).sorted(by: { $0.key < $1.key }), id: \.key) { name, speed in
+                KeyValueRow(key: name, value: Shown(text: Format.trimmed(Double(speed) / 1e6), unit: "Mb/s"))
+            }
+            KeyValueRow(key: "Link rate", value: link.map { l in Shown.from(l.primaryLinkRate, unit: "Mb/s") { Format.trimmed(Double($0) / 1e6) } } ?? .dash("Not read yet"))
+            let addresses = (link?.addresses ?? []).filter { $0.interface == link?.primaryInterface && $0.address.scope != .linkLocal }
+            KeyValueRow(key: "Address", value: addresses.isEmpty ? .dash("No address") : Shown(text: addresses.map { "\($0.address)/\($0.prefixLength)" }.joined(separator: ", ")))
+            KeyValueRow(key: "Router", value: link?.routerIPv4.map { Shown(text: $0.description) } ?? .dash("No router"))
+            KeyValueRow(key: "DNS", value: (link?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers") : Shown(text: link!.dnsServers.map(\.description).joined(separator: ", ")))
+            KeyValueRow(key: "Tunnel", value: tunnelShown(tunnel))
+        }
+    }
+}
+
+/// Public address: only when its switch is on, and only the URL the user typed is called.
+struct NetworkPublicAddressCard: View {
+    @Bindable var explorer: NetworkExplorer
+    @State private var urlText = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle(title: "Public address") {
+                DrawnSwitch(isOn: $explorer.publicSettings.enabled, label: "Public address lookup")
+            }
+            if explorer.publicSettings.enabled {
+                TextField("Lookup URL (answers JSON)", text: $urlText)
+                    .textFieldStyle(.roundedBorder).controlSize(.small)
+                    .onSubmit {
+                        explorer.publicSettings.url = URL(string: urlText)
+                        Task { await explorer.lookUpPublicAddress() }
+                    }
+                if let info = explorer.publicAddress.value {
+                    KeyValueRow(key: "Address", value: Shown(text: info.address.description, state: .estimated))
+                    KeyValueRow(key: "Place", value: Shown(text: [info.city, info.country].compactMap { $0 }.joined(separator: ", "), state: .estimated))
+                    KeyValueRow(key: "Operator", value: info.network.map { Shown(text: $0, state: .estimated) } ?? .dash("Not given"))
+                } else {
+                    QuietNote(text: explorer.publicAddress.reason ?? "")
+                }
+            } else {
+                QuietNote(text: "Off")
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .card(radius: 12)
+    }
+}
+
+/// Site history length, off, clear; per-app exclusion is on each app row.
+struct NetworkPrivacyCard: View {
+    @Bindable var feed: NetworkPanelModel
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Site history").capStyle()
+            Picker("", selection: Binding(get: { Self.tag(feed.privacy.siteHistory) }, set: { feed.privacy.siteHistory = Self.history($0) })) {
+                Text("Off").tag(0)
+                Text("24 h").tag(24)
+                Text("7 days").tag(24 * 7)
+                Text("30 days").tag(24 * 30)
+            }
+            .labelsHidden().frame(width: 110).controlSize(.small)
+            Button("Clear sites") { feed.clearSites() }.controlSize(.small)
+            Spacer()
+            Text("\(feed.privacy.excludedApps.count) apps excluded").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+        }
+        .padding(10)
+        .card(radius: 12)
+    }
+
+    static func tag(_ h: PrivacySettings.SiteHistory) -> Int {
+        switch h {
+        case .off: 0
+        case .hours(let n): n
+        case .keep: 24 * 30
+        }
+    }
+
+    static func history(_ tag: Int) -> PrivacySettings.SiteHistory { tag == 0 ? .off : .hours(tag) }
 }

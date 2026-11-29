@@ -10,6 +10,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
     private var performance: PerformanceController!
+    private var alerts: AlertNotifier?
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
@@ -32,6 +33,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
                 configuration = HistoryConfiguration(fileURL: URL(fileURLWithPath: args[i + 1]))
             }
             model.historyStore.startRecording(from: model.sampler, configuration: configuration)
+            // Alert rules saved in the Alerts area are evaluated once a minute and notify.
+            alerts = AlertNotifier(history: model.historyStore)
+            alerts?.start()
         }
 
         let arguments = ProcessInfo.processInfo.arguments
@@ -68,10 +72,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if window == nil {
             let view = MainWindowView(model: model, coordinator: panels, state: windowState)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  styleMask: MainWindowChrome.styleMask,
                                   backing: .buffered, defer: false)
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
+            MainWindowChrome.apply(to: window)
             window.title = "Sightglass"
             window.contentView = Self.hostingView(view)
             window.minSize = NSSize(width: 980, height: 640)

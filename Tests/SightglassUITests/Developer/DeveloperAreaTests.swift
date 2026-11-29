@@ -40,6 +40,19 @@ import Testing
         #expect(try blocked("/shop") == "The main worktree holds the repository")
         #expect(try blocked("search") == "Has uncommitted changes")
         #expect(try blocked("checkout") == nil)
+        // An unread change count never reads as clean.
+        var unread = try #require(rows.worktrees.first { $0.path.hasSuffix("checkout") })
+        unread.changedFiles = .unavailable("Waiting for its turn to be read")
+        #expect(WorktreeDetail(worktree: unread, agents: [], onRemove: {}).removalBlocked == "Changes not read yet")
+        var update = DeveloperPreviewData.update
+        update.snapshot.worktrees = update.snapshot.worktrees.map { w in var w = w; w.changedFiles = .estimated(0); return w }
+        #expect(DeveloperRows(update: update, query: "").worktrees.filter(\.removable).isEmpty)
+    }
+
+    @Test func headerShowsNoCountsBeforeTheFirstScan() {
+        // The panel's subtitle is "—" until an update arrives: an unknown count is never zero.
+        let vm = DeveloperViewModel(feed: PreviewDeveloperFeed(nil))
+        #expect(vm.update == nil && vm.phase == .loading)
     }
 
     @Test func rendersLightAndDark() throws {
