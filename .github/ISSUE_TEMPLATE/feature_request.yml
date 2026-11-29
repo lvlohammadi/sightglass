@@ -1,0 +1,21 @@
+name: Feature request
+description: Something Sightglass should show or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The question you want answered
+      description: What do you want to know about your Mac that Sightglass does not tell you today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+      description: Where it would appear (menu bar item, panel, window, command-line tool) and where the data could come from, if you know.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you use today
+      description: Another tool, a command, or nothing.
