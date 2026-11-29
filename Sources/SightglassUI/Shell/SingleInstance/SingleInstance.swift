@@ -22,7 +22,8 @@ public enum SingleInstance {
         case unavailable(String)
     }
 
-    static let reopenNotification = Notification.Name("io.github.lvlohammadi.sightglass.reopen")
+    /// Per bundle identifier, like the lock: a second launch brings forward its own app only.
+    static let reopenNotification = Notification.Name("\(Bundle.main.bundleIdentifier ?? "io.github.lvlohammadi.sightglass").reopen")
     // The lock is held for the life of the process: the descriptor is never closed.
     nonisolated(unsafe) private static var heldDescriptor: Int32 = -1
 
@@ -30,7 +31,11 @@ public enum SingleInstance {
     public static var defaultLockURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Sightglass/instance.lock")
+        // One lock per bundle identifier: two copies of the same app are one instance, while a
+        // copy with its own identifier (a measurement or test build) runs beside it.
+        let id = Bundle.main.bundleIdentifier ?? "io.github.lvlohammadi.sightglass"
+        let name = id == "io.github.lvlohammadi.sightglass" ? "instance.lock" : "instance-\(id).lock"
+        return base.appendingPathComponent("Sightglass/\(name)")
     }
 
     /// Claims the single-instance lock. Returns true when this copy should run. When another

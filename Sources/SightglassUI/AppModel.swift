@@ -33,6 +33,8 @@ final class AppModel {
 
     let settings: AppSettings
     let sampler: Sampler
+    /// This Mac, fixed for the app's life (read once, not from each snapshot).
+    let machine = MachineInfo.current()
 
     /// Module stores, created on first use so a menu-bar-only app builds none of them.
     @ObservationIgnored private lazy var stores = ModuleStores()

@@ -64,7 +64,7 @@ final class PerformanceController {
                                 thermalPressure: info.thermalState == .serious || info.thermalState == .critical)
         let settings = model.settings
         var demand = ScreenDemand.demand(enabled: settings.enabledModules, combined: settings.combinedValues,
-                                         glyphOnly: settings.glyphOnly, menuBarRefresh: settings.menuBarRefresh,
+                                         glyphOnly: settings.glyphOnly, menuBarRefresh: settings.effectiveMenuBarRefresh,
                                          openPanels: openPanels(), windowShowing: model.windowShowing)
         demand.menuBar.formUnion(ScreenDemand.styleFeeds(settings))
         // Views that just closed keep their feeds live a little longer.

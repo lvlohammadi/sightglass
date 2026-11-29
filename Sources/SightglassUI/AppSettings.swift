@@ -73,6 +73,13 @@ final class AppSettings {
         performanceMode = defaults.string(forKey: Self.modeKey).flatMap(PerformanceMode.init(rawValue:)) ?? .efficient
     }
 
+    /// The refresh the menu bar items actually use: in Efficient mode at least 3 s (owner's
+    /// call, PRD §18), otherwise the setting. Each visible change costs AppKit about 12 ms.
+    var effectiveMenuBarRefresh: Double {
+        performanceMode == .efficient ? max(menuBarRefresh, Self.efficientMenuBarRefresh) : menuBarRefresh
+    }
+    static let efficientMenuBarRefresh: Double = 3
+
     var enabledModules: [Module] { items.filter(\.enabled).map(\.module) }
 
     func isEnabled(_ module: Module) -> Bool { items.first { $0.module == module }?.enabled ?? false }

@@ -68,3 +68,18 @@ import Testing
         #expect(ResolutionNote.text(h, feed: .cpu, points: 120, mode: .detailed) == nil)
     }
 }
+
+@MainActor
+@Suite struct MenuBarRefreshTests {
+    @Test func efficientRefreshesEveryThreeSecondsAtLeast() {
+        let settings = AppSettings(defaults: UserDefaults(suiteName: "refresh-\(UUID().uuidString)")!)
+        settings.performanceMode = .efficient
+        settings.menuBarRefresh = 2
+        #expect(settings.effectiveMenuBarRefresh == 3)
+        settings.menuBarRefresh = 5
+        #expect(settings.effectiveMenuBarRefresh == 5)
+        settings.performanceMode = .balanced
+        settings.menuBarRefresh = 2
+        #expect(settings.effectiveMenuBarRefresh == 2)
+    }
+}

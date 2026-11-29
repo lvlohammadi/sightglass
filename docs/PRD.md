@@ -462,6 +462,7 @@ The owner asked for the work to continue without further confirmation. These dec
    - A project folder is offered for removal only when a lockfile or manifest can rebuild it, never while a process is using it, and never source, lockfiles or anything outside the listed folder. Removal goes through a confirmation that lists the paths and total size; symlinks are resolved and anything leaving the selected root is refused.
    - Sightglass suggests and never deletes by itself. No clean-up runs in tests against the real home folder.
 15. **Signature features (owner).** The features in `docs/DESIGN.md` section 15 are part of R1: the living glyph, Rewind, Why, Normal for this Mac, Receipts, Lens, Battery impact and Share a moment. Every figure in them traces to a measurement; forecasts and inferences carry the estimate mark.
+16. **Menu bar refresh in Efficient mode (owner, 2026-11-29).** In Efficient mode the menu bar items redraw at most every 3 seconds (a slower setting, 5 s, still applies). Balanced and Detailed keep the "Menu bar refresh" setting (2 s by default). An item is redrawn only when its built content differs from what it shows. Panels and the window still update every second.
 
 ## Appendix A. Benchmark summary
 

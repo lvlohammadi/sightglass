@@ -80,7 +80,9 @@ private struct TitleBar: View {
             }
             Text(area.title).font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text1)
             Spacer()
-            if let m = model.snapshot?.machine {
+            // The machine never changes: read it from the sampler's sources, not the live snapshot,
+            // so the title bar is not re-evaluated every second.
+            if let m = Optional(model.machine) {
                 Chip(text: "\(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text)", style: .outline)
             }
             IconButton(symbol: model.isPaused ? "play.fill" : "pause.fill", label: model.isPaused ? "Resume recording" : "Pause recording") {
@@ -179,9 +181,17 @@ private struct Sidebar: View {
         .keyboardShortcut(",", modifiers: .command)
     }
 
-    private var recordingCard: some View {
+    private var recordingCard: some View { RecordingCard(model: model) }
+}
+
+/// The sidebar's recording card. Its own view, so the once-a-second change of its figures
+/// re-evaluates this card only, not the whole sidebar with its buttons and shortcuts.
+private struct RecordingCard: View {
+    var model: AppModel
+
+    var body: some View {
         let cost = model.snapshot?.selfCost
-        return VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 if model.isPaused {
                     Circle().fill(Tokens.Palette.text3).frame(width: 7, height: 7)

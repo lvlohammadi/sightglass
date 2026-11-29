@@ -136,7 +136,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // changes redraw at once.
             let urgent = drawn[module].map { $0.isOpen != content.isOpen || $0.openModules != content.openModules || $0.health != content.health
                 || $0.cells.map(\.tone) != content.cells.map(\.tone) || $0.cells.map(\.charging) != content.cells.map(\.charging) } ?? true
-            let due = drawnAt[module].map { Date().timeIntervalSince($0) >= model.settings.menuBarRefresh - 0.15 } ?? true
+            let due = drawnAt[module].map { Date().timeIntervalSince($0) >= model.settings.effectiveMenuBarRefresh - 0.15 } ?? true
             if (drawn[module] != content || drawnDark[module] != key) && (urgent || due) && !(Self.frozen && drawn[module] != nil) {
                 drawn[module] = content
                 drawnDark[module] = key
