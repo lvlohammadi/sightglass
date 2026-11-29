@@ -12,6 +12,8 @@ protocol NetworkFeedSource: Sendable {
     /// One probe round to the router; nil when it could not run.
     func qualityRound() async -> QualityRound?
     func qualityReport() async -> QualityReport
+    /// Sets the host whose lookup time each probe round measures; nil turns it off.
+    func setDNSHost(_ host: String?) async
     func speedTest() async -> Reading<SpeedTestResult>
     func setPrivacy(_ settings: PrivacySettings) async
     func clearSites() async
@@ -45,6 +47,7 @@ final class LiveNetworkSource: NetworkFeedSource {
     func report(_ query: TrafficQuery) async -> TrafficReport { await monitor.store.report(query) }
     func qualityRound() async -> QualityRound? { await quality.runRound() }
     func qualityReport() async -> QualityReport { await quality.report() }
+    func setDNSHost(_ host: String?) async { await quality.update(QualitySettings(probeRouter: true, dnsTestHost: host)) }
     func speedTest() async -> Reading<SpeedTestResult> { await Task.detached { SpeedTestRunner().run() }.value }
     func setPrivacy(_ settings: PrivacySettings) async { await monitor.updatePrivacy(settings) }
     func clearSites() async { await monitor.store.clearSites() }

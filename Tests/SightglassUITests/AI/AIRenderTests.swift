@@ -13,6 +13,6 @@ import Testing
         model.viewerAppeared()
         await model.ai.refresh()
         try await Task.sleep(for: .seconds(4))
-        NetworkRender.write(AIPanel(model: model), name: "panel-ai")
+        NetworkRender.write(AIPanel(model: model, coordinator: PanelCoordinator(model: model)), name: "panel-ai")
     }
 }

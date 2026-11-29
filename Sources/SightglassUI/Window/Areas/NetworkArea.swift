@@ -13,7 +13,7 @@ struct NetworkArea: View {
         VStack(alignment: .leading, spacing: 16) {
             explorerSection
             HStack(alignment: .top, spacing: 12) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday)
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime)
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }
@@ -26,6 +26,7 @@ struct NetworkArea: View {
                 NetworkLinkCard(link: feed.link, tunnel: feed.tunnel)
                 NetworkPublicAddressCard(explorer: explorer)
             }
+            NetworkDNSHostCard(feed: feed)
             NetworkPrivacyCard(feed: feed)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -191,6 +192,7 @@ struct NetworkLinkCard: View {
 /// Public address: only when its switch is on, and only the URL the user typed is called.
 struct NetworkPublicAddressCard: View {
     @Bindable var explorer: NetworkExplorer
+    @State private var choice = ""
     @State private var urlText = ""
 
     var body: some View {
@@ -199,12 +201,25 @@ struct NetworkPublicAddressCard: View {
                 DrawnSwitch(isOn: $explorer.publicSettings.enabled, label: "Public address lookup")
             }
             if explorer.publicSettings.enabled {
-                TextField("Lookup URL (answers JSON)", text: $urlText)
-                    .textFieldStyle(.roundedBorder).controlSize(.small)
-                    .onSubmit {
-                        explorer.publicSettings.url = URL(string: urlText)
-                        Task { await explorer.lookUpPublicAddress() }
-                    }
+                Picker("Lookup", selection: $choice) {
+                    Text("Choose a service").tag("")
+                    ForEach(NetworkExplorer.services, id: \.name) { Text($0.name).tag($0.url.absoluteString) }
+                    Text("Custom URL").tag("custom")
+                }
+                .controlSize(.small)
+                .onChange(of: choice) { _, value in
+                    guard value != "custom" else { return }
+                    explorer.publicSettings.url = URL(string: value)
+                    Task { await explorer.lookUpPublicAddress() }
+                }
+                if choice == "custom" {
+                    TextField("https://… (answers JSON)", text: $urlText)
+                        .textFieldStyle(.roundedBorder).controlSize(.small)
+                        .onSubmit {
+                            explorer.publicSettings.url = URL(string: urlText)
+                            Task { await explorer.lookUpPublicAddress() }
+                        }
+                }
                 if let info = explorer.publicAddress.value {
                     KeyValueRow(key: "Address", value: Shown(text: info.address.description, state: .estimated))
                     KeyValueRow(key: "Place", value: Shown(text: [info.city, info.country].compactMap { $0 }.joined(separator: ", "), state: .estimated))
@@ -219,6 +234,11 @@ struct NetworkPublicAddressCard: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .card(radius: 12)
+        .onAppear {
+            let current = explorer.publicSettings.url?.absoluteString ?? ""
+            if current.isEmpty { choice = "" } else if NetworkExplorer.services.contains(where: { $0.url.absoluteString == current }) { choice = current } else { choice = "custom"; urlText = current }
+        }
+        .task { await explorer.lookUpIfDue() }
     }
 }
 
@@ -253,4 +273,25 @@ struct NetworkPrivacyCard: View {
     }
 
     static func history(_ tag: Int) -> PrivacySettings.SiteHistory { tag == 0 ? .off : .hours(tag) }
+}
+
+/// The host whose lookup time the quality probe measures; empty turns it off.
+struct NetworkDNSHostCard: View {
+    @Bindable var feed: NetworkPanelModel
+    @State private var text = ""
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("DNS test host").capStyle()
+            TextField("Off", text: $text)
+                .textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 200)
+                .onSubmit { feed.dnsHost = text }
+            InlineValue(shown: feed.dnsTime)
+            Spacer()
+            Text("Lookups go to the DNS servers while Sightglass is open").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+        }
+        .padding(10)
+        .card(radius: 12)
+        .onAppear { text = feed.dnsHost ?? "" }
+    }
 }

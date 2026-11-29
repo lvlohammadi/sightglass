@@ -25,12 +25,35 @@ final class NetworkExplorer {
     var grouping: SiteGrouping = .fullName
     private(set) var report: TrafficReport?
     /// Public address: off by default; only the URL the user typed is called.
-    var publicSettings = PublicAddressSettings()
+    var publicSettings = PublicAddressSettings() {
+        didSet {
+            defaults.set(publicSettings.enabled, forKey: Self.enabledKey)
+            defaults.set(publicSettings.url?.absoluteString, forKey: Self.urlKey)
+            if publicSettings != oldValue { lastLookup = nil; publicAddress = .unavailable(publicSettings.enabled ? "Not looked up yet" : "Public address lookup is off") }
+        }
+    }
     private(set) var publicAddress: Reading<PublicAddressInfo> = .unavailable("Public address lookup is off")
+    @ObservationIgnored private var lastLookup: Date?
+    @ObservationIgnored private let defaults: UserDefaults
+    static let enabledKey = "network.publicAddress.enabled.v1"
+    static let urlKey = "network.publicAddress.url.v1"
+
+    /// Lookup services the owner can pick; each answers a GET with JSON this module reads.
+    /// None is called until the switch is on and one is chosen.
+    static let services: [(name: String, url: URL)] = [
+        ("ipinfo.io", URL(string: "https://ipinfo.io/json")!),
+        ("ipapi.co", URL(string: "https://ipapi.co/json/")!),
+        ("ifconfig.co", URL(string: "https://ifconfig.co/json")!),
+    ]
 
     let source: any NetworkFeedSource
 
-    init(source: any NetworkFeedSource) { self.source = source }
+    init(source: any NetworkFeedSource, defaults: UserDefaults = .standard) {
+        self.source = source
+        self.defaults = defaults
+        publicSettings = PublicAddressSettings(enabled: defaults.bool(forKey: Self.enabledKey),
+                                               url: defaults.string(forKey: Self.urlKey).flatMap(URL.init(string:)))
+    }
 
     static let shared = NetworkExplorer(source: NetworkPanelModel.sharedSource)
 
@@ -40,7 +63,15 @@ final class NetworkExplorer {
     }
 
     func lookUpPublicAddress() async {
+        lastLookup = Date()
         publicAddress = await PublicAddressClient(settings: publicSettings).lookup()
+    }
+
+    /// Looks up again when on and the last answer is older than `maxAge` (the address rarely changes).
+    func lookUpIfDue(maxAge: TimeInterval = 600, now: Date = Date()) async {
+        guard publicSettings.enabled, publicSettings.url != nil else { return }
+        if let lastLookup, now.timeIntervalSince(lastLookup) < maxAge { return }
+        await lookUpPublicAddress()
     }
 
     /// Rows for the chosen view and range; Live uses the last sample.

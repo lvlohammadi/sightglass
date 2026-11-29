@@ -8,6 +8,7 @@ struct NetworkQualityCard: View {
     var latencies: [Double?]
     var isActive: Bool
     var dropsToday = 0
+    var dns: Shown = .dash("Off")
 
     var body: some View {
         let stats = quality?.routerStats
@@ -22,6 +23,7 @@ struct NetworkQualityCard: View {
                     figure("Latency", NetworkRows.milliseconds(stats.median))
                     figure("Jitter", NetworkRows.milliseconds(stats.jitter))
                     figure("Loss", stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
+                    figure("DNS", dns)
                     Spacer(minLength: 0)
                 }
                 LatencyLine(values: latencies)

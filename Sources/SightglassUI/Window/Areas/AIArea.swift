@@ -16,7 +16,8 @@ struct AIArea: View {
             HStack(alignment: .top, spacing: 12) {
                 AIToolsSection(tools: tools, now: now, loading: snapshot == nil).frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 16) {
-                    AIModelsSection(report: snapshot?.models, feed: feed)
+                    AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
+                    AIEndpointsCard(feed: feed)
                     AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
                     AIProvidersSection(feed: feed)
                 }
@@ -25,8 +26,8 @@ struct AIArea: View {
             AIEstimatesSection(tools: tools, now: now)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .onAppear { model.ai.activate() }
-        .onDisappear { model.ai.deactivate() }
+        .onAppear { model.ai.activate(); feed.activate() }
+        .onDisappear { model.ai.deactivate(); feed.deactivate() }
     }
 }
 
@@ -73,5 +74,44 @@ struct AIEstimatesSection: View {
         case .today: "Today"
         default: "Last 7 days"
         }
+    }
+}
+
+/// Model server endpoints the user added: kind, host (loopback only) and port; remove per row.
+struct AIEndpointsCard: View {
+    var feed: AIPanelModel
+    @State private var kind: ModelServerKind = .ollama
+    @State private var host = "127.0.0.1"
+    @State private var port = ""
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("Model server endpoints")
+            ForEach(feed.endpoints) { e in
+                HStack {
+                    Text(e.kind.displayName).foregroundStyle(Tokens.Palette.text1)
+                    Text("\(e.host):\(String(e.port))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
+                    Spacer()
+                    Button("Remove") { feed.removeEndpoint(e.id) }.controlSize(.mini)
+                }
+                .font(.system(size: 12))
+            }
+            if feed.endpoints.isEmpty { QuietNote(text: "Default ports only") }
+            HStack(spacing: 6) {
+                Picker("", selection: $kind) {
+                    ForEach(ModelServerKind.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .labelsHidden().frame(width: 150)
+                TextField("Host", text: $host).frame(width: 90)
+                TextField("Port", text: $port).frame(width: 60)
+                Button("Add") { problem = feed.addEndpoint(kind: kind, host: host, port: port); if problem == nil { port = "" } }
+            }
+            .textFieldStyle(.roundedBorder).controlSize(.small)
+            if let problem { Text(problem).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn) }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(radius: 12)
     }
 }

@@ -40,6 +40,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             // Alert rules saved in the Alerts area are evaluated once a minute and notify.
             alerts = AlertNotifier(history: model.historyStore)
             alerts?.start()
+            // Provider status, when the owner turned it on, keeps reading and notifies on incidents.
+            if UserDefaults.standard.bool(forKey: AIPanelModel.providerStatusKey) { AIPanelModel.shared.resume() }
         }
 
         let arguments = ProcessInfo.processInfo.arguments

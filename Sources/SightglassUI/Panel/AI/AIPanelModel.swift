@@ -10,6 +10,8 @@ protocol AIFeedSource: Sendable {
     func providerStatuses() async -> [ProviderStatus]
     func speedTest(_ endpoint: ModelServerEndpoint, model: String) async -> Result<SightglassAI.SpeedTestResult, SourceError>
     func unload(_ endpoint: ModelServerEndpoint, model: String) async -> String?
+    /// Probes the endpoints the user added (default ports are the shared store's job).
+    func models(_ endpoints: [ModelServerEndpoint]) async -> ModelServersReport
 }
 
 final class LiveAISource: AIFeedSource {
@@ -27,6 +29,12 @@ final class LiveAISource: AIFeedSource {
 
     func speedTest(_ endpoint: ModelServerEndpoint, model: String) async -> Result<SightglassAI.SpeedTestResult, SourceError> {
         do { return .success(try await SpeedTest().run(endpoint, model: model)) } catch { return .failure(SourceError("\(error)")) }
+    }
+
+    private let userModels = ModelServerMonitor(configuration: ModelServerConfiguration(probeDefaultPorts: false))
+    func models(_ endpoints: [ModelServerEndpoint]) async -> ModelServersReport {
+        await userModels.setUserEndpoints(endpoints)
+        return await userModels.poll()
     }
 
     /// Ollama unloads a model when asked to keep it for zero seconds. Loopback only.
@@ -116,11 +124,59 @@ final class AIPanelModel {
     private(set) var actionNote: String?
     private(set) var isActive = false
     /// Provider status pages are contacted only when this is on (off by default).
+    /// Remembered across launches; while on, the status pages are read every 5 minutes, and new
+    /// incidents are posted as notifications when `notifyIncidents` is on.
     var providerStatusOn = false {
         didSet {
-            let on = providerStatusOn
-            Task { await source.setProviders(on ? StatusProvider.known : []); if on { providers = await source.providerStatuses() } else { providers = [] } }
+            guard providerStatusOn != oldValue else { return }
+            defaults.set(providerStatusOn, forKey: Self.providerStatusKey)
+            providerStatusOn ? startProviderLoop() : stopProviderLoop()
         }
+    }
+    var notifyIncidents = true {
+        didSet { defaults.set(notifyIncidents, forKey: Self.notifyKey) }
+    }
+    static let providerStatusKey = "ai.providerStatus.on.v1"
+    static let notifyKey = "ai.providerStatus.notify.v1"
+    @ObservationIgnored private var providerLoop: Task<Void, Never>?
+    @ObservationIgnored var notifier: ProviderIncidentNotifier?
+    /// Seconds between status reads while provider status is on.
+    @ObservationIgnored var providerInterval: Double = 300
+
+    private func startProviderLoop() {
+        guard providerLoop == nil else { return }
+        let source = self.source
+        providerLoop = Task { [weak self] in
+            await source.setProviders(StatusProvider.known)
+            var first = true
+            while !Task.isCancelled {
+                let list = await source.providerStatuses()
+                guard let self else { return }
+                self.providers = list
+                if self.notifyIncidents { (self.notifier ?? self.makeNotifier()).consider(list, firstLook: first) }
+                first = false
+                try? await Task.sleep(for: .seconds(self.providerInterval))
+            }
+        }
+    }
+
+    private func makeNotifier() -> ProviderIncidentNotifier {
+        let n = ProviderIncidentNotifier(defaults: defaults)
+        notifier = n
+        return n
+    }
+
+    private func stopProviderLoop() {
+        providerLoop?.cancel()
+        providerLoop = nil
+        providers = []
+        let source = self.source
+        Task { await source.setProviders([]) }
+    }
+
+    /// Resumes provider status after launch when the owner had it on. Reads nothing otherwise.
+    func resume() {
+        if providerStatusOn { startProviderLoop() }
     }
 
     private let source: any AIFeedSource
@@ -128,9 +184,10 @@ final class AIPanelModel {
     private var users = 0
     let interval: Double
 
-    init(source: any AIFeedSource, interval: Double = 5) {
+    init(source: any AIFeedSource, interval: Double = 5, defaults: UserDefaults = .standard) {
         self.source = source
         self.interval = interval
+        load(from: defaults)
     }
 
     static let shared: AIPanelModel = {
@@ -162,8 +219,58 @@ final class AIPanelModel {
         isActive = false
     }
 
+    /// Probes the endpoints the user added; with none, reads nothing.
     func refresh() async {
-        snapshot = await source.poll()
+        guard !endpoints.isEmpty else { userModels = nil; return }
+        userModels = await source.models(endpoints)
+    }
+
+    /// Model server endpoints the user added, remembered across launches. Loopback only.
+    private(set) var endpoints: [ModelServerEndpoint] = []
+    /// What those endpoints answered.
+    private(set) var userModels: ModelServersReport?
+    static let endpointsKey = "ai.modelEndpoints.v1"
+    @ObservationIgnored private var defaults: UserDefaults = .standard
+
+    /// Adds an endpoint; returns why it was refused, or nil.
+    @discardableResult
+    func addEndpoint(kind: ModelServerKind, host: String, port: String) -> String? {
+        guard let p = UInt16(port.trimmingCharacters(in: .whitespaces)), p > 0 else { return "Port must be 1 to 65535" }
+        do {
+            let e = try ModelServerEndpoint(kind: kind, host: host.trimmingCharacters(in: .whitespaces), port: p, userAdded: true)
+            guard !endpoints.contains(where: { $0.id == e.id }) else { return "Already added" }
+            endpoints.append(e)
+            save()
+            Task { await refresh() }
+            return nil
+        } catch {
+            return (error as? SourceError)?.message ?? "\(error)"
+        }
+    }
+
+    func removeEndpoint(_ id: String) {
+        endpoints.removeAll { $0.id == id }
+        save()
+        Task { await refresh() }
+    }
+
+    private func save() {
+        defaults.set(try? JSONEncoder().encode(endpoints), forKey: Self.endpointsKey)
+    }
+
+    func load(from defaults: UserDefaults) {
+        self.defaults = defaults
+        notifyIncidents = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
+        providerStatusOn = defaults.bool(forKey: Self.providerStatusKey)
+        endpoints = defaults.data(forKey: Self.endpointsKey).flatMap { try? JSONDecoder().decode([ModelServerEndpoint].self, from: $0) } ?? []
+    }
+
+    /// The shared store's report with the user endpoints' servers merged in (one row per server).
+    func mergedModels(_ store: ModelServersReport?) -> ModelServersReport? {
+        guard let user = userModels else { return store }
+        guard var merged = store else { return user }
+        for server in user.servers where !merged.servers.contains(where: { $0.id == server.id }) { merged.servers.append(server) }
+        return merged
     }
 
     func testSpeed(_ server: ModelServer, _ model: LocalModel) {

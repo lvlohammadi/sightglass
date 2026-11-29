@@ -62,9 +62,11 @@ final class FakeNetworkSource: NetworkFeedSource {
     func qualityReport() async -> QualityReport {
         let p = ProbeResult(target: IPAddress("192.168.1.1")!, sentAt: Date(), sequence: 1, roundTrip: 0.0045, ttl: 64, error: nil)
         return QualityReport(router: p.target, routerStats: QualityStats([p, p]), publicTarget: nil, publicAddress: nil, publicStats: nil,
-                             publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [], drops: [], paused: nil, rounds: 1)
+                             publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [0.0012, 0.0018, 0.0015], drops: [], paused: nil, rounds: 1)
     }
     func speedTest() async -> Reading<SpeedTestResult> { speedResult }
+    let dnsHosts = Mutex<[String?]>([])
+    func setDNSHost(_ host: String?) async { dnsHosts.withLock { $0.append(host) } }
     func setPrivacy(_ settings: PrivacySettings) async {}
     func clearSites() async {}
 }
@@ -138,6 +140,26 @@ final class FakeNetworkSource: NetworkFeedSource {
         let failing = NetworkPanelModel(source: FakeNetworkSource(speed: .unavailable("networkQuality is not on this Mac")))
         await failing.runSpeedTest()?.value
         #expect(failing.speedError == "networkQuality is not on this Mac")
+    }
+
+    @Test func dnsLookupTimeIsOffUntilAHostIsSetAndRemembered() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.dns"))
+        defaults.removePersistentDomain(forName: "sightglass.test.dns")
+        let source = FakeNetworkSource()
+        let model = NetworkPanelModel(source: source, defaults: defaults)
+        await model.refresh(tick: 0)
+        #expect(model.dnsTime.text == "Off")
+        model.dnsHost = "example.com"
+        #expect(model.dnsTime == Shown(text: "1.5", unit: "ms")) // median of 1.2, 1.5, 1.8 ms
+        await waitUntil { source.dnsHosts.withLock { $0 } == ["example.com"] }
+        #expect(source.dnsHosts.withLock { $0 } == ["example.com"])
+        // A new model on the same defaults sets the saved host again.
+        let again = FakeNetworkSource()
+        let restored = NetworkPanelModel(source: again, defaults: defaults)
+        #expect(restored.dnsHost == "example.com")
+        await waitUntil { !again.dnsHosts.withLock { $0 }.isEmpty }
+        #expect(again.dnsHosts.withLock { $0 }.contains("example.com"))
+        defaults.removePersistentDomain(forName: "sightglass.test.dns")
     }
 
     @Test func formattingStates() {

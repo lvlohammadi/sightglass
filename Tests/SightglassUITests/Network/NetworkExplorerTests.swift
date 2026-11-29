@@ -22,11 +22,24 @@ import Testing
         #expect(explorer.rows(sample: sample).isEmpty)
     }
 
-    @Test func publicAddressIsOffByDefaultAndMakesNoCall() async {
-        let explorer = NetworkExplorer(source: FakeNetworkSource())
+    @Test func publicAddressIsOffByDefaultAndMakesNoCall() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.public"))
+        defaults.removePersistentDomain(forName: "sightglass.test.public")
+        let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults)
         #expect(!explorer.publicSettings.enabled)
         await explorer.lookUpPublicAddress()
         #expect(explorer.publicAddress.reason == "Public address lookup is off")
+        await explorer.lookUpIfDue()
+        #expect(explorer.publicAddress.reason == "Public address lookup is off")
+        #expect(NetworkExplorer.services.count >= 3)
+        #expect(NetworkExplorer.services.allSatisfy { $0.url.scheme == "https" })
+
+        // The choice is remembered; nothing is called until a lookup is due.
+        explorer.publicSettings = PublicAddressSettings(enabled: true, url: NetworkExplorer.services[0].url)
+        #expect(explorer.publicAddress.reason == "Not looked up yet")
+        let again = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults)
+        #expect(again.publicSettings == PublicAddressSettings(enabled: true, url: NetworkExplorer.services[0].url))
+        defaults.removePersistentDomain(forName: "sightglass.test.public")
     }
 
     @Test func privacyControls() {

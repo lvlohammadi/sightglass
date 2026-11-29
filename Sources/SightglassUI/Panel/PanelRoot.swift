@@ -38,7 +38,7 @@ struct PanelRoot: View {
         case .disk: DiskPanel(model: model, coordinator: coordinator)
         case .power: PowerPanel(model: model, coordinator: coordinator)
         case .developer: DeveloperPanel(model: model, coordinator: coordinator)
-        case .ai: AIPanel(model: model)
+        case .ai: AIPanel(model: model, coordinator: coordinator)
         }
     }
 }
