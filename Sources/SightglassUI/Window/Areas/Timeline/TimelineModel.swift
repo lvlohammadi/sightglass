@@ -369,6 +369,24 @@ final class TimelineViewModel {
         activate()
     }
 
+    @ObservationIgnored private var pendingFocus: TimeRange?
+
+    /// Shows a stretch asked for elsewhere: the smallest range that holds it, the stretch selected.
+    func focus(_ stretch: TimeRange) {
+        let back = now().timeIntervalSince(stretch.start)
+        let fit = TimelineRange.allCases.first { $0.length >= back } ?? .quarter
+        pendingFocus = stretch
+        if fit != range { range = fit } else if data != nil { applyFocus() }
+    }
+
+    private func applyFocus() {
+        guard let stretch = pendingFocus, let data else { return }
+        pendingFocus = nil
+        let a = TimelineMath.fraction(stretch.start, in: data.range), b = TimelineMath.fraction(stretch.end, in: data.range)
+        select(from: a, to: max(b, a + data.step / data.range.duration))
+        pin(at: a)
+    }
+
     /// One read of the visible range.
     func load() async {
         guard let history = source() else {
@@ -381,6 +399,7 @@ final class TimelineViewModel {
             data = loaded
             loadedAt = now()
             phase = loaded.isEmpty ? .empty("No history recorded in the last \(range.rawValue)") : .ready
+            applyFocus()
         } catch {
             phase = .unavailable(String(describing: error))
         }

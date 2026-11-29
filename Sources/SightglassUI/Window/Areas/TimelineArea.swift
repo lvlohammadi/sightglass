@@ -16,7 +16,11 @@ struct TimelineArea: View {
 
     var body: some View {
         TimelineContent(vm: vm)
-            .onAppear { vm.activate() }
+            .onAppear {
+                if let focus = TimelineFocus.shared.take() { vm.focus(focus) }
+                vm.activate()
+            }
+            .onChange(of: TimelineFocus.shared.pending) { if let focus = TimelineFocus.shared.take() { vm.focus(focus) } }
             .onDisappear { vm.deactivate() }
     }
 }

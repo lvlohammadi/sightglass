@@ -43,10 +43,16 @@ struct AreaPhaseNote: View {
 struct FactLabel: View {
     var label: String
     var fact: Fact?
+
+    /// The fact's text; moments read as a local clock time, not the JSON timestamp.
+    static func text(_ fact: Fact) -> String {
+        guard fact.unit == .date else { return fact.text }
+        return (fact.estimated ? "≈ " : "") + Date(timeIntervalSince1970: fact.value).areaClock
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            Text(fact?.text ?? "—").font(Tokens.Typography.figure(15)).foregroundStyle(fact == nil ? Tokens.Palette.text3 : Tokens.Palette.text1)
+            Text(fact.map(FactLabel.text) ?? "—").font(Tokens.Typography.figure(15)).foregroundStyle(fact == nil ? Tokens.Palette.text3 : Tokens.Palette.text1)
                 .monospacedDigit()
         }
     }
