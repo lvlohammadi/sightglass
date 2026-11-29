@@ -49,10 +49,6 @@ public enum SnapshotRenderer {
                 Gallery.writeMenuBar(model: model, to: directory)
                 writePanelGallery(model: model, coordinator: coordinator, to: directory)
                 MenuBarPreviewFeed.shared.update(model.snapshot, health: model.health, history: Gallery.history(from: model.history))
-                for dark in [true, false] {
-                    writeWindow(SettingsView(settings: model.settings, expanded: [.overview]), size: NSSize(width: 520, height: 900), dark: dark,
-                                to: directory.appendingPathComponent("settings-\(dark ? "dark" : "light").png"))
-                }
                 write(SymbolSheet(model: model), scheme: .dark, appearance: .darkAqua, to: directory.appendingPathComponent("symbols-dark.png"))
                 write(SymbolSheet(model: model), scheme: .light, appearance: .aqua, to: directory.appendingPathComponent("symbols-light.png"))
             }
@@ -106,7 +102,7 @@ public enum SnapshotRenderer {
     }
 
     private static func write<V: View>(_ view: V, scheme: ColorScheme, appearance: NSAppearance.Name, to url: URL) {
-        let solid = Look.current.theme == .solid
+        let solid = Look.current.effectiveTheme == .solid
         let framed = view
             .background {
                 RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
@@ -217,15 +213,18 @@ public enum SnapshotRenderer {
     private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, title: String = "Sightglass Settings",
                                              mainWindow: Bool = false, to url: URL) {
         NSApp.setActivationPolicy(.accessory)
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = OffscreenWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
         window.title = title
         if mainWindow { MainWindowChrome.apply(to: window) }
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let hosting = NSHostingView(rootView: view.frame(height: size.height))
+        // AppKit's own drawing (the fallback below) does not paint the window background.
+        let hosting = NSHostingView(rootView: view.frame(height: size.height).background(Color(nsColor: .windowBackgroundColor)))
         hosting.sizingOptions = []
         window.contentView = hosting
         window.setContentSize(size)
-        window.setFrameTopLeftPoint(NSPoint(x: 40, y: (NSScreen.main?.visibleFrame.maxY ?? 900) - 40))
+        // Drawn by the window server but never on a display: far beyond every screen, where
+        // `OffscreenWindow` keeps it (AppKit would otherwise move a titled window on screen).
+        window.setFrameOrigin(OffscreenWindow.farAway(size: window.frame.size))
         window.orderFrontRegardless()
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
         // screencapture draws exactly what the window server shows; it needs Screen Recording
@@ -256,5 +255,17 @@ public enum SnapshotRenderer {
             RadialGradient(colors: [dark ? Color(red: 58 / 255, green: 42 / 255, blue: 92 / 255) : Color(red: 220 / 255, green: 203 / 255, blue: 1), .clear],
                            center: UnitPoint(x: 0.58, y: 0.7), startRadius: 0, endRadius: 400)
         }
+    }
+}
+
+/// A window that stays wherever it is put, so a capture can happen off every display.
+final class OffscreenWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    /// A point to the left of and below every screen.
+    @MainActor
+    static func farAway(size: NSSize) -> NSPoint {
+        let union = NSScreen.screens.reduce(NSRect.zero) { $0.union($1.frame) }
+        return NSPoint(x: union.minX - size.width - 4_000, y: union.minY - size.height - 4_000)
     }
 }

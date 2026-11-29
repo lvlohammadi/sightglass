@@ -4,6 +4,9 @@
     "" : {
 
     },
+    " · %arg" : {
+
+    },
     "%arg" : {
 
     },
@@ -49,6 +52,9 @@
           }
         }
       }
+    },
+    "%arg days" : {
+
     },
     "%arg is available" : {
 
@@ -111,6 +117,9 @@
     "%arg%%" : {
 
     },
+    "%arg%% of the total" : {
+
+    },
     "%arg%arg" : {
       "localizations" : {
         "en" : {
@@ -157,6 +166,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg, peak %2$arg percent of a core"
+          }
+        }
+      }
+    },
+    "%arg, process %arg%arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, process %2$arg%3$arg, %4$arg"
           }
         }
       }
@@ -252,7 +271,16 @@
     "App" : {
 
     },
+    "Apps and processes" : {
+
+    },
     "Apps, containers, ports, worktrees, models, findings" : {
+
+    },
+    "Auto" : {
+
+    },
+    "Auto: as the performance mode decides. A number: at most that often." : {
 
     },
     "Available when Sightglass runs from Applications" : {
@@ -283,6 +311,9 @@
 
     },
     "Cancel" : {
+
+    },
+    "Changes apply at the next launch." : {
 
     },
     "Check Now" : {
@@ -345,6 +376,9 @@
     "Developer" : {
 
     },
+    "Disk" : {
+
+    },
     "Disk reads and writes over %arg" : {
 
     },
@@ -361,6 +395,9 @@
 
     },
     "Excluded apps keep their totals but no sites" : {
+
+    },
+    "Export…" : {
 
     },
     "Fan speed is read only; Sightglass never changes it." : {
@@ -390,9 +427,6 @@
     "GitHub's answer could not be read" : {
 
     },
-    "Glass panels, or the opaque surface. Reduce Transparency always uses the surface." : {
-
-    },
     "Glyph only" : {
 
     },
@@ -414,7 +448,13 @@
     "Image…" : {
 
     },
+    "Import…" : {
+
+    },
     "JSON…" : {
+
+    },
+    "Keep" : {
 
     },
     "Keep every second" : {
@@ -424,6 +464,9 @@
 
     },
     "Labels" : {
+
+    },
+    "Largest file" : {
 
     },
     "Last hour" : {
@@ -445,6 +488,9 @@
 
     },
     "Lookup URL (answers JSON)" : {
+
+    },
+    "MIT" : {
 
     },
     "Memory" : {
@@ -514,9 +560,6 @@
     "No history recorded yet" : {
 
     },
-    "No network connections. Nothing leaves this Mac." : {
-
-    },
     "No owner is drawing measurable power" : {
 
     },
@@ -527,6 +570,9 @@
 
     },
     "No readable processes" : {
+
+    },
+    "No telemetry. Nothing else leaves this Mac." : {
 
     },
     "Not among this hour's busiest" : {
@@ -700,7 +746,13 @@
     "Remove…" : {
 
     },
+    "Report a problem" : {
+
+    },
     "Reset styles" : {
+
+    },
+    "Restart" : {
 
     },
     "Restart Sightglass" : {
@@ -733,6 +785,9 @@
     "Settings" : {
 
     },
+    "Settings imported" : {
+
+    },
     "Show %arg in the menu bar" : {
 
     },
@@ -752,6 +807,9 @@
 
     },
     "Sightglass %arg is available" : {
+
+    },
+    "Sightglass Settings" : {
 
     },
     "Sightglass is hidden from the menu bar" : {
@@ -777,7 +835,13 @@
         }
       }
     },
+    "Sightglass restarts to use them." : {
+
+    },
     "Site history" : {
+
+    },
+    "Source code" : {
 
     },
     "Space" : {
@@ -822,6 +886,12 @@
     "This Mac" : {
 
     },
+    "This file is not a Sightglass settings export." : {
+
+    },
+    "This file was written by a newer Sightglass (format %arg)." : {
+
+    },
     "This run" : {
 
     },
@@ -862,6 +932,9 @@
 
     },
     "What is using this Mac, and why." : {
+
+    },
+    "When the file reaches this size, the oldest history is dropped first." : {
 
     },
     "Who is using the CPU" : {

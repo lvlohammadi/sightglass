@@ -32,9 +32,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if !arguments(contains: "--no-history") {
             // --history-file <path>: record somewhere else (measurements, tests).
             let args = ProcessInfo.processInfo.arguments
-            var configuration = HistoryConfiguration()
+            var configuration = HistorySettings.shared.configuration()
             if let i = args.firstIndex(of: "--history-file"), i + 1 < args.count {
-                configuration = HistoryConfiguration(fileURL: URL(fileURLWithPath: args[i + 1]))
+                configuration = HistorySettings.shared.configuration(HistoryConfiguration(fileURL: URL(fileURLWithPath: args[i + 1])))
             }
             model.historyStore.startRecording(from: model.sampler, configuration: configuration)
             // Alert rules saved in the Alerts area are evaluated once a minute and notify.
@@ -126,28 +126,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     func openSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 680),
-                                  styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            window.title = "Sightglass Settings"
-            let content = ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    SettingsView(settings: model.settings)
-                    VStack(alignment: .leading, spacing: 18) {
-                        PerformanceModeSection(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
-                        LoginItemToggle(loginItem: .shared)
-                        UpdateSettingsRow(checker: .shared)
-                        PermissionsSection(center: .shared)
-                        OutboundConnectionsList(connections: .shared)
-                    }
-                    .padding([.horizontal, .bottom], 20)
-                }
-            }
-            let hosting = NSHostingView(rootView: content)
-            hosting.sizingOptions = []
-            window.contentView = hosting
-            window.isReleasedWhenClosed = false
-            window.center()
-            settingsWindow = window
+            settingsWindow = SettingsWindow.make(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate()

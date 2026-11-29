@@ -546,7 +546,7 @@ enum StatusItemRenderer {
             glyph.health = .calm
             let f = Double(cell.level ?? 0) / Double(StatusContent.Cell.levelSteps)
             glyph.level = cell.level == nil ? 1 : GlyphLevel.step(f)
-            glyph.wave = f < 0.08 ? 0 : (f < 0.4 ? 1 : 2)
+            glyph.wave = GlyphLevel.wave(f < 0.08 ? 0 : (f < 0.4 ? 1 : 2))
         }
         let side: CGFloat = cell.options.compact ? 13 : 14
         var palette = ink.palette
