@@ -26,9 +26,7 @@ struct RewindControl: View {
             track
             content
         }
-        .padding(.horizontal, Tokens.Space.cardPadH)
-        .padding(.vertical, Tokens.Space.cardPad)
-        .card()
+        // No card of its own: the panel footer or the Timeline header is its container.
         // Space plays and pauses, the arrow keys step one recorded frame (DESIGN 15.2), while
         // the control has keyboard focus (click it or tab to it).
         .focusable()
@@ -46,6 +44,14 @@ struct RewindControl: View {
 
     private var canStep: Bool { model.phase == .paused || model.phase == .playing }
 
+    /// No recorded hour (or it cannot be read): the play button is shown, quiet and disabled.
+    private var nothingToPlay: Bool {
+        switch model.phase {
+        case .noHistory, .unavailable, .loading: true
+        default: false
+        }
+    }
+
     private var playButton: some View {
         Button {
             focused = true
@@ -57,11 +63,12 @@ struct RewindControl: View {
         } label: {
             Image(systemName: model.phase == .playing ? "pause.fill" : "play.fill")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Tokens.Palette.onAccent)
+                .foregroundStyle(nothingToPlay ? Tokens.Palette.text3 : Tokens.Palette.onAccent)
                 .frame(width: 30, height: 30)
-                .background(Tokens.Palette.accent, in: Circle())
+                .background(nothingToPlay ? Tokens.Palette.card2 : Tokens.Palette.accent, in: Circle())
         }
         .buttonStyle(.plain)
+        .disabled(nothingToPlay)
         .accessibilityLabel(model.phase == .playing ? "Pause" : "Play the last hour")
         .help(model.phase == .playing ? "Pause" : "Play the last hour")
     }

@@ -471,15 +471,17 @@ final class TimelineViewModel {
         guard let start = time(at: min(a, b)), let end = time(at: max(a, b)), end.timeIntervalSince(start) >= (data?.step ?? 1) else {
             clearSelection(); return
         }
-        let stretch = TimeRange(start: start, end: end)
-        selection = stretch
+        selection = TimeRange(start: start, end: end)
         summary = nil
-        guard let history = source() else { return }
-        Task { [weak self] in
-            let s = try? await TimelineLoader.summary(history, stretch)
-            guard let self, self.selection == stretch else { return }
-            self.summary = s
-        }
+        Task { [weak self] in await self?.summarize() }
+    }
+
+    /// Sums the selected stretch; awaitable.
+    func summarize() async {
+        guard let stretch = selection, let history = source() else { return }
+        let s = try? await TimelineLoader.summary(history, stretch)
+        guard selection == stretch else { return }
+        summary = s
     }
 
     func clearSelection() {
