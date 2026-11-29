@@ -74,6 +74,21 @@ defect is fixed.
   `iostat`, before-and-after deltas, the battery gauge). They are shown for context and never decide
   pass or fail.
 
+## Checks added on 2026-11-30
+
+- **Cluster frequency** against the kernel's cycle counters of the tool's own busy children, split by
+  core type (`proc_pid_rusage` v6); one child runs at background priority so the efficiency cluster
+  has a reference. Load phase only.
+- **`Attribution.processes`**: the engine's aggregator with every process listed; each owner's processes
+  must add up to the owner.
+- **Per-app network**: `sightglass net apps --scope loopback` against the `lo0` counter during the
+  tool's loopback transfer.
+- **Recorded history**: `sightglass history` over a span inside the load, against busy cores and the
+  load children's own CPU time. Needs the app to be recording; otherwise the tool says so.
+- **Rates of growing counters** (interface and disk bytes) are bracketed exactly by the reads on
+  either side of each stated window edge, without interpolation.
+- **GPU** against the counter at the read instant and its mean over the stated window.
+
 ## The app's own cost
 
 ```bash

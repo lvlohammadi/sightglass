@@ -21,6 +21,7 @@ public final class RunningCommand: @unchecked Sendable {
     private let group = DispatchGroup()
     private var outData = Data()
     private var errData = Data()
+    private var launched = false
     public let started: Double
 
     public init(_ executable: String, _ arguments: [String], environment: [String: String]? = nil) {
@@ -33,6 +34,7 @@ public final class RunningCommand: @unchecked Sendable {
         started = Clock.wall()
         do {
             try process.run()
+            launched = true
         } catch {
             errData = Data("could not start \(executable): \(error)".utf8)
             return
@@ -53,6 +55,10 @@ public final class RunningCommand: @unchecked Sendable {
 
     /// Waits for exit, killing the process after `timeout` seconds.
     public func wait(timeout: Double = 120) -> CommandResult {
+        guard launched else {
+            // The process never started: report it as a failed command instead of asking it for a status.
+            return CommandResult(output: "", error: String(decoding: errData, as: UTF8.self), status: -2, started: started, ended: Clock.wall())
+        }
         let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning, Date() < deadline { usleep(2_000) }
         if process.isRunning { process.terminate() }

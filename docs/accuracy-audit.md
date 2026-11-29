@@ -27,9 +27,85 @@ A full run of `sightglass-verify` (30 idle and 30 load rounds) on a quiet Mac gi
 243 checks passing**. The one failure is `gpu.utilization` against the same driver counter
 read every 10 ms, 26 of 30 rounds inside tolerance (the rule needs 27): the driver's figure
 is an instant value that can jump between two reads a few milliseconds apart, and the
-output now states the exact read time. Every defect in section 3 below was fixed in M2
-(see `docs/ARCHITECTURE.md`, "Definitions of every number"); the sections that follow are
-the audit as it was done, at `07a46eb` and `112fc73`.
+output now states the exact read time. Not every defect in section 3 is closed: see "Status on 2026-11-30" below.
+
+## Status on 2026-11-30 (`df6fc92`): defects, newer numbers, the three load failures
+
+Checked with short smoke rounds only (1 idle and 1 load round), on a Mac saturated by other
+builds (load average 37, 10 of 11 cores busy), so every figure below is a pass or fail of one
+round, not a measured accuracy. The quiet 30 + 30 run that gives the numbers is still owed.
+
+### The defects of section 3 on `df6fc92`
+
+| Defect | Status | Evidence in the smoke rounds |
+|---|---|---|
+| D1 owners do not add up | Fixed | `top --json` has `remainder`, `busyCores`, `coreCount` and `cpuConvention`; rows + remainder = busy cores |
+| D2 VPN read from traffic | **Not re-tested** | No tunnel was up during the smoke (`scutil --nwi` listed none), so both sides read `false` |
+| D3 disk units | Fixed | 494 GB total and 31.2 GB free, as Finder |
+| D4 non-zero shown as zero | Fixed in `Format` | 0.03 W prints "0.03", 300 B/s prints "0.3 KB/s"; no owner printed 0.0 W |
+| D5 battery health | Fixed | 93%, as `system_profiler` |
+| D6 apps not running | Fixed | 0 such owners |
+| D7 memory free | Fixed | 96.6 MiB against 96.2 MiB from `vm_stat` |
+| D8 part 1, one row per address | Fixed | Rows carry `addresses`; the new check compares each row's addresses with `lsof` (0 differ) |
+| D8 part 2, other users' listeners | **Open** (being fixed by the main session) | Not shown; `netstat -anv` from Terminal lists them |
+| D9 partial sums | Fixed | Both deterministic checks report `estimated` |
+| D13 JSON dates | Fixed | Sub-second; `bootTime` within 1 ms of `kern.boottime` |
+| D10–D12, D14 | Not re-checked | Code reading needed; not done in this pass |
+
+### New findings
+
+- **G1. The GPU utilisation figure is one instant labelled as a 1.5-second window (app).** The driver's
+  `Device Utilization %` changes about every 12 ms on its own (median of 60 changes in 2 s, read every
+  1 ms); reading it does not restart it, since 1 ms reads would otherwise jump on every read, and they
+  change only 9 times in 100 reads 2 ms apart. Sightglass reads it once and states the GPU window as the
+  whole vitals window (`windows.gpu`). Measured against the counter at the read instant it agrees (new
+  check `gpu.utilization (instant at the read)`). It is expected to differ from the counter's average
+  over the stated window under a changing GPU load (new check `gpu.utilization (over the stated window)`).
+  This explains the failing quiet-run check: that check assumed a read restarts the driver's window, and
+  compared Sightglass's instant with two other instants. **Fix (app):** average the counter over the
+  window (read it at 10–20 Hz while a GPU view is open, or use a cumulative GPU active-residency
+  counter from IOReport), or state the GPU figure's window as the read instant.
+- **G2. Loopback rate under load (check).** The 10 ms reference was interpolated linearly, while the load
+  generator sends in 50 ms bursts and the reference thread is late under load; a burst at a window edge
+  landed on the wrong side, which is the 1.9 MB/s worst case at 48 MB/s. The reference for every counter
+  that only grows (interface bytes, disk bytes) is now the exact bracket between the reads on either
+  side of each stated edge, with no interpolation; the tolerance was tightened from 2% to 1%. In the
+  smoke, loopback at 18.4 MB/s fell inside the bracket. Sightglass's own figure was not at fault.
+- **G3. `battery.isCharging` (check).** No record of the two failing rows exists in the repository or the
+  session notes, and the battery was full ("charged") during this pass, so the failure was not
+  reproduced. The check took only pmset's word "charging" as charging; macOS also reports
+  `IsCharging = true` during "finishing charge", the slow top-up near full, which is the likely cause.
+  The check now accepts both words, adds the gauge's own `IsCharging` (read at the same moment) as a
+  second reference, and keeps pmset's words in the note of every row, so a future failure names the state.
+- **G4. P-cluster frequency (suspected, app).** In both smoke rounds Sightglass reported 3,816–3,834 MHz
+  for the performance cluster where the kernel's cycle counters of the busy load children gave
+  3,562–3,576 MHz (+7%); the efficiency cluster agreed (1,901 against 1,832 MHz, within 5%). One cause
+  that would fit is an off-by-one between the residency bins and the DVFS table
+  (`ClusterFrequencyCalculator.averageActiveHz` takes the last `table.count` bins as the active states).
+  Two rounds on a saturated Mac are not enough; the quiet run decides.
+- **G5. `sightglass history --from/--to` rejects the fractional seconds its own JSON prints**
+  ("--from takes an ISO 8601 time such as 2027-01-15T08:00:00Z, got 2026-11-29T22:29:27.831Z"). A
+  usability defect only; the verifier passes whole seconds.
+
+### Checks added in this pass
+
+| Number | Reference |
+|---|---|
+| `cpu.performanceFrequencyHz`, `cpu.efficiencyFrequencyHz` | Δ cycles ÷ Δ time per core type (`ri_pcycles`, `ri_user_ptime`, …) of the tool's busy children, one of them at background priority so it runs on the efficiency cores; load phase only |
+| `Attribution.processes` | The engine's own aggregator with every process listed: per owner, Σ processes CPU, memory, energy and count equal the owner; no process row without a listed owner; load children's rows against their own counters between the sweeps; the memory child against `footprint` |
+| Per-app network | `sightglass net apps --scope loopback`: the app holding the loopback child carries 90–100% of the `lo0` counter over the same span |
+| Recorded history | `sightglass history` over a 40 s span inside the load: system CPU average against busy cores from `host_processor_info`, and each load child's core-seconds against its own counters |
+| Listening ports | Each row's address list against `lsof` for the same (pid, port) |
+| GPU | The counter at the stated read instant; the counter's mean over the stated window |
+| Battery | `isCharging` against pmset's words (charging or finishing charge) and the gauge's flag |
+| Disk free and purgeable | Unchanged checks against `df` and Foundation; purgeable is now cached for five minutes in the app, which the command-line run (always fresh) cannot show |
+
+### What remains unverifiable on this Mac without privileges or other hardware
+
+Temperatures, fan speeds and system power (no unprivileged reference; `powermetrics` needs `sudo`);
+per-process energy as watts (only relative); the GPU figure beyond the driver's own counter; other users'
+sockets from inside the verifier (its children see none in `netstat`); sleep and wake; battery discharge;
+memory pressure "critical" and thermal states above nominal; chips other than M3 Pro.
 
 ## Method
 
@@ -1014,7 +1090,7 @@ Common to every rate: the window is the time between two samples (1 s for vitals
 | Temperatures and fan speeds | No unprivileged reference exists (`powermetrics` needs `sudo`; nothing may be installed) | Internal consistency (CPU figure between its cluster averages, hottest ≥ average, GPU figure equals its sensor row, fan inside 0 or its SMC limits), plausible range, idle stability, and a rise under load. **This is not an independent check.** |
 | System power (SMC `PSTR`) | Same: `powermetrics` needs `sudo`. The battery gauge's `SystemPowerIn` is a ~60-second average | Compared with the gauge with a wide tolerance, and the rise under load compared with the load children's own energy counters |
 | Per-process energy as an absolute number | No unprivileged tool reports per-process watts. `top`'s `POWER` column equals `%CPU` for every process on this macOS except `kernel_task` (see the fixture `top-procs.txt`), so it is a CPU proxy, not an energy reference | Rank agreement with `top`'s column, and the load children's energy read directly with `proc_pid_rusage` |
-| GPU utilisation | The only unprivileged source is the driver's own `PerformanceStatistics`, which Sightglass reads | Compared with the same counter through `ioreg`: a consistency check only |
+| GPU utilisation | The only unprivileged source is the driver's own `PerformanceStatistics`, which Sightglass reads | Compared with the same counter at the read instant and over the stated window (G1); a consistency check, not an independent one |
 | Activity Monitor's and Finder's windows | Reading another app's window needs assistive access, which was not granted | Activity Monitor's published definitions applied to `vm_stat`; Finder's figure is `volumeAvailableCapacityForImportantUsage`, read through Foundation |
 | Sleep and wake | Sleeping the Mac during the audit was out of bounds | Code analysis only (definitions table). One risk is noted: rates divide by `CLOCK_UPTIME_RAW`, which stops in sleep, so bytes moved while the clock is stopped (for example a hibernation image written at sleep entry) would appear as a spike in the first rate after wake. Untested |
 | Counter wrap | 32-bit CPU ticks wrap after about 497 days of one state; cannot be reached | Code analysis, plus a deterministic check of the calculator with a reset core |
@@ -1024,7 +1100,9 @@ Common to every rate: the window is the time between two samples (1 s for vitals
 | The menu bar app at run time | The app was not launched for this audit; screenshots in `docs/screenshots` were not used as evidence | Its formatters were read and checked against the CLI's (D4) |
 | Self-cost of the app | Measured by the builders' `scripts/measure-overhead.sh`, which needs the app running | Not audited |
 | Chips other than M3 Pro | Not available | None |
-| Cluster frequency, per-app network | Not implemented at 6ab6552: both were a dash with a reason. Since then, cluster frequency is read from IOReport residency (the command-line tool asks for it) and per-app network is read while a Network view is open; neither has been re-audited | Checked that they were a dash, not zero |
+| Cluster frequency | No unprivileged frequency tool exists | Since 2026-11-30: the kernel's cycle counters of the verifier's own busy children (G4); valid only while they keep the cluster busy, so idle-phase frequency is not checked |
+| Per-app network for other apps | No unprivileged per-process byte counter the verifier can read reliably (its children see no sockets in `netstat`) | Since 2026-11-30: the verifier's own loopback transfer against the `lo0` counter |
+| The quiet full run of the 2026-11-30 checks | The Mac was saturated by other builds | Smoke rounds only; the run is owed |
 
 
 ## 6. Decisions made during the audit
