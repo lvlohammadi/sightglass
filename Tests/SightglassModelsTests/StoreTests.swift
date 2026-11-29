@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Synchronization
 import Testing
@@ -33,5 +34,23 @@ import Testing
         let store = ModuleStore<Int>(interval: .seconds(60)) { throw StoreError.unavailable("No recorded history yet") }
         await store.refresh()
         #expect(store.state == .unavailable(reason: "No recorded history yet"))
+    }
+}
+
+/// The main window runs its content under a transparent title bar, and `--render` frames the
+/// window the same way, so the gallery shows the window's real top edge.
+@MainActor
+@Suite struct MainWindowChromeTests {
+    @Test func contentRunsUnderTheTitleBar() {
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered, defer: true)
+        MainWindowChrome.apply(to: window)
+        #expect(window.styleMask.contains(.fullSizeContentView))
+        #expect(window.titlebarAppearsTransparent)
+        #expect(window.titleVisibility == .hidden)
+    }
+
+    @Test func galleryDrawsTheTopOfTheWindow() {
+        let names = GalleryRegistry.all.filter { $0.frame == .mainWindow }.map(\.name)
+        #expect(names.contains("window-overview") && names.contains("window-ai"))
     }
 }

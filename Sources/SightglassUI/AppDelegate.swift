@@ -68,10 +68,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if window == nil {
             let view = MainWindowView(model: model, coordinator: panels, state: windowState)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  styleMask: MainWindowChrome.styleMask,
                                   backing: .buffered, defer: false)
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
+            MainWindowChrome.apply(to: window)
             window.title = "Sightglass"
             window.contentView = Self.hostingView(view)
             window.minSize = NSSize(width: 980, height: 640)
