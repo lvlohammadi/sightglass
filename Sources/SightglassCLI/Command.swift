@@ -270,7 +270,7 @@ enum TopText {
                        String(o.processCount), o.owner.id.kind == .other ? "" : o.topProcessName])
         }
         if let r = attribution.remainder {
-            table.add(["System (not readable)", "remainder", Text.cpu(r.cpu), Text.bytes(r.memoryBytes),
+            table.add([Remainder.name, "remainder", Text.cpu(r.cpu), Text.bytes(r.memoryBytes),
                        Text.watts(r.energyWatts), Text.dash, Text.dash, String(attribution.unreadableProcessCount), ""])
         }
         return table.render() + "\n\n" + footer(attribution)
