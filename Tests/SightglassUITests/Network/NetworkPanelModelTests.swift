@@ -129,14 +129,14 @@ final class FakeNetworkSource: NetworkFeedSource {
         #expect(model.speed.results.isEmpty)
         model.runSpeedTest()
         #expect(model.speedRunning)
-        try await Task.sleep(for: .milliseconds(100))
+        await waitUntil { !model.speedRunning }
         #expect(!model.speedRunning)
         #expect(model.speed.results.count == 1)
         #expect(NetworkSpeedCard.mbps(500e6) == Shown(text: "500", unit: "Mb/s"))
 
         let failing = NetworkPanelModel(source: FakeNetworkSource(speed: .unavailable("networkQuality is not on this Mac")))
         failing.runSpeedTest()
-        try await Task.sleep(for: .milliseconds(100))
+        await waitUntil { !failing.speedRunning }
         #expect(failing.speedError == "networkQuality is not on this Mac")
     }
 
@@ -146,4 +146,9 @@ final class FakeNetworkSource: NetworkFeedSource {
         #expect(NetworkQualityCard.label(.down) == "Down")
         #expect(NetworkQualityCard.style(.poor) == .crit)
     }
+}
+
+/// Waits up to five seconds for a condition set by a task the model started.
+@MainActor func waitUntil(_ condition: () -> Bool) async {
+    for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
 }

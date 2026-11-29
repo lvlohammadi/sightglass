@@ -99,8 +99,9 @@ final class NetworkPanelModel {
         self.interval = interval
     }
 
-    /// The one live model shared by the panel and the window.
-    static let shared = NetworkPanelModel(source: LiveNetworkSource())
+    /// The one live source and model shared by the panel and the window.
+    static let sharedSource: any NetworkFeedSource = LiveNetworkSource()
+    static let shared = NetworkPanelModel(source: sharedSource)
 
     /// A view opened. Reading starts with the first one.
     func activate() {
@@ -163,6 +164,11 @@ final class NetworkPanelModel {
             if let r = result.value { speed.add(r) } else { speedError = result.reason }
             speedRunning = false
         }
+    }
+
+    /// Excludes an app from per-site detail, or brings it back.
+    func toggleExclusion(_ appKey: String) {
+        if privacy.excludedApps.contains(appKey) { privacy.excludedApps.remove(appKey) } else { privacy.excludedApps.insert(appKey) }
     }
 
     func clearSites() { Task { await source.clearSites(); await refreshTotals() } }
