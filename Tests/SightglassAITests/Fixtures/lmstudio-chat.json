@@ -1,0 +1,1 @@
+{"id":"chatcmpl-1","object":"chat.completion","model":"qwen2.5-7b-instruct-mlx","choices":[{"index":0,"message":{"role":"assistant","content":"The sea"}}],"usage":{"prompt_tokens":14,"completion_tokens":100,"total_tokens":114},"stats":{"tokens_per_second":42.5,"time_to_first_token":0.21,"generation_time":2.35,"stop_reason":"maxPredictedTokensReached"}}
