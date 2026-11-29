@@ -16,8 +16,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ "${1:-}" = "--check" ]; then
-    if curl -fsSL https://raw.githubusercontent.com/lvlohammadi/homebrew-tap/main/Formula/sightglass.rb \
-        | diff -u - Packaging/sightglass.rb; then
+    # A clone, not raw.githubusercontent.com, whose cache lags a push by minutes.
+    CHECK="$(mktemp -d -t sightglass-tap-check)"
+    trap 'rm -rf "$CHECK"' EXIT
+    git clone -q --depth 1 https://github.com/lvlohammadi/homebrew-tap.git "$CHECK"
+    if diff -u "$CHECK/Formula/sightglass.rb" Packaging/sightglass.rb; then
         echo "The tap's formula is Packaging/sightglass.rb."; exit 0
     fi
     echo "update-tap.sh: the tap's formula differs from Packaging/sightglass.rb" >&2; exit 1
