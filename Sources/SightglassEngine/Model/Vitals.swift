@@ -141,9 +141,30 @@ public struct GPUVitals: Sendable, Codable, Equatable {
     public var utilization: Reading<Double>
     public var memoryInUseBytes: Reading<UInt64>
     public var name: String?
+    /// The GPU's power over the window, from its own energy counter (IOReport `GPU Energy`),
+    /// read only while a view asks for it (`Sampler.setGPUPowerActive`).
+    public var powerWatts: Reading<Double>
+
+    public init(utilization: Reading<Double>, memoryInUseBytes: Reading<UInt64>, name: String?,
+                powerWatts: Reading<Double> = .unavailable(GPUVitals.powerNotRead)) {
+        self.utilization = utilization; self.memoryInUseBytes = memoryInUseBytes; self.name = name; self.powerWatts = powerWatts
+    }
+
+    public static let powerNotRead = "Read only while a view shows it"
 
     public static func unavailable(_ reason: String) -> GPUVitals {
-        GPUVitals(utilization: .unavailable(reason), memoryInUseBytes: .unavailable(reason), name: nil)
+        GPUVitals(utilization: .unavailable(reason), memoryInUseBytes: .unavailable(reason), name: nil, powerWatts: .unavailable(reason))
+    }
+
+    private enum CodingKeys: String, CodingKey { case utilization, memoryInUseBytes, name, powerWatts }
+
+    /// Recorded snapshots from before GPU power was read decode with it unavailable.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        utilization = try c.decode(Reading<Double>.self, forKey: .utilization)
+        memoryInUseBytes = try c.decode(Reading<UInt64>.self, forKey: .memoryInUseBytes)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        powerWatts = try c.decodeIfPresent(Reading<Double>.self, forKey: .powerWatts) ?? .unavailable(Self.powerNotRead)
     }
 }
 

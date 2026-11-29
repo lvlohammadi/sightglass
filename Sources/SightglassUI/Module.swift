@@ -134,8 +134,6 @@ enum WindowArea: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Every area can be opened; an area still being built shows the standard empty state.
-    var isAvailable: Bool { true }
-
     var module: Module? { Module(rawValue: rawValue) }
 }
 

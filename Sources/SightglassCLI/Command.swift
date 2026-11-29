@@ -48,6 +48,7 @@ enum Commands {
         sources.tunnel = SystemTunnelSource()
         let sampler = Sampler(sources: sources, plan: plan)
         await sampler.setFrequencyActive(true)
+        await sampler.setGPUPowerActive(true)
         await sampler.sampleOnce(tiers)
         try await Task.sleep(for: .seconds(interval))
         return await sampler.sampleOnce(tiers)
@@ -241,7 +242,7 @@ enum VitalsText {
         lines.append(row("Memory", "\(Text.percent(mem.usedFraction))   \(Text.bytes(mem.usedBytes)) of \(Format.bytes(mem.totalBytes).text)   pressure \(mem.pressure.value?.rawValue ?? Text.dash)   swap \(Text.bytes(mem.swapUsedBytes))"))
         lines.append(row("", "app \(Text.bytes(mem.appBytes))  wired \(Text.bytes(mem.wiredBytes))  compressed \(Text.bytes(mem.compressedBytes))  cached \(Text.bytes(mem.cachedBytes))"))
 
-        lines.append(row("GPU", "\(Text.percent(s.gpu.utilization))   \(Text.bytes(s.gpu.memoryInUseBytes)) in use"))
+        lines.append(row("GPU", "\(Text.percent(s.gpu.utilization))   \(Text.bytes(s.gpu.memoryInUseBytes)) in use   power \(Text.watts(s.gpu.powerWatts))"))
 
         var net = "↓ \(Text.rate(s.network.downBytesPerSecond))  ↑ \(Text.rate(s.network.upBytesPerSecond))"
         if let name = s.network.primaryName { net += "   \(s.network.primaryDisplayName ?? name) (\(name))" } else { net += "   no default route" }

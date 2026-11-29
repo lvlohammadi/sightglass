@@ -16,7 +16,6 @@ final class AppSettings {
     var items: [Item] { didSet { save() } }
     /// The three values in the combined item, in column order.
     var combinedValues: [CombinedValue] { didSet { save() } }
-    var vitalsInterval: Double { didSet { save() } }
     /// How often the menu bar items redraw: 1, 2 or 5 seconds. Each redraw costs about
     /// 12 ms in AppKit's status item path on macOS 27.2 (docs/overhead.md).
     var menuBarRefresh: Double { didSet { save() } }
@@ -30,7 +29,8 @@ final class AppSettings {
     private let defaults: UserDefaults
     private static let itemsKey = "menuBarItems"
     private static let combinedKey = "combinedValues"
-    private static let intervalKey = "vitalsInterval"
+    /// A setting from before performance modes; rates now follow the mode (`PerformancePolicy`).
+    private static let retiredIntervalKey = "vitalsInterval"
     private static let refreshKey = "menuBarRefresh"
     /// Two seconds: each status item change costs AppKit about 12 ms of main-thread time on
     /// macOS 27, so 1 s alone is over the menu-bar budget (docs/overhead.md). Panels and the
@@ -64,8 +64,7 @@ final class AppSettings {
         } else {
             combinedValues = [.cpu, .memory, .download]
         }
-        let interval = defaults.double(forKey: Self.intervalKey)
-        vitalsInterval = (0.5...5).contains(interval) ? interval : 1
+        defaults.removeObject(forKey: Self.retiredIntervalKey)
         let refresh = defaults.double(forKey: Self.refreshKey)
         menuBarRefresh = [1, 2, 5].contains(refresh) ? refresh : Self.defaultMenuBarRefresh
         glyphOnly = defaults.bool(forKey: Self.glyphKey)
@@ -101,7 +100,6 @@ final class AppSettings {
     private func save() {
         if let data = try? JSONEncoder().encode(items) { defaults.set(data, forKey: Self.itemsKey) }
         defaults.set(combinedValues.map(\.rawValue), forKey: Self.combinedKey)
-        defaults.set(vitalsInterval, forKey: Self.intervalKey)
         defaults.set(menuBarRefresh, forKey: Self.refreshKey)
         defaults.set(glyphOnly, forKey: Self.glyphKey)
         defaults.set(cpuScale.rawValue, forKey: Self.scaleKey)

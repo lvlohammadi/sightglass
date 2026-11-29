@@ -1,6 +1,7 @@
 import AppKit
 import SightglassEngine
 import SightglassHistory
+import SightglassNetwork
 import SwiftUI
 
 /// What Lens says about the app in front. Built from figures the app already holds; pure,
@@ -90,7 +91,11 @@ struct LensCard: View {
                         figure(String(localized: "CPU"), usage.cpu.map { Format.cpuPercent($0) + "%" })
                         figure(String(localized: "Memory"), .measured(Format.bytes(usage.memoryBytes).text))
                         figure(String(localized: "Energy"), usage.energyWatts.map { Format.power($0).text })
-                        figure(String(localized: "Network"), usage.networkBytesPerSecond.map { Format.rate(bytesPerSecond: $0).text + "/s" })
+                        // Live: the network monitor runs while the card is open, and its first rate
+                        // arrives a couple of seconds after the card does.
+                        let network = OwnerNetwork.merge([usage], sample: OwnerNetworkFeed.shared.latest).first?.networkBytesPerSecond
+                            ?? usage.networkBytesPerSecond
+                        figure(String(localized: "Network"), network.map { Format.rate(bytesPerSecond: $0).text + "/s" })
                     }
                 }
                 HourLine(values: summary.hour)
@@ -180,10 +185,14 @@ struct HourLine: Shape {
 final class LensController {
     static let shared = LensController()
     private var panel: FloatingCard?
+    /// The card holds the network monitor's reading while it is open.
+    private var readsNetwork = false
 
     func toggle(model: AppModel) {
         if panel != nil { close(); return }
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
+        NetworkPanelModel.shared.activate()
+        readsNetwork = true
         let owners = model.snapshot?.attribution?.owners ?? []
         let sampler = model.sampler
         let store = model.historyStore
@@ -222,6 +231,7 @@ final class LensController {
     }
 
     func close() {
+        if readsNetwork { NetworkPanelModel.shared.deactivate(); readsNetwork = false }
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
