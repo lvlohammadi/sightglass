@@ -228,7 +228,7 @@ struct HistorySettingsView: View {
                     }
                     .pickerStyle(.segmented).labelsHidden()
                 }
-                .help("When the file reaches this size, the oldest history is dropped first.")
+                .help("When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped.")
                 Hairline()
                 AdaptiveRow(String(localized: "Now")) {
                     Text(size.map { Format.diskBytes(UInt64($0)).text } ?? "—").monospacedDigit()
