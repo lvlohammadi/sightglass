@@ -18,10 +18,23 @@ public struct Snapshot: Sendable, Codable {
     /// Counts process sweeps, so a reader can tell a new attribution from one carried over.
     public var attributionSequence: UInt64 = 0
     public var selfCost: SelfCost
+    /// When each feed's figures were read: `end` is this read, `start` the read its rates
+    /// compare against (wall clock, microseconds in JSON). A reader can line any figure up
+    /// with its own measurements exactly; a feed not read yet is absent.
+    public var windows: [Feed: FeedWindow] = [:]
 
     public var uptimeSeconds: Double? {
         machine.bootTime.map { timestamp.timeIntervalSince($0) }
     }
+}
+
+/// The wall-clock span a feed's latest figures cover.
+public struct FeedWindow: Sendable, Codable, Equatable {
+    /// The previous read: rates run from here. Nil on the first read.
+    public var start: Date?
+    /// This read: instant values (GPU use, temperatures, memory) are from here.
+    public var end: Date
+    public init(start: Date?, end: Date) { self.start = start; self.end = end }
 }
 
 /// Recent values for the live graphs, oldest first. `nil` marks a sample that

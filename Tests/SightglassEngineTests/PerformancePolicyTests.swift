@@ -147,6 +147,25 @@ final class CountingSources: Sendable {
         #expect(c.count("cpu") >= 30)
     }
 
+    /// Each feed's window is stated in wall-clock time: rates run from the previous read to this one.
+    @Test func snapshotsStateEachFeedsWindow() async throws {
+        let counting = CountingSources()
+        let sampler = Sampler(sources: counting.engineSources(), clock: ManualClock(), plan: SamplingPlan(intervals: [.cpu: 1, .gpu: 1]))
+        let first = await sampler.sampleOnce(feeds: [.cpu, .gpu])
+        let a = try #require(first.windows[.cpu])
+        #expect(a.start == nil)
+        #expect(first.windows[.network] == nil)            // not read: not stated
+        let second = await sampler.sampleOnce(feeds: [.cpu])
+        let b = try #require(second.windows[.cpu])
+        #expect(b.start == a.end)
+        #expect(b.end >= a.end)
+        #expect(second.windows[.gpu] == first.windows[.gpu])   // GPU not read again: its window stands
+        // In JSON the windows are keyed by feed name, with microsecond dates.
+        let json = String(decoding: try JSONOutput.encoder().encode(second), as: UTF8.self)
+        #expect(json.contains("\"windows\" : {"))
+        #expect(json.contains("\"cpu\" : {"))
+    }
+
     @Test func anEmptyPlanReadsNothingAndSleepsLong() async {
         let (c, sampler) = await run(SamplingPlan(intervals: [:]), seconds: 600)
         #expect(c.counts.withLock { $0.isEmpty })

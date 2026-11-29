@@ -1,4 +1,5 @@
 import Foundation
+import SightglassEngine
 
 extension Verifier {
     /// `sightglass vitals --json` against references read before, during and after its window.
@@ -47,7 +48,9 @@ extension Verifier {
         // Sightglass's window starts somewhere between its launch and (exit − window); each reference is the
         // bracket over five placements across that range, measured for this round.
         windowPlacements = Self.placements(started: r.started, ended: r.ended, interval: Double(I))
-        let placements = windowPlacements.compactMap { recorder.shares(from: $0.start, to: $0.end) }
+        // When the output states each feed's window (wall clock, microseconds), use it exactly.
+        stated = Self.statedWindows(j)
+        let placements = (stated["cpu"].map { [$0] } ?? windowPlacements).compactMap { recorder.shares(from: $0.start, to: $0.end) }
         let window = (center - w / 2, center + w / 2)
         cpuChecks(j, refs: placements, top: TopHeader.parseLast(topR.output), preSys: preSys.output, postSys: postSys.output)
         memoryChecks(j, pre: VMStat.parse(preVM.output), post: VMStat.parse(postVM.output), preSys: preSys, postSys: postSys)
@@ -55,7 +58,8 @@ extension Verifier {
         sameWindowRates(j, window: window)
         diskChecks(j, preBlk: preBlk, postBlk: postBlk, preDF: preDF.output, postDF: postDF.output, iostat: iostatR.output, volume: volume)
         // Sightglass reads the GPU at its second sample, which lies between launch + interval and exit.
-        let sampleB = (r.started + Double(I) + r.ended) / 2, sampleSlack = (r.ended - r.started - Double(I)) / 2 + 0.02
+        var sampleB = (r.started + Double(I) + r.ended) / 2, sampleSlack = (r.ended - r.started - Double(I)) / 2 + 0.02
+        if let gpuRead = stated["gpu"]?.end { sampleB = gpuRead; sampleSlack = 0.02 }
         gpuChecks(j, ioreg: gpuReg.output, sampleTime: sampleB, slack: sampleSlack)
         batteryChecks(j, pmset: batt.output, ac: ac.output, ioreg: battReg.output)
         thermalChecks(j)
@@ -73,6 +77,19 @@ extension Verifier {
     /// whole run (the first sample's own work, such as listing the SMC keys, lengthens it), and it lies between
     /// launch and exit. Three lengths × three starts. The command runs 110–130 ms longer than its interval on
     /// an idle Mac, more under load.
+    /// The windows the output states per feed (`windows` in `sightglass vitals --json`), in
+    /// wall-clock seconds. Empty for output that does not state them.
+    static func statedWindows(_ j: JSONValue) -> [String: (start: Double, end: Double)] {
+        var out: [String: (start: Double, end: Double)] = [:]
+        for name in ["cpu", "memory", "network", "gpu", "diskIO", "sensors", "battery"] {
+            let w = j["windows"][name]
+            guard let end = w["end"].string.flatMap(JSONOutput.date)?.timeIntervalSince1970 else { continue }
+            let start = w["start"].string.flatMap(JSONOutput.date)?.timeIntervalSince1970 ?? end
+            out[name] = (start, end)
+        }
+        return out
+    }
+
     static func placements(started: Double, ended: Double, interval: Double) -> [(start: Double, end: Double)] {
         let span = ended - started
         guard span > interval + 0.01 else { return [(started, ended)] }
@@ -299,8 +316,9 @@ extension Verifier {
     /// interpolated to Sightglass's window (bracket over where the window can be).
     func sameWindowRates(_ j: JSONValue, window: (Double, Double)) {
         let ref = "same counter, every 10 ms, same window"
+        var feed = "network"
         func bracket(_ f: (Double, Double) -> Double?) -> (mid: Double?, range: ClosedRange<Double>?) {
-            let v = windowPlacements.compactMap { f($0.start, $0.end) }
+            let v = (stated[feed].map { [$0] } ?? windowPlacements).compactMap { f($0.start, $0.end) }
             return (v.isEmpty ? nil : v[v.count / 2], v.isEmpty ? nil : v.min()!...v.max()!)
         }
         var physical = [(Double, Double) -> (Double, Double)?]()
@@ -323,6 +341,7 @@ extension Verifier {
             add(Observation("network.\(key)", reference: "Σ en* IFMIB_IFDATA, " + ref, unit: .bytesPerSecond, sightglass: j["network"][key].reading,
                             ref: b.mid, tolerance: max((b.mid ?? 0) * 0.02, 200), toleranceText: "±max(2%, 200 B/s) outside bracket", bracket: b.range))
         }
+        feed = "diskIO"
         for (key, pick) in [("readBytesPerSecond", 0), ("writeBytesPerSecond", 1)] {
             let b = bracket { a, e in self.recorder.diskRate(from: a, to: e).map { pick == 0 ? $0.read : $0.written } }
             add(Observation("disk.\(key)", reference: "IOBlockStorageDriver, " + ref, unit: .bytesPerSecond, sightglass: j["disk"][key].reading,

@@ -36,6 +36,8 @@ public actor Sampler: HistoryReading {
     /// When each feed was last read, and the interval it was read at then.
     private var lastRead: [Feed: MonotonicTime] = [:]
     private var readInterval: [Feed: Double] = [:]
+    /// Wall-clock span of each feed's latest read, published with every snapshot.
+    private var windows: [Feed: FeedWindow] = [:]
     private var processViewActive = false
     private var historyActive = true
     /// How many times each feed was read: for tests and the cost of a tick.
@@ -115,7 +117,7 @@ public actor Sampler: HistoryReading {
         previousTicks = nil; previousInterfaces = nil; previousMemory = nil; previousDiskIO = nil
         processWindowTicks = nil; processWindowStart = nil; previousSelf = nil
         aggregator.reset()
-        lastRead = [:]; readInterval = [:]
+        lastRead = [:]; readInterval = [:]; windows = [:]
         rings.breakGrid()
     }
 
@@ -195,6 +197,8 @@ public actor Sampler: HistoryReading {
     }
 
     private func markRead(_ feed: Feed, now: MonotonicTime) {
+        // Taken just before the source is read: the read's own duration is microseconds.
+        windows[feed] = FeedWindow(start: lastRead[feed] == nil ? nil : windows[feed]?.end, end: Date())
         lastRead[feed] = now
         readInterval[feed] = plan.interval(feed) ?? 1
         readCounts[feed, default: 0] += 1
@@ -207,10 +211,10 @@ public actor Sampler: HistoryReading {
         if feeds.contains(.memory) { sampleMemory(now: now) }
         if feeds.contains(.network) { sampleNetwork(now: now) }
         if feeds.contains(.diskIO) { sampleDiskIO(now: now) }
-        if feeds.contains(.gpu) { gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source"); markRead(.gpu, now: now) }
+        if feeds.contains(.gpu) { markRead(.gpu, now: now); gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source") }
         if feeds.contains(.processes) { sampleProcesses(now: now) }
         if feeds.contains(.sensors) { sampleSensors(now: now) }
-        if feeds.contains(.battery) { battery = sources.battery?.readBattery() ?? .unavailable("No battery source"); markRead(.battery, now: now) }
+        if feeds.contains(.battery) { markRead(.battery, now: now); battery = sources.battery?.readBattery() ?? .unavailable("No battery source") }
         if feeds.contains(.diskSpace) { sampleSlow(now: now) }
         if !feeds.isDisjoint(with: Feed.vitals) {
             var resolution: [Feed: Double] = [:]
@@ -227,7 +231,7 @@ public actor Sampler: HistoryReading {
             cpu: cpu, memory: memory, network: network, gpu: gpu,
             disk: DiskVitals(volumes: volumes, readBytesPerSecond: diskRead, writeBytesPerSecond: diskWrite),
             battery: battery, thermal: thermal, attribution: attribution, attributionSequence: attributionSequence,
-            selfCost: selfCost)
+            selfCost: selfCost, windows: windows)
         latest = snapshot
         return snapshot
     }

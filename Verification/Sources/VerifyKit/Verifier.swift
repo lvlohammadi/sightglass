@@ -34,6 +34,8 @@ public final class Verifier: @unchecked Sendable {
     /// Latest per-process owner map (pid -> owner name) from a `top --processes` round.
     var ownerOfPid: [Int32: String] = [:]
     var lastVitalsTotal: Double?
+    /// Per-feed windows stated by the last vitals output, wall-clock seconds.
+    var stated: [String: (start: Double, end: Double)] = [:]
     var lastVitalsPower: Double?
     var crossPhase: [String: [Double]] = [:]
     /// Where Sightglass's vitals window can be in the current round.

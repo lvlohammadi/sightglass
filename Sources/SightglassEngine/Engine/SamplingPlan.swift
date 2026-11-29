@@ -1,5 +1,5 @@
 /// One kind of reading the engine can take, each with its own interval.
-public enum Feed: String, Sendable, Codable, CaseIterable, Hashable {
+public enum Feed: String, Sendable, Codable, CodingKeyRepresentable, CaseIterable, Hashable {
     /// CPU ticks and load average.
     case cpu
     /// Page counts, swap, pressure.
