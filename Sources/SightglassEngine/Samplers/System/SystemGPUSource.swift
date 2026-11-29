@@ -2,6 +2,14 @@ import Foundation
 import IOKit
 
 /// GPU utilisation and memory from the accelerator's `PerformanceStatistics`.
+///
+/// `Device Utilization %` is not a level: the driver computes it, at each read, over the time since
+/// the previous read of the counter by any process (measured 2026-11-29: two reads 1 ms apart differed
+/// in 192 of 200 pairs by up to 88 points; with another process reading every 1 ms, a reader 300 ms
+/// apart saw 0 in 9 of 10 reads). With no other reader it covers exactly Sightglass's own interval.
+/// No cumulative busy counter exists to recompute it over a chosen window: IOReport's `GPUPH` channel
+/// is power-state residency (on against off), which reads far higher than busy time. Memory in use is
+/// a plain level.
 public final class SystemGPUSource: GPUSource {
     private let accelerator: IOObject?
     private let name: String?
