@@ -1,3 +1,4 @@
+import os
 import AppKit
 import SightglassEngine
 import SightglassHistory
@@ -16,6 +17,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private let windowState = WindowState()
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        Log.app.notice("Launched \(SightglassVersion.current, privacy: .public), build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "-", privacy: .public)")
         let settings = AppSettings()
         model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
         panels = PanelCoordinator(model: model)
@@ -54,13 +56,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
         }
         if arguments.contains("--window") { openWindow(.overview) }
-        SingleInstance.onReopenRequest { [weak self] in self?.openWindow(.overview) }
+        SingleInstance.onReopenRequest { [weak self] in
+            Log.app.notice("A second launch asked this copy to come forward")
+            self?.openWindow(.overview)
+        }
         // System-wide shortcuts: search everything, and the Lens over any app.
         _ = GlobalShortcut.shared.register(.search) { [weak self] in self?.toggleSearch() }
         if arguments.contains("--search") { toggleSearch() }
         _ = GlobalShortcut.shared.register(.lens) { [weak self] in
             guard let self else { return }
             LensController.shared.toggle(model: self.model)
+        }
+        if !arguments.contains("--render") {
+            MenuBarHiddenGuide.checkAfterLaunch { [weak self] in self?.statusBar.statusItems ?? [] }
         }
         // Panels pinned when the app last quit come back where they were.
         for module in PinnedPanelMemory.shared.pinnedModules where !arguments.contains("--open") {

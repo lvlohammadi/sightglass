@@ -36,6 +36,9 @@
     "%arg agents" : {
 
     },
+    "%arg already uses it" : {
+
+    },
     "%arg apps excluded" : {
 
     },
@@ -135,6 +138,16 @@
     },
     "%arg rows" : {
 
+    },
+    "%arg shortcut, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg shortcut, %2$arg"
+          }
+        }
+      }
     },
     "%arg tokens" : {
 
@@ -579,6 +592,9 @@
     "Containers" : {
 
     },
+    "Copied" : {
+
+    },
     "Copy" : {
 
     },
@@ -589,6 +605,9 @@
 
     },
     "Copy URL" : {
+
+    },
+    "Copy diagnostics" : {
 
     },
     "Core time" : {
@@ -849,6 +868,15 @@
     "In use" : {
 
     },
+    "In use by another app: choose another" : {
+
+    },
+    "In use by another app: kept %arg" : {
+
+    },
+    "Include ⌘, ⌥ or ⌃" : {
+
+    },
     "Insights" : {
 
     },
@@ -936,6 +964,9 @@
     "Layout" : {
 
     },
+    "Lens" : {
+
+    },
     "Level" : {
 
     },
@@ -1008,8 +1039,15 @@
     "MIT" : {
 
     },
-    "Measured: %arg of one core with only the menu bar" : {
-
+    "Measured at %arg: %arg of one core with only the menu bar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Measured at %1$arg: %2$arg of one core with only the menu bar"
+          }
+        }
+      }
     },
     "Measuring caches, dependency folders and toolchains…" : {
 
@@ -1603,6 +1641,9 @@
     "Report a problem" : {
 
     },
+    "Reset" : {
+
+    },
     "Reset panels to default" : {
 
     },
@@ -1721,6 +1762,9 @@
 
     },
     "Short" : {
+
+    },
+    "Shortcuts" : {
 
     },
     "Show" : {
@@ -1983,6 +2027,9 @@
     "Total" : {
 
     },
+    "Type a shortcut…" : {
+
+    },
     "Under Allow in the Menu Bar, turn on Sightglass." : {
 
     },
@@ -2055,6 +2102,9 @@
     "Version" : {
 
     },
+    "Version, macOS, this app's state and its log of the last hour, for a bug report. No measurements, names or paths." : {
+
+    },
     "View" : {
 
     },
@@ -2113,6 +2163,9 @@
 
     },
     "Work" : {
+
+    },
+    "Works in every app. Needs no Accessibility permission." : {
 
     },
     "Worktree" : {

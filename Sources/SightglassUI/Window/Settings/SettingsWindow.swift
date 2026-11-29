@@ -77,7 +77,7 @@ struct SettingsRoot: View {
         case .privacy: PrivacySettingsView(connections: .shared, permissions: .shared)
         case .notifications: NotificationSettings(permissions: .shared)
         case .history: HistorySettingsView(history: .shared)
-        case .about: AboutSettings()
+        case .about: AboutSettings(settings: settings)
         }
     }
 }
@@ -115,6 +115,12 @@ struct GeneralSettings: View {
                 LoginItemToggle(loginItem: .shared).padding(.horizontal, 12).padding(.vertical, 8)
                 Hairline()
                 UpdateSettingsRow(checker: .shared).padding(.horizontal, 12).padding(.vertical, 8)
+            }
+            SettingsGroup(title: String(localized: "Shortcuts")) {
+                ForEach(Array(GlobalShortcut.Name.allCases.enumerated()), id: \.element) { index, name in
+                    if index > 0 { Hairline() }
+                    ShortcutRecorderRow(name: name, shortcuts: .shared)
+                }
             }
             SettingsGroup(title: String(localized: "Figures")) {
                 AdaptiveRow(String(localized: "CPU per app")) {
@@ -246,6 +252,8 @@ struct HistorySettingsView: View {
 }
 
 struct AboutSettings: View {
+    var settings: AppSettings
+    @State private var copied = false
     private var build: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let number = info["CFBundleVersion"] as? String ?? "—"
@@ -272,6 +280,11 @@ struct AboutSettings: View {
             HStack(spacing: 16) {
                 Link("Source code", destination: URL(string: "https://github.com/lvlohammadi/sightglass")!)
                 Link("Report a problem", destination: URL(string: "https://github.com/lvlohammadi/sightglass/issues")!)
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy diagnostics")) {
+                    Diagnostics.copy(settings: settings)
+                    copied = true
+                }
+                .help(String(localized: "Version, macOS, this app's state and its log of the last hour, for a bug report. No measurements, names or paths."))
             }
         }
     }
