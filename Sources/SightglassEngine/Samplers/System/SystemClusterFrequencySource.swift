@@ -1,0 +1,108 @@
+import CSightglassPrivate
+import Foundation
+import IOKit
+
+/// Average frequency of the efficiency and performance clusters over a window, from IOReport
+/// "CPU Complex Performance States" residency and the DVFS tables in `IODeviceTree:/arm-io/pmgr`
+/// (M0, docs/capabilities.md). Works without elevated rights. It costs about nine times the rest
+/// of the fast sample, so the sampler reads it only while a view asks for it.
+public protocol ClusterFrequencySource: Sendable {
+    /// Average active frequency per cluster since the previous call, in hertz. The first call
+    /// starts the window and returns unavailable readings.
+    func readFrequencies() -> (performance: Reading<Double>, efficiency: Reading<Double>)
+}
+
+/// The arithmetic, apart from the system calls, so it can be tested.
+public enum ClusterFrequencyCalculator {
+    /// Residency-weighted average over the active states. The last `table.count` states map onto
+    /// the table in order; earlier states (idle, off) are not active. Nil when the states do not
+    /// cover the table or nothing was recorded; 0 active residency gives nil too (an idle
+    /// cluster has no running frequency).
+    public static func averageActiveHz(residency: [Int64], table: [UInt32]) -> Double? {
+        guard !table.isEmpty, residency.count >= table.count else { return nil }
+        let active = residency.suffix(table.count)
+        let total = active.reduce(Int64(0), +)
+        guard total > 0 else { return nil }
+        var hz = 0.0
+        for (state, time) in zip(table, active) { hz += Double(state) * Double(time) / Double(total) }
+        return hz
+    }
+
+    /// Frequencies of a `voltage-states*` property: (hertz, millivolts) pairs of UInt32.
+    public static func frequencies(_ data: Data) -> [UInt32] {
+        guard data.count % 8 == 0 else { return [] }
+        return data.withUnsafeBytes { raw in (0..<(data.count / 8)).map { raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt32.self) } }
+            .filter { $0 > 0 }
+    }
+}
+
+public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchecked Sendable {
+    private let lock = NSLock()
+    private let subscription: IOReportSubscriptionRef?
+    private let subscribed: CFMutableDictionary?
+    private let efficiencyTable: [UInt32]
+    private let performanceTable: [UInt32]
+    private var previous: CFDictionary?
+    private let failure: String?
+
+    public init() {
+        efficiencyTable = Self.table("voltage-states1-sram")
+        performanceTable = Self.table("voltage-states5-sram")
+        var subbed: Unmanaged<CFMutableDictionary>?
+        guard let channels = IOReportCopyChannelsInGroup("CPU Stats" as CFString, "CPU Complex Performance States" as CFString, 0, 0, 0),
+              let desired = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, channels),
+              let sub = IOReportCreateSubscription(nil, desired, &subbed, 0, nil), let dict = subbed?.takeRetainedValue() else {
+            subscription = nil; subscribed = nil
+            failure = "IOReport CPU performance states are not available on this Mac"
+            return
+        }
+        subscription = sub
+        subscribed = dict
+        failure = efficiencyTable.isEmpty || performanceTable.isEmpty ? "The chip's frequency tables were not found" : nil
+    }
+
+    private static func table(_ key: String) -> [UInt32] {
+        let pmgr = IORegistryEntryFromPath(kIOMainPortDefault, "IODeviceTree:/arm-io/pmgr")
+        guard pmgr != 0 else { return [] }
+        defer { IOObjectRelease(pmgr) }
+        guard let data = IOKitSupport.property(pmgr, key) as? Data else { return [] }
+        return ClusterFrequencyCalculator.frequencies(data)
+    }
+
+    public func readFrequencies() -> (performance: Reading<Double>, efficiency: Reading<Double>) {
+        if let failure { return (.unavailable(failure), .unavailable(failure)) }
+        guard let subscription, let subscribed, let current = IOReportCreateSamples(subscription, subscribed, nil) else {
+            return (.unavailable("IOReport did not return a sample"), .unavailable("IOReport did not return a sample"))
+        }
+        let before: CFDictionary? = lock.withLock {
+            defer { previous = current }
+            return previous
+        }
+        guard let before, let delta = IOReportCreateSamplesDelta(before, current, nil) else {
+            return (.unavailable("Waiting for a second sample"), .unavailable("Waiting for a second sample"))
+        }
+        var efficiency: [Int64] = [], performance: [Int64] = []
+        IOReportIterate(delta) { channel in
+            guard IOReportChannelGetFormat(channel) == 2 else { return 0 }
+            let name = (IOReportChannelGetChannelName(channel) as String?) ?? ""
+            let count = IOReportStateGetCount(channel)
+            var states = [Int64](repeating: 0, count: Int(max(0, count)))
+            for i in 0..<count { states[Int(i)] = IOReportStateGetResidency(channel, i) }
+            // Channels are per cluster ("ECPU", "PCPU", "PCPU1"...); sum clusters of a kind state by state.
+            func add(_ into: inout [Int64]) {
+                if into.count < states.count { into += [Int64](repeating: 0, count: states.count - into.count) }
+                for (i, v) in states.enumerated() { into[i] += v }
+            }
+            if name.hasPrefix("E") { add(&efficiency) } else if name.hasPrefix("P") { add(&performance) }
+            return 0
+        }
+        func reading(_ residency: [Int64], _ table: [UInt32]) -> Reading<Double> {
+            guard !residency.isEmpty else { return .unavailable("No residency for this cluster") }
+            guard let hz = ClusterFrequencyCalculator.averageActiveHz(residency: residency, table: table) else {
+                return .unavailable("The cluster was idle")
+            }
+            return .measured(hz)
+        }
+        return (reading(performance, performanceTable), reading(efficiency, efficiencyTable))
+    }
+}

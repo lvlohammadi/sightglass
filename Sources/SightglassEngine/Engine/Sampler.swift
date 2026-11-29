@@ -15,6 +15,8 @@ public struct EngineSources: Sendable {
     public var processes: (any ProcessSource)?
     /// Set by the app and the command-line tool from the network module.
     public var tunnel: (any TunnelSource)?
+    /// Cluster frequencies, read only while a view asks for them (`setFrequencyActive`).
+    public var clusterFrequency: (any ClusterFrequencySource)?
     /// The process whose cost is reported as the monitor's own.
     public var selfPid: Int32
 
@@ -41,6 +43,7 @@ public actor Sampler: HistoryReading {
     private var processViewActive = false
     /// Views listing single processes; the per-process list is built only while one is open.
     private var processListViewers = 0
+    private var frequencyViewers = 0
     private var historyActive = true
     /// How many times each feed was read: for tests and the cost of a tick.
     public private(set) var readCounts: [Feed: Int] = [:]
@@ -143,6 +146,12 @@ public actor Sampler: HistoryReading {
     /// views can be open; while none is, `Attribution.processes` is nil and costs nothing.
     public func setProcessListActive(_ active: Bool) {
         processListViewers = max(0, processListViewers + (active ? 1 : -1))
+    }
+
+    /// A view that shows cluster frequency opened (true) or closed (false). Counted; while none
+    /// is open the frequency is not read (it costs about nine times the rest of the fast sample).
+    public func setFrequencyActive(_ active: Bool) {
+        frequencyViewers = max(0, frequencyViewers + (active ? 1 : -1))
     }
 
     /// Whether a view is listing single processes.
@@ -256,8 +265,15 @@ public actor Sampler: HistoryReading {
         do {
             let ticks = try source.readCoreTicks()
             var vitals = CPUCalculator.vitals(previous: previousTicks, current: ticks, kinds: source.coreKinds, load: source.loadAverage())
-            vitals.performanceFrequencyHz = cpu.performanceFrequencyHz
-            vitals.efficiencyFrequencyHz = cpu.efficiencyFrequencyHz
+            if frequencyViewers > 0, let frequency = sources.clusterFrequency {
+                let read = frequency.readFrequencies()
+                vitals.performanceFrequencyHz = read.performance
+                vitals.efficiencyFrequencyHz = read.efficiency
+            } else {
+                let reason = sources.clusterFrequency == nil ? "No frequency source" : "Read only while a view shows it"
+                vitals.performanceFrequencyHz = .unavailable(reason)
+                vitals.efficiencyFrequencyHz = .unavailable(reason)
+            }
             cpu = vitals
             previousTicks = ticks
         } catch {
@@ -525,6 +541,7 @@ extension EngineSources {
         sources.battery = SystemBatterySource()
         sources.thermal = SystemThermalSource(chip: machine.chip)
         sources.processes = SystemProcessSource()
+        sources.clusterFrequency = SystemClusterFrequencySource()
         return sources
     }
 }
