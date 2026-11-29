@@ -192,6 +192,7 @@ struct NetworkLinkCard: View {
 /// Public address: only when its switch is on, and only the URL the user typed is called.
 struct NetworkPublicAddressCard: View {
     @Bindable var explorer: NetworkExplorer
+    @State private var choice = ""
     @State private var urlText = ""
 
     var body: some View {
@@ -200,12 +201,25 @@ struct NetworkPublicAddressCard: View {
                 DrawnSwitch(isOn: $explorer.publicSettings.enabled, label: "Public address lookup")
             }
             if explorer.publicSettings.enabled {
-                TextField("Lookup URL (answers JSON)", text: $urlText)
-                    .textFieldStyle(.roundedBorder).controlSize(.small)
-                    .onSubmit {
-                        explorer.publicSettings.url = URL(string: urlText)
-                        Task { await explorer.lookUpPublicAddress() }
-                    }
+                Picker("Lookup", selection: $choice) {
+                    Text("Choose a service").tag("")
+                    ForEach(NetworkExplorer.services, id: \.name) { Text($0.name).tag($0.url.absoluteString) }
+                    Text("Custom URL").tag("custom")
+                }
+                .controlSize(.small)
+                .onChange(of: choice) { _, value in
+                    guard value != "custom" else { return }
+                    explorer.publicSettings.url = URL(string: value)
+                    Task { await explorer.lookUpPublicAddress() }
+                }
+                if choice == "custom" {
+                    TextField("https://… (answers JSON)", text: $urlText)
+                        .textFieldStyle(.roundedBorder).controlSize(.small)
+                        .onSubmit {
+                            explorer.publicSettings.url = URL(string: urlText)
+                            Task { await explorer.lookUpPublicAddress() }
+                        }
+                }
                 if let info = explorer.publicAddress.value {
                     KeyValueRow(key: "Address", value: Shown(text: info.address.description, state: .estimated))
                     KeyValueRow(key: "Place", value: Shown(text: [info.city, info.country].compactMap { $0 }.joined(separator: ", "), state: .estimated))
@@ -220,6 +234,11 @@ struct NetworkPublicAddressCard: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .card(radius: 12)
+        .onAppear {
+            let current = explorer.publicSettings.url?.absoluteString ?? ""
+            if current.isEmpty { choice = "" } else if NetworkExplorer.services.contains(where: { $0.url.absoluteString == current }) { choice = current } else { choice = "custom"; urlText = current }
+        }
+        .task { await explorer.lookUpIfDue() }
     }
 }
 

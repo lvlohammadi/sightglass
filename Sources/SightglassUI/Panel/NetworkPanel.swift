@@ -7,6 +7,7 @@ struct NetworkPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     var feed: NetworkPanelModel = .shared
+    var explorer: NetworkExplorer = .shared
     @State private var range: GraphRange = .live
     @State private var mode: NetworkPanelModel.ListMode = .apps
 
@@ -50,6 +51,10 @@ struct NetworkPanel: View {
                 KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
                 KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
                 KeyValueRow(key: "Tunnel", value: tunnelShown(feed.tunnel))
+                if explorer.publicSettings.enabled {
+                    KeyValueRow(key: "Public IP", value: Shown.from(explorer.publicAddress) { $0.address.description },
+                                note: explorer.publicAddress.value?.network)
+                }
             }
 
             interfaces(n)
@@ -63,6 +68,7 @@ struct NetworkPanel: View {
             }
         }
         .onAppear { feed.activate() }
+        .task { await explorer.lookUpIfDue() }
         .onDisappear { feed.deactivate() }
     }
 
