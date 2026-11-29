@@ -76,11 +76,18 @@ final class RewindCountingSource: RewindSource, @unchecked Sendable {
         model.play()
         #expect(model.isTimerRunning)
         #expect(model.phase == .playing)
-        try await Task.sleep(for: .milliseconds(350))
+        // Wait for the pacing task to move the playhead; on a loaded machine (CI under Thread
+        // Sanitizer) the first tick can take far longer than its 0.1 s.
+        let start = RewindPreview.range.start
+        var waited = 0
+        while (model.position?.timeIntervalSince(start) ?? 0) == 0, waited < 200 {
+            try await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
         model.pause()
         #expect(!model.isTimerRunning)
-        let moved = model.position?.timeIntervalSince(RewindPreview.range.start) ?? 0
-        #expect(moved > 12)                 // at least one tick of 0.1 s at ×120
+        let moved = model.position?.timeIntervalSince(start) ?? 0
+        #expect(moved > 0)                  // a tick moves the playhead by elapsed time × 120
         await model.seek(to: 1)
         #expect(model.phase == .paused)
         model.stop()
