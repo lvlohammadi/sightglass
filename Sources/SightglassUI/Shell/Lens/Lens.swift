@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// What Lens says about the app in front. Built from figures the app already holds; pure,
@@ -20,6 +21,23 @@ struct LensSummary: Equatable {
     var hour: [Double?]
     var hourAverage: Double?
     var verdict: Verdict
+    /// What "usual" was judged against: this hour of day over the last 7 days (DESIGN.md 15.4),
+    /// or, until that much is recorded, the last hour in memory.
+    var basis: Basis = .lastHour
+
+    enum Basis: Equatable { case learned, lastHour }
+
+    /// Against the learned band when there is one: above it is higher, below it lower.
+    static func verdict(now: Double?, comparison: BaselineComparison?, hour: [Double?]) -> (Verdict, Basis) {
+        if now != nil, let comparison {
+            switch comparison.position {
+            case .above: return (.higher, .learned)
+            case .below: return (.lower, .learned)
+            case .within: return (.usual, .learned)
+            }
+        }
+        return (verdict(now: now, hour: hour), .lastHour)
+    }
 
     /// The owner the front app belongs to: same bundle first, then same name.
     static func owner(bundlePath: String?, name: String, in owners: [OwnerUsage]) -> OwnerUsage? {
@@ -39,12 +57,13 @@ struct LensSummary: Equatable {
         return .usual
     }
 
-    static func make(appName: String, bundlePath: String?, owners: [OwnerUsage], window: HistoryWindow?) -> LensSummary {
+    static func make(appName: String, bundlePath: String?, owners: [OwnerUsage], window: HistoryWindow?,
+                     comparison: BaselineComparison? = nil) -> LensSummary {
         let usage = owner(bundlePath: bundlePath, name: appName, in: owners)
         let layer = usage.flatMap { usage in window?.layers.first { $0.owner.id == usage.owner.id } }
         let hour = layer?.values ?? []
-        return LensSummary(appName: appName, usage: usage, hour: hour, hourAverage: layer?.average,
-                           verdict: verdict(now: usage?.cpu.value, hour: hour))
+        let (verdict, basis) = verdict(now: usage?.cpu.value, comparison: comparison, hour: hour)
+        return LensSummary(appName: appName, usage: usage, hour: hour, hourAverage: layer?.average, verdict: verdict, basis: basis)
     }
 }
 
@@ -82,7 +101,8 @@ struct LensCard: View {
                             Text("Not among this hour's busiest").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                Text("Last hour").font(.caption2).foregroundStyle(.tertiary)
+                Text(summary.basis == .learned ? "Last hour · usual from the last 7 days at this hour" : "Last hour · usual from the last hour")
+                    .font(.caption2).foregroundStyle(.tertiary)
             } else {
                 Text("No readable processes").foregroundStyle(.secondary)
             }
@@ -166,10 +186,21 @@ final class LensController {
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
         let owners = model.snapshot?.attribution?.owners ?? []
         let sampler = model.sampler
+        let store = model.historyStore
+        store.open()
+        let reader = store.reader
         Task { @MainActor in
             let window = await sampler.ownerWindow(.cpu, length: 3_600, end: Date(), buckets: 60)
+            // The learned baseline of the app in front, when the store has one for this hour.
+            var comparison: BaselineComparison?
+            let usage = LensSummary.owner(bundlePath: app.bundleURL?.path, name: app.localizedName ?? "?", in: owners)
+            if let reader, let usage, let now = usage.cpu.value {
+                let date = Date()
+                let base = try? await reader.baseline(.owner(usage.owner.id, .cpuTime), window: .week, asOf: date, timeZone: .current)
+                comparison = base?.compare(now, at: date)
+            }
             let summary = LensSummary.make(appName: app.localizedName ?? "?", bundlePath: app.bundleURL?.path,
-                                           owners: owners, window: window)
+                                           owners: owners, window: window, comparison: comparison)
             self.show(LensCard(summary: summary, icon: app.icon))
         }
     }

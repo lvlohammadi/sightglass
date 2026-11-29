@@ -10,6 +10,7 @@ struct PowerPanel: View {
     @State private var recorded = RecordedSeries()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
+    @State private var graphPlayhead = GraphPlayhead()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -27,8 +28,13 @@ struct PowerPanel: View {
                 PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
                            color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
                            label: "System power over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times,
-                           format: { Format.power($0).text })
+                           format: { Format.power($0).text }, playhead: graphPlayhead)
                     .overlay { RecordedNote(series: recorded, range: range) }
+                if range == .hour, let window = model.ownerWindow {
+                    ActivityStrips(window: window, color: Tokens.Palette.power, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
+                        .padding(.horizontal, 6)
+                }
+                PlayheadBar(playhead: graphPlayhead, model: model)
                 KeyValueCard {
                     KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
                     KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
@@ -101,8 +107,12 @@ struct PowerPanel: View {
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
         }
-        .onChange(of: range, initial: true) { _, new in recorded.load([.systemEnergy], range: new, store: model.historyStore) }
-        .onDisappear { recorded.clear() }
+        .onChange(of: range, initial: true) { _, new in
+            graphPlayhead.reset()
+            recorded.load([.systemEnergy], range: new, store: model.historyStore)
+            model.requestOwnerWindow(new == .hour ? .energy : nil)
+        }
+        .onDisappear { recorded.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
     }
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.

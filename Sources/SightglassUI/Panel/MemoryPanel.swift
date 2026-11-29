@@ -10,6 +10,9 @@ struct MemoryPanel: View {
     @State private var recorded = RecordedSeries()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
+    @State private var graphPlayhead = GraphPlayhead()
+    @State private var baseline = BaselineLoader()
+    @State private var pastProcesses = RecordedProcesses()
 
     var body: some View {
         let s = model.snapshot
@@ -25,9 +28,11 @@ struct MemoryPanel: View {
                 }
                 ZStack {
                     let total = Double(max(m?.totalBytes ?? 1, 1))
+                    let times = range.isRecorded ? recorded.times : model.history.times
                     PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
                                color: Tokens.Palette.memory, range: range,
-                               label: "Memory in use over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times)
+                               label: "Memory in use over \(range.spokenSpan)", times: times, playhead: graphPlayhead,
+                               band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total))
                     SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
                                slots: range.slots, ceiling: 1)
                         .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
@@ -35,6 +40,11 @@ struct MemoryPanel: View {
                         .allowsHitTesting(false)
                     RecordedNote(series: recorded, range: range)
                 }
+                if range == .hour, let window = model.ownerWindow {
+                    ActivityStrips(window: window, color: Tokens.Palette.memory, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
+                        .padding(.horizontal, 6)
+                }
+                PlayheadBar(playhead: graphPlayhead, model: model)
             }
             KeyValueCard {
                 KeyValueRow(key: "Swap used", value: swapText(m))
@@ -50,9 +60,22 @@ struct MemoryPanel: View {
                 SelfCostLine(cost: s?.selfCost)
             }
         }
-        .onChange(of: range, initial: true) { _, new in recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore) }
-        .onDisappear { recorded.clear() }
+        .onChange(of: range, initial: true) { _, new in
+            graphPlayhead.reset()
+            recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore)
+            model.requestOwnerWindow(new == .hour ? .memory : nil)
+            baseline.load(.series(.memoryUsed), span: new.span, store: model.historyStore)
+        }
+        .onChange(of: pastInterval) { _, interval in
+            if listMode == .processes { pastProcesses.load(.memory, in: interval, store: model.historyStore, limit: Look.current.ownerRows) }
+        }
+        .onChange(of: listMode) { _, mode in
+            pastProcesses.load(.memory, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
+        }
+        .onDisappear { recorded.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
     }
+
+    private var pastInterval: DateInterval? { RecordedProcesses.interval(playhead: graphPlayhead, range: range) }
 
     private func legend(_ title: String, _ color: Color) -> some View {
         HStack(spacing: 5) {
@@ -179,7 +202,10 @@ struct MemoryPanel: View {
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             let rows = Array(model.memoryOwners.prefix(Look.current.ownerRows))
-            if listMode == .processes {
+            if listMode == .processes, pastInterval != nil {
+                RecordedProcessRows(recorded: pastProcesses, owners: model.memoryOwners, color: Tokens.Palette.memory, limit: Look.current.ownerRows,
+                                    shown: { .bytes(.measured(UInt64(max($0, 0)))) })
+            } else if listMode == .processes {
                 ProcessRows(attribution: model.snapshot?.attribution, measure: .memory, color: Tokens.Palette.memory, limit: Look.current.ownerRows)
                 remainderRow(top: Double(max(model.snapshot?.attribution?.processes?.map(\.memoryBytes).max() ?? 1, 1)))
             } else if rows.isEmpty {

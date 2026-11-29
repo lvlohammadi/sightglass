@@ -258,7 +258,10 @@ struct GraphScrubber: View {
     var color: Color
     var flipped = false
     var format: (Double) -> String
+    /// The panel's playhead: pinned on click, a stretch selected by dragging. Nil: hover only.
+    var playhead: GraphPlayhead? = nil
     @State private var index: Int?
+    @State private var dragStart: CGFloat?
     /// The graph's width, stored when it changes, so a one-second update reads no geometry.
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
@@ -271,10 +274,29 @@ struct GraphScrubber: View {
                 switch phase {
                 case .active(let location):
                     index = SeriesLayout.index(atX: location.x, count: min(values.count, slots), slots: slots, width: width)
+                    playhead?.hover(time(at: index))
                 case .ended:
                     index = nil
+                    playhead?.hover(nil)
                 }
             }
+            .gesture(playhead == nil ? nil : DragGesture(minimumDistance: 0)
+                .onChanged { value in
+                    if dragStart == nil { dragStart = value.startLocation.x }
+                    index = SeriesLayout.index(atX: value.location.x, count: min(values.count, slots), slots: slots, width: width)
+                }
+                .onEnded { value in
+                    defer { dragStart = nil }
+                    let count = min(values.count, slots)
+                    let a = SeriesLayout.index(atX: value.startLocation.x, count: count, slots: slots, width: width)
+                    let b = SeriesLayout.index(atX: value.location.x, count: count, slots: slots, width: width)
+                    if abs(value.location.x - value.startLocation.x) < 4 {
+                        playhead?.toggle(at: time(at: b))
+                    } else if let ta = time(at: a), let tb = time(at: b) {
+                        playhead?.select(ta, tb)
+                    }
+                })
+            .background(alignment: .topLeading) { selectionBand }
             .overlay(alignment: .topLeading) {
                 let rect = CGRect(x: 0, y: 0, width: width, height: height)
                 if let index, let point = SeriesLayout.point(at: index, values, slots: slots, ceiling: ceiling, in: rect) {
@@ -295,6 +317,39 @@ struct GraphScrubber: View {
                         .offset(x: min(max(point.x - 40, 2), max(rect.width - 96, 2)), y: 3)
                 }
             }
+    }
+
+    private var shownTimes: [Date] { Array(times.suffix(min(values.count, slots))) }
+
+    private func time(at index: Int?) -> Date? {
+        guard let index, shownTimes.indices.contains(index) else { return nil }
+        return shownTimes[index]
+    }
+
+    /// The x of a shown index, on the graph's slots.
+    private func x(of index: Int) -> CGFloat {
+        let step = width / CGFloat(max(slots - 1, 1))
+        return CGFloat(max(slots, 1) - min(values.count, slots)) * step + CGFloat(index) * step
+    }
+
+    /// The dragged or selected stretch, and the pinned moment's hairline.
+    @ViewBuilder private var selectionBand: some View {
+        let times = shownTimes
+        if let dragStart, let index {
+            let x1 = x(of: index)
+            Rectangle().fill(color.opacity(0.14))
+                .frame(width: abs(x1 - dragStart), height: height)
+                .offset(x: min(x1, dragStart))
+        } else if let selection = playhead?.selection,
+                  let a = GraphPlayhead.index(of: selection.start, in: times), let b = GraphPlayhead.index(of: selection.end, in: times) {
+            Rectangle().fill(color.opacity(0.14))
+                .overlay(alignment: .leading) { Rectangle().fill(color.opacity(0.6)).frame(width: 1) }
+                .overlay(alignment: .trailing) { Rectangle().fill(color.opacity(0.6)).frame(width: 1) }
+                .frame(width: max(x(of: b) - x(of: a), 1), height: height)
+                .offset(x: x(of: a))
+        } else if let past = playhead?.past, let i = GraphPlayhead.index(of: past, in: times) {
+            Rectangle().fill(Tokens.Palette.text1.opacity(0.7)).frame(width: 1.5, height: height).offset(x: x(of: i) - 0.75)
+        }
     }
 
     private func label(for index: Int, value: Double?) -> String {

@@ -24,6 +24,10 @@ struct DeveloperPanel: View {
                     coordinator.actions?.openWindow(area)
                 }
             }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) })
+            KindActivityCard(title: "Agents and containers", kinds: [.agentSession, .containerRuntime],
+                             color: Tokens.Palette.cpu, model: model)
+                .padding(.horizontal, Look.current.panelPadding)
+                .padding(.bottom, 8)
             RecentReceipts(model: model)
                 .padding([.horizontal, .bottom], Look.current.panelPadding)
         }

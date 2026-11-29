@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Network (DESIGN.md 7.5): how fast now, who is using it, where it goes. Flows, probes and link
@@ -10,6 +11,8 @@ struct NetworkPanel: View {
     var explorer: NetworkExplorer = .shared
     @State private var range: GraphRange = .live
     @State private var mode: NetworkPanelModel.ListMode = .apps
+    @State private var graphPlayhead = GraphPlayhead()
+    @State private var baseline = BaselineLoader()
 
     var body: some View {
         let s = model.snapshot
@@ -22,12 +25,13 @@ struct NetworkPanel: View {
             }
             .padding(.horizontal, 4)
             MirroredGraph(down: range.slice(model.history.networkDown), up: range.slice(model.history.networkUp), slots: range.slots,
-                          times: range.sliceTimes(model.history.times))
+                          times: range.sliceTimes(model.history.times), playhead: graphPlayhead, band: baseline.points)
                 .frame(height: 84 * Look.current.graphScale)
                 .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityElement()
                 .accessibilityLabel("Download above the line and upload below it, over \(range.spokenSpan)")
+            PlayheadBar(playhead: graphPlayhead, model: model)
 
             HStack(alignment: .top, spacing: 8) {
                 NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime)
@@ -69,7 +73,11 @@ struct NetworkPanel: View {
         }
         .onAppear { feed.activate() }
         .task { await explorer.lookUpIfDue() }
-        .onDisappear { feed.deactivate() }
+        .onDisappear { feed.deactivate(); graphPlayhead.reset() }
+        .onChange(of: range, initial: true) { _, new in
+            graphPlayhead.reset()
+            baseline.load(.series(.networkIn), span: new.span, store: model.historyStore)
+        }
     }
 
     private func subtitle(_ n: NetworkVitals?) -> String {
@@ -141,17 +149,24 @@ struct MirroredGraph: View {
     var downColor: Color = Tokens.Palette.network
     var upColor: Color = Tokens.Palette.text2
     var floor: Double = 1_000
+    var playhead: GraphPlayhead? = nil
+    /// The usual download range for the shown stretch (DESIGN.md 15.4), in bytes per second.
+    var band: [BaselineBandPoint] = []
 
     var body: some View {
-        let peak = max((down + up).compactMap { $0 }.max() ?? 1, floor) * 1.1
+        let peak = max(((down + up).compactMap { $0 }.max() ?? 1), floor, BaselineBands.top(band)) * 1.1
+        let span = times.first.flatMap { first in times.last.map { DateInterval(start: first, end: max($0, first)) } }
         GeometryReader { proxy in
             ZStack {
                 VStack(spacing: 0) {
                     ZStack {
-                        Sparkline(values: down, color: downColor, ceiling: peak, slots: slots, fillOpacity: 0.34)
-                        GraphScrubber(values: down, times: times, slots: slots, ceiling: peak, color: downColor) {
-                            "↓ " + Format.rate(bytesPerSecond: $0).text
+                        if let span, !band.isEmpty {
+                            BaselineBandView(steps: BaselineBands.place(band, range: span, ceiling: peak), color: downColor)
+                                .help("Usual download for this hour on this Mac")
                         }
+                        Sparkline(values: down, color: downColor, ceiling: peak, slots: slots, fillOpacity: 0.34)
+                        GraphScrubber(values: down, times: times, slots: slots, ceiling: peak, color: downColor,
+                                      format: { "↓ " + Format.rate(bytesPerSecond: $0).text }, playhead: playhead)
                     }
                     .frame(height: proxy.size.height / 2)
                     Sparkline(values: up, color: upColor, ceiling: peak, slots: slots, fillOpacity: 0.22)

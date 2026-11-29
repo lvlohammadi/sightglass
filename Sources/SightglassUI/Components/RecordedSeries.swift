@@ -74,6 +74,10 @@ final class RecordedSeries {
     /// Points placed in equal buckets by their middle; a bucket with no point is a gap (nil).
     /// A point wider than a bucket (older, thinned history) fills every bucket it covers.
     nonisolated static func bucket(_ points: [SeriesPoint], in interval: DateInterval, slots: Int) -> [Double?] {
+        bucket(points.map { (start: $0.start, end: $0.end, value: $0.average) }, in: interval, slots: slots)
+    }
+
+    nonisolated static func bucket(_ points: [(start: Date, end: Date, value: Double)], in interval: DateInterval, slots: Int) -> [Double?] {
         guard slots > 0, interval.duration > 0 else { return [] }
         let step = interval.duration / Double(slots)
         var sums = [Double](repeating: 0, count: slots), counts = [Int](repeating: 0, count: slots)
@@ -83,7 +87,7 @@ final class RecordedSeries {
             let lo = max(first, 0), hi = min(max(last, first), slots - 1)
             guard lo <= hi else { continue }
             for index in lo...hi {
-                sums[index] += point.average
+                sums[index] += point.value
                 counts[index] += 1
             }
         }
