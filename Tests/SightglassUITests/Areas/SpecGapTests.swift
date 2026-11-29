@@ -118,3 +118,43 @@ import SightglassInsights
         #expect(try model.data(.json).count > 0)
     }
 }
+
+@MainActor @Suite struct FindingNotifierTests {
+    /// Memory pressure at critical (level 2) from minute 20 to 40, calm before.
+    func history() async -> InMemoryHistory {
+        let h = InMemoryHistory()
+        for i in stride(from: 0, to: 3_600, by: 5) {
+            let m = Double(i) / 60
+            await h.record(VitalsSample(time: areaEpoch.addingTimeInterval(Double(i) + 4.75), durationNanoseconds: 5_000_000_000,
+                                        values: [SeriesValue(.memoryPressure, (20..<40).contains(m) ? 2 : 0)]))
+        }
+        await h.flush()
+        return h
+    }
+
+    @Test func criticalFindingPostedOncePerFinding() async {
+        let h = await history()
+        var posts: [(String, String, String)] = []
+        let n = FindingNotifier(reader: { h }, post: { posts.append(($0, $1, $2)) }, persist: false)
+        await n.evaluate(at: areaAt(30), enabled: true, disabled: [])
+        await n.evaluate(at: areaAt(35), enabled: true, disabled: [])
+        #expect(posts.count == 1, "the same episode is posted once")
+        #expect(posts.first?.0 == "Memory pressure: This Mac")
+        #expect(posts.first?.1.hasPrefix("Memory pressure reached critical at") == true)
+        // Resolved findings are never posted.
+        let later = FindingNotifier(reader: { h }, post: { posts.append(($0, $1, $2)) }, persist: false)
+        await later.evaluate(at: areaAt(55), enabled: true, disabled: [])
+        #expect(posts.count == 1)
+    }
+
+    @Test func respectsTheSwitchAndRuleSwitches() async {
+        let h = await history()
+        var count = 0
+        let n = FindingNotifier(reader: { h }, post: { _, _, _ in count += 1 }, persist: false)
+        await n.evaluate(at: areaAt(30), enabled: false, disabled: [])
+        await n.evaluate(at: areaAt(30), enabled: true, disabled: [.memoryPressure])
+        #expect(count == 0)
+        await n.evaluate(at: areaAt(30), enabled: true, disabled: [])
+        #expect(count == 1)
+    }
+}

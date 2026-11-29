@@ -17,19 +17,28 @@ final class AlertNotifier {
     private let post: Post
     private(set) var machines: [String: AlertMachine] = [:]
     private var loop: Task<Void, Never>?
+    /// High-severity findings (PRD 6.4): checked every `findingsEvery` minutes, each posted once.
+    private let findings: FindingNotifier
 
     init(history: RecordedHistoryStore, rules: @escaping @MainActor () -> [AlertRule] = { AlertStore.load() },
          post: Post? = nil) {
         self.history = history
         self.rules = rules
-        self.post = post ?? AlertNotifier.systemPost
+        let post = post ?? AlertNotifier.systemPost
+        self.post = post
+        self.findings = FindingNotifier(reader: { history.open(); return history.reader }, post: post)
     }
+
+    static let findingsEvery = 5
 
     func start() {
         guard loop == nil else { return }
         loop = Task(priority: .utility) { [weak self] in
+            var minute = 0
             while !Task.isCancelled {
                 await self?.evaluate(at: Date())
+                if minute % AlertNotifier.findingsEvery == 0 { await self?.findings.evaluate(at: Date()) }
+                minute += 1
                 try? await Task.sleep(for: .seconds(AlertRule.step), tolerance: .seconds(10))
             }
         }
