@@ -13,6 +13,8 @@ struct StatusContent: Equatable {
         /// A unit drawn after the value in label style ("MB/s").
         var unit: String = ""
         var tone: Tone = .normal
+        /// An SF Symbol drawn in place of the label (labels set to icons).
+        var icon: String = ""
 
         // The graphic (DESIGN.md 16.2).
         var style: ItemStyle = .value
@@ -45,6 +47,8 @@ struct StatusContent: Equatable {
     var health: Health
     var cells: [Cell]
     var isOpen: Bool
+    /// In a grouped item, the modules whose panel is open: their cells are highlighted.
+    var openModules: Set<Module> = []
     /// The living glyph (DESIGN.md 15.1): liquid level 0...1 and wave liveliness 0...2,
     /// both quantised so the item redraws only when they visibly change.
     var level: Int = 2

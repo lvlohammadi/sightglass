@@ -2,13 +2,17 @@ import AppKit
 import Observation
 import SightglassEngine
 
-/// Owns one status item per enabled module and keeps them drawn from the model.
+/// Owns the status items and keeps them drawn from the model: one item holding every enabled
+/// module's cells (group mode, the default), or one item per module. In a group the item is
+/// stored under `.overview` and a click opens the panel of the cell under the pointer.
 @MainActor
 final class StatusBarController: NSObject, NSMenuDelegate {
     private let model: AppModel
     private let panels: PanelCoordinator
     private let actions: AppActions
     private var items: [Module: (item: NSStatusItem, spec: StatusItemSpec)] = [:]
+    /// What each item drew last, after fitting: hit tests and anchors use it.
+    private var drawnSpecs: [Module: StatusItemSpec] = [:]
     private var drawn: [Module: StatusContent] = [:]
     private var drawnDark: [Module: Bool] = [:]
     /// Diagnostics: `--freeze-menu-bar` draws the items once, to measure the engine alone.
@@ -24,12 +28,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         var combined: [CellSpec]
         var modules: [Module: CellSpec]
         var look: Look
+        var layout: MenuBarLayout
     }
 
     private func currentKey() -> SettingsKey {
         let styles = model.settings.appearance
         return SettingsKey(order: model.settings.enabledModules, glyphOnly: model.settings.glyphOnly,
-                           combined: styles.combined, modules: styles.modules, look: styles.look)
+                           combined: styles.combined, modules: styles.modules, look: styles.look, layout: styles.layout)
     }
     private var drawnAt: [Module: Date] = [:]
     /// The VoiceOver label last set on each item: setting it again, even unchanged, sends the
@@ -57,6 +62,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.settings.appearance.combined
             _ = model.settings.appearance.modules
             _ = model.settings.appearance.look
+            _ = model.settings.appearance.layout
             _ = panels.openModules
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -70,27 +76,23 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         refresh()
     }
 
-    /// Creates the items in settings order. New status items appear to the left of
-    /// existing ones, so they are created from the rightmost to the leftmost.
-    /// Each enabled item's layout from the current settings.
+    /// Each item's layout from the current settings, keyed by the module that owns the item.
     private func currentSpecs() -> [Module: StatusItemSpec] {
-        let styles = model.settings.appearance
-        let glyphOnly = model.settings.glyphOnly
-        return Dictionary(uniqueKeysWithValues: model.settings.enabledModules.map { module in
-            (module, StatusItemSpec.make(module, cells: styles.cells(for: module, glyphOnly: glyphOnly)))
-        })
+        Dictionary(uniqueKeysWithValues: StatusItemSpec.items(for: model.settings).map { ($0.key, $0.spec) })
     }
 
+    /// Creates the items in settings order. New status items appear to the left of
+    /// existing ones, so they are created from the rightmost to the leftmost.
     private func rebuild() {
         for (_, entry) in items { NSStatusBar.system.removeStatusItem(entry.item) }
         items.removeAll()
-        order = model.settings.enabledModules
         settingsKey = currentKey()
         specs = currentSpecs()
+        order = model.settings.appearance.layout.grouped ? Array(specs.keys) : model.settings.enabledModules
         for module in order.reversed() {
             guard let spec = specs[module] else { continue }
             let item = NSStatusBar.system.statusItem(withLength: spec.width)
-            item.autosaveName = "sightglass.\(module.rawValue)"
+            item.autosaveName = spec.grouped ? "sightglass.group" : "sightglass.\(module.rawValue)"
             guard let button = item.button else { continue }
             button.imagePosition = .imageOnly
             button.imageScaling = .scaleNone
@@ -102,6 +104,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             items[module] = (item, spec)
         }
         drawn.removeAll()
+        drawnSpecs.removeAll()
         drawnDark.removeAll()
         drawnAt.removeAll()
         spokenLabels.removeAll()
@@ -123,15 +126,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         OwnerTrends.shared.record(s)
         MenuBarPreviewFeed.shared.update(s, health: model.health, history: history)
         for (module, entry) in items {
-            let open = panels.openModules.contains(module)
-            let content = StatusContentBuilder.item(module, s, cells: entry.spec.cells, health: model.health, isOpen: open, history: history)
+            let content = entry.spec.content(s, health: model.health, open: panels.openModules, history: history)
             guard let button = entry.item.button else { continue }
             // Redrawn only when what it shows changes, or when the menu bar's appearance does.
             let appearance = button.effectiveAppearance
             let key = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             // Values redraw at most once per refresh interval; opening, closing and attention
             // changes redraw at once.
-            let urgent = drawn[module].map { $0.isOpen != content.isOpen || $0.health != content.health
+            let urgent = drawn[module].map { $0.isOpen != content.isOpen || $0.openModules != content.openModules || $0.health != content.health
                 || $0.cells.map(\.tone) != content.cells.map(\.tone) || $0.cells.map(\.charging) != content.cells.map(\.charging) } ?? true
             let due = drawnAt[module].map { Date().timeIntervalSince($0) >= model.settings.menuBarRefresh - 0.15 } ?? true
             if (drawn[module] != content || drawnDark[module] != key) && (urgent || due) && !(Self.frozen && drawn[module] != nil) {
@@ -139,9 +141,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 drawnDark[module] = key
                 drawnAt[module] = Date()
                 let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-                button.image = StatusItemRenderer.image(content, spec: entry.spec, appearance: appearance, scale: scale)
+                // Fit mode: the item takes the width of what it shows; the length is set only
+                // when that width changes, since every change goes through the status bar's layout.
+                let fitted = entry.spec.fitted(to: content)
+                if drawnSpecs[module]?.width != fitted.width { entry.item.length = fitted.width }
+                drawnSpecs[module] = fitted
+                button.image = StatusItemRenderer.image(content, spec: fitted, appearance: appearance, scale: scale)
                 // Updated with the image, not on every snapshot: VoiceOver reads the item as drawn.
-                let spoken = StatusContentBuilder.spoken(module, s, cells: entry.spec.cells)
+                let spoken = StatusContentBuilder.spoken(entry.spec.grouped ? .overview : module, s, cells: entry.spec.cells)
                 if spokenLabels[module] != spoken {
                     spokenLabels[module] = spoken
                     button.setAccessibilityLabel(spoken)
@@ -150,21 +157,41 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
-    /// Where a module's item sits on screen, for anchoring its panel.
+    /// The item that shows a module: its own, or the group.
+    private func key(for module: Module) -> Module? {
+        if items[module] != nil { return module }
+        return items.first { $0.value.spec.owners.contains(module) }?.key
+    }
+
+    /// Where a module's item, or its cells in the group, sit on screen, for anchoring its panel.
     func anchor(for module: Module) -> NSRect? {
-        guard let button = items[module]?.item.button, let window = button.window else {
+        guard let key = key(for: module), let entry = items[key], let button = entry.item.button, let window = button.window else {
             // Hidden behind the menu bar's overflow control: anchor under the combined item instead,
             // or under any visible item; the panel coordinator falls back to the top right.
             let fallback = items[.overview]?.item.button ?? items.values.compactMap { $0.item.button }.first { $0.window != nil }
             return fallback.flatMap { b in b.window.map { $0.convertToScreen(b.convert(b.bounds, to: nil)) } }
         }
-        return window.convertToScreen(button.convert(button.bounds, to: nil))
+        var rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let spec = drawnSpecs[key] ?? entry.spec
+        if spec.grouped, let span = spec.span(of: module) {
+            // The image is centred in the button.
+            let inset = max((rect.width - spec.width) / 2, 0)
+            rect = NSRect(x: rect.minX + inset + span.lowerBound, y: rect.minY, width: span.upperBound - span.lowerBound, height: rect.height)
+        }
+        return rect
     }
 
     @objc private func clicked(_ sender: NSStatusBarButton) {
-        guard let raw = sender.identifier?.rawValue, let module = Module(rawValue: raw) else { return }
+        guard let raw = sender.identifier?.rawValue, let key = Module(rawValue: raw), let entry = items[key] else { return }
+        var module = key
+        let spec = drawnSpecs[key] ?? entry.spec
+        if spec.grouped, let event = NSApp.currentEvent {
+            let point = sender.convert(event.locationInWindow, from: nil)
+            let inset = max((sender.bounds.width - spec.width) / 2, 0)
+            module = spec.owner(atX: point.x - inset) ?? key
+        }
         if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
-            showMenu(for: module, from: sender)
+            showMenu(for: key, from: sender)
         } else {
             panels.toggle(module, anchor: anchor(for: module))
         }

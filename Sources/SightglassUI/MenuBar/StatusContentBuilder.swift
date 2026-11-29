@@ -17,6 +17,15 @@ enum StatusContentBuilder {
                              isOpen: isOpen, level: GlyphLevel.step(pressure), wave: GlyphLevel.wave(cpu: s?.cpu.total.value))
     }
 
+    /// A grouped item: every module's cells with their metric labels, highlighted where the
+    /// module's panel is open.
+    static func group(_ spec: StatusItemSpec, _ s: Snapshot?, health: Health, open: Set<Module>,
+                      history: MenuBarHistory? = nil) -> StatusContent {
+        var content = item(.overview, s, cells: spec.cells, health: health, isOpen: false, history: history)
+        content.openModules = open.intersection(spec.owners)
+        return content
+    }
+
     /// One cell: the number as text, then the graphic its style draws.
     static func cell(_ spec: CellSpec, _ s: Snapshot?, history: MenuBarHistory?, moduleLabel: String? = nil) -> Cell {
         var c = text(spec.metric, s)

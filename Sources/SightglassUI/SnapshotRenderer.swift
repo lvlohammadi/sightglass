@@ -139,49 +139,71 @@ public enum SnapshotRenderer {
     }
 
     /// The menu bar items, drawn by the renderer the status bar itself uses, laid out on a plain
-    /// bar. A wrong orientation, a clipped value or a wrong width shows here at once.
+    /// bar. A wrong orientation, a clipped value or a wrong width shows here at once. Rows: the
+    /// default item; every module grouped (tight, then icon labels, then regular gap and fixed
+    /// widths); every module as separate items with the system's gap between them.
     private static func writeStatusItems(model: AppModel, to directory: URL) {
         let snapshot = model.snapshot
+        let styles = model.settings.appearance
+        let all: [Module] = [.overview, .cpu, .memory, .network, .disk, .power]
+        let history = Gallery.history(from: model.history)
+        func row(_ modules: [Module], _ layout: MenuBarLayout) -> (items: [(spec: StatusItemSpec, content: StatusContent)], gap: CGFloat) {
+            let open: Set<Module> = [.cpu]
+            let specs: [StatusItemSpec] = layout.grouped
+                ? [StatusItemSpec.group(modules.map { ($0, styles.cells(for: $0, glyphOnly: false)) }, layout: layout)]
+                : modules.map { StatusItemSpec.make($0, cells: styles.cells(for: $0, glyphOnly: false), layout: layout) }
+            return (specs.map { spec in
+                let content = spec.content(snapshot, health: model.health, open: open, history: history)
+                return (spec.fitted(to: content), content)
+            }, layout.grouped ? 0 : MenuBarPreview.systemGap)
+        }
+        let rows = [
+            row([.overview], .standard),
+            row(all, .standard),
+            row(all, MenuBarLayout(labels: .icon)),
+            row(all, MenuBarLayout(gap: MenuBarLayout.regular, padding: 2, width: .fixed, labels: .off)),
+            row(all, MenuBarLayout(grouped: false)),
+        ]
         for dark in [true, false] {
             guard let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) else { continue }
-            var parts: [(image: NSImage, width: CGFloat)] = []
-            let styles = model.settings.appearance
-            for module in [Module.overview] + Module.allCases.filter({ $0 != .overview }) {
-                let spec = StatusItemSpec.make(module, cells: styles.cells(for: module, glyphOnly: false))
-                let content = StatusContentBuilder.item(module, snapshot, cells: spec.cells, health: model.health, isOpen: module == .cpu)
-                parts.append((StatusItemRenderer.image(content, spec: spec, appearance: appearance, scale: 2), spec.width))
-            }
-            let gap: CGFloat = 10, pad: CGFloat = 16, barHeight: CGFloat = 30, scale: CGFloat = 3
-            let total = parts.reduce(pad * 2) { $0 + $1.width } + gap * CGFloat(parts.count - 1)
-            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total * scale), pixelsHigh: Int(barHeight * scale),
+            let pad: CGFloat = 16, barHeight: CGFloat = 30, scale: CGFloat = 3
+            let widths = rows.map { r in r.items.reduce(0) { $0 + $1.spec.width } + r.gap * CGFloat(max(r.items.count - 1, 0)) }
+            let total = (widths.max() ?? 0) + pad * 2, height = barHeight * CGFloat(rows.count) + 4 * CGFloat(rows.count - 1)
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(total * scale), pixelsHigh: Int(height * scale),
                                              bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                              colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
                   let context = NSGraphicsContext(bitmapImageRep: rep)
             else { continue }
-            rep.size = NSSize(width: total, height: barHeight)
+            rep.size = NSSize(width: total, height: height)
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = context
             context.cgContext.concatenate(context.cgContext.ctm.inverted())
             context.cgContext.scaleBy(x: scale, y: scale)
-            (dark ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
-            NSRect(x: 0, y: 0, width: total, height: barHeight).fill()
-            var x = pad
-            for part in parts {
-                let rect = NSRect(x: x, y: (barHeight - Tokens.MenuBar.height) / 2, width: part.width, height: Tokens.MenuBar.height)
-                if part.image.isTemplate {
-                    // Tint the template as the menu bar would.
-                    let source = part.image
-                    let tinted = NSImage(size: source.size, flipped: false) { bounds in
-                        source.draw(in: bounds)
-                        (dark ? NSColor.white : NSColor.black).set()
-                        bounds.fill(using: .sourceAtop)
-                        return true
+            (dark ? NSColor(white: 0.3, alpha: 1) : NSColor(white: 0.75, alpha: 1)).setFill()
+            NSRect(x: 0, y: 0, width: total, height: height).fill()
+            for (index, r) in rows.enumerated() {
+                let y = height - CGFloat(index + 1) * barHeight - CGFloat(index) * 4
+                (dark ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill()
+                NSRect(x: 0, y: y, width: total, height: barHeight).fill()
+                // Right-aligned, as status items sit.
+                var x = total - pad - widths[index]
+                for part in r.items {
+                    let image = StatusItemRenderer.image(part.content, spec: part.spec, appearance: appearance, scale: 2)
+                    let rect = NSRect(x: x, y: y + (barHeight - Tokens.MenuBar.height) / 2, width: part.spec.width, height: Tokens.MenuBar.height)
+                    if image.isTemplate {
+                        // Tint the template as the menu bar would.
+                        let tinted = NSImage(size: image.size, flipped: false) { bounds in
+                            image.draw(in: bounds)
+                            (dark ? NSColor.white : NSColor.black).set()
+                            bounds.fill(using: .sourceAtop)
+                            return true
+                        }
+                        tinted.draw(in: rect)
+                    } else {
+                        image.draw(in: rect)
                     }
-                    tinted.draw(in: rect)
-                } else {
-                    part.image.draw(in: rect)
+                    x += part.spec.width + r.gap
                 }
-                x += part.width + gap
             }
             NSGraphicsContext.restoreGraphicsState()
             try? rep.representation(using: .png, properties: [:])?
