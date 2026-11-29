@@ -124,6 +124,7 @@ struct GeneralSettings: View {
                     .labelsHidden().fixedSize()
                 }
             }
+            ScanFoldersSettings()
             SettingsGroup(title: String(localized: "Settings file")) {
                 AdaptiveRow(String(localized: "Move settings to another Mac")) {
                     Button("Export…") { SettingsTransfer.exportWithPanel() }

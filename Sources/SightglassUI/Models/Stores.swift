@@ -187,8 +187,13 @@ final class ModuleStores {
         // creates these stores at launch, and the network monitor opens the per-connection
         // statistics feed as soon as it exists (it ran in every state, costing more the
         // busier the network was).
-        let developerMonitor = LazyBox { DeveloperMonitor() }
-        developer = ModuleStore(interval: .seconds(2)) { await developerMonitor.value.poll() }
+        let developerMonitor = LazyBox { DeveloperMonitor(configuration: DeveloperConfiguration(folders: ScanFolders.paths())) }
+        developer = ModuleStore(interval: .seconds(2)) {
+            // The scan folders are read on every poll, so a change in Settings applies at once.
+            let monitor = developerMonitor.value
+            await monitor.setFolders(ScanFolders.paths())
+            return await monitor.poll()
+        }
         let scanner = LazyBox { PackagesScanner() }
         packages = ModuleStore(interval: .seconds(600)) {
             let scanner = scanner.value

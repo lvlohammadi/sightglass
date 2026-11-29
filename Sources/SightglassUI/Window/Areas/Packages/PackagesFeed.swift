@@ -28,7 +28,7 @@ protocol PackagesFeed: Sendable {
 
 final class LivePackagesFeed: PackagesFeed {
     private let scanner = PackagesScanner()
-    /// Folders searched for dependency folders; nil means the scanner's defaults (the home folder's projects).
+    /// Folders searched for dependency folders; nil means the scan folders from Settings, read at each scan.
     private let roots: [String]?
 
     init(roots: [String]? = nil) { self.roots = roots }
@@ -37,7 +37,7 @@ final class LivePackagesFeed: PackagesFeed {
         let tools = await scanner.detect().tools
         async let caches = scanner.caches(measure: true).caches
         async let toolchains = scanner.toolchains(measure: true).toolchains
-        let deps = await scanner.dependencies(roots: roots, measure: true)
+        let deps = await scanner.dependencies(roots: roots ?? ScanFolders.paths(), measure: true)
         let (c, t) = await (caches, toolchains)
         return PackagesUpdate(tools: tools, caches: PackagesScanner.outermost(c), toolchains: t, folders: deps.folders,
                               jobs: deps.runningJobs, summaries: PackagesScanner.summarize(tools: tools, caches: c, folders: deps.folders, toolchains: t),
