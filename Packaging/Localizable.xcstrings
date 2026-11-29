@@ -171,12 +171,12 @@
         }
       }
     },
-    "%arg: %arg · %arg%arg" : {
+    "%arg: %arg · %arg" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$arg: %2$arg · %3$arg%4$arg"
+            "value" : "%1$arg: %2$arg · %3$arg"
           }
         }
       }
@@ -429,9 +429,6 @@
     "Last hour" : {
 
     },
-    "Last hour kept in memory; history on disk comes next" : {
-
-    },
     "Last minute" : {
 
     },
@@ -533,6 +530,9 @@
 
     },
     "Not among this hour's busiest" : {
+
+    },
+    "Not current%arg" : {
 
     },
     "Not now" : {
