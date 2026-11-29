@@ -112,6 +112,38 @@ final class RecordedHistoryStore {
 
     func activate() { open() }
     func deactivate() {}
+
+    @ObservationIgnored private var recording: Task<Void, Never>?
+    @ObservationIgnored private var recorder: HistoryRecorder?
+
+    /// Records every snapshot the sampler publishes into the SQLite store, until `stopRecording`.
+    /// What a snapshot carries, and so what is recorded and how finely, follows the
+    /// performance mode (`recordedSeries`).
+    func startRecording(from sampler: Sampler, configuration: HistoryConfiguration = HistoryConfiguration()) {
+        guard recording == nil else { return }
+        let store: HistoryStore
+        do { store = try HistoryStore(configuration: configuration) } catch {
+            state = .unavailable(reason: "History could not be opened: \(error)")
+            return
+        }
+        let recorder = HistoryRecorder(writer: store, maintenance: { _ = await store.maintain() })
+        self.recorder = recorder
+        recording = Task(priority: .utility) {
+            await recorder.run(await sampler.snapshots())
+        }
+    }
+
+    /// The running recorder, for flushing at quit without the main actor.
+    var activeRecorder: HistoryRecorder? { recorder }
+
+    func pauseRecording() async { await recorder?.pause() }
+    func resumeRecording() async { await recorder?.resume() }
+
+    func stopRecording() async {
+        recording?.cancel()
+        recording = nil
+        await recorder?.stop()
+    }
 }
 
 /// Insights evaluated on a slow cadence while a view shows them, and on demand.
