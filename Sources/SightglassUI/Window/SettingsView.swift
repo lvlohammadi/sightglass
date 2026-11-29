@@ -17,6 +17,8 @@ struct SettingsView: View {
                 SettingsGroup(title: "Menu bar") {
                     MenuBarPreview(settings: settings)
                         .padding(10)
+                    Hairline()
+                    MenuBarLayoutRows(styles: styles)
                     ForEach(Array(settings.items.enumerated()), id: \.element.id) { index, item in
                         Hairline()
                         ItemRow(settings: settings, styles: styles, item: item, index: index, expanded: expanded.contains(item.module))
@@ -88,6 +90,74 @@ struct SettingsView: View {
     private func lookBinding<V>(_ key: WritableKeyPath<Look, V>) -> Binding<V> {
         let styles = settings.appearance
         return Binding(get: { styles.look[keyPath: key] }, set: { styles.look[keyPath: key] = $0 })
+    }
+}
+
+/// Grouping, spacing, width and labels of the menu bar items (DESIGN.md 16.5).
+private struct MenuBarLayoutRows: View {
+    var styles: StyleSettings
+
+    private func binding<V>(_ key: WritableKeyPath<MenuBarLayout, V>) -> Binding<V> {
+        Binding(get: { styles.layout[keyPath: key] }, set: { styles.layout[keyPath: key] = $0 })
+    }
+
+    var body: some View {
+        let layout = styles.layout
+        VStack(spacing: 0) {
+            row("Group") {
+                Toggle("Group", isOn: binding(\.grouped)).labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }
+            .help("One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items.")
+            Hairline()
+            row("Gap") {
+                Picker("Gap", selection: Binding(get: { MenuBarLayout.gapPresets.first { $0.value == layout.gap }?.value ?? -1 },
+                                                 set: { if $0 >= 0 { styles.layout.gap = $0 } })) {
+                    ForEach(MenuBarLayout.gapPresets, id: \.value) { Text($0.title).tag($0.value) }
+                    if !MenuBarLayout.gapPresets.contains(where: { $0.value == layout.gap }) { Text("Custom").tag(CGFloat(-1)) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Slider(value: binding(\.gap), in: MenuBarLayout.gapRange, step: 1).frame(width: 90).controlSize(.small)
+                    .accessibilityValue("\(Int(layout.gap)) points")
+                points(layout.gap)
+            }
+            .help("Space between cells.")
+            Hairline()
+            row("Padding") {
+                Slider(value: binding(\.padding), in: MenuBarLayout.paddingRange, step: 1).frame(width: 90).controlSize(.small)
+                    .accessibilityValue("\(Int(layout.padding)) points")
+                points(layout.padding)
+            }
+            .help("Space on each side of a cell's content.")
+            Hairline()
+            row("Width") {
+                Picker("Width", selection: binding(\.width)) {
+                    ForEach(MenuBarLayout.WidthMode.allCases, id: \.self) { Text($0.title).tag($0).help($0.help) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            .help(layout.width.help)
+            Hairline()
+            row("Labels") {
+                Picker("Labels", selection: binding(\.labels)) {
+                    ForEach(MenuBarLayout.Labels.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+        }
+    }
+
+    private func points(_ value: CGFloat) -> some View {
+        Text("\(Int(value)) pt").font(Tokens.Typography.small.monospacedDigit()).foregroundStyle(Tokens.Palette.text2)
+            .frame(width: 34, alignment: .trailing)
+    }
+
+    private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 8) {
+            Text(title)
+            Spacer()
+            content()
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
     }
 }
 
@@ -240,6 +310,8 @@ private struct CellEditor: View {
 /// colour rules, on a strip in the menu bar's current appearance.
 struct MenuBarPreview: View {
     var settings: AppSettings
+    /// About what macOS 27 leaves between two status items.
+    static let systemGap: CGFloat = 12
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -247,13 +319,15 @@ struct MenuBarPreview: View {
         let dark = scheme == .dark
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance.currentDrawing()
         let styles = settings.appearance
-        let images: [(id: Module, image: NSImage, width: CGFloat)] = settings.enabledModules.map { module in
-            let spec = StatusItemSpec.make(module, cells: styles.cells(for: module, glyphOnly: settings.glyphOnly))
-            let content = StatusContentBuilder.item(module, feed.snapshot, cells: spec.cells, health: feed.health, isOpen: false, history: feed.history)
-            return (module, StatusItemRenderer.image(content, spec: spec, appearance: appearance, scale: 2), spec.width)
+        let images: [(id: Module, image: NSImage, width: CGFloat)] = StatusItemSpec.items(for: settings).map { entry in
+            let content = entry.spec.content(feed.snapshot, health: feed.health, open: [], history: feed.history)
+            let spec = entry.spec.fitted(to: content)
+            return (entry.key, StatusItemRenderer.image(content, spec: spec, appearance: appearance, scale: 2), spec.width)
         }
         let _ = Look.observed
-        HStack(spacing: 4) {
+        let _ = styles.layout
+        // Separate items get the gap macOS puts between status items.
+        HStack(spacing: Self.systemGap) {
             Spacer(minLength: 0)
             ForEach(images, id: \.id) { entry in
                 Group {
