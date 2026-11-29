@@ -16,7 +16,7 @@ public enum SnapshotRenderer {
         defaults.removeObject(forKey: "menuBar.combined.v1")
         defaults.removeObject(forKey: "menuBar.modules.v1")
         StyleSettings.register(StyleSettings(defaults: defaults, legacy: settings.combinedValues), for: settings)
-        let model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
+        let model = AppModel(settings: settings, sampler: DemoMode.isOn ? DemoMode.sampler() : Sampler(sources: .withNetwork()))
         let coordinator = PanelCoordinator(model: model)
         PanelPreviewSource.shared.model = model
         PanelPreviewSource.shared.coordinator = coordinator

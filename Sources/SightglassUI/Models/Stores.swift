@@ -100,6 +100,12 @@ final class RecordedHistoryStore {
                     "owners every 5 s"],
     ]
 
+    /// Reads `reader` instead of the store on disk (`--demo`).
+    func use(_ reader: any HistoryQuerying) {
+        self.reader = reader
+        state = .ready
+    }
+
     func open(configuration: HistoryConfiguration = HistoryConfiguration()) {
         guard reader == nil else { return }
         state = .loading
@@ -181,6 +187,17 @@ final class ModuleStores {
     let network: ModuleStore<NetworkSample>
     let ai: ModuleStore<AISnapshot>
     let insights: InsightsStore
+
+    /// Stores over given fetchers (`--demo`).
+    init(developer: ModuleStore<DeveloperSnapshot>, packages: ModuleStore<PackagesInventory>, network: ModuleStore<NetworkSample>,
+         ai: ModuleStore<AISnapshot>, history: (any HistoryQuerying)?) {
+        self.developer = developer
+        self.packages = packages
+        self.network = network
+        self.ai = ai
+        if let history { historyStore.use(history) }
+        insights = InsightsStore(history: historyStore)
+    }
 
     init() {
         // Each monitor is built on its store's first read, not here: the history recorder

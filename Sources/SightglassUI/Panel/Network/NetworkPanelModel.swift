@@ -126,7 +126,7 @@ final class NetworkPanelModel {
 
     /// The one live source and model shared by the panel and the window. A `--render` run fills it
     /// before the first image so the pictures show real content.
-    static let sharedSource: any NetworkFeedSource = LiveNetworkSource()
+    static let sharedSource: any NetworkFeedSource = DemoMode.isOn ? DemoMode.networkSource() : LiveNetworkSource()
     static let shared: NetworkPanelModel = {
         let model = NetworkPanelModel(source: sharedSource)
         if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }

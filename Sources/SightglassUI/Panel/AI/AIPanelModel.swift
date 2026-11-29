@@ -235,7 +235,7 @@ final class AIPanelModel {
     }
 
     static let shared: AIPanelModel = {
-        let model = AIPanelModel(source: LiveAISource())
+        let model = AIPanelModel(source: DemoMode.isOn ? DemoMode.aiSource() : LiveAISource())
         if RenderPrefill.isRendering {
             let source = model.source
             model.snapshot = RenderPrefill.wait(timeout: 20) { await source.poll() }
