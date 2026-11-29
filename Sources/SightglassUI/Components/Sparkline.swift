@@ -159,12 +159,14 @@ struct Sparkline: View {
 
     var body: some View {
         let style = Look.current.graph
-        let gradient = LinearGradient(colors: [color.opacity(max(fillOpacity, 0.22)), color.opacity(0)], startPoint: .top, endPoint: .bottom)
+        // A flat fill: a gradient under a graph that changes every second costs a render pass
+        // of its own each time (docs/overhead.md, core panels).
+        let fill = color.opacity(max(fillOpacity, 0.22) * 0.55)
         ZStack {
             switch style {
             case .area:
                 if fillOpacity > 0 {
-                    SeriesArea(values: values, slots: slots, ceiling: ceiling).fill(gradient)
+                    SeriesArea(values: values, slots: slots, ceiling: ceiling).fill(fill)
                 }
                 SeriesLine(values: values, slots: slots, ceiling: ceiling)
                     .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
@@ -176,14 +178,13 @@ struct Sparkline: View {
                 SeriesBars(values: values, slots: slots, ceiling: ceiling).fill(color.opacity(0.8))
             case .step:
                 if fillOpacity > 0 {
-                    SeriesStepLine(values: values, slots: slots, ceiling: ceiling, closed: true).fill(gradient.opacity(0.7))
+                    SeriesStepLine(values: values, slots: slots, ceiling: ceiling, closed: true).fill(fill.opacity(0.7))
                 }
                 SeriesStepLine(values: values, slots: slots, ceiling: ceiling)
                     .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
             }
             if showsNewest, style != .bars {
-                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 5).fill(color.opacity(0.22))
-                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 2).fill(color)
+                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 2.2).fill(color)
             }
         }
         .accessibilityHidden(true)
