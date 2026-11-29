@@ -1,0 +1,135 @@
+import AppKit
+import Observation
+import SwiftUI
+
+/// The first run: one screen, shown once, then never again.
+struct FirstRunState {
+    static let completedKey = "firstRun.completed"
+    let defaults: UserDefaults
+
+    var shouldShow: Bool { !defaults.bool(forKey: Self.completedKey) }
+    func complete() { defaults.set(true, forKey: Self.completedKey) }
+}
+
+/// Shows the first-run window if it has never been shown.
+///
+/// Hook in, `AppDelegate.applicationDidFinishLaunching`, after the status bar exists:
+/// `FirstRunFlow.showIfNeeded(model: model)`
+@MainActor
+enum FirstRunFlow {
+    private static var window: NSWindow?
+
+    static func showIfNeeded(model: AppModel, defaults: UserDefaults = .standard) {
+        let state = FirstRunState(defaults: defaults)
+        guard state.shouldShow, window == nil else { return }
+        let view = FirstRunView(settings: model.settings, connections: .shared) {
+            state.complete()
+            window?.close()
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560),
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: view)
+        window.center()
+        // Closing it counts as done too: the screen is shown once.
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
+            state.complete()
+            MainActor.assumeIsolated { Self.window = nil }
+        }
+        self.window = window
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+}
+
+/// What the app does, what the menu bar shows, and what may leave the Mac.
+struct FirstRunView: View {
+    @Bindable var settings: AppSettings
+    @Bindable var connections: OutboundConnections
+    var done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack(spacing: 12) {
+                GlyphView(size: 40, color: .accentColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sightglass").font(.title2.weight(.semibold))
+                    Text("What is using this Mac, and why.").foregroundStyle(.secondary)
+                }
+            }
+            Label("Everything stays on this Mac.", systemImage: "lock.shield")
+                .symbolRenderingMode(.hierarchical)
+
+            section("Menu bar") {
+                Toggle("Glyph only", isOn: $settings.glyphOnly)
+                ForEach(settings.items) { item in
+                    Toggle(item.module.title, isOn: Binding(get: { settings.isEnabled(item.module) },
+                                                            set: { settings.setEnabled(item.module, $0) }))
+                }
+            }
+
+            section("Connections") {
+                OutboundConnectionsList(connections: connections)
+            }
+
+            HStack {
+                Spacer()
+                Button("Start", action: done).keyboardShortcut(.defaultAction).controlSize(.large)
+            }
+        }
+        .padding(24)
+        .frame(width: 460, alignment: .leading)
+    }
+
+    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            content()
+        }
+    }
+}
+
+/// Every outbound connection with its switch and where it goes.
+struct OutboundConnectionsList: View {
+    @Bindable var connections: OutboundConnections
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(OutboundConnections.Connection.allCases) { connection in
+                Toggle(isOn: Binding(get: { connections.isOn(connection) }, set: { connections.set(connection, $0) })) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(connection.title)
+                        Text(connection.destination).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Permissions in Settings: each one's state, and the one thing that can be done about it.
+///
+/// Hook in: `PermissionsSection(center: .shared)` in `Window/SettingsView.swift`.
+struct PermissionsSection: View {
+    @Bindable var center: PermissionCenter
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(PermissionKind.allCases, id: \.self) { kind in
+                HStack {
+                    Label(kind.title, systemImage: kind.symbol)
+                    Spacer()
+                    switch center.state(kind) {
+                    case .granted: Text("Allowed").foregroundStyle(.secondary)
+                    case .notAsked: Button("Allow") { Task { await center.allow(kind) } }
+                    case .denied: Button("Open System Settings") { center.openSettings(kind) }
+                    case .unavailable(let reason): Text(reason).foregroundStyle(.secondary)
+                    }
+                }
+                .task { await center.refresh(kind) }
+            }
+        }
+    }
+}
