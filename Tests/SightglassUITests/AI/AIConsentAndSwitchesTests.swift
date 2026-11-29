@@ -1,6 +1,5 @@
 import Foundation
 @testable import SightglassAI
-import SightglassDeveloper
 import SightglassEngine
 @testable import SightglassUI
 import Testing
@@ -60,7 +59,7 @@ private func scratchDefaults() throws -> UserDefaults {
     }
 }
 
-@MainActor @Suite struct AIMenuFigureTests {
+@MainActor @Suite(.serialized) struct AIFigureTests {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     func window(_ used: Double, readAgo: TimeInterval, resetsIn: TimeInterval) -> LimitWindow {
@@ -69,37 +68,37 @@ private func scratchDefaults() throws -> UserDefaults {
                            countdownSeconds: .measured(resetsIn))
     }
 
-    func snapshot(_ windows: [LimitWindow], agents: Int = 0, takenAgo: TimeInterval = 0) -> AISnapshot {
+    func snapshot(_ windows: [LimitWindow]) -> AISnapshot {
         let tool = ToolUsage(tool: .codex, installed: true, source: .toolCLI, limits: windows, limitsUnavailableReason: nil, estimates: [],
                              estimatesUnavailableReason: nil, plan: nil, agentSessionIDs: [], readAt: now, files: [], notes: [])
-        let links = (0..<agents).map { i in
-            AgentLink(AgentSession(id: "a\(i)", tool: "Codex", toolKey: "codex", pid: Int32(100 + i), startedAt: now, elapsedSeconds: 1,
-                                   pids: [], cpu: .measured(0), memoryBytes: 0, energyWatts: .measured(0), cpuTimeSeconds: 0,
-                                   activity: .unavailable("test"), activityBasis: ""))
-        }
-        return AISnapshot(takenAt: now.addingTimeInterval(-takenAgo), models: nil, usage: [tool], providers: [], agents: links)
+        return AISnapshot(takenAt: now, models: nil, usage: [tool], providers: [], agents: [])
     }
 
     @Test func theLimitNearestToRunningOutWins() {
         let s = snapshot([window(0.2, readAgo: 60, resetsIn: 3_600), window(0.81, readAgo: 60, resetsIn: 86_400)])
-        let figure = AIMenuFigure.make(ai: s, agents: nil, agentsReadAt: nil, now: now)
+        let figure = AIFigure(ai: s, agents: AgentFigure(running: 2, waiting: 0), now: now)
         #expect(figure == .limit(0.81))
-        #expect(figure.cell(label: "AI").value == "81%")
-        #expect(figure.cell(label: "AI").tone == .warn)
+        #expect(StatusContentBuilder.aiUsage(figure).value == "81%")
+        #expect(StatusContentBuilder.aiUsage(figure).tone == .warn)
+        #expect(StatusContentBuilder.aiUsagePhrase(figure) == "coding-tool limit 81 percent used")
     }
 
     @Test func oldOrEndedLimitsFallBackToRunningAgentsThenTheGlyph() {
-        let old = snapshot([window(0.5, readAgo: 3_600, resetsIn: 3_600), window(0.6, readAgo: 60, resetsIn: -10)], agents: 2)
-        #expect(AIMenuFigure.make(ai: old, agents: nil, agentsReadAt: nil, now: now) == .agents(2))
-        let quiet = snapshot([], agents: 0, takenAgo: 600)
-        #expect(AIMenuFigure.make(ai: quiet, agents: 3, agentsReadAt: now.addingTimeInterval(-5), now: now) == .agents(3))
-        #expect(AIMenuFigure.make(ai: quiet, agents: 3, agentsReadAt: now.addingTimeInterval(-600), now: now) == .none)
-        #expect(AIMenuFigure.make(ai: nil, agents: nil, agentsReadAt: nil, now: now).cell(label: "AI").value == "")
+        let old = snapshot([window(0.5, readAgo: 3_600, resetsIn: 3_600), window(0.6, readAgo: 60, resetsIn: -10)])
+        #expect(AIFigure(ai: old, agents: AgentFigure(running: 2, waiting: 1), now: now) == .agents(2))
+        #expect(AIFigure(ai: old, agents: AgentFigure(running: 0, waiting: 0), now: now) == .none)
+        #expect(StatusContentBuilder.aiUsage(AIFigure.none).value == "")         // the glyph alone
+        #expect(StatusContentBuilder.aiUsage(nil).value == "—")                  // stores not read yet
     }
 
-    @Test func theAIItemHasItsOwnMetric() {
+    @Test func theAIItemReadsTheFeedLikeTheDeveloperItem() {
         #expect(Module.ai.itemMetrics == [.aiUsage])
-        #expect(Module.ai.defaultItem.metric == .aiUsage)
-        #expect(ScreenDemand.feeds(for: .aiUsage).isEmpty)       // no engine feed is demanded for it
+        #expect(ScreenDemand.feeds(for: .aiUsage).isEmpty)
+        let previous = AIFigureFeed.current
+        defer { AIFigureFeed.current = previous }
+        AIFigureFeed.current = .limit(0.4)
+        let content = StatusContentBuilder.item(.ai, Fixtures.typical(), cells: [Module.ai.defaultItem], health: .calm, isOpen: false)
+        #expect(content.cells[0].value == "40%")
+        #expect(content.cells[0].label == Module.ai.menuLabel)
     }
 }

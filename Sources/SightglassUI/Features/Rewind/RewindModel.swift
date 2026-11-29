@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import SightglassEngine
 
 /// One owner in a replayed frame.
@@ -159,6 +160,36 @@ final class RewindModel {
     }
 
     func togglePlay() { phase == .playing ? pause() : play() }
+
+    /// The keys Rewind answers while it has focus.
+    enum Key: Sendable, Equatable {
+        case space, left, right
+
+        init?(_ key: KeyEquivalent) {
+            switch key {
+            case .space: self = .space
+            case .leftArrow: self = .left
+            case .rightArrow: self = .right
+            default: return nil
+            }
+        }
+    }
+
+    /// Space plays and pauses (preparing the last hour first when nothing is loaded); the arrow
+    /// keys step one recorded frame back or forward, paused.
+    func handle(_ key: Key) async {
+        switch key {
+        case .space:
+            if phase == .idle || phase == .noHistory {
+                await prepare()
+                play()
+            } else {
+                togglePlay()
+            }
+        case .left: await step(-1)
+        case .right: await step(1)
+        }
+    }
 
     /// Leaves Rewind: stops and gives the playhead back to live.
     func stop() {

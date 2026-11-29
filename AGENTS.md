@@ -15,7 +15,7 @@ agents, container runtimes, model servers and git worktrees. Apple silicon, macO
 | `Sources/SightglassApp` | The app's entry point only. |
 | `Tests/*` | Swift Testing suites, one per target. |
 | `scripts/` | `make-app.sh`, `test.sh`, `measure-overhead.sh`, `accuracy-check.sh`. |
-| `docs/` | `PRD.md` (scope), `DESIGN.md` (design spec), `ARCHITECTURE.md` (modules, data flow, definitions of every number), `capabilities.md`, `benchmarks.md`, `overhead.md`, `coverage.md`, `ROADMAP.md`. |
+| `docs/` | `PRD.md` (scope), `DESIGN.md` (design spec), `ARCHITECTURE.md` (modules, data flow, definitions of every number), `capabilities.md`, `overhead.md` (measured own cost), `accuracy-audit.md` (the verifier's results), `ROADMAP.md`. |
 
 Modules owned by other contributors arrive as their own targets (`SightglassHistory`,
 `SightglassDeveloper`, `SightglassPackages`, `SightglassNetwork`); consume them through

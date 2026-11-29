@@ -74,8 +74,8 @@ enum StatusContentBuilder {
     // MARK: Text, unchanged from the text-only item
 
     static func text(_ metric: ItemMetric, _ s: Snapshot?) -> Cell {
-        // The AI figure does not come from the engine snapshot.
-        if metric == .aiUsage { return AIMenuFigure.current.cell(label: metric.label) }
+        if metric == .agents { return agents(AgentFigureFeed.current) }
+        if metric == .aiUsage { return aiUsage(AIFigureFeed.current) }
         guard let s else { return Cell(label: metric.label, value: metric == .pressure ? "" : "—", tone: .unavailable) }
         switch metric {
         case .pressure:
@@ -119,9 +119,34 @@ enum StatusContentBuilder {
             var c = percent(metric.label, s.battery.chargeFraction)
             if let charge = s.battery.chargeFraction.value, charge < 0.1, s.battery.isCharging.value != true { c.tone = .warn }
             return c
+        case .agents:
+            return agents(AgentFigureFeed.current)
         case .aiUsage:
-            return AIMenuFigure.current.cell(label: metric.label)    // handled above; kept for exhaustiveness
+            return aiUsage(AIFigureFeed.current)
         }
+    }
+
+    /// "AI 81%" (amber from 75%, red from 90%), "AI 2" running agents, the glyph alone when
+    /// nothing is known, "—" before the stores have been read.
+    static func aiUsage(_ figure: AIFigure?) -> Cell {
+        let label = ItemMetric.aiUsage.label
+        switch figure {
+        case nil: return Cell(label: label, value: "—", tone: .unavailable)
+        case .limit(let used)?:
+            var c = Cell(label: label, value: Format.percent(used) + "%")
+            if used >= 0.9 { c.tone = .crit } else if used >= 0.75 { c.tone = .warn }
+            return c
+        case .agents(let n)?: return Cell(label: label, value: "\(n)")
+        case .none?: return Cell(label: label, value: "")
+        }
+    }
+
+    /// "AGT 3", or "AGT 3!" in the warning tone when a session waits for the user.
+    static func agents(_ figure: AgentFigure?) -> Cell {
+        let label = ItemMetric.agents.label
+        guard let figure else { return Cell(label: label, value: "—", tone: .unavailable) }
+        guard figure.waiting > 0 else { return Cell(label: label, value: "\(figure.running)") }
+        return Cell(label: label, value: "\(figure.running)!", tone: .warn)
     }
 
     private static func percent(_ label: String, _ reading: Reading<Double>) -> Cell {
@@ -174,7 +199,7 @@ enum StatusContentBuilder {
         case .temperature: s.thermal.cpuTemperatureCelsius.isEstimated
         case .power: s.battery.systemPowerWatts.isEstimated
         case .battery: s.battery.chargeFraction.isEstimated
-        case .disk, .pressure, .aiUsage: false
+        case .disk, .pressure, .agents, .aiUsage: false
         }
     }
 
@@ -191,7 +216,8 @@ enum StatusContentBuilder {
         case .download, .network: s.network.downBytesPerSecond.value.map { rateLevel($0) }
         case .upload: s.network.upBytesPerSecond.value.map { rateLevel($0) }
         case .power: s.battery.systemPowerWatts.value.map { min($0 / 60, 1) }
-        case .aiUsage: AIMenuFigure.current.level
+        case .agents: nil
+        case .aiUsage: if case .limit(let used)? = AIFigureFeed.current { used } else { nil }
         }
     }
 
@@ -240,6 +266,23 @@ enum StatusContentBuilder {
         return phrases.isEmpty ? prefix : prefix + ": " + phrases.joined(separator: ", ")
     }
 
+    /// "2 agents running, 1 waiting for you".
+    static func agentsPhrase(_ figure: AgentFigure?) -> String {
+        guard let figure else { return "agents unavailable" }
+        let running = figure.running == 1 ? "1 agent running" : "\(figure.running) agents running"
+        return figure.waiting > 0 ? running + ", \(figure.waiting) waiting for you" : running
+    }
+
+    /// "coding-tool limit 81 percent used", "2 coding agents running".
+    static func aiUsagePhrase(_ figure: AIFigure?) -> String {
+        switch figure {
+        case nil: "coding-tool usage unavailable"
+        case .limit(let used)?: "coding-tool limit \(Format.percent(used)) percent used"
+        case .agents(let n)?: n == 1 ? "1 coding agent running" : "\(n) coding agents running"
+        case .none?: ""
+        }
+    }
+
     static func phrase(_ metric: ItemMetric, _ s: Snapshot) -> String {
         func pct(_ r: Reading<Double>) -> String { r.value.map { "\(Format.percent($0)) percent" } ?? "unavailable" }
         func rate(_ r: Reading<Double>) -> String {
@@ -266,8 +309,10 @@ enum StatusContentBuilder {
         case .battery:
             guard s.battery.isPresent else { return "no battery" }
             return "battery \(pct(s.battery.chargeFraction))" + (s.battery.isCharging.value == true ? ", charging" : "")
+        case .agents:
+            return agentsPhrase(AgentFigureFeed.current)
         case .aiUsage:
-            return AIMenuFigure.current.phrase
+            return aiUsagePhrase(AIFigureFeed.current)
         }
     }
 }

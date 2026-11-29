@@ -78,6 +78,11 @@ public actor HistoryRecorder {
         await sampler.setProcessListActive(false)
     }
 
+    /// Adds a marker from outside the snapshot stream, such as an alert that fired.
+    public func mark(_ marker: Marker) async {
+        await writer.addMarker(marker)
+    }
+
     /// Stops recording until `resume()`; the stretch in between becomes a "paused" gap.
     public func pause() async {
         guard pausedAt == nil else { return }

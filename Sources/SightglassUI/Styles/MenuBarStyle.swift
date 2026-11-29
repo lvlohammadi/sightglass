@@ -2,7 +2,11 @@ import Foundation
 
 /// What one menu bar cell measures (DESIGN.md 16.2).
 enum ItemMetric: String, CaseIterable, Codable, Sendable {
-    case pressure, cpu, gpu, memory, download, upload, network, disk, temperature, power, battery, aiUsage
+    case pressure, cpu, gpu, memory, download, upload, network, disk, temperature, power, battery
+    /// Running coding-agent sessions, marked when one waits for the user (the Developer item).
+    case agents
+    /// The nearest coding-tool limit's used share, else running agents (the AI item).
+    case aiUsage
 
     /// The short label drawn in the cell.
     var label: String {
@@ -17,6 +21,7 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .temperature: String(localized: "TMP")
         case .power: String(localized: "PWR")
         case .battery: String(localized: "BAT")
+        case .agents: String(localized: "AGT")
         case .aiUsage: String(localized: "AI")
         }
     }
@@ -34,13 +39,14 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .temperature: String(localized: "Temperature")
         case .power: String(localized: "Power")
         case .battery: String(localized: "Battery")
+        case .agents: String(localized: "Agents")
         case .aiUsage: String(localized: "AI usage")
         }
     }
 
     var resource: Resource? {
         switch self {
-        case .pressure, .aiUsage: nil
+        case .pressure, .agents, .aiUsage: nil
         case .cpu: .cpu
         case .gpu: .gpu
         case .memory: .memory
@@ -64,6 +70,7 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .temperature: [.value, .graph, .dot]
         case .power: [.value, .graph, .dot]
         case .battery: [.value, .segments, .ring, .dot]
+        case .agents: [.value]
         case .aiUsage: [.value, .ring, .dot]
         }
     }
@@ -166,8 +173,7 @@ extension Module {
         case .network: [.download, .network, .upload]
         case .disk: [.disk]
         case .power: [.temperature, .power, .battery]
-        // Placeholder until the Developer item gets a metric of its own.
-        case .developer: [.cpu]
+        case .developer: [.agents]
         case .ai: [.aiUsage]
         }
     }

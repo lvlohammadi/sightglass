@@ -21,14 +21,14 @@ protocol PackagesFeed: Sendable {
     /// Scans once. Scans are expensive, so this runs on appear and on Refresh only.
     func scan() async -> PackagesUpdate
     /// Proposals for what the user selected; nothing runs.
-    func proposals(caches: [SharedCache], folders: [DependencyFolder], roots: [String]) -> [CleanupProposal]
+    func proposals(caches: [SharedCache], folders: [DependencyFolder], toolchains: [Toolchain], roots: [String]) -> [CleanupProposal]
     /// Runs proposals the user confirmed, each against the exact preview that was shown.
     func run(_ proposals: [CleanupProposal]) async -> [String]
 }
 
 final class LivePackagesFeed: PackagesFeed {
     private let scanner = PackagesScanner()
-    /// Folders searched for dependency folders; nil means the scanner's defaults (the home folder's projects).
+    /// Folders searched for dependency folders; nil means the scan folders from Settings, read at each scan.
     private let roots: [String]?
 
     init(roots: [String]? = nil) { self.roots = roots }
@@ -37,15 +37,15 @@ final class LivePackagesFeed: PackagesFeed {
         let tools = await scanner.detect().tools
         async let caches = scanner.caches(measure: true).caches
         async let toolchains = scanner.toolchains(measure: true).toolchains
-        let deps = await scanner.dependencies(roots: roots, measure: true)
+        let deps = await scanner.dependencies(roots: roots ?? ScanFolders.paths(), measure: true)
         let (c, t) = await (caches, toolchains)
         return PackagesUpdate(tools: tools, caches: PackagesScanner.outermost(c), toolchains: t, folders: deps.folders,
                               jobs: deps.runningJobs, summaries: PackagesScanner.summarize(tools: tools, caches: c, folders: deps.folders, toolchains: t),
                               roots: deps.roots)
     }
 
-    func proposals(caches: [SharedCache], folders: [DependencyFolder], roots: [String]) -> [CleanupProposal] {
-        PackagesProposals.make(caches: caches, folders: folders, roots: roots)
+    func proposals(caches: [SharedCache], folders: [DependencyFolder], toolchains: [Toolchain], roots: [String]) -> [CleanupProposal] {
+        PackagesProposals.make(caches: caches, folders: folders, toolchains: toolchains, roots: roots)
     }
 
     func run(_ proposals: [CleanupProposal]) async -> [String] {
@@ -55,10 +55,11 @@ final class LivePackagesFeed: PackagesFeed {
 }
 
 enum PackagesProposals {
-    static func make(caches: [SharedCache], folders: [DependencyFolder], roots: [String],
+    static func make(caches: [SharedCache], folders: [DependencyFolder], toolchains: [Toolchain] = [], roots: [String],
                      planner: CleanupPlanner = CleanupPlanner()) -> [CleanupProposal] {
         caches.map { planner.propose(cache: $0) }
             + folders.map { f in planner.propose(folder: f, root: roots.first { f.path.hasPrefix($0 + "/") } ?? (f.projectPath as NSString).deletingLastPathComponent) }
+            + toolchains.map { planner.propose(toolchain: $0) }
     }
 }
 
@@ -69,10 +70,10 @@ final class PreviewPackagesFeed: PackagesFeed {
     init(_ update: PackagesUpdate = PackagesPreviewData.update) { self.update = update }
     var runs: [CleanupProposal] { ran.withLock { $0 } }
     func scan() async -> PackagesUpdate { update }
-    func proposals(caches: [SharedCache], folders: [DependencyFolder], roots: [String]) -> [CleanupProposal] {
+    func proposals(caches: [SharedCache], folders: [DependencyFolder], toolchains: [Toolchain], roots: [String]) -> [CleanupProposal] {
         // The previews are the planner's own; its guards check the real disk, where these invented
         // paths do not exist, so they are cleared here. Nothing runs either way: `run` only records.
-        PackagesProposals.make(caches: caches, folders: folders, roots: roots, planner: CleanupPlanner(usage: NoUseProbe()))
+        PackagesProposals.make(caches: caches, folders: folders, toolchains: toolchains, roots: roots, planner: CleanupPlanner(usage: NoUseProbe()))
             .map { p in var p = p; p.blockers = []; return p }
     }
     func run(_ proposals: [CleanupProposal]) async -> [String] {
@@ -92,6 +93,8 @@ final class PackagesViewModel {
     private(set) var update: PackagesUpdate?
     var selectedFolders: Set<String> = []
     var selectedCaches: Set<String> = []
+    /// Toolchains chosen for their manager's uninstall command.
+    var selectedToolchains: Set<String> = []
     /// Proposals waiting for confirmation.
     var pending: [CleanupProposal] = []
     private(set) var results: [String] = []
@@ -113,7 +116,12 @@ final class PackagesViewModel {
 
     func refresh() { update = nil; phase = .loading; task = nil; activate() }
 
-    func receive(_ update: PackagesUpdate) { self.update = update; phase = .ready }
+    func receive(_ update: PackagesUpdate) {
+        self.update = update
+        phase = .ready
+        // Only measured folders feed the insights; preview data never does.
+        if feed is LivePackagesFeed { DiskHoldingsFeed.record(update.folders) }
+    }
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
 
@@ -121,33 +129,45 @@ final class PackagesViewModel {
     func reviewSelection() {
         guard let u = update else { return }
         pending = feed.proposals(caches: u.caches.filter { selectedCaches.contains($0.id) },
-                                 folders: u.folders.filter { selectedFolders.contains($0.path) }, roots: u.roots)
+                                 folders: u.folders.filter { selectedFolders.contains($0.path) },
+                                 toolchains: u.toolchains.filter { selectedToolchains.contains($0.id) }, roots: u.roots)
     }
 
     func confirm() async {
         let allowed = pending.filter(\.isAllowed)
         pending = []
         results = await feed.run(allowed)
-        selectedFolders = []; selectedCaches = []
+        selectedFolders = []; selectedCaches = []; selectedToolchains = []
     }
 
     var selectedBytes: UInt64 {
         guard let u = update else { return 0 }
         return u.folders.filter { selectedFolders.contains($0.path) }.reduce(0) { $0 + ($1.size?.allocatedBytes ?? 0) }
             + u.caches.filter { selectedCaches.contains($0.id) }.reduce(0) { $0 + ($1.size?.allocatedBytes ?? 0) }
+            + u.toolchains.filter { selectedToolchains.contains($0.id) }.reduce(0) { $0 + ($1.size?.exclusiveBytes.value ?? 0) }
+    }
+
+    /// The proposals waiting for confirmation that uninstall a toolchain.
+    var pendingUninstalls: Set<String> {
+        Set(pending.map(\.id)).intersection(update?.toolchains.map(\.id) ?? [])
     }
 }
 
 extension Confirmation {
     /// What a set of clean-up proposals will do: each exact command or path, refusals with their reason, and the total.
-    static func of(_ proposals: [CleanupProposal]) -> Confirmation {
+    /// `uninstalls` names the proposals that remove a toolchain: when every allowed one does, the card says Uninstall.
+    static func of(_ proposals: [CleanupProposal], uninstalls: Set<String> = []) -> Confirmation {
         let allowed = proposals.filter(\.isAllowed)
         var lines = allowed.map(\.preview)
         lines += proposals.filter { !$0.isAllowed }.map { "Skipped \($0.title): \($0.blockers.map(\.description).joined(separator: "; "))" }
         let total = allowed.reduce(Reading<UInt64>.measured(0)) { $0.combined(with: $1.expectedFreedBytes, +) }
         let runsCommand = allowed.contains { if case .runCommand = $0.action { true } else { false } }
+        let frees = total.value.map { "Frees \(Format.diskBytes($0).text)" + (total.isEstimated ? " (≈)" : "") }
+        if !allowed.isEmpty, allowed.allSatisfy({ uninstalls.contains($0.id) }) {
+            return Confirmation(title: allowed.count == 1 ? "Uninstall \(allowed[0].title)?" : "Uninstall \(allowed.count) toolchains?",
+                                lines: lines, total: frees, verb: "Uninstall", irreversible: true)
+        }
         return Confirmation(title: allowed.count == 1 ? "Clean \(allowed[0].title)?" : "Clean \(allowed.count) items?",
-                            lines: lines, total: total.value.map { "Frees \(Format.diskBytes($0).text)" + (total.isEstimated ? " (≈)" : "") },
-                            verb: runsCommand ? "Clean" : "Move to Trash", irreversible: runsCommand)
+                            lines: lines, total: frees, verb: runsCommand ? "Clean" : "Move to Trash", irreversible: runsCommand)
     }
 }

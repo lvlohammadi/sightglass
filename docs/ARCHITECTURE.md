@@ -13,7 +13,7 @@ How Sightglass is built: the modules, how data flows from the system to the menu
 | `SightglassUI` | Status items, panels, the main window, settings, view models, design tokens. | `SightglassEngine`, AppKit, SwiftUI |
 | `SightglassApp` | The menu bar app's entry point only. | `SightglassUI` |
 
-Other sessions add `SightglassHistory` (SQLite history), `SightglassDeveloper` (worktrees, agents, containers), `SightglassPackages` (package managers and caches) and `SightglassNetwork` (per-app traffic, quality, Wi-Fi). Each sits behind a protocol the UI consumes.
+The module targets, all used by the app and the command-line tool: `SightglassHistory` (SQLite history), `SightglassDeveloper` (worktrees, agents, containers), `SightglassPackages` (package managers and caches), `SightglassNetwork` (per-app traffic, quality, Wi-Fi), `SightglassAI` (model servers, coding-tool usage, provider status), `SightglassInsights` (findings, cause chains, alert rules) and `SightglassHelperKit` (the optional privileged helper's protocol; the helper itself is `sightglass-helper`). Each sits behind a protocol the UI consumes; their stores are built lazily, when a view first reads them.
 
 **Build decision.** The app is built with Swift Package Manager and wrapped into `build/Sightglass.app` by `scripts/make-app.sh` (Info.plist with `LSUIElement`, ad-hoc signature). Xcode 27.2 is installed and works with the same package (`swift build`, `swift test`), but no Xcode project is checked in: one build description keeps `swift build` and `swift test` the single source of truth, and nothing generated lands in the repository. Signing is ad hoc only; there is no Developer ID route (owner decision, 2026-11-29).
 
@@ -67,7 +67,7 @@ What the engine reads, and how often, is decided in one place: `PerformancePolic
 - **Power:** on battery, in Low Power Mode or under serious thermal pressure the mode in effect steps once toward Efficient.
 - **Wake-ups:** a slow feed that would come due before the next wake-up is read on the current one, so the engine wakes only at the pace of its fastest feed; nothing is read early.
 - **Gaps:** a feed whose last read is more than five of its intervals old (the Mac slept, the app was paused) starts a new window instead of averaging across it.
-- **What the recorder can keep per mode.** The SQLite recorder stores what each snapshot carries, so a series can be no finer than its feed's read rate. Four series the insights rules ask for are not recorded yet (they need series keys in `SnapshotBridge`, part of wiring the recorder into the app):
+- **What the recorder can keep per mode.** The SQLite recorder stores what each snapshot carries, so a series can be no finer than its feed's read rate. Four series the insights rules ask for, recorded through `SnapshotBridge` since the recorder was wired into the app (they were missing before):
 
   | Series | Feed | Efficient | Balanced | Detailed | Note |
   |---|---|---|---|---|---|
@@ -77,7 +77,7 @@ What the engine reads, and how often, is decided in one place: `PerformancePolic
   | Battery power (system power on battery) | battery | 30 s | 10 s | 5 s | Battery impact over minutes works in Efficient; short spikes need Balanced or Detailed |
 
   Recording them costs only rows: the reads already happen. Disk space and connectivity can be recorded in every mode; fan speed and battery power at Efficient's 30 s are coarse, so rules that judge seconds (a fan spin-up, a power spike) should say so instead of reading 30 s points as detail.
-- Not yet wired into the app, and so not read at all: per-app network flows, quality probes, containers, worktree and package scans (`SightglassNetwork`, `SightglassDeveloper`, `SightglassPackages`). When they are, they read only while their view is open or their recording is turned on.
+- Per-app network flows, quality probes, containers, worktree and package scans (`SightglassNetwork`, `SightglassDeveloper`, `SightglassPackages`) are read only while a view that shows them is open. Per-app and per-site traffic is held in memory, not written to the history file.
 
 ## History
 

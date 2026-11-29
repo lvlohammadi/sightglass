@@ -1,6 +1,7 @@
 import Foundation
 import SightglassEngine
 import SightglassNetwork
+import Synchronization
 
 /// Where the network views get their data. The live source reads flows, probes and link details only
 /// while a view is open; tests and renders use fixed data.
@@ -14,20 +15,26 @@ protocol NetworkFeedSource: Sendable {
     func qualityReport() async -> QualityReport
     /// Sets the host whose lookup time each probe round measures; nil turns it off.
     func setDNSHost(_ host: String?) async
+    /// Sets the public target probed beside the router (address or name); nil turns it off.
+    func setPublicTarget(_ target: String?) async
     func speedTest() async -> Reading<SpeedTestResult>
     func setPrivacy(_ settings: PrivacySettings) async
     func clearSites() async
+    /// The traffic history, bounded, for saving; and restoring it at start-up.
+    func archive() async -> TrafficArchive
+    func restore(_ archive: TrafficArchive) async
 }
 
 /// The live source over the network module.
 final class LiveNetworkSource: NetworkFeedSource {
     private let monitor: NetworkMonitor
     private let quality: QualityMonitor
+    private let history = InMemoryTrafficHistory()
 
     init() {
         let link = LinkReader.read()
         let tunnel = TunnelDetector.detect(TunnelDetector.currentInputs())
-        monitor = NetworkMonitor(roles: LinkReader.roles(link: link, tunnel: tunnel.value),
+        monitor = NetworkMonitor(roles: LinkReader.roles(link: link, tunnel: tunnel.value), history: history,
                                  mediumInterfaces: LinkReader.mediumInterfaces(link))
         quality = QualityMonitor(settings: QualitySettings(probeRouter: true))
     }
@@ -47,10 +54,20 @@ final class LiveNetworkSource: NetworkFeedSource {
     func report(_ query: TrafficQuery) async -> TrafficReport { await monitor.store.report(query) }
     func qualityRound() async -> QualityRound? { await quality.runRound() }
     func qualityReport() async -> QualityReport { await quality.report() }
-    func setDNSHost(_ host: String?) async { await quality.update(QualitySettings(probeRouter: true, dnsTestHost: host)) }
+    private let targets = Mutex<(dns: String?, target: String?)>((nil, nil))
+    func setDNSHost(_ host: String?) async {
+        let t = targets.withLock { $0.dns = host; return $0 }
+        await quality.update(QualitySettings(probeRouter: true, publicTarget: t.target, dnsTestHost: t.dns))
+    }
+    func setPublicTarget(_ target: String?) async {
+        let t = targets.withLock { $0.target = target; return $0 }
+        await quality.update(QualitySettings(probeRouter: true, publicTarget: t.target, dnsTestHost: t.dns))
+    }
     func speedTest() async -> Reading<SpeedTestResult> { await Task.detached { SpeedTestRunner().run() }.value }
     func setPrivacy(_ settings: PrivacySettings) async { await monitor.updatePrivacy(settings) }
     func clearSites() async { await monitor.store.clearSites() }
+    func archive() async -> TrafficArchive { await history.archive() }
+    func restore(_ archive: TrafficArchive) async { await history.restore(archive) }
 }
 
 extension UsagePeriod: @unchecked Sendable {}

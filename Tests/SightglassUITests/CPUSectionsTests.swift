@@ -25,3 +25,18 @@ import Testing
         #expect(CPUCoresContent(a) != CPUCoresContent(b))
     }
 }
+
+@MainActor @Suite struct ClusterFrequencyFactTests {
+    @Test func factShowsBothClustersOrAReason() {
+        let both = Shown.clusterFrequency(performance: .measured(3.842e9), efficiency: .measured(2.659e9))
+        #expect(both.text == "P 3.84 · E 2.66" && both.unit == "GHz" && both.state == .measured)
+        let one = Shown.clusterFrequency(performance: .measured(3.5e9), efficiency: .unavailable("The cluster was idle"))
+        #expect(one.text == "P 3.50 · E —")
+        let none = Shown.clusterFrequency(performance: .unavailable("Read only while a view shows it"), efficiency: .unavailable("x"))
+        #expect(none.state == .unavailable("Read only while a view shows it"))
+        var s = Fixtures.typical()
+        s.cpu.performanceFrequencyHz = .measured(3.0e9)
+        s.cpu.efficiencyFrequencyHz = .measured(2.0e9)
+        #expect(CPUFactsContent(s).rows.contains { $0.key == "Cluster frequency" && $0.value.text == "P 3.00 · E 2.00" })
+    }
+}

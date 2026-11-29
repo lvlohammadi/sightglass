@@ -78,7 +78,7 @@ struct SettingsRoot: View {
         case .privacy: PrivacySettingsView(connections: .shared, permissions: .shared)
         case .notifications: NotificationSettings(permissions: .shared)
         case .history: HistorySettingsView(history: .shared)
-        case .about: AboutSettings()
+        case .about: AboutSettings(settings: settings)
         }
     }
 }
@@ -117,6 +117,12 @@ struct GeneralSettings: View {
                 Hairline()
                 UpdateSettingsRow(checker: .shared).padding(.horizontal, 12).padding(.vertical, 8)
             }
+            SettingsGroup(title: String(localized: "Shortcuts")) {
+                ForEach(Array(GlobalShortcut.Name.allCases.enumerated()), id: \.element) { index, name in
+                    if index > 0 { Hairline() }
+                    ShortcutRecorderRow(name: name, shortcuts: .shared)
+                }
+            }
             SettingsGroup(title: String(localized: "Figures")) {
                 AdaptiveRow(String(localized: "CPU per app")) {
                     Picker("CPU per app", selection: $settings.cpuScale) {
@@ -125,6 +131,7 @@ struct GeneralSettings: View {
                     .labelsHidden().fixedSize()
                 }
             }
+            ScanFoldersSettings()
             SettingsGroup(title: String(localized: "Settings file")) {
                 AdaptiveRow(String(localized: "Move settings to another Mac")) {
                     Button("Export…") { SettingsTransfer.exportWithPanel() }
@@ -233,7 +240,7 @@ struct HistorySettingsView: View {
                     }
                     .pickerStyle(.segmented).labelsHidden()
                 }
-                .help("When the file reaches this size, the oldest history is dropped first.")
+                .help("When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped.")
                 Hairline()
                 AdaptiveRow(String(localized: "Now")) {
                     Text(size.map { Format.diskBytes(UInt64($0)).text } ?? "—").monospacedDigit()
@@ -251,6 +258,8 @@ struct HistorySettingsView: View {
 }
 
 struct AboutSettings: View {
+    var settings: AppSettings
+    @State private var copied = false
     private var build: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let number = info["CFBundleVersion"] as? String ?? "—"
@@ -277,6 +286,11 @@ struct AboutSettings: View {
             HStack(spacing: 16) {
                 Link("Source code", destination: URL(string: "https://github.com/lvlohammadi/sightglass")!)
                 Link("Report a problem", destination: URL(string: "https://github.com/lvlohammadi/sightglass/issues")!)
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy diagnostics")) {
+                    Diagnostics.copy(settings: settings)
+                    copied = true
+                }
+                .help(String(localized: "Version, macOS, this app's state and its log of the last hour, for a bug report. No measurements, names or paths."))
             }
         }
     }

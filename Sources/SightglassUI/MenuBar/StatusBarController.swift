@@ -11,6 +11,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let panels: PanelCoordinator
     private let actions: AppActions
     private var items: [Module: (item: NSStatusItem, spec: StatusItemSpec)] = [:]
+    /// The status items on screen now, for the hidden-item check.
+    var statusItems: [NSStatusItem] { items.values.map(\.item) }
     /// What each item drew last, after fitting: hit tests and anchors use it.
     private var drawnSpecs: [Module: StatusItemSpec] = [:]
     private var drawn: [Module: StatusContent] = [:]
@@ -66,8 +68,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.settings.appearance.look
             _ = model.settings.appearance.layout
             _ = panels.openModules
-            _ = model.ai.updatedAt
-            _ = model.developer.updatedAt
+            if showsAgents || showsAI { _ = model.developer.value }
+            if showsAI { _ = model.ai.value }
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -93,6 +95,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         settingsKey = currentKey()
         specs = currentSpecs()
         order = model.settings.appearance.layout.grouped ? Array(specs.keys) : model.settings.enabledModules
+        updateAgentsViewer()
         for module in order.reversed() {
             guard let spec = specs[module] else { continue }
             let item = NSStatusBar.system.statusItem(withLength: spec.width)
@@ -124,14 +127,31 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// Whether an agents cell is in the menu bar: the developer store is read only then.
+    private var showsAgents = false
+    /// Whether an AI cell is in the menu bar. It uses the developer store's agents (kept active
+    /// for it, as for the agents cell) and the AI store's latest read. The AI store is not kept
+    /// active from the menu bar: it would probe model servers every 5 s.
+    private var showsAI = false
+
+    /// Keeps the developer store active exactly while a cell shows the agent or AI figure.
+    private func updateAgentsViewer() {
+        let cells = specs.values.flatMap(\.cells)
+        showsAI = cells.contains { $0.metric == .aiUsage }
+        let shows = cells.contains { $0.metric == .agents } || showsAI
+        guard shows != showsAgents else { return }
+        showsAgents = shows
+        if shows { model.developer.activate() } else { model.developer.deactivate() }
+    }
+
     private func refresh() {
         let s = model.snapshot
+        AgentFigureFeed.current = showsAgents ? model.developer.value.map { AgentFigure($0.agents) } : nil
+        AIFigureFeed.current = showsAI ? AIFigure(ai: model.ai.value, agents: AgentFigureFeed.current, now: Date()) : nil
         history.record(s)
         OwnerTrends.shared.record(s)
         ProcessTrends.shared.record(s)
         MenuBarPreviewFeed.shared.update(s, health: model.health, history: history)
-        AIMenuFigure.current = AIMenuFigure.make(ai: model.ai.value, agents: model.developer.value?.agents.count,
-                                                 agentsReadAt: model.developer.updatedAt, now: Date())
         for (module, entry) in items {
             let content = entry.spec.content(s, health: model.health, open: panels.openModules, history: history)
             guard let button = entry.item.button else { continue }

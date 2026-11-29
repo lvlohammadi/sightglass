@@ -14,7 +14,7 @@ struct DeveloperArea: View {
     }
 
     var body: some View {
-        DeveloperAreaContent(vm: vm)
+        DeveloperAreaContent(vm: vm, appModel: model)
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
     }
@@ -28,6 +28,8 @@ enum DeveloperSelection: Hashable {
 
 struct DeveloperAreaContent: View {
     @Bindable var vm: DeveloperViewModel
+    /// The app's model, for receipts with recorded figures; nil in previews and tests.
+    var appModel: AppModel? = nil
     @State var selection: DeveloperSelection?
     @State private var diskLoaded = false
 
@@ -57,7 +59,8 @@ struct DeveloperAreaContent: View {
                         } request: { a in Task { await vm.request(a) } }
                         PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
                         RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded)
-                        WorkUnitsSection(running: rows.running, receipts: rows.receipts)
+                        WorkUnitsSection(running: rows.running, receipts: rows.receipts,
+                                         finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     detail(rows).frame(width: 300)
