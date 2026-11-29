@@ -68,6 +68,9 @@
     "%arg free" : {
 
     },
+    "%arg has no uninstall command Sightglass can run" : {
+
+    },
     "%arg is available" : {
 
     },
@@ -305,6 +308,9 @@
     "7 days" : {
 
     },
+    "AGT" : {
+
+    },
     "AI" : {
 
     },
@@ -330,6 +336,9 @@
 
     },
     "Adds Sightglass as Claude Code's status line, which receives the plan's limits after each response" : {
+
+    },
+    "Add…" : {
 
     },
     "Administrator" : {
@@ -628,6 +637,9 @@
 
     },
     "Day" : {
+
+    },
+    "Default" : {
 
     },
     "Default ports only" : {
@@ -1142,6 +1154,9 @@
 
     },
     "No findings in the last hour." : {
+
+    },
+    "No folders. Worktrees are found only from running processes, and dependency folders are not searched." : {
 
     },
     "No history recorded for this span" : {
@@ -1678,7 +1693,13 @@
     "Save and replay" : {
 
     },
+    "Scan folders" : {
+
+    },
     "Search" : {
+
+    },
+    "Searched for worktrees and dependency folders" : {
 
     },
     "Segments" : {
@@ -1863,6 +1884,9 @@
     "Stop %arg?" : {
 
     },
+    "Stop searching this folder" : {
+
+    },
     "Stop…" : {
 
     },
@@ -1923,6 +1947,9 @@
     "The combined item shows only the Sightglass glyph, for a crowded menu bar." : {
 
     },
+    "The default toolchain is not offered for removal" : {
+
+    },
     "The digits of every value. All three keep fixed widths." : {
 
     },
@@ -1971,6 +1998,9 @@
     "Today" : {
 
     },
+    "Toolchains" : {
+
+    },
     "Toolchains unused for 90 days, not the default" : {
 
     },
@@ -1984,6 +2014,9 @@
 
     },
     "Under Allow in the Menu Bar, turn on Sightglass." : {
+
+    },
+    "Uninstall selected…" : {
 
     },
     "Unit" : {
