@@ -8,7 +8,7 @@ extension Verifier {
     func processesRound(index: Int) {
         let pre = sh("/bin/ps", "-A", "-o", "pid=,time=,rss=")
         let loadBefore = loadRusage()
-        let sg = RunningCommand(options.sightglass, ["top", "--processes", "--json", "--count", "500", "--interval", String(options.topInterval)])
+        let sg = RunningCommand(options.sightglass, ["top", "--sample", "--processes", "--json", "--count", "500", "--interval", String(options.topInterval)])
         let r = sg.wait()
         let post = sh("/bin/ps", "-A", "-o", "pid=,time=,rss=")
         let loadAfter = loadRusage()
@@ -76,7 +76,7 @@ extension Verifier {
     /// `sightglass top --json`: do the owners add up to what the CPU did in the same window?
     func ownersRound() {
         let loadBefore = loadRusage()
-        let sg = RunningCommand(options.sightglass, ["top", "--json", "--count", "500", "--interval", String(options.topInterval)])
+        let sg = RunningCommand(options.sightglass, ["top", "--sample", "--json", "--count", "500", "--interval", String(options.topInterval)])
         let top = RunningCommand("/usr/bin/top", ["-l", "2", "-s", String(options.topInterval), "-n", "1000", "-stats", "pid,cpu,power"])
         let r = sg.wait()
         let loadAfter = loadRusage()
@@ -251,7 +251,7 @@ extension Verifier {
 
     /// Owners of kind "app" whose app is not running: only an extension or widget of it is.
     func extensionChecks() {
-        let r = sh(options.sightglass, "top", "--processes", "--json", "--count", "500", "--interval", "0.5")
+        let r = sh(options.sightglass, "top", "--sample", "--processes", "--json", "--count", "500", "--interval", "0.5")
         guard let rows = JSONValue.parse(r.output)?.array else { return }
         var paths: [Int32: String] = [:]
         for line in sh("/bin/ps", "-A", "-o", "pid=,comm=").output.split(separator: "\n") {
@@ -275,7 +275,7 @@ extension Verifier {
     }
 
     func machineChecks() {
-        guard let j = JSONValue.parse(sh(options.sightglass, "vitals", "--json", "--interval", "0.2").output) else { return }
+        guard let j = JSONValue.parse(sh(options.sightglass, "vitals", "--sample", "--json", "--interval", "0.2").output) else { return }
         let m = j["machine"]
         let s = SysctlText.values(sh("/usr/sbin/sysctl", "hw.model", "machdep.cpu.brand_string", "hw.perflevel0.logicalcpu",
                                     "hw.perflevel1.logicalcpu", "hw.memsize").output)
@@ -302,7 +302,7 @@ extension Verifier {
 
     /// Slow, once-per-phase power references.
     func powerProfileChecks() {
-        guard let j = JSONValue.parse(sh(options.sightglass, "vitals", "--json", "--interval", "0.2").output), j["battery"]["isPresent"].bool == true else { return }
+        guard let j = JSONValue.parse(sh(options.sightglass, "vitals", "--sample", "--json", "--interval", "0.2").output), j["battery"]["isPresent"].bool == true else { return }
         let sp = sh("/usr/sbin/system_profiler", "SPPowerDataType").output
         let health = j["battery"]["healthFraction"].reading
         add(Observation("battery.healthFraction", reference: "system_profiler Maximum Capacity (System Settings)", unit: .percentPoints,
@@ -328,7 +328,7 @@ extension Verifier {
         guard let pids = load?.cpuPids, !pids.isEmpty else { return }
         func power() -> Double? {
             let reads = (0..<3).compactMap { _ in
-                JSONValue.parse(sh(options.sightglass, "vitals", "--json", "--interval", "0.3").output)?["battery"]["systemPowerWatts"].reading
+                JSONValue.parse(sh(options.sightglass, "vitals", "--sample", "--json", "--interval", "0.3").output)?["battery"]["systemPowerWatts"].reading
             }
             return reads.isEmpty ? nil : reads.sorted()[reads.count / 2]
         }

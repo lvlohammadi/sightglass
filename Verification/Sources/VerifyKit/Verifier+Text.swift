@@ -89,7 +89,7 @@ extension Verifier {
     /// own apps. These do not depend on load; each fails now if the defect is present.
     func presentationChecks() {
         // Disk sizes: Finder reports decimal gigabytes.
-        let text = Shell.run(options.sightglass, ["vitals", "--interval", "0.2"]).output
+        let text = Shell.run(options.sightglass, ["vitals", "--sample", "--interval", "0.2"]).output
         let t = VitalsTextValues.parse(text)
         if let v = Native.volume("/") {
             let shownFree = t.values["disk.free"].flatMap { Double($0.split(separator: " ").first ?? "") }
@@ -134,7 +134,7 @@ extension Verifier {
                   ref: totalState == "measured" ? "estimated" : totalState))
 
         // Timestamps in the JSON: a 1 Hz series needs sub-second resolution.
-        let json = Shell.run(options.sightglass, ["vitals", "--json", "--interval", "0.2"]).output
+        let json = Shell.run(options.sightglass, ["vitals", "--sample", "--json", "--interval", "0.2"]).output
         let stamp = JSONValue.parse(json)?["timestamp"].string ?? ""
         add(.text("presentation: JSON timestamp resolution", reference: "fractional seconds present", sightglass: stamp.contains(".") ? "sub-second" : "whole seconds (\(stamp))",
                   ref: "sub-second"))
