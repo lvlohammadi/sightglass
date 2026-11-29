@@ -11,7 +11,9 @@ import Testing
         let store = ModuleStore<Int>(interval: .milliseconds(20)) { reads.withLock { $0 += 1; return $0 } }
         #expect(store.state == .idle)
         store.activate()
-        try await Task.sleep(for: .milliseconds(120))
+        // Utility-priority timers coalesce under load: wait for the second read, up to 3 s.
+        let deadline = Date().addingTimeInterval(3)
+        while (store.value ?? 0) < 2, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
         #expect(store.state == .ready)
         #expect((store.value ?? 0) >= 2)
         store.deactivate()
