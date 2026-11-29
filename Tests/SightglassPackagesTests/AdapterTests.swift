@@ -98,7 +98,21 @@ func makeMachine(_ f: Fixture, npmVersion: String = "11.2.0") -> (MachineEnviron
     f.dir("sys/Applications/Xcode-beta.app/Contents")
     f.dir("home/Library/Caches/org.swift.swiftpm/manifests")
     f.dir("home/Library/Developer/Xcode/DerivedData/App-abc")
-    f.dir("home/Library/Developer/CoreSimulator/Devices")
+    f.dir("home/Library/Developer/Xcode/DerivedData/ModuleCache.noindex/ABC")
+    f.dir("home/Library/Developer/Xcode/iOS DeviceSupport/18.0 (22A3354)")
+    f.dir("home/Library/Developer/Xcode/watchOS DeviceSupport/11.0")
+    f.dir("home/Library/Developer/Xcode/Archives/2026-11-29")
+    f.dir("home/Library/Developer/DVTDownloads")
+    f.dir("home/Library/Developer/XCTestDevices")
+    f.dir("home/Library/Developer/CoreSimulator/Caches/dyld")
+    f.dir("home/Library/Caches/com.apple.dt.Xcode")
+    f.dir("usercache/clang/ModuleCache/XYZ")
+    f.dir("usercache/com.apple.dt.Xcode")
+    f.dir("sys/Library/Developer/CoreSimulator/Images")
+    f.file("home/Library/Developer/CoreSimulator/Devices/11111111-2222-3333-4444-555555555555/device.plist", text: "")
+    f.file("home/Library/Developer/CoreSimulator/Devices/66666666-2222-3333-4444-555555555555/device.plist", text: "")
+    f.file("home/Library/Developer/CoreSimulator/Devices/device_set.plist", text: "")
+    f.dir("home/Library/Developer/CoreSimulator/Devices/.cache")
     f.file("sys/opt/homebrew/Cellar/cocoapods/1.16.2_1/bin/pod", text: "", executable: true)
     f.symlink("../Cellar/cocoapods/1.16.2_1/bin/pod", "sys/opt/homebrew/bin/pod")
     f.dir("home/Library/Caches/CocoaPods/Pods")
@@ -284,8 +298,21 @@ struct AdapterTests {
         #expect(r.tools.first { $0.id == "cocoapods" }?.version.value?.version == "1.16.2")
         #expect(r.toolchains.map(\.runtime) == ["xcode (Xcode.app)"], "An Xcode bundle without xcodebuild is not an install")
         #expect(r.toolchains.first?.version.version == "27.2")
-        #expect(Set(r.caches.map(\.id)) == ["swiftpm.cache", "cocoapods.cache", "xcode.deriveddata", "simulator.devices"])
-        #expect(r.caches.first { $0.id == "xcode.deriveddata" }?.cleanCommand == nil)
+        #expect(Set(r.caches.map(\.id)) == [
+            "swiftpm.cache", "cocoapods.cache", "xcode.deriveddata", "xcode.modulecache", "clang.modulecache", "xcode.usercache",
+            "xcode.caches", "xcode.devicesupport.ios", "xcode.devicesupport.watchos", "xcode.archives", "xcode.downloads",
+            "simulator.testdevices", "simulator.caches", "simulator.runtimes", "simulator.devices",
+        ])
+        // Only simulator devices have a tool command; everything else says why not.
+        for cache in r.caches where cache.id != "simulator.devices" && cache.id != "swiftpm.cache" && cache.id != "cocoapods.cache" {
+            #expect(cache.cleanCommand == nil && cache.noCommandReason != nil, "\(cache.id)")
+        }
+        // Two folders hold a device.plist; device_set.plist and .cache are not devices.
+        #expect(r.caches.first { $0.id == "simulator.devices" }?.itemCount == 2)
+        // The module cache lies inside DerivedData and is left out of totals.
+        let outer = Set(PackagesScanner.outermost(r.caches).map(\.id))
+        #expect(!outer.contains("xcode.modulecache"))
+        #expect(outer.contains("xcode.deriveddata"))
     }
 
     @Test("Homebrew: runtime formulae become toolchains, others do not")

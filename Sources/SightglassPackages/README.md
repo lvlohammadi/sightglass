@@ -41,7 +41,7 @@ One adapter per ecosystem (`EcosystemAdapter`), all in `Adapters.all`:
 | Ruby | ruby, gem, bundle | user gems, Bundler cache | rbenv, rvm, chruby |
 | PHP | composer, php | Composer cache and global packages | |
 | .NET | dotnet | NuGet packages | .NET SDKs |
-| Swift and Apple | swift, pod | SwiftPM caches, CocoaPods cache and spec repos, DerivedData, device support, simulator devices | Xcode, swift.org toolchains |
+| Swift and Apple | swift, pod | SwiftPM caches, CocoaPods cache and spec repos, DerivedData and its module cache, the command-line Clang module cache, Xcode caches, device support (iOS, watchOS, tvOS, visionOS, macOS), archives, component downloads, simulator devices (with a device count), test clones, simulator caches and runtime images | every Xcode bundle with a working `xcodebuild`, swift.org toolchains |
 | Homebrew | brew | download cache, Cellar, Caskroom | runtime formulae (node, python@, go, openjdk…) |
 | Test browsers | | Playwright, Puppeteer | one per browser build |
 
@@ -82,6 +82,20 @@ A cached root is reused only when its fingerprint (root inode and modification t
 type, size, inode and modification time of every direct child) is unchanged and, where the
 file-system event log can be read, no event touched it since its walk began. Save the cache with
 `ScanCache.save(to:)`; nothing is written unless the caller asks.
+
+## Cost, and doing nothing when not asked
+
+Nothing in the module runs on its own: no timer, no file-system watcher, no background task.
+Creating a `PackagesScanner` or `SizeScanner` reads nothing; each method does its work when called
+and returns. The event log is read only during `SizeScanner.measure`, through a stream that is
+stopped before the call returns. A view that is closed therefore costs nothing; the app decides when
+to call (on demand, as `docs/ARCHITECTURE.md` describes for package scans).
+
+Measured on the reference Mac (M3 Pro, 1395 folders, 13.2 M entries under the home folder): a full
+first scan takes about 16 minutes at background priority (842 s of it measuring, 15,600 entries per
+second, peak footprint 28 MB, 59 MB with JSON output); a rescan with the saved cache, when little
+changed, measures in 79 s and finishes in about 3 minutes, most of it the folder search and last-use
+evidence.
 
 ## Last used
 

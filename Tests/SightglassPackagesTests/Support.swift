@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import Synchronization
+import Testing
 @testable import SightglassPackages
 
 /// A temporary folder tree for one test, under the system temporary folder (never the home folder).
@@ -120,6 +121,38 @@ func du(_ paths: [String]) -> UInt64? {
     return lines.last.flatMap { $0.split(separator: "\t").first }.flatMap { UInt64($0) }
 }
 
+/// Checks that a measurement equals `du` without racing the file system.
+///
+/// APFS can still be settling a new file's allocation when the test measures it, so a reading and
+/// `du` taken a moment apart may legitimately differ. This measures, runs `du`, and measures again,
+/// and compares only an attempt where the two measurements around `du` agree, which means the tree
+/// held still while `du` ran. If it never holds still in ten tries, that is reported as a failure too.
+func expectMatchesDu(_ paths: [String], sourceLocation: SourceLocation = #_sourceLocation,
+                     _ measure: () -> UInt64) {
+    for attempt in 0..<10 {
+        let before = measure()
+        let reference = du(paths)
+        let after = measure()
+        if before == after {
+            #expect(after == reference, "measured \(after) KiB, du says \(reference.map(String.init) ?? "nothing")",
+                    sourceLocation: sourceLocation)
+            return
+        }
+        if attempt < 9 { usleep(100_000) }
+    }
+    Issue.record("The tree kept changing; no stable reading to compare with du", sourceLocation: sourceLocation)
+}
+
+/// `DiskUsage.measure` of one folder against `du -sk`, race-free.
+func expectMatchesDu(_ path: String, sourceLocation: SourceLocation = #_sourceLocation) {
+    expectMatchesDu([path], sourceLocation: sourceLocation) { duKilobytes(blocks: DiskUsage.measure(path).allocatedBlocks) }
+}
+
+/// Several folders counted together against one `du -skc`, race-free.
+func expectCombinedMatchesDu(_ paths: [String], sourceLocation: SourceLocation = #_sourceLocation) {
+    expectMatchesDu(paths, sourceLocation: sourceLocation) { CombinedUsage(paths.map { DiskUsage.measure($0) }).kilobytes }
+}
+
 /// Records every command instead of running it, and answers from a table.
 final class FakeRunner: CommandRunning, @unchecked Sendable {
     private let lock = Mutex<[(String, [String])]>([])
@@ -167,6 +200,6 @@ extension Fixture {
         var vars = variables
         if vars["PATH"] == nil { vars["PATH"] = path("home/bin") }
         return MachineEnvironment(home: path("home"), variables: vars, systemRoot: path("sys"), commands: runner,
-                                  processList: FakeProcesses(entries: processes))
+                                  processList: FakeProcesses(entries: processes), userCacheDirectory: path("usercache"))
     }
 }

@@ -17,7 +17,7 @@ struct DiskUsageTests {
         #expect(m.complete)
         #expect(m.files == 4)
         #expect(m.directories == 3)
-        #expect(duKilobytes(blocks: m.allocatedBlocks) == du([f.path("a")]))
+        expectMatchesDu(f.path("a"))
         #expect(m.logicalBytes >= 80_001)
     }
 
@@ -33,7 +33,7 @@ struct DiskUsageTests {
         #expect(m.linked[0].isWhollyInside)
         #expect(m.duplicateLinks == 2)
         #expect(m.files == 1)
-        #expect(duKilobytes(blocks: m.allocatedBlocks) == du([f.path("a")]))
+        expectMatchesDu(f.path("a"))
         let report = SizeReport(m)
         #expect(report.hardLinkedOutsideBytes == 0)
         #expect(report.exclusiveBytes.value == report.allocatedBytes)
@@ -48,15 +48,15 @@ struct DiskUsageTests {
         f.file("project/node_modules/own.js", bytes: 12_000)
         let store = DiskUsage.measure(f.path("store"))
         let project = DiskUsage.measure(f.path("project/node_modules"))
-        #expect(duKilobytes(blocks: store.allocatedBlocks) == du([f.path("store")]))
-        #expect(duKilobytes(blocks: project.allocatedBlocks) == du([f.path("project/node_modules")]))
+        expectMatchesDu(f.path("store"))
+        expectMatchesDu(f.path("project/node_modules"))
 
         let report = SizeReport(project)
         #expect(report.hardLinkedOutsideBytes > 0)
         #expect(report.exclusiveBytes.value.map { $0 < report.allocatedBytes } == true)
 
         let combined = CombinedUsage([store, project])
-        #expect(combined.kilobytes == du([f.path("store"), f.path("project/node_modules")]))
+        expectCombinedMatchesDu([f.path("store"), f.path("project/node_modules")])
         #expect(combined.parts[1].sharedWithRoots[f.path("store")] == project.linked[0].blocks * 512)
         // Order matters for who claims the file first, not for the total.
         #expect(CombinedUsage([project, store]).kilobytes == combined.kilobytes)
@@ -75,13 +75,13 @@ struct DiskUsageTests {
         #expect(m.symlinks == 4)
         #expect(m.files == 1)
         #expect(m.allocatedBlocks * 512 < 300_000)
-        #expect(duKilobytes(blocks: m.allocatedBlocks) == du([f.path("a")]))
+        expectMatchesDu(f.path("a"))
 
         // A root that is itself a link is measured as the link, as du does without -H.
         f.symlink(f.path("outside"), "link-root")
         let root = DiskUsage.measure(f.path("link-root"))
         #expect(root.symlinks == 1)
-        #expect(duKilobytes(blocks: root.allocatedBlocks) == du([f.path("link-root")]))
+        expectMatchesDu(f.path("link-root"))
     }
 
     @Test("Sparse files count allocated blocks, not their length")
@@ -92,7 +92,7 @@ struct DiskUsageTests {
         let m = DiskUsage.measure(f.path("a"))
         #expect(m.logicalBytes >= 64 * 1024 * 1024)
         #expect(m.allocatedBlocks * 512 < 1024 * 1024)
-        #expect(duKilobytes(blocks: m.allocatedBlocks) == du([f.path("a")]))
+        expectMatchesDu(f.path("a"))
     }
 
     @Test("Folders that cannot be read are reported and not counted, as du does")
@@ -106,7 +106,7 @@ struct DiskUsageTests {
         #expect(m.unreadableCount == 1)
         #expect(m.unreadableSamples == [f.path("a/locked")])
         #expect(m.allocatedBlocks * 512 < 90_000)
-        #expect(duKilobytes(blocks: m.allocatedBlocks) == du([f.path("a")]))
+        expectMatchesDu(f.path("a"))
         #expect(SizeReport(m).method.contains("unreadable"))
     }
 
@@ -125,7 +125,7 @@ struct DiskUsageTests {
         f.clone("store/blob", "project/node_modules/blob")
         f.file("project/node_modules/mine", bytes: 32 * 1024)
         let m = DiskUsage.measure(f.path("project/node_modules"))
-        #expect(duKilobytes(blocks: m.allocatedBlocks) == du([f.path("project/node_modules")]))
+        expectMatchesDu(f.path("project/node_modules"))
         let report = SizeReport(m)
         // On APFS (the temporary folder is on the boot volume) the clone shares all its blocks.
         if m.privateSizeUnreadable == 0 {
@@ -163,7 +163,7 @@ struct DiskUsageTests {
         await writer.value
         #expect(during.complete)
         let after = DiskUsage.measure(f.path("a"))
-        #expect(duKilobytes(blocks: after.allocatedBlocks) == du([f.path("a")]))
+        expectMatchesDu(f.path("a"))
         // Files removed mid-walk may vanish between listing and stat; that is reported, never invented.
         #expect(during.unreadableCount <= 400)
     }
@@ -176,7 +176,8 @@ struct DiskUsageTests {
         let inner = DiskUsage.measure(f.path("a/b"))
         let combined = CombinedUsage([outer, inner])
         #expect(combined.parts[1].skippedAsNested)
-        #expect(combined.kilobytes == du([f.path("a")]))
+        #expect(combined.parts[0].newBytes == outer.allocatedBlocks * 512)
+        expectMatchesDu(f.path("a"))
     }
 }
 
@@ -213,7 +214,7 @@ struct ScanTests {
         let third = await scanner.measure([f.path("p/node_modules")])
         #expect(third.metrics.rootsWalked == 1)
         #expect(third.measurements[0].allocatedBlocks > first.measurements[0].allocatedBlocks)
-        #expect(duKilobytes(blocks: third.measurements[0].allocatedBlocks) == du([f.path("p/node_modules")]))
+        expectMatchesDu(f.path("p/node_modules"))
     }
 
     @Test("A deep change the fingerprint cannot see is caught by the event log")
@@ -248,7 +249,7 @@ struct ScanTests {
             let again = await scanner.measure([f.path("p/node_modules")])
             walked = again.metrics.rootsWalked
             if walked == 1 {
-                #expect(duKilobytes(blocks: again.measurements[0].allocatedBlocks) == du([f.path("p/node_modules")]))
+                expectMatchesDu(f.path("p/node_modules"))
                 break
             }
             try await Task.sleep(for: .milliseconds(500))
@@ -269,6 +270,22 @@ struct ScanTests {
         let again = await scanner.measure([f.path("q/node_modules")])
         #expect(again.metrics.rootsReused == 1)
         #expect(again.validation == "fingerprint and file-system event log")
+    }
+
+    @Test("A reuse moves the entry's event id forward, so replays stay short")
+    func eventIDAdvances() async throws {
+        let f = Fixture()
+        f.file("r/node_modules/a.js", bytes: 2_000)
+        let scanner = SizeScanner(useEventLog: true)
+        _ = await scanner.measure([f.path("r/node_modules")])
+        let first = try #require(await scanner.cache.entries[f.path("r/node_modules")]?.eventID)
+        // Make sure the log has moved past the first walk's id.
+        f.file("elsewhere/touch", bytes: 10)
+        try await Task.sleep(for: .seconds(1))
+        let again = await scanner.measure([f.path("r/node_modules")])
+        #expect(again.metrics.rootsReused == 1)
+        let second = try #require(await scanner.cache.entries[f.path("r/node_modules")]?.eventID)
+        #expect(second > first)
     }
 
     @Test("Explicit invalidation drops a root and everything inside it")

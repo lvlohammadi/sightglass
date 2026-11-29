@@ -116,9 +116,11 @@ public actor SizeScanner {
         // One replay of the event log covers every cached root.
         let cachedRoots = accepted.filter { cache.entries[$0]?.options == options }
         var changes: FileEventChanges?
+        // The replay covers everything up to this id; a root it clears is current as of here.
+        let replayedUpTo = FileEventHistory.currentEventID()
         if useEventLog, let oldest = cachedRoots.compactMap({ cache.entries[$0]?.eventID }).min() {
             let roots = cachedRoots
-            changes = await BackgroundWork.run { FileEventHistory.changes(since: oldest, under: roots) }
+            changes = await BackgroundWork.run { FileEventHistory.changes(since: oldest, under: roots, timeout: 20) }
         }
 
         let cancellation = ScanCancellation()
@@ -134,6 +136,9 @@ public actor SizeScanner {
                 if let entry = cache.entries[root], entry.options == options, entry.measurement.complete,
                    let fingerprint, fingerprint == entry.fingerprint,
                    !(changes?.touches(root) ?? false) {
+                    // Move the entry's id forward, so the next replay covers only what happened since this one.
+                    // Without this every replay starts at the first walk and grows until it times out.
+                    if changes?.available == true { cache.entries[root]?.eventID = replayedUpTo }
                     measurements.append(entry.measurement)
                     reused.insert(root)
                     progress?(index + 1, accepted.count)

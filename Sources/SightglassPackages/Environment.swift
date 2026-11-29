@@ -167,10 +167,14 @@ public struct MachineEnvironment: Sendable {
     public var commands: any CommandRunning
     /// Lists processes for running-job and last-used evidence.
     public var processList: any ProcessListing
+    /// The per-user cache folder under /var/folders (`DARWIN_USER_CACHE_DIR`), where command-line
+    /// builds keep the Clang module cache. Nil when unknown.
+    public var userCacheDirectory: String?
 
     /// Creates an environment.
     public init(home: String, variables: [String: String], systemRoot: String = "",
-                commands: any CommandRunning, processList: any ProcessListing) {
+                commands: any CommandRunning, processList: any ProcessListing, userCacheDirectory: String? = nil) {
+        self.userCacheDirectory = userCacheDirectory
         self.home = home
         self.variables = variables
         self.systemRoot = systemRoot
@@ -182,8 +186,12 @@ public struct MachineEnvironment: Sendable {
     public static func current() -> MachineEnvironment {
         let variables = ProcessInfo.processInfo.environment
         let home = variables["HOME"] ?? NSHomeDirectory()
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        let length = confstr(_CS_DARWIN_USER_CACHE_DIR, &buffer, buffer.count)
+        let cacheDirectory = length > 0
+            ? String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) : nil
         return MachineEnvironment(home: home, variables: variables, commands: SystemCommandRunner(passthrough: variables),
-                                  processList: SystemProcessListing())
+                                  processList: SystemProcessListing(), userCacheDirectory: cacheDirectory)
     }
 
     // MARK: Paths

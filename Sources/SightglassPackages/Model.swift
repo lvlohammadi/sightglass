@@ -160,6 +160,8 @@ public struct SharedCache: Sendable, Codable, Equatable, Identifiable {
     public var cleanCommand: ToolCommand?
     /// Why there is no clean-up command, when there is none.
     public var noCommandReason: String?
+    /// How many items it holds, where that is meaningful (simulator devices); nil otherwise.
+    public var itemCount: Int?
 
     /// Creates a cache record.
     public init(id: String, toolID: String, ecosystem: Ecosystem, name: String, kind: CacheKind, path: String,
