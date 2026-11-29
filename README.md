@@ -54,7 +54,7 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
 
 Everything above is on `main` and covered by tests; how much of it was checked by hand in
 the running app is listed in the [roadmap](docs/ROADMAP.md). Not built yet: a
-published Homebrew tap. Deferred: the adapter for Apple's `container` runtime.
+published Homebrew tap.
 
 ## Install
 

@@ -15,8 +15,8 @@ the owner's Mac.
 
 ### Measured
 
-- **Own cost**, five minutes each on the owner's M3 Pro (`docs/overhead.md`): COST_LINE
-- **Accuracy**: VERIFY_LINE
+- **Own cost**, five minutes each on the owner's M3 Pro at 0b35681 (`docs/overhead.md`): menu bar only 0.21% CPU and 21 MB in Efficient (the default), 0.75% and 21 MB in Balanced; CPU panel 3.45% and 44 MB (**over its 2% budget**); main window 4.79% and 62 MB (within 5%).
+- **Accuracy**: `sightglass-verify` with default rounds at this commit: 240 of 243 checks pass. The three failures are under load, each 25 of 30 rounds inside tolerance (27 needed): loopback download and upload rate at about 48 MB/s, and GPU utilisation under the new check that reads the counter alone before and after (`docs/accuracy-audit.md`). The verifier now asks `vitals` and `top` for a live sample.
 
 ### Added
 
@@ -46,9 +46,14 @@ the owner's Mac.
 - Panel layout: the combined panel is made of blocks the owner arranges; module panels'
   sections can be hidden and reordered.
 
-### Deferred
+- The adapter for Apple's `container` runtime, beside the Docker-compatible ones, read
+  through its command line (`container list` and `container stats`).
 
-- The adapter for Apple's `container` runtime.
+### Not checked by hand
+
+- The adapter for Apple's `container` runtime is tested against recorded output only; the
+  runtime is not installed on the owner's Mac.
+- The optional privileged helper was not installed for this release.
 
 ## [0.1.0-beta.1] - 2026-11-29
 

@@ -2,6 +2,25 @@
 
 An independent check of every number Sightglass reports, done apart from the people who write it, on 2026-11-29. Commits audited: `07a46eb` (when the audit started) and `112fc73` (newest `origin/main` at the end). Tool: [`Verification/`](../Verification/README.md).
 
+## State at 0.1.0-beta.2 (6ab6552, 2026-11-29)
+
+A full run of `sightglass-verify` (default rounds, 30 idle and 30 load) at the release commit
+gives **240 of 243 checks passing**, on the owner's Mac with their apps running. All three
+failures are in the load phase, each 25 of 30 rounds inside tolerance (the rule needs 27):
+
+- `network.interfaces[lo0].downBytesPerSecond` and `upBytesPerSecond`: loopback at about
+  48 MB/s from the load generator; the median difference from the 10 ms reads was 0.2 KB/s,
+  the worst round 1.9 MB/s.
+- `gpu.utilization`, under the new check that reads the counter alone in adjacent windows
+  before and after Sightglass's window (the driver's figure covers the time since any
+  process's previous read): median difference 3 points, worst 25 points, against ±15 points outside the range.
+
+Two earlier runs the same evening, before the verifier's last changes reached this commit:
+the first reported 51 of 170, because `vitals` and `top` had begun reading the app's recorded
+history while the app records (8752000) and the verifier did not pass `--sample` (fixed in
+0d3db90); the second, with `--sample` and the old GPU check, gave 242 of 243 (the failure was
+CPU temperature stability over the idle rounds, 7.4 °C against a limit of 4 °C).
+
 ## State on `main` (163c69e, 2026-11-29)
 
 A full run of `sightglass-verify` (30 idle and 30 load rounds) on a quiet Mac gives **242 of

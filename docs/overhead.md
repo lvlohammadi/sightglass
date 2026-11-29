@@ -1,6 +1,6 @@
 # What Sightglass itself costs
 
-PRD §9 sets a budget for the monitor's own use of the machine and asks that every release publish its figures with the method. These are the figures for 0.1.0-dev on the owner's Mac.
+PRD §9 sets a budget for the monitor's own use of the machine and asks that every release publish its figures with the method. These are the figures for each pre-release on the owner's Mac.
 
 - **Machine:** MacBook Pro (14-inch, Nov 2023), Apple M3 Pro, 11 cores, 18 GB, macOS 27.2.1, on AC power, other apps running as usual.
 - **Build:** `scripts/make-app.sh` (release build, ad-hoc signed `build/Sightglass.app`).
@@ -16,6 +16,19 @@ PRD §9 sets a budget for the monitor's own use of the machine and asks that eve
 - Runs are three minutes unless noted. The PRD asks for a five-minute average; the default configuration was also run for five minutes (2.10% before the optimisations below).
 
 Where the time goes was found with `sample(1)` and the Time Profiler (`xcrun xctrace record --template 'Time Profiler' --attach <pid>`), which counts only time on a CPU.
+
+## The second pre-release (0.1.0-beta.2, 0b35681)
+
+Five minutes per state, 2026-11-29 night, one renamed copy at a time (own bundle id and preferences, first run completed), started by path and stopped by its pid. CPU from `ps` CPU time, memory the `footprint(1)` peak.
+
+| What is open | CPU, share of one core | Footprint, peak | Load average at start | Budget | Verdict |
+|---|---|---|---|---|---|
+| Menu bar only, Efficient (default) | **0.21%** | 21 MB | 6.10 | 0.5%, 40 MB | within |
+| Menu bar only, Balanced | 0.75% | 21 MB | 3.25 | — | |
+| CPU panel (pinned, on screen) | **3.45%** | 44 MB | 2.60 | 2%, 120 MB | **CPU over** |
+| Main window (Overview, on screen) | **4.79%** | 62 MB | 5.39 | 5%, 200 MB | within |
+
+The menu bar dropped from 0.50% after the module monitors were made lazy (`LazyBox` in `Stores.swift`): the history recorder built every module store at launch, and the network monitor opened its per-connection statistics feed as soon as it existed, so it ran in every state and cost more the busier the network was (one Efficient run had read 15.1% and 129 MB). The commits after 0b35681 in this pre-release (the `container` adapter, inside the Developer monitor that is built only when a Developer view reads it, and a comment and test changes) were not re-measured. The CPU panel measured 1.61% before the panel-layout change that landed after it, and 3.45% at this tip; the one allowed fix-and-remeasure went to the monitor change above, so the panel stays over its budget in this pre-release. The window is close to its 5% budget.
 
 ## The first pre-release (ca7bb87)
 

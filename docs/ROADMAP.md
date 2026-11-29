@@ -19,8 +19,9 @@ Own cost is over budget in all three measured states (`docs/overhead.md`). Not c
 hand: Lens, Open at Login, the update check, the permission prompts, alert notifications
 arriving on screen.
 
-Deferred past the first release: the adapter for Apple's `container` runtime. The optional
-privileged helper is on `main` (installed only by the owner, from Settings or with `sudo`);
+Nothing is deferred past the first release. The adapter for Apple's `container` runtime is on
+`main`, tested against recorded command output (the runtime is not installed on the owner's
+Mac). The optional privileged helper is on `main` (installed only by the owner, from Settings or with `sudo`);
 it was not installed or checked by hand for this release.
 
 Releases are ad-hoc signed and built from source; there is no Developer ID route.
