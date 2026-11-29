@@ -18,8 +18,9 @@ struct NetworkPanel: View {
                 Spacer()
             }
             .padding(.horizontal, 4)
-            MirroredGraph(down: range.slice(model.history.networkDown), up: range.slice(model.history.networkUp), slots: range.slots)
-                .frame(height: 72)
+            MirroredGraph(down: range.slice(model.history.networkDown), up: range.slice(model.history.networkUp), slots: range.slots,
+                          times: range.sliceTimes(model.history.times))
+                .frame(height: 84 * Look.current.graphScale)
                 .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityElement()
@@ -65,40 +66,75 @@ struct NetworkPanel: View {
         let active = (n?.interfaces ?? []).filter {
             $0.name != "lo0" && ($0.isPrimary || ($0.downBytesPerSecond.value ?? 0) + ($0.upBytesPerSecond.value ?? 0) > 0)
         }.sorted { $0.isPrimary && !$1.isPrimary }
+        let shown = Array(active.prefix(5))
+        let scale = max(shown.flatMap { [$0.downBytesPerSecond.value ?? 0, $0.upBytesPerSecond.value ?? 0] }.max() ?? 0, 10_000)
         return VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Interfaces")
-            if !active.isEmpty {
-                ForEach(active.prefix(5)) { i in
-                    HStack {
-                        Text(i.displayName == i.name ? i.name : "\(i.displayName) (\(i.name))").foregroundStyle(Tokens.Palette.text1)
-                        Spacer()
-                        Text("↓ \(Shown.rate(i.downBytesPerSecond).inline)  ↑ \(Shown.rate(i.upBytesPerSecond).inline)")
-                            .foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+            ForEach(shown) { i in
+                HStack(spacing: 10) {
+                    Image(systemName: Self.symbol(i.displayName))
+                        .symbolRenderingMode(.hierarchical)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(i.isPrimary ? Tokens.Palette.network : Tokens.Palette.text3)
+                        .frame(width: 18)
+                    Text(i.displayName == i.name ? i.name : i.displayName).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
+                        .help(i.name)
+                    Spacer(minLength: 8)
+                    DualMicroBars(down: i.downBytesPerSecond.value, up: i.upBytesPerSecond.value, scale: scale)
+                        .frame(width: 64)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        InlineValue(shown: .rate(i.downBytesPerSecond))
+                        InlineValue(shown: .rate(i.upBytesPerSecond), color: Tokens.Palette.text2)
                     }
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 4)
-                    .accessibilityElement(children: .combine)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .frame(width: 70, alignment: .trailing)
                 }
+                .font(.system(size: 12))
+                .padding(.horizontal, 4)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(i.displayName): download \(Shown.rate(i.downBytesPerSecond).spoken()), upload \(Shown.rate(i.upBytesPerSecond).spoken())")
             }
         }
     }
+
+    static func symbol(_ name: String) -> String {
+        let lower = name.lowercased()
+        if lower.contains("wi-fi") || lower.contains("wifi") { return "wifi" }
+        if lower.contains("ethernet") || lower.contains("thunderbolt") || lower.contains("usb") { return "cable.connector.horizontal" }
+        if lower.contains("vpn") || lower.contains("utun") { return "lock.shield" }
+        return "network"
+    }
 }
 
-/// Download above the middle line and upload below it, each scaled to the larger peak.
+/// Download above the middle line and upload below it, each scaled to the larger peak, with
+/// gradient fills, a glowing newest point and hover scrubbing on download.
 struct MirroredGraph: View {
     var down: [Double?]
     var up: [Double?]
     var slots: Int
+    var times: [Date] = []
+    var downColor: Color = Tokens.Palette.network
+    var upColor: Color = Tokens.Palette.text2
+    var floor: Double = 1_000
 
     var body: some View {
-        let peak = max((down + up).compactMap { $0 }.max() ?? 1, 1_000)
+        let peak = max((down + up).compactMap { $0 }.max() ?? 1, floor) * 1.1
         GeometryReader { proxy in
-            VStack(spacing: 0) {
-                Sparkline(values: down, color: Tokens.Palette.network, ceiling: peak * 1.1, slots: slots, fillOpacity: 0.18)
+            ZStack {
+                VStack(spacing: 0) {
+                    ZStack {
+                        Sparkline(values: down, color: downColor, ceiling: peak, slots: slots, fillOpacity: 0.34)
+                        GraphScrubber(values: down, times: times, slots: slots, ceiling: peak, color: downColor) {
+                            "↓ " + Format.rate(bytesPerSecond: $0).text
+                        }
+                    }
                     .frame(height: proxy.size.height / 2)
-                Sparkline(values: up, color: Tokens.Palette.text2, ceiling: peak * 1.1, slots: slots, fillOpacity: 0.12)
-                    .frame(height: proxy.size.height / 2)
-                    .scaleEffect(x: 1, y: -1)
+                    Sparkline(values: up, color: upColor, ceiling: peak, slots: slots, fillOpacity: 0.22)
+                        .frame(height: proxy.size.height / 2)
+                        .scaleEffect(x: 1, y: -1)
+                        .allowsHitTesting(false)
+                }
+                Rectangle().fill(Tokens.Palette.line2).frame(height: 1).allowsHitTesting(false)
             }
         }
     }

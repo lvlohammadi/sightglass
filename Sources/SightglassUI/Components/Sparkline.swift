@@ -83,8 +83,70 @@ struct NewestPoint: Shape {
     }
 }
 
-/// A live graph: a line with round joins over a vertical gradient fill, and a small dot
-/// with a halo on the newest sample (DESIGN.md section 13).
+/// The line of a series held flat until the next sample: the Step graph style.
+struct SeriesStepLine: Shape {
+    var values: [Double?]
+    var slots: Int
+    var ceiling: Double?
+    var closed = false
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let step = rect.width / CGFloat(max(slots - 1, 1))
+        for run in SeriesLayout.runs(values, slots: slots, ceiling: ceiling, in: rect) {
+            var points: [CGPoint] = []
+            for (i, p) in run.enumerated() {
+                if i > 0 { points.append(CGPoint(x: p.x, y: run[i - 1].y)) }
+                points.append(p)
+            }
+            // The newest sample holds for half a step, so it is visible as a level.
+            if let last = points.last { points.append(CGPoint(x: min(last.x + step / 2, rect.maxX), y: last.y)) }
+            guard points.count > 1 else { continue }
+            path.addLines(points)
+            if closed {
+                path.addLine(to: CGPoint(x: points[points.count - 1].x, y: rect.maxY))
+                path.addLine(to: CGPoint(x: points[0].x, y: rect.maxY))
+                path.closeSubpath()
+            }
+        }
+        return path
+    }
+}
+
+/// One bar per bucket of samples, at most `maxBars`: the Bars graph style. A bucket with no
+/// available sample draws nothing, so a gap stays a gap.
+struct SeriesBars: Shape {
+    var values: [Double?]
+    var slots: Int
+    var ceiling: Double?
+    /// At most 40 bars: each is a subpath the renderer fills on every one-second update.
+    var maxBars = 40
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let shown = Array(values.suffix(max(slots, 1)))
+        guard !shown.isEmpty, rect.width > 0 else { return path }
+        let perBar = max(1, Int((Double(slots) / Double(maxBars)).rounded(.up)))
+        let bars = Int((Double(slots) / Double(perBar)).rounded(.up))
+        let top = ceiling ?? max((shown.compactMap { $0 }.max() ?? 1) * 1.15, 1e-9)
+        let width = rect.width / CGFloat(bars)
+        let gap = min(1.5, width * 0.3)
+        let offset = slots - shown.count
+        for bar in 0..<bars {
+            let start = bar * perBar - offset, end = start + perBar
+            guard end > 0, start < shown.count else { continue }
+            let bucket = shown[max(start, 0)..<min(end, shown.count)].compactMap { $0 }.filter(\.isFinite)
+            guard let v = bucket.max() else { continue }
+            let f = CGFloat(min(max(v / top, 0), 1))
+            let h = max(1, f * (rect.height - 2))
+            path.addRect(CGRect(x: rect.minX + CGFloat(bar) * width + gap / 2, y: rect.maxY - h, width: max(width - gap, 0.8), height: h))
+        }
+        return path
+    }
+}
+
+/// A live graph in the app's graph style (DESIGN.md 16.1): area with a gradient, line, bars
+/// or step; round joins, and a small dot with a halo on the newest sample (section 13).
 struct Sparkline: View {
     var values: [Double?]
     var color: Color
@@ -96,15 +158,31 @@ struct Sparkline: View {
     var showsNewest = true
 
     var body: some View {
+        let style = Look.current.graph
+        let gradient = LinearGradient(colors: [color.opacity(max(fillOpacity, 0.22)), color.opacity(0)], startPoint: .top, endPoint: .bottom)
         ZStack {
-            if fillOpacity > 0 {
-                SeriesArea(values: values, slots: slots, ceiling: ceiling)
-                    .fill(LinearGradient(colors: [color.opacity(fillOpacity), color.opacity(0)], startPoint: .top, endPoint: .bottom))
+            switch style {
+            case .area:
+                if fillOpacity > 0 {
+                    SeriesArea(values: values, slots: slots, ceiling: ceiling).fill(gradient)
+                }
+                SeriesLine(values: values, slots: slots, ceiling: ceiling)
+                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
+            case .line:
+                SeriesLine(values: values, slots: slots, ceiling: ceiling)
+                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth + 0.2, lineCap: .round, lineJoin: .round))
+            case .bars:
+                // A flat fill: a gradient over many subpaths is the costliest thing a graph can draw.
+                SeriesBars(values: values, slots: slots, ceiling: ceiling).fill(color.opacity(0.8))
+            case .step:
+                if fillOpacity > 0 {
+                    SeriesStepLine(values: values, slots: slots, ceiling: ceiling, closed: true).fill(gradient.opacity(0.7))
+                }
+                SeriesStepLine(values: values, slots: slots, ceiling: ceiling)
+                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
             }
-            SeriesLine(values: values, slots: slots, ceiling: ceiling)
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
-            if showsNewest {
-                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 4.5).fill(color.opacity(0.22))
+            if showsNewest, style != .bars {
+                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 5).fill(color.opacity(0.22))
                 NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 2).fill(color)
             }
         }
@@ -144,5 +222,84 @@ struct StackedAreaGraph: View {
             NewestPoint(values: total, slots: slots, ceiling: 1, radius: 4.5).fill(color.opacity(0.22))
             NewestPoint(values: total, slots: slots, ceiling: 1, radius: 2).fill(color)
         }
+    }
+}
+
+extension SeriesLayout {
+    /// Where sample `index` of the shown window sits, or nil for a gap. Same rule as `runs`.
+    public static func point(at index: Int, _ values: [Double?], slots: Int, ceiling: Double?, in rect: CGRect, inset: CGFloat = 2) -> CGPoint? {
+        let shown = Array(values.suffix(max(slots, 1)))
+        guard shown.indices.contains(index), let value = shown[index], value.isFinite, rect.width > 0 else { return nil }
+        let top = ceiling ?? max((shown.compactMap { $0 }.max() ?? 1) * 1.15, 1e-9)
+        let step = rect.width / CGFloat(max(slots - 1, 1))
+        let offset = CGFloat(max(slots, 1) - shown.count) * step
+        let fraction = CGFloat(min(max(value / top, 0), 1))
+        return CGPoint(x: rect.minX + offset + CGFloat(index) * step, y: rect.maxY - inset - fraction * (rect.height - inset * 2))
+    }
+
+    /// The sample under a pointer at `x`, as an index into the shown window.
+    public static func index(atX x: CGFloat, count: Int, slots: Int, width: CGFloat) -> Int? {
+        guard count > 0, width > 0 else { return nil }
+        let step = width / CGFloat(max(slots - 1, 1))
+        let offset = CGFloat(max(slots, 1) - min(count, slots)) * step
+        let i = Int(((x - offset) / step).rounded())
+        return i < 0 ? nil : min(i, min(count, slots) - 1)
+    }
+}
+
+/// Hover scrubbing on a graph (DESIGN.md 9 and 16.3): a hairline, a dot on the line and a
+/// small label with the value and the time. Redraws only while the pointer moves over it.
+struct GraphScrubber: View {
+    var values: [Double?]
+    var times: [Date]
+    var slots: Int
+    var ceiling: Double?
+    var color: Color
+    var flipped = false
+    var format: (Double) -> String
+    @State private var index: Int?
+    /// The graph's width, stored when it changes, so a one-second update reads no geometry.
+    @State private var width: CGFloat = 0
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; height = $0.height }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    index = SeriesLayout.index(atX: location.x, count: min(values.count, slots), slots: slots, width: width)
+                case .ended:
+                    index = nil
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                let rect = CGRect(x: 0, y: 0, width: width, height: height)
+                if let index, let point = SeriesLayout.point(at: index, values, slots: slots, ceiling: ceiling, in: rect) {
+                    let y = flipped ? rect.height - point.y : point.y
+                    Rectangle().fill(Tokens.Palette.text3.opacity(0.6)).frame(width: 1, height: rect.height).offset(x: point.x - 0.5)
+                    Circle().fill(color).frame(width: 6, height: 6)
+                        .background(Circle().fill(color.opacity(0.25)).frame(width: 12, height: 12))
+                        .offset(x: point.x - 3, y: y - 3)
+                    let shown = Array(values.suffix(slots))
+                    Text(label(for: index, value: shown[index]))
+                        .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                        .fontDesign(Look.current.fontDesign)
+                        .foregroundStyle(Tokens.Palette.text1)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Tokens.Palette.surface.opacity(0.92), in: Capsule())
+                        .overlay(Capsule().strokeBorder(Tokens.Palette.line2, lineWidth: 1))
+                        .fixedSize()
+                        .offset(x: min(max(point.x - 40, 2), max(rect.width - 96, 2)), y: 3)
+                }
+            }
+    }
+
+    private func label(for index: Int, value: Double?) -> String {
+        let shownTimes = Array(times.suffix(min(values.count, slots)))
+        let time = shownTimes.indices.contains(index) ? shownTimes[index].formatted(.dateTime.hour().minute().second()) : ""
+        let text = value.map(format) ?? "—"
+        return time.isEmpty ? text : "\(text) · \(time)"
     }
 }

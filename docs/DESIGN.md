@@ -167,6 +167,7 @@ While its panel is open, the wave may bob 1.5 pt every 1.6 s.
 - **Combined item (default):** glyph plus up to three values the user chooses. Fixed columns: glyph 16, then value columns sized for their worst case (for example `CPU 100%`, `MEM 100%`, `↓ ≈999 MB/s`), 6 pt gaps. Values are right-aligned in their columns. The label and the unit are always drawn; a column is never narrowed by dropping them. Measured on macOS 27.2 with the system font: CPU and GPU 61 pt, memory and temperature 63 pt, power 70 pt, each rate 71 pt; the default combined item (CPU, memory, download) is 245 pt. `StatusItemMetrics` computes these from the fonts; tests check every worst case.
 - **Glyph only:** the glyph alone, for crowded menu bars.
 - **Per-module items:** short label plus value, each fixed width: `CPU 23%`, `MEM 71%`, `NET ↓ 4.2`, `SSD 212 G`, `PWR 62°`, `DEV 3`, `AI 62%`. A module may show a 44 pt mini graph instead of, or beside, its value.
+- **Styles:** every item and every cell of the combined item can be drawn in one of the styles of section 16.2.
 - A value that needs attention takes `warn` or `critical`; nothing else in the item changes colour.
 - Values never wrap and the item never changes width. Test every item with its widest possible value.
 - Click opens the panel. Right-click offers Open window, Pause recording, Settings, Quit.
@@ -392,3 +393,64 @@ On battery, each owner's row in the Power panel can show the estimated time its 
 ### 15.8 Share a moment
 
 Any selected stretch of the Timeline, or any receipt, can be exported as one clean image or a JSON file: the graph, the top owners, the numbers and the time range. It is meant for bug reports and pull requests. App names can be hidden before export; nothing is uploaded.
+
+## 16. Visual styles and detail
+
+Sightglass shows before it states. Every figure keeps its number, and every number now has a shape beside it that can be read without reading the digits: a level, a share, a trend, a composition. The shapes are the decoration (section 13); nothing is added that does not carry data. The look is selectable, but only through the tokens: a view asks for "the CPU hue", "the graph style", "the figure font", never for a colour or a curve of its own.
+
+### 16.1 Appearance (whole app)
+
+| Setting | Choices | What changes |
+|---|---|---|
+| Theme | **Glass** (default), Solid | Panels on the system glass, or on the opaque `surface` with the same 1 pt edge. Solid is also what Reduce Transparency gets. |
+| Palette | **Spectrum** (one hue per resource, section 3.1), Mono, System accent | Spectrum keeps the table in 3.1. Mono uses one blue and tells resources apart by lightness only (every pair at least 6 L* apart). System accent does the same from the user's accent colour. Amber, red and the heat gradient never change: they mean attention and temperature in every palette. |
+| Graph style | **Area** (gradient fill), Line, Bars, Step | Every live graph and sparkline, in panels, cards and the menu bar. Bars draw one bar per bucket (at most 60); Step holds each sample flat until the next, which is the most literal reading of one-sample-per-step. |
+| Density | **Regular**, Compact | Compact takes 4 pt off the panel padding and section gaps, 25% off graph heights and shows four owner rows instead of five. Type sizes do not change. |
+| Figures | **Standard**, Rounded, Monospaced | The design of the digits in values only (labels stay in the system font). All three are tabular, so widths stay fixed. |
+
+The current look lives in one place (`Look`, read by `Tokens`). Tokens read it without registering with Observation (they are read hundreds of times per update); each panel's root and the Settings window read it once, observed, so a change rebuilds the open panel at once. The main window picks a change up on its next update. A panel opened after a theme change opens in the new theme.
+
+### 16.2 Menu bar item styles (per item)
+
+Every item, and every cell of the combined item, is one **metric** drawn in one **style**. All styles are drawn by the same bitmap renderer (section 6, `docs/overhead.md`), each has a fixed width computed from its worst case, and each works as a template image (monochrome, tinted by macOS) and in colour.
+
+| Style | Drawing | Offered for |
+|---|---|---|
+| Value | Label and number, as before. | every metric except overall pressure |
+| Graph | A 46 pt (40 compact) area sparkline of the last minute, one sample per point, with the number beside it. Network draws a mirrored graph: download above the centre line, upload below. | CPU, GPU, memory, rates, temperature, power |
+| Bars | CPU: one 2.5 pt bar per core, performance cores then efficiency cores, a 2 pt gap between the clusters. Memory and disk: one level bar. | CPU, memory, disk |
+| Ring | A 15 pt ring filled to the value with round caps; the number is optional. | CPU, GPU, memory, disk, battery |
+| Split | Download over upload as two small lines of 9 pt digits. | network |
+| Segments | Memory: a five-part pill of its composition (app, wired, compressed, cached, free). Battery: a battery outline filled to its level, with a bolt while charging. | memory, battery |
+| Level | The Sightglass glyph as a gauge (15.1). For the overall item, the liquid follows overall pressure; for a module, its own figure. | overall pressure, CPU, GPU, memory |
+| Dot | One state mark: a small dot whose fill steps with the level, amber when it needs a look, a red triangle when critical. | every metric |
+
+Options per item: **label** on or off, **unit** on or off, **number** on or off (for graphic styles), **compact** or regular width, and **colour**: monochrome (always a template image), module tint (the graphic in the resource hue, text in the menu bar's label colour), or attention only (a template until something needs attention; the default). The combined item is made of one to four cells, each with its own metric, style and options; the default is Level (no number), CPU value, memory value, download value, which is the item of section 6. "Glyph only" keeps working and shows the first Level cell alone.
+
+Rules that do not change: the width depends only on the settings, never on the value; an unavailable reading is a dash (Value), an empty track (Graph, Bars, Ring, Segments, Level) or a hollow dot (Dot), never a zero-height bar that reads as 0; an estimate keeps its ≈ in the number and draws its graphic at 60% opacity. Graph cells keep the last 60 samples of their metric in a small ring inside the status bar controller (480 bytes per metric); nothing else is recorded for the menu bar.
+
+The Settings window has a live preview of every enabled item, drawn by the real renderer at the real size from the same snapshot and history the status items use, on a strip in the menu bar's appearance, so what is picked is exactly what the menu bar shows. Each item row opens to its editor: metric, style, the option checkboxes and the colour choice; the combined item lists its cells with add and remove.
+
+### 16.3 Panel components
+
+| Component | What it shows | Where |
+|---|---|---|
+| Arc gauge | A 270° arc with a gradient stroke along the arc and round caps; the value inside; a small tick at the highest value of the last hour (from the in-memory history). | CPU hero, GPU card |
+| Ring | A 360° ring with the same stroke; small rings sit at the top right of overview cards. | Overview cards, battery |
+| Core map | Cores as equal rounded cells grouped by cluster (performance first, a wider gap between clusters), each filled from the bottom to its load in the cluster hue, the fill more opaque as load rises; a thin line under each cluster for its frequency, drawn only when the chip reports one (the engine does not read frequency yet; the section's tooltip says so). Two flat layers per cell, no gradient or border: it redraws every second. | CPU |
+| Owner row | The real app icon (or a drawn symbol), name, figure, a gradient share bar, and a 44 × 14 pt trend of that owner's last minute. Trends come from a bounded per-owner ring (at most 24 owners per resource, 60 s) fed by the process sweeps the engine already does. | CPU, memory, disk, power, overview |
+| Composition ring | Memory as a segmented ring (app, wired, compressed, cached, free) with the used figure in the centre; pressure as an outer arc in three zones with a marker; swap as a thin inner arc. | Memory |
+| Mirrored graph | Download above a centre line, upload below, each with a gradient fill and a glowing newest point. | Network, disk activity |
+| Dual micro-bars | Two 3 pt bars per row, down over up, on the panel's shared scale. | Network interfaces (per-app traffic needs elevated access on macOS 27) |
+| Glass tank | A horizontal sight glass per volume: a liquid fill for used space, a lighter band for purgeable space, a bright meniscus line at the liquid's edge and a highlight along the glass. The meniscus leans a little differently each time the level changes (free space is read every 30 s), so it moves with the liquid and the card never redraws on its own; it stands still under Reduce Motion. (A meniscus stepping every second doubled the disk panel's cost.) The tank is the product's own motif and is used for volumes only. | Disk |
+| Heat strip | A cool-to-hot gradient track (memory hue to heat to critical) with a marker at the reading. 60 °C and above shows the marker filled. | Power and heat |
+| Battery ring | A ring at the charge level; while charging, a brighter band steps around the ring once per sample (still under Reduce Motion), and a bolt sits in the centre. | Power and heat |
+| Drawn symbols | The glyph and its states, worktree, container, agent and port, drawn on the glyph's 24-unit grid with its 1.6 pt stroke, for what SF Symbols lacks. | Owner tiles, gallery |
+
+Owner rows compare their content and redraw only when the process sweep or their trend changes, not on every one-second snapshot. Every graph uses the graph style of 16.1, round joins and caps, a haloed dot on the newest sample, and hover scrubbing: a hairline, a dot on the line and a small label with the value and the time. SF Symbols are drawn hierarchically; symbols that represent a level take it as a variable value (battery); a symbol bounces once when its state changes. Nothing loops: a looping animation re-renders the whole panel every frame (section 7, `docs/overhead.md`), and the budget wins. Under Reduce Motion even the one-shot effects are off.
+
+Prose stays as in section 12: labels of one or two words; explanations in tooltips.
+
+### 16.4 Proof
+
+`SightglassApp --render <folder> --gallery` writes, from live data: every menu bar style of every metric in dark and light, with each colour option and the three value states; and every panel in each theme, palette, graph style, density and figure setting. A screen is not done until these images have been looked at (section 14).

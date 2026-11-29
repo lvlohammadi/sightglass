@@ -43,6 +43,7 @@ final class PerformanceController {
             _ = settings.items
             _ = settings.combinedValues
             _ = settings.glyphOnly
+            _ = ScreenDemand.styleFeeds(settings)   // menu bar styles (DESIGN.md 16.2)
             _ = settings.menuBarRefresh
             _ = model.windowShowing
             _ = model.onBattery
@@ -65,6 +66,7 @@ final class PerformanceController {
         var demand = ScreenDemand.demand(enabled: settings.enabledModules, combined: settings.combinedValues,
                                          glyphOnly: settings.glyphOnly, menuBarRefresh: settings.menuBarRefresh,
                                          openPanels: openPanels(), windowShowing: model.windowShowing)
+        demand.menuBar.formUnion(ScreenDemand.styleFeeds(settings))
         // Views that just closed keep their feeds live a little longer.
         let dropped = lastVisible.subtracting(demand.visible)
         lastVisible = demand.visible

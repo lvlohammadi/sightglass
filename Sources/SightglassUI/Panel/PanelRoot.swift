@@ -12,6 +12,8 @@ struct PanelRoot: View {
         let content = panel
             .fixedSize(horizontal: true, vertical: true)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
+        // A change of look rebuilds the panel's content; tokens themselves are plain reads.
+        let look = Look.observed
         Group {
             if let limit = coordinator.maxHeights[module] {
                 // Taller than the screen: the header stays at the top and the rest scrolls.
@@ -22,6 +24,7 @@ struct PanelRoot: View {
                 content
             }
         }
+        .id(look)
         // If the window is ever taller than the content, the content sits at the top.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }

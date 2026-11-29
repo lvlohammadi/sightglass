@@ -27,6 +27,15 @@ enum GraphRange: String, CaseIterable, Hashable {
 
     var slots: Int { self == .live ? 120 : 180 }
 
+    /// The times of the samples `slice` keeps: each bucket's mean time.
+    func sliceTimes(_ times: [Date]) -> [Date] {
+        switch self {
+        case .live: return Array(times.suffix(120))
+        case .hour, .day:
+            return Downsample.buckets(times.map { $0.timeIntervalSince1970 }, count: 180).map { Date(timeIntervalSince1970: $0 ?? 0) }
+        }
+    }
+
     var spokenSpan: String { self == .live ? "the last two minutes" : "the last hour" }
 }
 
@@ -65,12 +74,12 @@ struct PanelFrame<Content: View, Footer: View>: View {
             }
             .frame(maxWidth: 640, alignment: .topLeading)
         } else {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: Look.current.sectionGap) {
                 header
                 content
                 footer
             }
-            .padding(14)
+            .padding(Look.current.panelPadding)
             .frame(width: coordinator.panelWidth(module), alignment: .topLeading)
         }
     }
@@ -159,7 +168,7 @@ struct KeyValueCard<Content: View>: View {
     }
 }
 
-/// A live graph in its rounded well (`.pn svg.chart`), with a spoken summary.
+/// A live graph in its rounded well (`.pn svg.chart`), with hover scrubbing and a spoken summary.
 struct PanelGraph: View {
     var values: [Double?]
     var color: Color
@@ -167,15 +176,22 @@ struct PanelGraph: View {
     var ceiling: Double? = 1
     var height: CGFloat = 64
     var label: String
+    var times: [Date] = []
+    var format: (Double) -> String = { "\(Format.percent($0))%" }
 
     var body: some View {
-        Sparkline(values: range.slice(values), color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.18)
-            .frame(height: height)
-            .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityElement()
-            .accessibilityLabel(label)
-            .accessibilityAddTraits(.isImage)
+        let shown = range.slice(values)
+        ZStack {
+            GridLines().stroke(Tokens.Palette.line.opacity(0.6), lineWidth: 1)
+            Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.3)
+            GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color, format: format)
+        }
+        .frame(height: height * Look.current.graphScale)
+        .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isImage)
     }
 }
 
@@ -201,8 +217,22 @@ struct OwnerIcon: View {
             Image(nsImage: image).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
+        } else if let drawn = OwnerIcon.drawn(for: owner.id.kind) {
+            DrawnSymbolView(symbol: drawn, size: size * 0.56)
+                .frame(width: size, height: size)
+                .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.tile, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.tile, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
         } else {
             SymbolTile(symbol: OwnerIcon.symbol(for: owner.id.kind), size: size)
+        }
+    }
+
+    /// Owners SF Symbols has no symbol for get one drawn on the glyph's grid.
+    static func drawn(for kind: OwnerKind) -> DrawnSymbol? {
+        switch kind {
+        case .containerRuntime: .container
+        case .agentSession: .agent
+        default: nil
         }
     }
 
@@ -268,7 +298,8 @@ final class IconCache {
     }
 }
 
-/// One row of "who is using it": icon, name with a quiet detail, value, and a bar.
+/// One row of "who is using it": icon, name with a quiet detail, the owner's last minute as a
+/// small trend, the figure, and a gradient share bar (DESIGN.md 16.3).
 struct OwnerRow: View {
     var owner: OwnerUsage
     var value: Shown
@@ -276,6 +307,32 @@ struct OwnerRow: View {
     var fraction: Double
     var color: Color
     var trailingNote: (text: String, style: Chip.Style)? = nil
+    /// Which of the owner's figures the trend shows; nil hides it (history ranges).
+    var trend: OwnerTrends.Resource? = nil
+
+    /// The panel's body runs every second; a row's content changes only with the process
+    /// sweep (2 s) or its trend. Comparing the row skips the rest (docs/overhead.md).
+    var body: some View {
+        OwnerRowContent(owner: owner, value: value, detail: detail, fraction: fraction, color: color,
+                        note: trailingNote.map { NoteKey(text: $0.text, warn: $0.style == .warn) }, trend: trend)
+            .equatable()
+    }
+}
+
+/// A row's trailing note, comparable.
+struct NoteKey: Equatable {
+    var text: String
+    var warn: Bool
+}
+
+private struct OwnerRowContent: View, Equatable {
+    var owner: OwnerUsage
+    var value: Shown
+    var detail: String?
+    var fraction: Double
+    var color: Color
+    var note: NoteKey?
+    var trend: OwnerTrends.Resource?
 
     var body: some View {
         HStack(spacing: 9) {
@@ -287,15 +344,20 @@ struct OwnerRow: View {
                     Text("\(name)\(qualifier)")
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 6)
-                    if let note = trailingNote {
-                        Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.style == .warn ? Tokens.Palette.warn : Tokens.Palette.text3)
+                    if let note {
+                        Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.warn ? Tokens.Palette.warn : Tokens.Palette.text3)
                     }
-                    InlineValue(shown: value).font(Tokens.Typography.small)
+                    if let trend {
+                        MiniTrend(points: OwnerTrends.shared.trend(trend, owner.id), color: color)
+                            .frame(width: 44, height: 14)
+                            .help("Last minute")
+                    }
+                    InlineValue(shown: value).font(Tokens.Typography.small).lineLimit(1).fixedSize()
                 }
-                UsageBar(fraction: fraction, color: color)
+                ShareBar(fraction: fraction, color: color)
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Look.current.rowPadding)
         .padding(.horizontal, 6)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -321,10 +383,10 @@ struct RemainderRow: View {
                     Spacer(minLength: 6)
                     InlineValue(shown: value).font(Tokens.Typography.small)
                 }
-                UsageBar(fraction: fraction, color: color.opacity(0.45))
+                ShareBar(fraction: fraction, color: color.opacity(0.5))
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, Look.current.rowPadding)
         .padding(.horizontal, 6)
         .help(help)
         .accessibilityElement(children: .ignore)

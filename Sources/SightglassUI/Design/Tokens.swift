@@ -32,14 +32,15 @@ enum Tokens {
         static let crit = dynamic(dark: rgb(0xFF7468), light: rgb(0xC2281C))              // --crit
         static let ok = dynamic(dark: rgb(0x62D9A6), light: rgb(0x0C7548))                // --ok
 
-        // One colour per resource, used for its graph and bar.
-        static let cpu = dynamic(dark: rgb(0x5AA9FF), light: rgb(0x1B67D6))               // --cpu
-        static let gpu = dynamic(dark: rgb(0xB9A0FF), light: rgb(0x6748D0))               // --gpu
-        static let memory = dynamic(dark: rgb(0x4FD1C5), light: rgb(0x0B837B))            // --mem
-        static let disk = dynamic(dark: rgb(0xF2C14E), light: rgb(0x8F6400))              // --disk
-        static let network = dynamic(dark: rgb(0x7FD992), light: rgb(0x197C36))           // --net
-        static let power = dynamic(dark: rgb(0xFF9F5A), light: rgb(0xB54F0C))             // --pwr
-        static let temperature = dynamic(dark: rgb(0xFF8076), light: rgb(0xC23428))       // --tmp
+        // One colour per resource, used for its graph and bar. They come from the selected
+        // palette (DESIGN.md 16.1); reading one inside a view body follows the setting.
+        static var cpu: Color { Look.current.hue(.cpu) }                                  // --cpu
+        static var gpu: Color { Look.current.hue(.gpu) }                                  // --gpu
+        static var memory: Color { Look.current.hue(.memory) }                            // --mem
+        static var disk: Color { Look.current.hue(.disk) }                                // --disk
+        static var network: Color { Look.current.hue(.network) }                          // --net
+        static var power: Color { Look.current.hue(.power) }                              // --pwr
+        static var temperature: Color { Look.current.hue(.heat) }                         // --tmp
     }
 
     /// The same colours for AppKit drawing (the menu bar item).
@@ -48,6 +49,8 @@ enum Tokens {
         static let crit = nsDynamic(dark: nsRGB(0xFF7468), light: nsRGB(0xC2281C))
         static let card2 = nsDynamic(dark: NSColor(white: 1, alpha: 0.085), light: NSColor(srgbRed: 10 / 255, green: 20 / 255, blue: 40 / 255, alpha: 0.075))
         static let line = nsDynamic(dark: NSColor(white: 1, alpha: 0.09), light: NSColor(srgbRed: 10 / 255, green: 20 / 255, blue: 40 / 255, alpha: 0.10))
+        static let line2 = nsDynamic(dark: NSColor(white: 1, alpha: 0.17), light: NSColor(srgbRed: 10 / 255, green: 20 / 255, blue: 40 / 255, alpha: 0.17))
+        static let surface = nsDynamic(dark: nsRGB(0x1B1D22), light: nsRGB(0xFFFFFF))
     }
 
     // MARK: Shape
@@ -83,9 +86,13 @@ enum Tokens {
         static let small = Font.system(size: 11.5)
         static let smallSemibold = Font.system(size: 11.5, weight: .semibold)
         static let caption = Font.system(size: 11, weight: .semibold)     // .cap, uppercase
-        static let big = Font.system(size: 30, weight: .semibold)
-        static let hero = Font.system(size: 40, weight: .semibold)        // CPU detail total
-        static let mid = Font.system(size: 20, weight: .semibold)
+        // Figures take the digit design the user picked (DESIGN.md 16.1); labels do not.
+        static var big: Font { figure(30) }
+        static var hero: Font { figure(40) }                              // CPU detail total
+        static var mid: Font { figure(20) }
+        static func figure(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+            .system(size: size, weight: weight, design: Look.current.fontDesign)
+        }
         static let mono = Font.system(size: 12, design: .monospaced)
         static let spec = Font.system(size: 11, design: .monospaced)
         static let chip = Font.system(size: 11, weight: .semibold)

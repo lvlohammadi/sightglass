@@ -11,7 +11,7 @@ struct DiskPanel: View {
         let s = model.snapshot
         let d = s?.disk
         PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator) {
-            ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume) }
+            ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
             if d?.volumes.isEmpty ?? true { QuietNote(text: "Reading volume space…") }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -22,8 +22,9 @@ struct DiskPanel: View {
                     }
                     .font(Tokens.Typography.small).monospacedDigit()
                 }
-                MirroredActivity(read: range.slice(model.history.diskRead), write: range.slice(model.history.diskWrite), slots: range.slots)
-                    .frame(height: 64)
+                MirroredGraph(down: range.slice(model.history.diskRead), up: range.slice(model.history.diskWrite), slots: range.slots,
+                              times: range.sliceTimes(model.history.times), downColor: Tokens.Palette.disk, floor: 100_000)
+                    .frame(height: 64 * Look.current.graphScale)
                     .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityElement()
@@ -35,14 +36,14 @@ struct DiskPanel: View {
                     Button("All ›") { coordinator.openInWindow(.disk) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
-                let rows = model.diskOwners.filter { total($0) > 0 }.prefix(4)
+                let rows = model.diskOwners.filter { total($0) > 0 }.prefix(Look.current.ownerRows - 1)
                 if rows.isEmpty, model.diskOwners.isEmpty {
                     QuietNote(text: "Measuring…")
                 } else if !rows.isEmpty {
                     let top = max(rows.map(total).max() ?? 1, 1)
                     ForEach(Array(rows)) { o in
                         OwnerRow(owner: o, value: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), detail: ownerDetail(o),
-                                 fraction: total(o) / top, color: Tokens.Palette.disk)
+                                 fraction: total(o) / top, color: Tokens.Palette.disk, trend: .disk)
                     }
                 }
             }
@@ -68,33 +69,41 @@ struct DiskPanel: View {
     }
 }
 
-struct VolumeCard: View {
-    var volume: VolumeSpace
+/// One volume as a glass tank (DESIGN.md 16.3): used space is the liquid, purgeable space a
+/// lighter band, the free figure beside the name.
+struct VolumeCard: View, Equatable {
+    nonisolated let volume: VolumeSpace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    nonisolated static func == (a: VolumeCard, b: VolumeCard) -> Bool { a.volume == b.volume }
 
     var body: some View {
         let total = Double(max(volume.totalBytes, 1))
         let purgeable = Double(volume.purgeableBytes.value ?? 0)
-        let free = Double(volume.availableBytes) - purgeable
         let used = max(0, total - Double(volume.availableBytes))
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(volume.name).font(Tokens.Typography.h3)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: volume.isBoot ? "internaldrive" : "externaldrive")
+                    .symbolRenderingMode(.hierarchical).foregroundStyle(Tokens.Palette.disk)
+                    .font(.system(size: 12, weight: .medium))
+                Text(volume.name).font(Tokens.Typography.h3).lineLimit(1)
                 if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
                 Spacer()
                 Text(Format.diskBytes(volume.availableBytes).text).font(Tokens.Typography.h3).monospacedDigit()
+                    .fontDesign(Look.current.fontDesign)
                 Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
-            GeometryReader { proxy in
-                HStack(spacing: 2) {
-                    Capsule().fill(Tokens.Palette.disk).frame(width: proxy.size.width * used / total)
-                    Capsule().fill(Tokens.Palette.disk.opacity(0.4)).frame(width: proxy.size.width * purgeable / total)
-                    Capsule().fill(Tokens.Palette.card2).frame(width: max(0, proxy.size.width * free / total - 4))
-                }
-            }
-            .frame(height: 8)
+            // The meniscus leans a little differently each time the level changes (space is read
+            // every 30 s), so it moves with the liquid and the card does not redraw every second.
+            // Still under Reduce Motion.
+            GlassTank(used: used / total, purgeable: purgeable / total, color: Tokens.Palette.disk,
+                      tilt: reduceMotion ? 0 : sin(Double((volume.availableBytes / 100_000_000) % 64) * 1.3))
             HStack(spacing: 12) {
                 legend("Used \(Format.diskBytes(UInt64(used)).text)", Tokens.Palette.disk)
                 if volume.purgeableBytes.isAvailable { legend("Purgeable \(Format.diskBytes(UInt64(purgeable)).text)", Tokens.Palette.disk.opacity(0.4)) }
+                Spacer()
+                Text("\(Format.percent(used / total))%").font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2)
+                    .monospacedDigit().fontDesign(Look.current.fontDesign)
             }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
@@ -105,27 +114,7 @@ struct VolumeCard: View {
     }
 
     private func legend(_ text: String, _ color: Color) -> some View {
-        HStack(spacing: 5) { Circle().fill(color).frame(width: 7, height: 7); Text(text) }
+        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 8, height: 8); Text(text) }
             .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-    }
-}
-
-/// Reads above the line, writes below, on a shared scale.
-struct MirroredActivity: View {
-    var read: [Double?]
-    var write: [Double?]
-    var slots: Int
-
-    var body: some View {
-        let peak = max((read + write).compactMap { $0 }.max() ?? 1, 100_000)
-        GeometryReader { proxy in
-            VStack(spacing: 0) {
-                Sparkline(values: read, color: Tokens.Palette.disk, ceiling: peak * 1.1, slots: slots, fillOpacity: 0.18)
-                    .frame(height: proxy.size.height / 2)
-                Sparkline(values: write, color: Tokens.Palette.text2, ceiling: peak * 1.1, slots: slots, fillOpacity: 0.12)
-                    .frame(height: proxy.size.height / 2)
-                    .scaleEffect(x: 1, y: -1)
-            }
-        }
     }
 }
