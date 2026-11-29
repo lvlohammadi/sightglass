@@ -80,6 +80,7 @@ struct DeveloperPanelContent: View {
                 sections(rows).opacity(isStale ? 0.55 : 1)
             }
             reclaimRow
+            updatesRow
         }
         .padding(Look.current.panelPadding)
         .frame(width: width, alignment: .topLeading)
@@ -160,6 +161,27 @@ struct DeveloperPanelContent: View {
                 SectionTitle("Listening ports")
                 PortChips(ports: rows.ports) { a in Task { await vm.request(a) } }
             }
+        }
+    }
+
+    /// Shown only when app updates were found (Packages › Updates); nothing is checked from here.
+    @ViewBuilder private var updatesRow: some View {
+        let updates = AppUpdatesStore.shared.updates
+        if !updates.isEmpty {
+            Button { openArea(.packages) } label: {
+                HStack {
+                    Image(systemName: "arrow.down.circle").foregroundStyle(Tokens.Palette.text2)
+                    Text("\(updates.count) app updates").foregroundStyle(Tokens.Palette.text1)
+                    if updates.contains(where: \.isRunning) { Text("some running").foregroundStyle(Tokens.Palette.text3) }
+                    Spacer()
+                    Text("Packages ›").foregroundStyle(Tokens.Palette.text2)
+                }
+                .font(Tokens.Typography.small)
+                .padding(.horizontal, 10).frame(height: 30)
+                .card(radius: 10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
