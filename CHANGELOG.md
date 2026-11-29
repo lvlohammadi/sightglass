@@ -7,6 +7,49 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-11-29
+
+Second pre-release. Signed ad hoc, not by Apple (no Apple Developer membership): the first
+launch needs one approval in System Settings, as described under Install. Built locally on
+the owner's Mac.
+
+### Measured
+
+- **Own cost**, five minutes each on the owner's M3 Pro (`docs/overhead.md`): COST_LINE
+- **Accuracy**: VERIFY_LINE
+
+### Added
+
+- History in every panel: a playhead and a stretch selection on each graph, the processes
+  recorded at a past moment, and the usual range for this Mac as a band.
+- Per-process history (the busiest processes by CPU and memory) and the `history` and
+  `receipt` commands; `vitals` and `top` can read the app's recorded store.
+- CPU cluster frequency, read from IOReport residency.
+- Developer actions on worktrees, containers and ports, with a confirmation; runtime disk
+  use; a bounded log tail.
+- Timeline export of a selected stretch as JSON or CSV; Share on receipts and selections.
+- Notifications once per critical finding and once per provider incident.
+- Local model server endpoints can be added and removed; a public address lookup service
+  can be chosen or given as a URL (off by default).
+- Settings in sections that fit the window; accessibility labels; every user-visible string
+  localised through the String Catalog; right-to-left layouts checked.
+
+### Changed
+
+- The main window's sidebar and title bar no longer re-evaluate every second; Efficient mode
+  redraws the menu bar items at most every 3 s.
+- The single-instance lock is per bundle identifier.
+
+- An optional privileged helper, installed only by the owner from Settings › Privacy (with
+  macOS's administrator prompt) or with `sudo`: a read-only root daemon that measures the
+  processes of root and other accounts instead of leaving them in the unreadable remainder.
+- Panel layout: the combined panel is made of blocks the owner arranges; module panels'
+  sections can be hidden and reordered.
+
+### Deferred
+
+- The adapter for Apple's `container` runtime.
+
 ## [0.1.0-beta.1] - 2026-11-29
 
 The first pre-release, for testing on Apple silicon Macs with macOS 27. It is signed ad hoc,

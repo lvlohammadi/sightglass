@@ -56,3 +56,23 @@ import Testing
         #expect(names.contains("window-overview") && names.contains("window-ai"))
     }
 }
+
+@Suite struct LazyBoxTests {
+    /// Monitors are built on the first read only: a store that is never shown starts nothing
+    /// (the network monitor opened the per-connection statistics feed when it was built).
+    @Test func buildsOnFirstReadOnce() {
+        let made = Mutex(0)
+        let box = LazyBox { made.withLock { $0 += 1; return $0 } }
+        #expect(!box.isMade)
+        #expect(made.withLock { $0 } == 0)
+        #expect(box.value == 1)
+        #expect(box.value == 1)
+        #expect(made.withLock { $0 } == 1)
+    }
+
+    @MainActor @Test func storesBuildNoMonitorUntilRead() {
+        let stores = ModuleStores()
+        #expect(stores.network.state == .idle)
+        #expect(stores.developer.state == .idle)
+    }
+}

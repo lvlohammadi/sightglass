@@ -10,7 +10,7 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
 </p>
 <img src="docs/screenshots/menubar.png" width="400" alt="The combined menu bar item: the Sightglass glyph, CPU 17%, memory 76%, download 32 KB/s">
 
-> **Status: pre-release 0.1.0-beta.1** (signed ad hoc, not by Apple; see Install).
+> **Status: pre-release 0.1.0-beta.2** (signed ad hoc, not by Apple; see Install).
 > Everything below works on the owner's M3 Pro with macOS 27.2. [What works on which
 > hardware](docs/capabilities.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -30,7 +30,8 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
   app runs (how finely depends on the performance mode). The window's Timeline, Apps and
   Insights areas read it; Rewind replays the last hour, Receipts sum up finished builds and
   agent sessions, Battery impact estimates what each app costs in battery time, and Share a
-  moment saves a PNG or JSON of a stretch. `sightglass insights` and `sightglass why` read
+  moment saves a PNG or JSON of a stretch. Every panel's graphs take a playhead and a
+  stretch selection, and show the processes recorded at a past moment. `sightglass insights` and `sightglass why` read
   the same file.
 - **Performance modes.** Efficient (the default) reads what the menu bar shows and little
   else until a panel opens; Balanced and Detailed read more. Measured costs are in
@@ -52,8 +53,8 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
   local models and coding-tool usage.
 
 Everything above is on `main` and covered by tests; how much of it was checked by hand in
-the running app is listed in the [roadmap](docs/ROADMAP.md). Not built yet: an
-accessibility pass and a published Homebrew tap.
+the running app is listed in the [roadmap](docs/ROADMAP.md). Not built yet: a
+published Homebrew tap. Deferred: the adapter for Apple's `container` runtime.
 
 ## Install
 
@@ -101,7 +102,7 @@ your path. Real output on the owner's Mac:
 
 ```text
 $ sightglass vitals
-Sightglass 0.1.0-beta.1 · MacBook Pro · M3 Pro · 18 GB · macOS 27.2.1 · up 1 d 0 h
+Sightglass 0.1.0-beta.2 · MacBook Pro · M3 Pro · 18 GB · macOS 27.2.1 · up 1 d 0 h
 
 CPU       20%   user 11%  system 9%   load 3.07 5.38 7.51
           performance 12%  efficiency 27%   5 performance + 6 efficiency cores

@@ -46,7 +46,8 @@ while [ "$(date +%s)" -lt "$END" ]; do
     PEAK="$(echo "$LAST $PEAK" | awk '{ print ($1 > $2) ? $1 : $2 }')"
 done
 END_CPU="$(cputime)"; ELAPSED=$(( $(date +%s) - START ))
-[ -n "${ENERGY_LOOP:-}" ] && { kill "$ENERGY_LOOP" 2>/dev/null; pkill -f "sightglass top --processes" 2>/dev/null; } || true
+# Stop only this script's own energy loop and its children, never other sessions' commands.
+if [ -n "${ENERGY_LOOP:-}" ]; then pkill -P "$ENERGY_LOOP" 2>/dev/null; kill "$ENERGY_LOOP" 2>/dev/null; fi
 CPU_PCT="$(echo "$START_CPU $END_CPU $ELAPSED" | awk '{ printf "%.3f", ($2 - $1) / $3 * 100 }')"
 ENERGY="$(awk 'NF { s += $1; n++ } END { if (n) printf "%.0f mW over %d windows", s / n * 1000, n; else print "not measured" }' "$ENERGY_LOG")"
 rm -f "$ENERGY_LOG"

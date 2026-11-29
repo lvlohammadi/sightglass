@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Observation
 import SightglassAI
 import SightglassDeveloper
@@ -182,19 +183,34 @@ final class ModuleStores {
     let insights: InsightsStore
 
     init() {
-        let developerMonitor = DeveloperMonitor()
-        developer = ModuleStore(interval: .seconds(2)) { await developerMonitor.poll() }
-        let scanner = PackagesScanner()
+        // Each monitor is built on its store's first read, not here: the history recorder
+        // creates these stores at launch, and the network monitor opens the per-connection
+        // statistics feed as soon as it exists (it ran in every state, costing more the
+        // busier the network was).
+        let developerMonitor = LazyBox { DeveloperMonitor() }
+        developer = ModuleStore(interval: .seconds(2)) { await developerMonitor.value.poll() }
+        let scanner = LazyBox { PackagesScanner() }
         packages = ModuleStore(interval: .seconds(600)) {
+            let scanner = scanner.value
             async let caches = scanner.caches(measure: true)
             async let toolchains = scanner.toolchains(measure: true)
             return PackagesInventory(caches: await caches.caches, toolchains: await toolchains.toolchains,
                                      runningJobs: await scanner.runningJobs())
         }
-        let networkMonitor = NetworkMonitor()
-        network = ModuleStore(interval: .seconds(1)) { await networkMonitor.sample() }
-        let aiMonitor = AIMonitor()
-        ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.poll() }
+        let networkMonitor = LazyBox { NetworkMonitor() }
+        network = ModuleStore(interval: .seconds(1)) { await networkMonitor.value.sample() }
+        let aiMonitor = LazyBox { AIMonitor() }
+        ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.value.poll() }
         insights = InsightsStore(history: historyStore)
     }
+}
+
+/// A value made on first use, once, from any thread.
+final class LazyBox<Value: Sendable>: Sendable {
+    private let make: @Sendable () -> Value
+    private let stored = Mutex<Value?>(nil)
+    init(_ make: @escaping @Sendable () -> Value) { self.make = make }
+    var value: Value { stored.withLock { v in if let v { return v }; let made = make(); v = made; return made } }
+    /// Whether it has been made (tests).
+    var isMade: Bool { stored.withLock { $0 != nil } }
 }
