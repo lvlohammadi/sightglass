@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The liquid: the glyph's wave (DESIGN.md section 5) scaled from the 24-unit box
+       (ring radius 8.5 -> 330), filled to the bottom and clipped to the inside of the ring. -->
+  <defs>
+    <clipPath id="inside"><circle cx="512" cy="512" r="304"/></clipPath>
+    <linearGradient id="body" x1="0" y1="480" x2="0" y2="842" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#62D0FF"/>
+      <stop offset="1" stop-color="#0A6CFF"/>
+    </linearGradient>
+  </defs>
+  <path clip-path="url(#inside)" fill="url(#body)"
+        d="M 120,570.2 L 201.4,570.2 C 306.2,484.8 407.2,484.8 512,570.2 C 616.8,655.6 717.8,655.6 822.6,570.2 L 904,570.2 L 904,904 L 120,904 Z"/>
+</svg>

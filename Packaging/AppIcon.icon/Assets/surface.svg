@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The liquid line: the same wave as the liquid's top edge, as a stroke. -->
+  <defs><clipPath id="inside"><circle cx="512" cy="512" r="304"/></clipPath></defs>
+  <path clip-path="url(#inside)" fill="none" stroke="#FFFFFF" stroke-width="38" stroke-linecap="round"
+        d="M 150,570.2 L 201.4,570.2 C 306.2,484.8 407.2,484.8 512,570.2 C 616.8,655.6 717.8,655.6 822.6,570.2 L 874,570.2"/>
+</svg>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for Sightglass.app/Contents/Info.plist. scripts/make-app.sh fills in the
+  @…@ values from scripts/version.sh; nothing else is generated.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Sightglass</string>
+    <key>CFBundleExecutable</key>
+    <string>Sightglass</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIconName</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.lvlohammadi.sightglass</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Sightglass</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@SHORT_VERSION@</string>
+    <key>CFBundleSupportedPlatforms</key>
+    <array>
+        <string>MacOSX</string>
+    </array>
+    <key>CFBundleVersion</key>
+    <string>@BUILD_NUMBER@</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.utilities</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>27.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 Ramin Mohammadi. MIT licence.</string>
+    <key>NSSupportsAutomaticTermination</key>
+    <false/>
+    <key>NSSupportsSuddenTermination</key>
+    <false/>
+
+    <!-- Wi-Fi details: macOS gives an app the network name (SSID) only with Location permission. -->
+    <key>NSLocationUsageDescription</key>
+    <string>Sightglass shows the name of the Wi-Fi network you are on, and macOS only gives that name to apps with Location access. Sightglass does not read, keep or send your location.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Sightglass shows the name of the Wi-Fi network you are on, and macOS only gives that name to apps with Location access. Sightglass does not read, keep or send your location.</string>
+
+    <!-- Network quality: an echo request to the router, to tell a slow link from a slow internet connection. -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Sightglass measures how quickly your router answers, to tell a slow Wi-Fi or Ethernet link from a slow internet connection. It sends nothing else on your network.</string>
+
+    <!-- Full version string, for bug reports: the same text `sightglass --version` prints. -->
+    <key>SightglassVersion</key>
+    <string>@VERSION@</string>
+    <key>SightglassCommit</key>
+    <string>@COMMIT@</string>
+</dict>
+</plist>

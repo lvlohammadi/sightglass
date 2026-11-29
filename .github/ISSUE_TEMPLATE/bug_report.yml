@@ -1,0 +1,42 @@
+name: Bug report
+description: A figure is wrong, something crashes, or something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Security problems go through SECURITY.md, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. For a wrong figure, say what you compared it with (Activity Monitor, top, iStat, a tool's own command).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      description: The panel or command, and the steps. Paste real output (`sightglass … --json` helps) or attach a screenshot.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Sightglass version
+      description: The output of `sightglass --version`, and whether you built it, downloaded it or used Homebrew.
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS
+      description: For example "MacBook Pro M3 Pro, 18 GB, macOS 27.2.1".
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash report or log
+      description: For a crash, the report from Console › Crash Reports (Sightglass). Remove anything private first.
+      render: text

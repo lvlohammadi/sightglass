@@ -1,0 +1,65 @@
+# Packaging
+
+Everything that turns the Swift package into a Mac app and a Homebrew formula.
+`scripts/make-app.sh` uses all of it; nothing in here is generated.
+
+| File | What it is |
+|---|---|
+| `Info.plist` | Template for the bundle's `Info.plist`. `make-app.sh` fills in the version (from `Sources/SightglassEngine/Version.swift`), the build number (the commit count) and the commit. |
+| `Sightglass.entitlements` | The one entitlement the hardened runtime needs (Location, for the Wi-Fi network name), with the reasons. |
+| `AppIcon.icon` | The app icon: an Icon Composer document (SVG layers and `icon.json`). |
+| `flatten-icon.swift` | Draws a flat `.icns` from `AppIcon.icon` on Macs without Xcode. |
+| `sightglass.rb` | The Homebrew formula, building from source. |
+
+## The icon
+
+The mark is the Sightglass glyph from `docs/DESIGN.md` section 5, a ring with a liquid
+line, set as the window of a sight glass. Layers, front to back:
+
+1. `ring.svg`: the glyph's circle (radius 8.5 in its 24-unit box becomes 330 on the
+   1024 canvas; the 1.6 stroke keeps its ratio at 62), rendered as glass.
+2. `surface.svg` and `liquid.svg`: the glyph's wave
+   (`M4 13.5c2.7-2.2 5.3-2.2 8 0s5.3 2.2 8 0`) at the same scale, as the liquid's top
+   edge and as the liquid itself, clipped to the inside of the ring. The liquid's blue is
+   the app's accent (`#0A6CFF`) rising to `#62D0FF`.
+3. `roundel.svg`: a translucent glass disc behind them, the window itself.
+
+The background is a slate gradient in the light appearance and near-black in dark. In
+the tinted appearances the liquid turns white and the disc nearly clear, so the liquid
+still reads in a single tint.
+
+With Xcode, `actool` compiles the document into `Assets.car` (the layered icon macOS 27
+shows, with light, dark, tinted and clear appearances) and `AppIcon.icns` (the small
+sizes). With the Command Line Tools only, `flatten-icon.swift` draws the light appearance
+at every size into `AppIcon.icns`.
+
+After changing it, `make icon` renders every appearance and size to `build/icon`. Look at
+16 pt and 512 pt before committing.
+
+## Homebrew
+
+`sightglass.rb` builds the app and the command-line tool from the release's source
+archive with `scripts/make-app.sh`, installs `Sightglass.app` in its keg and links
+`sightglass` into Homebrew's `bin`. It needs no download beyond the source: the package
+has no dependencies.
+
+It is published through a personal tap, a public repository named `homebrew-tap` under
+the owner's account:
+
+```bash
+# once: create the tap
+gh repo create lvlohammadi/homebrew-tap --public --description "Homebrew tap for Sightglass"
+git clone https://github.com/lvlohammadi/homebrew-tap.git && mkdir -p homebrew-tap/Formula
+
+# each release, after the tag is pushed
+curl -sL https://github.com/lvlohammadi/sightglass/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256
+# copy Packaging/sightglass.rb to homebrew-tap/Formula/sightglass.rb and set
+#   url          …/refs/tags/vX.Y.Z.tar.gz
+#   sha256       the checksum above
+#   BUILD_NUMBER the build number scripts/release.sh printed
+brew audit --strict lvlohammadi/tap/sightglass
+git -C homebrew-tap commit -am "sightglass X.Y.Z" && git -C homebrew-tap push
+```
+
+Users then run `brew install lvlohammadi/tap/sightglass`. The source archive is only
+downloadable once the `sightglass` repository is public.

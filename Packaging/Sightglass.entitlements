@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Entitlements for Sightglass.app, signed ad hoc with the hardened runtime.
+
+  The hardened runtime turns off a few things by default; Sightglass needs only one back:
+  - personal-information.location: the Wi-Fi network name (SSID) needs Location
+    permission, and under the hardened runtime the app must also declare it here.
+
+  Everything else stays off: no JIT, no unsigned memory, no DYLD variables, library
+  validation on, no debugger attachment (get-task-allow). Sightglass reads other
+  processes only through public, unprivileged calls (proc_pid_rusage, sysctl), which
+  need no entitlement. The app is not sandboxed: it reads the process table, IOKit
+  services and local files that a sandboxed app cannot.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.personal-information.location</key>
+    <true/>
+</dict>
+</plist>
