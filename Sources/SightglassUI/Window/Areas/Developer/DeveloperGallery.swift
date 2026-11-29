@@ -53,7 +53,7 @@ final class DeveloperGallery: GalleryEntries {
         let vm = DeveloperViewModel(feed: PreviewDeveloperFeed(nil))
         let update: DeveloperUpdate? = DemoMode.isOn ? DeveloperUpdate(snapshot: DemoFixtures.developer(now: Date()), ports: DemoMode.listeningPorts)
             : blocking(timeout) {
-            let monitor = DeveloperMonitor(configuration: DeveloperConfiguration(folders: [NSHomeDirectory() + "/Developer"]))
+            let monitor = DeveloperMonitor(configuration: DeveloperConfiguration(folders: ScanFolders.paths()))
             _ = await monitor.poll()
             try? await Task.sleep(for: .seconds(2))
             let snapshot = await monitor.poll()
@@ -71,7 +71,7 @@ final class DeveloperGallery: GalleryEntries {
         if let scanned { return scanned }
         let vm = PackagesViewModel(feed: PreviewPackagesFeed())
         if let update = DemoMode.isOn ? DemoFixtures.packagesUpdate(now: Date())
-            : blocking(timeout, { await LivePackagesFeed(roots: [NSHomeDirectory() + "/Developer"]).scan() }) { vm.receive(update) }
+            : blocking(timeout, { await LivePackagesFeed(roots: ScanFolders.paths()).scan() }) { vm.receive(update) }
         else { vm.markUnavailable("Not scanned within \(Int(timeout)) s") }
         scanned = vm
         return vm

@@ -40,3 +40,38 @@ import Testing
         }
     }
 }
+
+/// Counts reads so a test can check the frequency is read only while a view holds it.
+final class CountingFrequency: ClusterFrequencySource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var reads: Int { lock.withLock { count } }
+    func readFrequencies() -> (performance: Reading<Double>, efficiency: Reading<Double>) {
+        lock.withLock { count += 1 }
+        return (.measured(3.5e9), .measured(2.4e9))
+    }
+}
+
+@Suite struct FrequencyDemandTests {
+    @Test func readOnlyWhileAViewHoldsIt() async {
+        var sources = EngineSources(machine: testMachine)
+        sources.cpu = StubCPU(ticks: Scripted([CoreTicks(user: 0, system: 0, idle: 0, nice: 0), CoreTicks(user: 0, system: 0, idle: 0, nice: 0)]))
+        let frequency = CountingFrequency()
+        sources.clusterFrequency = frequency
+        let sampler = Sampler(sources: sources, clock: ManualClock())
+        var s = await sampler.sampleOnce(feeds: [.cpu])
+        #expect(frequency.reads == 0)
+        #expect(s.cpu.performanceFrequencyHz.reason == "Read only while a view shows it")
+        await sampler.setFrequencyActive(true)     // the CPU panel
+        await sampler.setFrequencyActive(true)     // and the CPU detail
+        s = await sampler.sampleOnce(feeds: [.cpu])
+        #expect(s.cpu.performanceFrequencyHz == .measured(3.5e9))
+        await sampler.setFrequencyActive(false)    // the panel closes; the detail still holds it
+        s = await sampler.sampleOnce(feeds: [.cpu])
+        #expect(s.cpu.efficiencyFrequencyHz == .measured(2.4e9))
+        await sampler.setFrequencyActive(false)
+        s = await sampler.sampleOnce(feeds: [.cpu])
+        #expect(frequency.reads == 2)
+        #expect(s.cpu.performanceFrequencyHz.value == nil)
+    }
+}

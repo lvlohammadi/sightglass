@@ -134,20 +134,23 @@ final class AIPanelModel {
     /// Provider status pages are contacted only when this is on (off by default).
     /// Remembered across launches; while on, the status pages are read every 5 minutes, and new
     /// incidents are posted as notifications when `notifyIncidents` is on.
-    var providerStatusOn = false {
-        didSet {
-            guard providerStatusOn != oldValue else { return }
-            defaults.set(providerStatusOn, forKey: Self.providerStatusKey)
-            providerStatusOn ? startProviderLoop() : stopProviderLoop()
-        }
+    /// Shared with Settings › Privacy › Connections: one stored value.
+    var providerStatusOn: Bool {
+        get { connections.isOn(.providerStatus) }
+        set { connections.set(.providerStatus, newValue) }
     }
     var notifyIncidents = true {
         didSet { defaults.set(notifyIncidents, forKey: Self.notifyKey) }
     }
     /// Codex: run `codex app-server` every 5 minutes for the plan's limits (off by default; Codex contacts its server).
-    var codexCLIOn = false {
-        didSet { if codexCLIOn != oldValue { defaults.set(codexCLIOn, forKey: AIUsageSettings.codexCLIKey) } }
+    /// Shared with Settings › Privacy › Connections ("Codex live limits").
+    var codexCLIOn: Bool {
+        get { connections.isOn(.codexLimits) }
+        set { connections.set(.codexLimits, newValue) }
     }
+    /// The owner's per-tool answer to "read this tool's usage files?", shared with Settings › Privacy.
+    let consent: LocalFileConsent
+    @ObservationIgnored let connections: OutboundConnections
     /// Claude Code: whether Sightglass's relay is Claude Code's status line.
     private(set) var claudeLiveState: ClaudeStatusLineHook.State = .off
     private(set) var claudeLiveProblem: String?
@@ -228,10 +231,18 @@ final class AIPanelModel {
     private var users = 0
     let interval: Double
 
-    init(source: any AIFeedSource, interval: Double = 5, defaults: UserDefaults = .standard) {
+    init(source: any AIFeedSource, interval: Double = 5, defaults: UserDefaults = .standard,
+         connections: OutboundConnections? = nil, consent: LocalFileConsent? = nil) {
         self.source = source
         self.interval = interval
+        let standard = defaults === UserDefaults.standard
+        self.connections = connections ?? (standard ? .shared : OutboundConnections(defaults: defaults))
+        self.consent = consent ?? (standard ? .shared : LocalFileConsent(defaults: defaults))
         load(from: defaults)
+        self.connections.observe { [weak self] connection, on in
+            guard let self, connection == .providerStatus else { return }
+            on ? self.startProviderLoop() : self.stopProviderLoop()
+        }
     }
 
     static let shared: AIPanelModel = {
@@ -306,8 +317,6 @@ final class AIPanelModel {
     func load(from defaults: UserDefaults) {
         self.defaults = defaults
         notifyIncidents = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
-        codexCLIOn = defaults.bool(forKey: AIUsageSettings.codexCLIKey)
-        providerStatusOn = defaults.bool(forKey: Self.providerStatusKey)
         endpoints = defaults.data(forKey: Self.endpointsKey).flatMap { try? JSONDecoder().decode([ModelServerEndpoint].self, from: $0) } ?? []
     }
 

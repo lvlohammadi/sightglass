@@ -7,7 +7,8 @@ public enum RecoveryReason: Sendable, Equatable {
     case damaged(String)
     /// The file was written by a newer build of Sightglass.
     case newerSchema(found: Int, known: Int)
-    /// The file uses bucket widths different from this configuration's.
+    /// No longer produced: a file with other bucket widths is re-bucketed in place (see
+    /// `OpenReport.retiered`). Kept so existing code that matches on it still compiles.
     case tierWidthsChanged
 }
 
@@ -21,6 +22,24 @@ public struct OpenReport: Sendable, Equatable {
     public var schemaVersionFound: Int
     /// Seconds spent in `quick_check`.
     public var integrityCheckSeconds: Double
+    /// Set when the file used other bucket widths (the retention setting changed) and its rows
+    /// were moved to the new tiers.
+    public var retiered: Retiering?
+
+    /// What moving rows to new tiers did.
+    public struct Retiering: Sendable, Equatable {
+        /// Rows whose tier number changed or that were summed into a coarser tier.
+        public var movedRows: Int
+        /// Rows of a width coarser than every new tier. Such rows only hold data older than the
+        /// finer tiers keep, which the new, shorter retention drops anyway.
+        public var droppedRows: Int
+    }
+
+    init(recovered: RecoveryReason?, movedAsideTo: URL?, schemaVersionFound: Int, integrityCheckSeconds: Double,
+         retiered: Retiering? = nil) {
+        self.recovered = recovered; self.movedAsideTo = movedAsideTo; self.schemaVersionFound = schemaVersionFound
+        self.integrityCheckSeconds = integrityCheckSeconds; self.retiered = retiered
+    }
 }
 
 /// What one maintenance pass did.
@@ -131,12 +150,10 @@ public actor HistoryStore: HistoryWriting {
                 if result != "ok" { throw HistoryDatabaseError(code: 11, message: "quick_check: \(result)") }
             }
             found = try Schema.migrate(connection, migrations: configuration.migrations)
-            if try checkWidths(connection, configuration) {
-                return Opened(connection: connection,
-                              report: OpenReport(recovered: nil, movedAsideTo: nil, schemaVersionFound: found,
-                                                 integrityCheckSeconds: seconds))
-            }
-            reason = .tierWidthsChanged
+            let retiered = try reconcileWidths(connection, configuration)
+            return Opened(connection: connection,
+                          report: OpenReport(recovered: nil, movedAsideTo: nil, schemaVersionFound: found,
+                                             integrityCheckSeconds: seconds, retiered: retiered))
         } catch let error as HistoryDatabaseError where error.isCorruption {
             reason = .damaged(error.message)
         } catch let error as Schema.NewerSchema {
@@ -147,7 +164,7 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: url.path)
         try configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
-        _ = try checkWidths(connection, configuration)
+        _ = try reconcileWidths(connection, configuration)
         return Opened(connection: connection,
                       report: OpenReport(recovered: reason, movedAsideTo: moved, schemaVersionFound: found,
                                          integrityCheckSeconds: seconds))
@@ -172,24 +189,129 @@ public actor HistoryStore: HistoryWriting {
             """)
     }
 
-    /// Records the widths in a new file; false when an existing file uses other widths.
-    private static func checkWidths(_ connection: Connection, _ configuration: HistoryConfiguration) throws -> Bool {
-        let expected = [("vitals_widths", widths(configuration.vitalsTiers)),
-                        ("owner_widths", widths(configuration.ownerTiers))]
-        for (key, value) in expected {
-            let read = try connection.statement("SELECT value FROM meta WHERE key = ?")
-            read.bind(1, key)
-            let stored = try read.step() ? read.text(0) : nil
-            read.reset()
-            if let stored {
-                if stored != value { return false }
-            } else {
-                let write = try connection.statement("INSERT INTO meta(key, value) VALUES (?, ?)")
-                write.bind(1, key).bind(2, value)
-                try write.run()
+    /// Records the widths in a new file. When an existing file uses other widths (the retention
+    /// setting changed), moves its rows to the new tiers in one transaction instead of starting
+    /// over: a width the new ladder keeps only changes its tier number; a removed width is summed
+    /// into the next coarser kept width; a removed width coarser than every new one holds only
+    /// data older than the new retention, and is dropped as that retention would.
+    static func reconcileWidths(_ connection: Connection, _ configuration: HistoryConfiguration) throws -> OpenReport.Retiering? {
+        var moved = 0, dropped = 0, changed = false
+        let plans: [(key: String, table: String, column: String, ladder: TierLadder)] = [
+            ("vitals_widths", "vitals", "series", configuration.vitalsTiers),
+            ("owner_widths", "usage", "measure", configuration.ownerTiers),
+        ]
+        try connection.transaction {
+            for plan in plans {
+                let value = widths(plan.ladder)
+                let read = try connection.statement("SELECT value FROM meta WHERE key = ?")
+                read.bind(1, plan.key)
+                let stored = try read.step() ? read.text(0) : nil
+                read.reset()
+                if let stored, stored != value {
+                    let old = stored.split(separator: ",").compactMap { Int64($0) }
+                    let result = try retier(connection, table: plan.table, from: old, to: plan.ladder, topN: configuration.topOwners)
+                    moved += result.moved
+                    dropped += result.dropped
+                    changed = true
+                }
+                if stored != value {
+                    let write = try connection.statement("INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+                    write.bind(1, plan.key).bind(2, value)
+                    try write.run()
+                }
             }
         }
-        return true
+        return changed ? OpenReport.Retiering(movedRows: moved, droppedRows: dropped) : nil
+    }
+
+    /// Moves one table's rows from the `old` widths (by tier number) to the new ladder.
+    private static func retier(_ db: Connection, table: String, from old: [Int64], to ladder: TierLadder,
+                               topN: Int) throws -> (moved: Int, dropped: Int) {
+        let new = ladder.tiers.map(\.widthMilliseconds)
+        // Park every old tier at 1000 + its number, so renumbering never collides.
+        try db.execute("UPDATE \(table) SET level = level + 1000")
+        var moved = 0, dropped = 0
+        for (level, width) in old.enumerated() {
+            let parked = 1_000 + level
+            if let target = new.firstIndex(of: width) {
+                try db.execute("UPDATE \(table) SET level = \(target) WHERE level = \(parked)")
+                moved += Int(db.changes())
+            } else if let target = new.firstIndex(where: { $0 > width && $0 % width == 0 }) {
+                moved += try rollUp(db, table: table, parkedLevel: parked, into: target, width: new[target], topN: topN)
+            } else {
+                try db.execute("DELETE FROM \(table) WHERE level = \(parked)")
+                dropped += Int(db.changes())
+            }
+        }
+        // Rows of a tier number the old widths did not list (should not exist) are dropped too.
+        try db.execute("DELETE FROM \(table) WHERE level >= 1000")
+        dropped += Int(db.changes())
+        return (moved, dropped)
+    }
+
+    /// Sums one parked tier into the new tier `target` of `width`, merging with rows already there.
+    private static func rollUp(_ db: Connection, table: String, parkedLevel: Int, into target: Int, width: Int64, topN: Int) throws -> Int {
+        var count = 0
+        if table == "vitals" {
+            let select = try db.statement("SELECT series, t, sum, dur, n, n_est, lo, hi, hi_t FROM vitals WHERE level = ?")
+            select.bind(1, parkedLevel)
+            var rows: [Int64: [(t: Int64, bucket: SeriesBucket)]] = [:]
+            while try select.step() {
+                rows[select.int64(0), default: []].append((select.int64(1), SeriesBucket(
+                    sum: select.int64(2), durationNanoseconds: select.int64(3), count: select.int64(4), estimatedCount: select.int64(5),
+                    minimum: select.double(6), maximum: select.double(7), maximumAtMilliseconds: select.int64(8))))
+                count += 1
+            }
+            select.reset()
+            let upsert = try db.statement(upsertVitals)
+            for (series, list) in rows {
+                for (t, b) in Rollup.series(list, to: width) {
+                    upsert.bind(1, series).bind(2, target).bind(3, t).bind(4, b.sum).bind(5, b.durationNanoseconds).bind(6, b.count)
+                        .bind(7, b.estimatedCount).bind(8, b.minimum).bind(9, b.maximum).bind(10, b.maximumAtMilliseconds)
+                    try upsert.run()
+                }
+            }
+        } else {
+            let select = try db.statement("SELECT measure, t, owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE level = ?")
+            select.bind(1, parkedLevel)
+            var rows: [Int64: [Int64: UsageSlots]] = [:]
+            while try select.step() {
+                rows[select.int64(0), default: [:]][select.int64(1), default: [:]][select.int64(2)] = UsageBucket(
+                    sum: select.int64(3), durationNanoseconds: select.int64(4), count: select.int64(5), estimatedCount: select.int64(6),
+                    maximum: select.double(7), maximumAtMilliseconds: select.int64(8))
+                count += 1
+            }
+            select.reset()
+            let existing = try db.statement("SELECT owner, sum, dur, n, n_est, hi, hi_t FROM usage WHERE measure = ? AND level = ? AND t = ?")
+            let delete = try db.statement("DELETE FROM usage WHERE measure = ? AND level = ? AND t = ?")
+            let insert = try db.statement("INSERT INTO usage(measure, level, t, owner, sum, dur, n, n_est, hi, hi_t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            for (measure, intervals) in rows {
+                for (t, slots) in Rollup.usage(intervals.map { (t: $0.key, slots: $0.value) }, to: width, topN: topN) {
+                    var merged = slots
+                    existing.bind(1, measure).bind(2, target).bind(3, t)
+                    var found: UsageSlots = [:]
+                    while try existing.step() {
+                        found[existing.int64(0)] = UsageBucket(sum: existing.int64(1), durationNanoseconds: existing.int64(2),
+                                                               count: existing.int64(3), estimatedCount: existing.int64(4),
+                                                               maximum: existing.double(5), maximumAtMilliseconds: existing.int64(6))
+                    }
+                    existing.reset()
+                    if !found.isEmpty {
+                        Rollup.merge(&merged, found)
+                        merged = Rollup.trim(merged, topN: topN)
+                        delete.bind(1, measure).bind(2, target).bind(3, t)
+                        try delete.run()
+                    }
+                    for (slot, b) in merged {
+                        insert.bind(1, measure).bind(2, target).bind(3, t).bind(4, slot).bind(5, b.sum).bind(6, b.durationNanoseconds)
+                            .bind(7, b.count).bind(8, b.estimatedCount).bind(9, b.maximum).bind(10, b.maximumAtMilliseconds)
+                        try insert.run()
+                    }
+                }
+            }
+        }
+        try db.execute("DELETE FROM \(table) WHERE level = \(parkedLevel)")
+        return count
     }
 
     /// Moves the file and its log aside as `<name>.damaged.sqlite`, replacing an older copy.
@@ -249,7 +371,7 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: configuration.fileURL.path)
         try Self.configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
-        _ = try Self.checkWidths(connection, configuration)
+        _ = try Self.reconcileWidths(connection, configuration)
         db = connection
         runtimeRecoveries += 1
         openReport.recovered = .damaged(error.message)

@@ -142,4 +142,57 @@ public actor InMemoryTrafficHistory: TrafficHistory {
 
     /// Number of buckets held; for tests and the memory figure.
     public var bucketCount: Int { buckets.count }
+
+    /// Everything held, for saving. Each bucket keeps its `maxSlicesPerBucket` busiest slices; the rest
+    /// of each app's traffic is folded into "Site not recorded" on the same interface, so per-app and
+    /// per-interface totals stay exact while the number of sites saved is bounded.
+    public func archive(maxSlicesPerBucket: Int = 40) -> TrafficArchive {
+        TrafficArchive(buckets: buckets.values.sorted { $0.start < $1.start }.map { b in
+            let ranked = b.slices.values.sorted { $0.amount.totalBytes > $1.amount.totalBytes }
+            var kept = Array(ranked.prefix(maxSlicesPerBucket))
+            var folded: [String: TrafficSlice] = [:]
+            for s in ranked.dropFirst(maxSlicesPerBucket) {
+                let key = "\(s.app.key)|\(s.interface)|\(s.transport.rawValue)|\(s.isIPv6)"
+                if var f = folded[key] { f.amount += s.amount; folded[key] = f } else { var f = s; f.site = .notRecorded; folded[key] = f }
+            }
+            kept.append(contentsOf: folded.values)
+            return TrafficArchive.Bucket(start: b.start, end: b.end, seconds: b.seconds, slices: kept, interfaces: Array(b.interfaces.values),
+                                         attributionAvailable: b.attributionAvailable, firstData: b.firstData, lastData: b.lastData)
+        })
+    }
+
+    /// Adds saved buckets back (at start-up). Buckets already held for the same start are merged.
+    public func restore(_ archive: TrafficArchive, now: Date = Date()) {
+        for b in archive.buckets {
+            let key = Int(b.start.timeIntervalSince1970)
+            var bucket = buckets[key] ?? Bucket(start: b.start, end: b.end, seconds: b.seconds, firstData: b.firstData, lastData: b.lastData)
+            add(b.slices, interfaces: b.interfaces, available: b.attributionAvailable, into: &bucket)
+            bucket.firstData = min(bucket.firstData, b.firstData)
+            bucket.lastData = max(bucket.lastData, b.lastData)
+            buckets[key] = bucket
+        }
+        compact(now: now)
+    }
+}
+
+/// Saved traffic history: what `InMemoryTrafficHistory.archive()` writes and `restore(_:)` reads.
+public struct TrafficArchive: Sendable, Codable, Equatable {
+    /// One saved bucket.
+    public struct Bucket: Sendable, Codable, Equatable {
+        public var start: Date
+        public var end: Date
+        public var seconds: Int
+        public var slices: [TrafficSlice]
+        public var interfaces: [InterfaceAmount]
+        public var attributionAvailable: Bool
+        public var firstData: Date
+        public var lastData: Date
+    }
+
+    public var buckets: [Bucket]
+    /// Format version, so a later change can refuse an old file instead of misreading it.
+    public var version = 1
+
+    /// Creates an archive.
+    public init(buckets: [Bucket]) { self.buckets = buckets }
 }

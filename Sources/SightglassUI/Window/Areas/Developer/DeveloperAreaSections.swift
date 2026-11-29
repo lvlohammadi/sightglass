@@ -207,6 +207,10 @@ struct PortsTable: View {
 struct WorkUnitsSection: View {
     var running: [WorkUnit]
     var receipts: [Receipt]
+    /// The finished units behind `receipts`, newest first; with an app model their receipts show the
+    /// figures recorded in history (core time, memory, energy, bytes), as the panel's Recent work does.
+    var finished: [WorkUnit] = []
+    var appModel: AppModel? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Builds, tests and installs")
@@ -222,10 +226,34 @@ struct WorkUnitsSection: View {
             }
             if running.isEmpty && receipts.isEmpty { EmptyLine(text: String(localized: "No builds, tests or installs since this view opened.")) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
-                ForEach(receipts) { ReceiptCard(receipt: $0) }
+                if let appModel {
+                    ForEach(recordedUnits) { RecordedReceiptCard(unit: $0, model: appModel) }
+                } else {
+                    ForEach(receipts) { ReceiptCard(receipt: $0) }
+                }
             }
         }
     }
+}
+
+extension WorkUnitsSection {
+    /// Each finished unit with the previous similar run (same kind, worktree and command shape, or tool).
+    var recordedUnits: [ReceiptUnit] {
+        finished.compactMap { unit in
+            ReceiptUnit(unit, previous: WorkUnitHistory.previous(similarTo: unit, in: finished)?.unit)
+        }
+    }
+}
+
+/// A receipt read from recorded history; its model is kept for the card's life.
+struct RecordedReceiptCard: View {
+    let unit: ReceiptUnit
+    @State private var receipt: ReceiptModel
+    init(unit: ReceiptUnit, model: AppModel) {
+        self.unit = unit
+        _receipt = State(initialValue: ReceiptModel.recorded(unit, model: model))
+    }
+    var body: some View { ReceiptView(unit: unit, model: receipt, style: .card) }
 }
 
 struct ReceiptCard: View {

@@ -415,6 +415,26 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(result.findings.map(\.entity.key) == ["worktree:/repo/idle"])
         #expect(result.findings.first?.fact("disk held")?.value == 5e9)
     }
+
+    @Test func dependencyFolderHoldingDisk() async throws {
+        // Outside any worktree: judged by its own last use alone.
+        let stale = DiskHolding.dependencyFolder(path: "/code/shop/node_modules", title: "node_modules in shop", bytes: 3_000_000_000,
+                                                 measuredAt: at(30), inWorktree: nil, lastUsed: at(-600))
+        let fresh = DiskHolding.dependencyFolder(path: "/code/blog/node_modules", title: "node_modules in blog", bytes: 3_000_000_000,
+                                                 measuredAt: at(30), inWorktree: nil, lastUsed: at(29))
+        let small = DiskHolding.dependencyFolder(path: "/code/tiny/node_modules", title: "node_modules in tiny", bytes: 20_000_000,
+                                                 measuredAt: at(30), inWorktree: nil, lastUsed: at(-600))
+        let result = try await run(.idleCost, synth(memory: 0.1 * gib, cpu: 0), now: at(31), holdings: [stale, fresh, small])
+        #expect(result.findings.map(\.entity.key) == ["worktree:/code/shop/node_modules"])
+        #expect(result.findings.first?.summary.hasPrefix("node_modules in shop holds") == true)
+    }
+
+    @Test func holdingHelpers() {
+        let w = DiskHolding.worktree(path: "/repo/a", title: "repo / a", bytes: 2_000_000_000, measuredAt: at(0), lastCommit: nil)
+        #expect(w.worktreePath == "/repo/a" && w.bytes == 2e9 && w.entity.key == "worktree:/repo/a")
+        #expect(DiskHolding.enclosingWorktree(of: "/repo/a/web/node_modules", in: ["/repo", "/repo/a", "/repo/ab"]) == "/repo/a")
+        #expect(DiskHolding.enclosingWorktree(of: "/repo/abc/node_modules", in: ["/repo/ab"]) == nil)
+    }
 }
 
 @Suite struct ConnectivityDropTests {

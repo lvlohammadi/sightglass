@@ -312,6 +312,7 @@ struct TimelineEvents: View {
         case .thermalChange: return m.detail.isEmpty ? "Thermal state changed" : m.detail
         case .finding: return m.detail.isEmpty ? "Finding" : m.detail
         case .clockChange: return "Clock changed"
+        case .alert: return m.detail.isEmpty ? String(localized: "Alert") : m.detail
         case .spike: return m.detail.isEmpty ? "CPU spike\(who.map { " · \($0)" } ?? "")" : m.detail
         }
     }

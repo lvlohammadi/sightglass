@@ -34,6 +34,10 @@ enum HistoryCLI {
 
     static func run(_ argv: [String]) async -> Int32 {
         guard let command = argv.first else { print(usage); return 64 }
+        if argv.dropFirst().contains(where: { $0 == "-h" || $0 == "--help" || $0 == "help" }) {
+            print(usage)
+            return 0
+        }
         do {
             let options = try parse(Array(argv.dropFirst()))
             let reader = try open(options.database)
@@ -71,7 +75,6 @@ enum HistoryCLI {
         while i < argv.count {
             let a = argv[i]
             switch a {
-            case "-h", "--help": throw UsageError("help")
             case "--json": options.json = true
             case "--last":
                 let text = try value(a)

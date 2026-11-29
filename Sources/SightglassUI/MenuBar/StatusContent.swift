@@ -130,7 +130,7 @@ final class MenuBarHistory {
         case .upload: s.network.upBytesPerSecond.value
         case .temperature: s.thermal.cpuTemperatureCelsius.value
         case .power: s.battery.systemPowerWatts.value
-        case .pressure, .network, .disk, .battery: nil
+        case .pressure, .network, .disk, .battery, .agents, .aiUsage: nil
         }
     }
 }

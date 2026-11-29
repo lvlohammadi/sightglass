@@ -1,3 +1,5 @@
+import SightglassEngine
+import os
 import AppKit
 import Observation
 import ServiceManagement
@@ -71,8 +73,10 @@ final class LoginItem {
             if on { try service.register() } else { try service.unregister() }
         } catch {
             lastError = error.localizedDescription
+            Log.settings.error("Open at login could not be changed: \(error.localizedDescription, privacy: .private)")
         }
         status = service.status()
+        Log.settings.notice("Open at login is \(String(describing: self.status), privacy: .public)")
     }
 
     func openSystemSettings() { service.openSystemSettings() }

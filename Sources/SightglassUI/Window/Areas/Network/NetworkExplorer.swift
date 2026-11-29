@@ -25,17 +25,25 @@ final class NetworkExplorer {
     var grouping: SiteGrouping = .fullName
     private(set) var report: TrafficReport?
     /// Public address: off by default; only the URL the user typed is called.
-    var publicSettings = PublicAddressSettings() {
-        didSet {
-            defaults.set(publicSettings.enabled, forKey: Self.enabledKey)
-            defaults.set(publicSettings.url?.absoluteString, forKey: Self.urlKey)
-            if publicSettings != oldValue { lastLookup = nil; publicAddress = .unavailable(publicSettings.enabled ? "Not looked up yet" : "Public address lookup is off") }
+    /// The lookup switch is the one in Settings › Privacy › Connections and first run
+    /// (`OutboundConnections`, one stored value); the Network window changes the same value.
+    var publicSettings: PublicAddressSettings {
+        get { PublicAddressSettings(enabled: outbound.isOn(.publicAddress), url: lookupURL) }
+        set {
+            let old = publicSettings
+            outbound.set(.publicAddress, newValue.enabled)
+            lookupURL = newValue.url
+            defaults.set(newValue.url?.absoluteString, forKey: Self.urlKey)
+            if newValue != old { lastLookup = nil; publicAddress = .unavailable(newValue.enabled ? "Not looked up yet" : "Public address lookup is off") }
         }
     }
+    private var lookupURL: URL?
+    @ObservationIgnored private let outbound: OutboundConnections
     private(set) var publicAddress: Reading<PublicAddressInfo> = .unavailable("Public address lookup is off")
     @ObservationIgnored private var lastLookup: Date?
     @ObservationIgnored private let defaults: UserDefaults
-    static let enabledKey = "network.publicAddress.enabled.v1"
+    /// The key an earlier build kept its own switch under; adopted once, then removed.
+    static let legacyEnabledKey = "network.publicAddress.enabled.v1"
     static let urlKey = "network.publicAddress.url.v1"
 
     /// Lookup services the owner can pick; each answers a GET with JSON this module reads.
@@ -48,11 +56,19 @@ final class NetworkExplorer {
 
     let source: any NetworkFeedSource
 
-    init(source: any NetworkFeedSource, defaults: UserDefaults = .standard) {
+    init(source: any NetworkFeedSource, defaults: UserDefaults = .standard, outbound: OutboundConnections? = nil) {
         self.source = source
         self.defaults = defaults
-        publicSettings = PublicAddressSettings(enabled: defaults.bool(forKey: Self.enabledKey),
-                                               url: defaults.string(forKey: Self.urlKey).flatMap(URL.init(string:)))
+        let connections = outbound ?? (defaults === UserDefaults.standard ? .shared : OutboundConnections(defaults: defaults))
+        self.outbound = connections
+        lookupURL = defaults.string(forKey: Self.urlKey).flatMap(URL.init(string:))
+        if defaults.object(forKey: Self.legacyEnabledKey) != nil {
+            if defaults.object(forKey: OutboundConnections.key(.publicAddress)) == nil {
+                connections.set(.publicAddress, defaults.bool(forKey: Self.legacyEnabledKey))
+            }
+            defaults.removeObject(forKey: Self.legacyEnabledKey)
+        }
+        if connections.isOn(.publicAddress) { publicAddress = .unavailable("Not looked up yet") }
     }
 
     static let shared = NetworkExplorer(source: NetworkPanelModel.sharedSource)

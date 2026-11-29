@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassAI
 import SightglassHistory
 import SwiftUI
 
@@ -77,7 +78,7 @@ struct SettingsRoot: View {
         case .privacy: PrivacySettingsView(connections: .shared, permissions: .shared)
         case .notifications: NotificationSettings(permissions: .shared)
         case .history: HistorySettingsView(history: .shared)
-        case .about: AboutSettings()
+        case .about: AboutSettings(settings: settings)
         }
     }
 }
@@ -116,6 +117,12 @@ struct GeneralSettings: View {
                 Hairline()
                 UpdateSettingsRow(checker: .shared).padding(.horizontal, 12).padding(.vertical, 8)
             }
+            SettingsGroup(title: String(localized: "Shortcuts")) {
+                ForEach(Array(GlobalShortcut.Name.allCases.enumerated()), id: \.element) { index, name in
+                    if index > 0 { Hairline() }
+                    ShortcutRecorderRow(name: name, shortcuts: .shared)
+                }
+            }
             SettingsGroup(title: String(localized: "Figures")) {
                 AdaptiveRow(String(localized: "CPU per app")) {
                     Picker("CPU per app", selection: $settings.cpuScale) {
@@ -124,6 +131,7 @@ struct GeneralSettings: View {
                     .labelsHidden().fixedSize()
                 }
             }
+            ScanFoldersSettings()
             SettingsGroup(title: String(localized: "Settings file")) {
                 AdaptiveRow(String(localized: "Move settings to another Mac")) {
                     Button("Export…") { SettingsTransfer.exportWithPanel() }
@@ -163,6 +171,7 @@ struct PerformanceSettings: View {
 struct PrivacySettingsView: View {
     @Bindable var connections: OutboundConnections
     @Bindable var permissions: PermissionCenter
+    var feed: AIPanelModel = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -170,6 +179,9 @@ struct PrivacySettingsView: View {
                 .foregroundStyle(Tokens.Palette.text2)
             SettingsGroup(title: String(localized: "Connections")) {
                 OutboundConnectionsList(connections: connections).padding(12)
+            }
+            SettingsGroup(title: String(localized: "Coding tools")) {
+                CodingToolPrivacyList(consent: feed.consent, feed: feed).padding(12)
             }
             SettingsGroup(title: String(localized: "Permissions")) {
                 PermissionRow(kind: .location, center: permissions)
@@ -228,7 +240,7 @@ struct HistorySettingsView: View {
                     }
                     .pickerStyle(.segmented).labelsHidden()
                 }
-                .help("When the file reaches this size, the oldest history is dropped first.")
+                .help("When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped.")
                 Hairline()
                 AdaptiveRow(String(localized: "Now")) {
                     Text(size.map { Format.diskBytes(UInt64($0)).text } ?? "—").monospacedDigit()
@@ -246,6 +258,8 @@ struct HistorySettingsView: View {
 }
 
 struct AboutSettings: View {
+    var settings: AppSettings
+    @State private var copied = false
     private var build: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let number = info["CFBundleVersion"] as? String ?? "—"
@@ -272,6 +286,11 @@ struct AboutSettings: View {
             HStack(spacing: 16) {
                 Link("Source code", destination: URL(string: "https://github.com/lvlohammadi/sightglass")!)
                 Link("Report a problem", destination: URL(string: "https://github.com/lvlohammadi/sightglass/issues")!)
+                Button(copied ? String(localized: "Copied") : String(localized: "Copy diagnostics")) {
+                    Diagnostics.copy(settings: settings)
+                    copied = true
+                }
+                .help(String(localized: "Version, macOS, this app's state and its log of the last hour, for a bug report. No measurements, names or paths."))
             }
         }
     }
@@ -322,5 +341,47 @@ struct SettingsSidebar: View {
         guard let index = all.firstIndex(of: selection) else { return .ignored }
         selection = all[min(max(index + step, 0), all.count - 1)]
         return .handled
+    }
+}
+
+/// Per coding tool: whether its usage files may be read, and its live limits. The same stored
+/// values as the switches on the AI cards.
+struct CodingToolPrivacyList: View {
+    @Bindable var consent: LocalFileConsent
+    @Bindable var feed: AIPanelModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(CodingTool.allCases, id: \.self) { tool in
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: Binding(get: { consent.isAllowed(tool) }, set: { consent.set(tool, allowed: $0) })) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Read \(tool.displayName)'s usage files")
+                            Text("On this Mac only; nothing is sent").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    live(tool)
+                }
+            }
+        }
+        .onAppear { feed.refreshClaudeLiveState() }
+    }
+
+    @ViewBuilder
+    private func live(_ tool: CodingTool) -> some View {
+        switch tool {
+        case .claudeCode:
+            if feed.claudeLiveState == .taken {
+                LabeledContent("Claude Code live limits") { Text("Status line in use").foregroundStyle(.secondary) }
+            } else {
+                Toggle("Claude Code live limits", isOn: Binding(get: { feed.claudeLiveState == .on }, set: { feed.setClaudeLive($0) }))
+                    .help("Adds Sightglass as Claude Code's status line, which receives the plan's limits after each response")
+            }
+        case .codex:
+            Toggle("Codex live limits", isOn: Binding(get: { feed.codexCLIOn }, set: { feed.codexCLIOn = $0 }))
+                .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
+        case .cursor:
+            EmptyView()
+        }
     }
 }

@@ -89,6 +89,14 @@ public enum CodexCLIParser {
 public enum AIUsageSettings {
     /// Whether Sightglass may run `codex app-server` to read the plan's limits (off by default).
     public static let codexCLIKey = "ai.codexCLI.on.v1"
+
+    /// Where the owner's answer to "read this tool's usage files?" is kept. Absent until asked.
+    public static func localFilesKey(_ tool: CodingTool) -> String { "ai.localFiles.\(tool.rawValue).v1" }
+
+    /// True only when the owner allowed Sightglass to read `tool`'s usage files.
+    public static func localFilesAllowed(_ tool: CodingTool, defaults: UserDefaults = .standard) -> Bool {
+        defaults.bool(forKey: localFilesKey(tool))
+    }
 }
 
 /// Asks the installed `codex` for the plan's limits through its app server, on a slow schedule.

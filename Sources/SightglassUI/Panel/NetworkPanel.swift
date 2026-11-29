@@ -13,6 +13,8 @@ struct NetworkPanel: View {
     @State private var mode: NetworkPanelModel.ListMode = .apps
     @State private var graphPlayhead = GraphPlayhead()
     @State private var baseline = BaselineLoader()
+    /// 6 h, 24 h and 7 d come from recorded history, like the other panels.
+    @State private var recorded = RecordedSeries()
 
     var body: some View {
         let s = model.snapshot
@@ -24,8 +26,11 @@ struct NetworkPanel: View {
                 Spacer()
             }
             .padding(.horizontal, 4)
-            MirroredGraph(down: range.slice(model.history.networkDown), up: range.slice(model.history.networkUp), slots: range.slots,
-                          times: range.sliceTimes(model.history.times), playhead: graphPlayhead, band: baseline.points)
+            MirroredGraph(down: range.isRecorded ? recorded.values(.networkIn) : range.slice(model.history.networkDown),
+                          up: range.isRecorded ? recorded.values(.networkOut) : range.slice(model.history.networkUp), slots: range.slots,
+                          times: range.isRecorded ? recorded.times : range.sliceTimes(model.history.times), playhead: graphPlayhead,
+                          band: baseline.points)
+                .overlay { RecordedNote(series: recorded, range: range) }
                 .frame(height: 84 * Look.current.graphScale)
                 .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -34,7 +39,7 @@ struct NetworkPanel: View {
             PlayheadBar(playhead: graphPlayhead, model: model)
 
             HStack(alignment: .top, spacing: 8) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime)
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime, target: feed.targetSummary)
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }
@@ -73,9 +78,10 @@ struct NetworkPanel: View {
         }
         .onAppear { feed.activate() }
         .task { await explorer.lookUpIfDue() }
-        .onDisappear { feed.deactivate(); graphPlayhead.reset() }
+        .onDisappear { feed.deactivate(); graphPlayhead.reset(); recorded.clear() }
         .onChange(of: range, initial: true) { _, new in
             graphPlayhead.reset()
+            recorded.load([.networkIn, .networkOut], range: new, store: model.historyStore)
             baseline.load(.series(.networkIn), span: new.span, store: model.historyStore)
         }
     }

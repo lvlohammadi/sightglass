@@ -24,13 +24,20 @@ import Testing
         history.open(configuration: configuration)
         let rule = AlertRule(id: "mem", name: "Memory high", subject: .series(.memoryUsed), threshold: Double(12 << 30), duration: 300)
         var posted: [(String, String, String)] = []
-        let notifier = AlertNotifier(history: history, rules: { [rule] }, post: { posted.append(($0, $1, $2)) })
+        // Each firing is also written as a marker, the way the app's recorder writes it.
+        let notifier = AlertNotifier(history: history, rules: { [rule] }, post: { posted.append(($0, $1, $2)) },
+                                     mark: { await store.addMarker($0); await store.flush() })
         let now = start.addingTimeInterval(900)
         await notifier.evaluate(at: now)
         #expect(posted.count == 1)
         #expect(posted.first?.0 == "Memory high")
         await notifier.evaluate(at: now.addingTimeInterval(60))
         #expect(posted.count == 1)
+        let reader = try HistoryReader(configuration: configuration)
+        let markers = try await reader.markers(in: DateInterval(start: start, end: now.addingTimeInterval(120)), kinds: [.alert])
+        #expect(markers.count == 1)
+        #expect(markers.first?.detail == "Memory high")
+        #expect(markers.first?.value == Double(16 << 30))
     }
 
     @Test func noEnabledRulesReadsNothing() async {

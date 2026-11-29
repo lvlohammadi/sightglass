@@ -297,7 +297,7 @@ struct UsageReaderTests {
         try home.copy(fixture: "codex-rollout.jsonl", to: ".codex/sessions/2026/11/28/r.jsonl")
         let reader = CodingToolUsageReader(
             adapters: [Throwing(tool: .claudeCode), CodexAdapter(home: home.path, environment: [:]), Hanging(tool: .cursor)],
-            policy: UsagePolicy(adapterTimeout: .milliseconds(300)))
+            policy: UsagePolicy(adapterTimeout: .milliseconds(300)), consent: { _ in true })
         let clock = ContinuousClock()
         let start = clock.now
         let result = await reader.read(now: utc("2026-11-28T22:50:00Z"))
@@ -310,7 +310,7 @@ struct UsageReaderTests {
 
     @Test("After a failed read the last figures are stale, never current")
     func staleAfterFailure() async {
-        let reader = CodingToolUsageReader(adapters: [Flaky()])
+        let reader = CodingToolUsageReader(adapters: [Flaky()], consent: { _ in true })
         let t0 = utc("2026-11-28T10:00:00Z")
         let first = await reader.read(now: t0)
         #expect(first[0].limits[0].used.current == .measured(0.5))
@@ -328,7 +328,8 @@ struct UsageReaderTests {
         defer { home.cleanup() }
         let reader = CodingToolUsageReader(adapters: [ClaudeCodeAdapter(home: home.path, environment: [:]),
                                                       CodexAdapter(home: home.path, environment: [:]),
-                                                      CursorAdapter(home: home.path, appPath: home.path + "/Cursor.app")])
+                                                      CursorAdapter(home: home.path, appPath: home.path + "/Cursor.app")],
+                                           consent: { _ in true })
         let result = await reader.read(now: Date())
         #expect(result.count == 3)
         for u in result {
@@ -383,13 +384,47 @@ struct SignInTests {
         let home = try TempHome()
         defer { home.cleanup() }
         let spy = Spy(.codex)
-        let off = CodingToolUsageReader(adapters: [CodexAdapter(home: home.path, environment: [:])], gate: SignInGate(sources: [.codex: spy]))
+        let off = CodingToolUsageReader(adapters: [CodexAdapter(home: home.path, environment: [:])], gate: SignInGate(sources: [.codex: spy]), consent: { _ in true })
         _ = await off.read(now: Date())
         #expect(spy.calls.withLock { $0 } == 0)
         let on = CodingToolUsageReader(adapters: [CodexAdapter(home: home.path, environment: [:])],
-                                       gate: SignInGate(optIn: SignInOptIn(allowed: [.codex]), sources: [.codex: spy]))
+                                       gate: SignInGate(optIn: SignInOptIn(allowed: [.codex]), sources: [.codex: spy]), consent: { _ in true })
         let r = await on.read(now: Date())
         #expect(spy.calls.withLock { $0 } == 1)
         #expect(r[0].source == .signIn)
+    }
+}
+
+@Suite("Local file consent")
+struct LocalFileConsentTests {
+    @Test("Without consent no file is read: the tool shows why, and allowing it reads on the next poll")
+    func gate() async throws {
+        let home = try TempHome()
+        defer { home.cleanup() }
+        try home.copy(fixture: "codex-rollout.jsonl", to: ".codex/sessions/2026/11/28/r.jsonl")
+        let allowed = Mutex(Set<CodingTool>())
+        let reader = CodingToolUsageReader(adapters: [CodexAdapter(home: home.path, environment: [:]),
+                                                      CursorAdapter(home: home.path, appPath: home.path + "/Cursor.app")],
+                                           consent: { tool in allowed.withLock { $0.contains(tool) } })
+        let before = await reader.read(now: utc("2026-11-28T22:50:00Z"))
+        #expect(before[0].installed)                       // the folder exists; nothing was opened
+        #expect(before[0].limits.isEmpty && before[0].estimates.isEmpty && before[0].files.isEmpty)
+        #expect(before[0].limitsUnavailableReason?.contains("not allowed") == true)
+        #expect(!before[1].installed)                      // Cursor is absent
+        #expect(await !reader.consentChanged())
+        allowed.withLock { _ = $0.insert(.codex) }
+        #expect(await reader.consentChanged())
+        let after = await reader.read(now: utc("2026-11-28T22:50:00Z"))
+        #expect(after[0].limits.count == 2)
+        #expect(!after[0].files.isEmpty)
+    }
+
+    @Test("The stored answer: absent means not allowed")
+    func stored() throws {
+        let defaults = try #require(UserDefaults(suiteName: "consent-\(UUID().uuidString)"))
+        #expect(!AIUsageSettings.localFilesAllowed(.claudeCode, defaults: defaults))
+        defaults.set(true, forKey: AIUsageSettings.localFilesKey(.claudeCode))
+        #expect(AIUsageSettings.localFilesAllowed(.claudeCode, defaults: defaults))
+        #expect(!AIUsageSettings.localFilesAllowed(.codex, defaults: defaults))
     }
 }

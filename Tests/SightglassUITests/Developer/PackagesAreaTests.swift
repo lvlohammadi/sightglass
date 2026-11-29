@@ -45,6 +45,34 @@ import Testing
         #expect(vm.results.allSatisfy { $0.hasSuffix("recorded, not run") })
     }
 
+    @Test func toolchainUninstallIsShownAndConfirmedBeforeItRuns() async throws {
+        let feed = PreviewPackagesFeed()
+        let vm = PackagesViewModel(feed: feed)
+        vm.receive(PackagesPreviewData.update)
+        let old = try #require(PackagesPreviewData.update.toolchains.first { !$0.isDefault })
+        vm.selectedToolchains = [old.id]
+        #expect(vm.selectedBytes == 160_000_000)
+        vm.reviewSelection()
+        #expect(vm.pending.count == 1 && feed.runs.isEmpty)
+        #expect(vm.pendingUninstalls == [old.id])
+        let c = Confirmation.of(vm.pending, uninstalls: vm.pendingUninstalls)
+        #expect(c.title == "Uninstall node 18.20.4?")
+        #expect(c.lines.contains { $0.contains("nvm uninstall 18.20.4") })
+        #expect(c.irreversible && c.verb == "Uninstall" && c.total != nil)
+        await vm.confirm()
+        #expect(feed.runs.map(\.id) == [old.id] && vm.selectedToolchains.isEmpty)
+    }
+
+    @Test func mixedSelectionStillReadsAsClean() {
+        let vm = PackagesViewModel(feed: PreviewPackagesFeed())
+        vm.receive(PackagesPreviewData.update)
+        vm.selectedCaches = ["npm-cache"]
+        vm.selectedToolchains = Set(PackagesPreviewData.update.toolchains.filter { !$0.isDefault }.map(\.id))
+        vm.reviewSelection()
+        let c = Confirmation.of(vm.pending, uninstalls: vm.pendingUninstalls)
+        #expect(vm.pending.count == 2 && c.verb == "Clean" && c.title == "Clean 2 items?")
+    }
+
     @Test func rendersLightAndDark() throws {
         let vm = PackagesViewModel(feed: PreviewPackagesFeed())
         vm.receive(PackagesPreviewData.update)

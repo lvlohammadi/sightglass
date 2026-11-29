@@ -12,6 +12,16 @@ public protocol CodingToolAdapter: Sendable {
     func read(now: Date, timeZone: TimeZone) async throws -> ToolUsage
 }
 
+/// An adapter that can tell whether its tool is installed without reading any of its files.
+public protocol InstallProbing: Sendable {
+    /// True when the tool's folders or app exist. Checks existence only.
+    func isInstalled() -> Bool
+}
+
+extension ClaudeCodeAdapter: InstallProbing {}
+extension CodexAdapter: InstallProbing {}
+extension CursorAdapter: InstallProbing {}
+
 /// How usage figures are judged.
 public struct UsagePolicy: Sendable, Equatable {
     /// A limit figure older than this is stale (PRD 7.6: every figure shows its age).
@@ -30,12 +40,22 @@ public actor CodingToolUsageReader {
     private let adapters: [any CodingToolAdapter]
     private let gate: SignInGate
     private let policy: UsagePolicy
+    private let consent: @Sendable (CodingTool) -> Bool
     private var lastGood: [CodingTool: ToolUsage] = [:]
+    private var lastConsent: [CodingTool: Bool] = [:]
 
     /// A reader over `adapters`; the default reads Claude Code, Codex and Cursor from this Mac.
+    /// `consent` says whether the owner allowed a tool's files to be read; a tool without it is
+    /// never read (its card shows why). The default reads the owner's choice from user defaults.
     public init(adapters: [any CodingToolAdapter] = CodingToolUsageReader.defaultAdapters(),
-                gate: SignInGate = SignInGate(), policy: UsagePolicy = UsagePolicy()) {
-        self.adapters = adapters; self.gate = gate; self.policy = policy
+                gate: SignInGate = SignInGate(), policy: UsagePolicy = UsagePolicy(),
+                consent: @escaping @Sendable (CodingTool) -> Bool = { AIUsageSettings.localFilesAllowed($0) }) {
+        self.adapters = adapters; self.gate = gate; self.policy = policy; self.consent = consent
+    }
+
+    /// True when a tool's consent changed since the last read, so the next read should not wait.
+    public func consentChanged() -> Bool {
+        adapters.contains { lastConsent[$0.tool] != consent($0.tool) }
     }
 
     /// Claude Code, Codex and Cursor, reading the current user's home folder.
@@ -48,8 +68,14 @@ public actor CodingToolUsageReader {
     /// One read of every tool. `agents` come from `SightglassDeveloper` and are linked by tool.
     public func read(now: Date, timeZone: TimeZone = .current, agents: [AgentSession] = []) async -> [ToolUsage] {
         let timeout = policy.adapterTimeout
+        var allowed = Set<CodingTool>()
+        for adapter in adapters {
+            let ok = consent(adapter.tool)
+            lastConsent[adapter.tool] = ok
+            if ok { allowed.insert(adapter.tool) } else { lastGood[adapter.tool] = nil }
+        }
         let results = await withTaskGroup(of: (CodingTool, Result<ToolUsage, Error>?).self) { group in
-            for adapter in adapters {
+            for adapter in adapters where allowed.contains(adapter.tool) {
                 group.addTask {
                     let outcome = await Self.withTimeout(timeout) {
                         do { return Result<ToolUsage, Error>.success(try await adapter.read(now: now, timeZone: timeZone)) }
@@ -66,6 +92,13 @@ public actor CodingToolUsageReader {
         var out: [ToolUsage] = []
         for adapter in adapters {
             let tool = adapter.tool
+            guard allowed.contains(tool) else {
+                let installed = (adapter as? any InstallProbing)?.isInstalled() ?? true
+                var usage = ToolUsage.notAllowed(tool, installed: installed, at: now)
+                usage.agentSessionIDs = agents.filter { tool.agentKeys.contains($0.toolKey) }.map(\.id).sorted()
+                out.append(usage)
+                continue
+            }
             var usage: ToolUsage
             switch results[tool] ?? nil {
             case .success(let fresh)?:

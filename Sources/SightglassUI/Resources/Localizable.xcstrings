@@ -36,6 +36,9 @@
     "%arg agents" : {
 
     },
+    "%arg already uses it" : {
+
+    },
     "%arg apps excluded" : {
 
     },
@@ -66,6 +69,9 @@
 
     },
     "%arg free" : {
+
+    },
+    "%arg has no uninstall command Sightglass can run" : {
 
     },
     "%arg is available" : {
@@ -135,6 +141,16 @@
     },
     "%arg rows" : {
 
+    },
+    "%arg shortcut, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg shortcut, %2$arg"
+          }
+        }
+      }
     },
     "%arg tokens" : {
 
@@ -305,10 +321,16 @@
     "7 days" : {
 
     },
+    "AGT" : {
+
+    },
     "AI" : {
 
     },
     "AI provider status pages" : {
+
+    },
+    "AI usage" : {
 
     },
     "About" : {
@@ -332,6 +354,9 @@
     "Adds Sightglass as Claude Code's status line, which receives the plan's limits after each response" : {
 
     },
+    "Add…" : {
+
+    },
     "Administrator" : {
 
     },
@@ -342,6 +367,9 @@
 
     },
     "Agents and containers" : {
+
+    },
+    "Alert" : {
 
     },
     "Alerts" : {
@@ -402,6 +430,9 @@
 
     },
     "Available when Sightglass runs from Applications" : {
+
+    },
+    "Average running frequency of the performance and efficiency cores, read only while this view is open." : {
 
     },
     "BAT" : {
@@ -537,19 +568,22 @@
     "Clear the selection" : {
 
     },
+    "Cluster frequency" : {
+
+    },
     "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
 
     },
     "Codex live limits" : {
 
     },
+    "Codex's server, through the codex command" : {
+
+    },
     "Coding agent" : {
 
     },
     "Coding tools" : {
-
-    },
-    "Coding-tool limits" : {
 
     },
     "Colour" : {
@@ -579,6 +613,9 @@
     "Containers" : {
 
     },
+    "Copied" : {
+
+    },
     "Copy" : {
 
     },
@@ -589,6 +626,9 @@
 
     },
     "Copy URL" : {
+
+    },
+    "Copy diagnostics" : {
 
     },
     "Core time" : {
@@ -628,6 +668,9 @@
 
     },
     "Day" : {
+
+    },
+    "Default" : {
 
     },
     "Default ports only" : {
@@ -852,6 +895,15 @@
     "In use" : {
 
     },
+    "In use by another app: choose another" : {
+
+    },
+    "In use by another app: kept %arg" : {
+
+    },
+    "Include ⌘, ⌥ or ⌃" : {
+
+    },
     "Insights" : {
 
     },
@@ -871,6 +923,9 @@
 
     },
     "Interface" : {
+
+    },
+    "Internet" : {
 
     },
     "Internet quality" : {
@@ -939,6 +994,9 @@
     "Layout" : {
 
     },
+    "Lens" : {
+
+    },
     "Level" : {
 
     },
@@ -993,9 +1051,6 @@
     "Lookup" : {
 
     },
-    "Lookups go to the DNS servers while Sightglass is open" : {
-
-    },
     "Loss" : {
 
     },
@@ -1011,8 +1066,15 @@
     "MIT" : {
 
     },
-    "Measured: %arg of one core with only the menu bar" : {
-
+    "Measured at %arg: %arg of one core with only the menu bar" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Measured at %1$arg: %2$arg of one core with only the menu bar"
+          }
+        }
+      }
     },
     "Measuring caches, dependency folders and toolchains…" : {
 
@@ -1147,6 +1209,9 @@
     "No findings in the last hour." : {
 
     },
+    "No folders. Worktrees are found only from running processes, and dependency folders are not searched." : {
+
+    },
     "No history recorded for this span" : {
 
     },
@@ -1189,6 +1254,9 @@
     "No recorded history yet." : {
 
     },
+    "No reply yet" : {
+
+    },
     "No rules." : {
 
     },
@@ -1229,6 +1297,9 @@
 
     },
     "Not now" : {
+
+    },
+    "Not read yet" : {
 
     },
     "Nothing needs a look" : {
@@ -1274,6 +1345,9 @@
 
     },
     "On disk" : {
+
+    },
+    "On this Mac only; nothing is sent" : {
 
     },
     "One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items." : {
@@ -1483,6 +1557,9 @@
     "Privileged helper" : {
 
     },
+    "Probes go out of this Mac every few seconds while Sightglass is open" : {
+
+    },
     "Probes go to the router %arg" : {
 
     },
@@ -1508,6 +1585,9 @@
 
     },
     "Public address lookup" : {
+
+    },
+    "Public target" : {
 
     },
     "Pull" : {
@@ -1540,6 +1620,12 @@
     "Read %arg" : {
 
     },
+    "Read %arg's usage files" : {
+
+    },
+    "Read %arg's usage files on this Mac to show its limits and token counts? Nothing is sent anywhere." : {
+
+    },
     "Reading" : {
 
     },
@@ -1550,6 +1636,9 @@
 
     },
     "Reading images, volumes and build cache…" : {
+
+    },
+    "Reading its files is off · Settings › Privacy" : {
 
     },
     "Reading recorded history…" : {
@@ -1604,6 +1693,9 @@
 
     },
     "Report a problem" : {
+
+    },
+    "Reset" : {
 
     },
     "Reset panels to default" : {
@@ -1681,7 +1773,13 @@
     "Save and replay" : {
 
     },
+    "Scan folders" : {
+
+    },
     "Search" : {
+
+    },
+    "Searched for worktrees and dependency folders" : {
 
     },
     "See what your Mac is doing, and who is doing it." : {
@@ -1703,6 +1801,9 @@
 
     },
     "Series" : {
+
+    },
+    "Set a public target in the Network window" : {
 
     },
     "Settings" : {
@@ -1727,6 +1828,9 @@
 
     },
     "Short" : {
+
+    },
+    "Shortcuts" : {
 
     },
     "Show" : {
@@ -1869,6 +1973,9 @@
     "Stop %arg?" : {
 
     },
+    "Stop searching this folder" : {
+
+    },
     "Stop…" : {
 
     },
@@ -1929,6 +2036,9 @@
     "The combined item shows only the Sightglass glyph, for a crowded menu bar." : {
 
     },
+    "The default toolchain is not offered for removal" : {
+
+    },
     "The digits of every value. All three keep fixed widths." : {
 
     },
@@ -1977,6 +2087,9 @@
     "Today" : {
 
     },
+    "Toolchains" : {
+
+    },
     "Toolchains unused for 90 days, not the default" : {
 
     },
@@ -1989,7 +2102,13 @@
     "Total" : {
 
     },
+    "Type a shortcut…" : {
+
+    },
     "Under Allow in the Menu Bar, turn on Sightglass." : {
+
+    },
+    "Uninstall selected…" : {
 
     },
     "Unit" : {
@@ -2061,6 +2180,9 @@
     "Version" : {
 
     },
+    "Version, macOS, this app's state and its log of the last hour, for a bug report. No measurements, names or paths." : {
+
+    },
     "View" : {
 
     },
@@ -2085,7 +2207,7 @@
     "When" : {
 
     },
-    "When the file reaches this size, the oldest history is dropped first." : {
+    "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
 
     },
     "Who is using it" : {
@@ -2121,6 +2243,9 @@
     "Work" : {
 
     },
+    "Works in every app. Needs no Accessibility permission." : {
+
+    },
     "Worktree" : {
 
     },
@@ -2154,9 +2279,6 @@
     "cache write %arg" : {
 
     },
-    "each tool's own service, after sign-in" : {
-
-    },
     "free of %arg" : {
 
     },
@@ -2173,6 +2295,9 @@
 
     },
     "left" : {
+
+    },
+    "loss %arg%%" : {
 
     },
     "macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected." : {

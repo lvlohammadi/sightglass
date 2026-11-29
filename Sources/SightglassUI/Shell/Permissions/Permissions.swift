@@ -1,3 +1,5 @@
+import SightglassEngine
+import os
 import AppKit
 import CoreLocation
 import Observation
@@ -100,6 +102,7 @@ final class PermissionCenter {
         guard let provider = providers[kind], state(kind) == .notAsked else { return }
         defaults.removeObject(forKey: Self.declinedKey(kind))
         states[kind] = await provider.request()
+        Log.permissions.notice("\(kind.rawValue, privacy: .public) permission is now \(String(describing: self.state(kind)), privacy: .public)")
     }
 
     /// The user chose "Not now".
@@ -233,10 +236,41 @@ final class NotificationPermission: PermissionProvider {
 /// Menu Bar, or no room beside the notch), the app is unreachable. This guide says how to
 /// bring it back.
 ///
-/// Hook in: `StatusBarController` shows it in a small window when
-/// `MenuBarHiddenGuide.isHidden(statusItem:)` is true a few seconds after launch.
+/// `AppDelegate` calls `checkAfterLaunch(items:)`, which shows it once when every item is hidden.
 struct MenuBarHiddenGuide: View {
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
+    static let shownKey = "menuBarGuide.shown"
+    /// Closes the window it is shown in.
+    var done: () -> Void = {}
+
+    /// Shown only when every Sightglass item is hidden (an item still visible is a way back
+    /// in), and only once: after that the guide stays in Troubleshooting.
+    static func shouldShow(hidden: [Bool], alreadyShown: Bool) -> Bool {
+        !alreadyShown && !hidden.isEmpty && hidden.allSatisfy { $0 }
+    }
+
+    private static var window: NSWindow?
+
+    /// Checks the items once, a few seconds after launch, and shows the guide if they are all hidden.
+    @MainActor
+    static func checkAfterLaunch(items: @escaping @MainActor () -> [NSStatusItem], defaults: UserDefaults = .standard) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            let hidden = items().map { isHidden(statusItem: $0) }
+            guard shouldShow(hidden: hidden, alreadyShown: defaults.bool(forKey: shownKey)) else { return }
+            defaults.set(true, forKey: shownKey)
+            Log.menuBar.notice("Every menu bar item is hidden; showing the guide")
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 240),
+                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.title = String(localized: "Sightglass")
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: MenuBarHiddenGuide { Self.window?.close(); Self.window = nil })
+            window.center()
+            Self.window = window
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate()
+        }
+    }
 
     /// Whether the status item is not on screen: no window, or a window that is not visible.
     @MainActor
@@ -254,8 +288,11 @@ struct MenuBarHiddenGuide: View {
                 step(2, String(localized: "Under Allow in the Menu Bar, turn on Sightglass."))
                 step(3, String(localized: "If the menu bar is full, hold ⌘ and drag other items aside."))
             }
-            Button("Open Menu Bar Settings") { NSWorkspace.shared.open(Self.settingsURL) }
-                .keyboardShortcut(.defaultAction)
+            HStack {
+                Button("Done", action: done)
+                Button("Open Menu Bar Settings") { NSWorkspace.shared.open(Self.settingsURL); done() }
+                    .keyboardShortcut(.defaultAction)
+            }
         }
         .padding(20)
         .frame(width: 360, alignment: .leading)

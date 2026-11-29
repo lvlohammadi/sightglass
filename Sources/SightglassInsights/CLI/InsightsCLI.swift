@@ -16,20 +16,23 @@ public enum InsightsCLI {
     ]
 
     static let help = """
-    Usage: sightglass insights [--lookback <min>] [--at <time>] [--db <path>] [--json]
+    Usage: sightglass insights [--lookback <min>] [--folder <path>]... [--at <time>] [--db <path>] [--json]
            sightglass why [slow|hot|battery|disk] [--at <time>] [--db <path>] [--json]
            sightglass alerts [--rules <file.json>] [--days <n>] [--at <time>] [--db <path>] [--json]
 
       --db <path>      History database (default: the app's, \(HistoryConfiguration.defaultFileURL.path))
       --at <time>      Evaluate as of this ISO 8601 time instead of now
       --lookback <min> insights: minutes of history the rules look back over (default 60)
+      --folder <path>  insights: measure the worktrees and dependency folders under this folder now,
+                       so idle-cost can judge the disk they hold (repeatable; nothing is measured without it)
       --rules <file>   alerts: a JSON array of alert rules (default: the built-in example rules)
       --days <n>       alerts: days to replay (default 7)
       --json           Machine-readable output
       -h, --help       Show this help
 
     Every finding names who, gives the numbers and the stretch of history behind them.
-    Forecasts and inferences are marked ≈. Nothing is sampled: only recorded history is read.
+    Forecasts and inferences are marked ≈. Nothing is sampled: only recorded history is read,
+    plus the folder sizes --folder asks for.
     """
 
     struct Options {
@@ -42,6 +45,7 @@ public enum InsightsCLI {
         var rules: URL?
         var days: Double = 7
         var questions: [WhyQuestion] = []
+        var folders: [String] = []
 
         static func parse(_ arguments: [String]) throws -> Options {
             var o = Options()
@@ -64,6 +68,7 @@ public enum InsightsCLI {
                 case "--lookback":
                     guard let m = Double(try value(arg)), m >= 5, m <= 1_440 else { throw Problem(message: "--lookback takes 5 to 1440 minutes") }
                     o.lookbackMinutes = m
+                case "--folder": o.folders.append((try value(arg) as NSString).expandingTildeInPath)
                 case "--rules": o.rules = URL(fileURLWithPath: (try value(arg) as NSString).expandingTildeInPath)
                 case "--days":
                     guard let d = Double(try value(arg)), d > 0, d <= 90 else { throw Problem(message: "--days takes 1 to 90") }
@@ -77,8 +82,12 @@ public enum InsightsCLI {
         }
     }
 
+    /// Measures the worktrees and dependency folders under some folders, for `--folder`. The
+    /// tool passes one built from the developer and packages modules; Insights measures nothing itself.
+    public typealias DiskHoldingSource = @Sendable (_ folders: [String]) async -> [DiskHolding]
+
     /// Runs `arguments` (command first) and returns the exit status.
-    public static func run(_ arguments: [String]) async -> Int32 {
+    public static func run(_ arguments: [String], diskHoldings: DiskHoldingSource = { _ in [] }) async -> Int32 {
         if arguments.contains("--help") || arguments.contains("-h") {
             print(help)
             return 0
@@ -97,7 +106,7 @@ public enum InsightsCLI {
             switch options.command {
             case "why": try await why(options, reader, now)
             case "alerts": try await alerts(options, reader, now)
-            default: try await insights(options, reader, now)
+            default: try await insights(options, reader, now, holdings: options.folders.isEmpty ? [] : await diskHoldings(options.folders))
             }
             return 0
         } catch let problem as Options.Problem {
@@ -135,10 +144,10 @@ public enum InsightsCLI {
 
     // MARK: insights
 
-    static func insights(_ o: Options, _ history: any HistoryQuerying, _ now: Date) async throws {
+    static func insights(_ o: Options, _ history: any HistoryQuerying, _ now: Date, holdings: [DiskHolding] = []) async throws {
         var thresholds = InsightThresholds()
         thresholds.lookback = o.lookbackMinutes * 60
-        let engine = InsightsEngine(history: history, thresholds: thresholds)
+        let engine = InsightsEngine(history: history, thresholds: thresholds, diskHoldings: holdings)
         let report = try await engine.evaluate(.allFindings, at: now)
         if o.json { return try printJSON(report) }
         print(text(report, lookback: thresholds.lookback))

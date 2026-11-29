@@ -174,6 +174,10 @@ extension ScreenDemand {
         case .disk: [.diskSpace]
         case .temperature: [.sensors]
         case .power, .battery: [.battery]
+        // Read from the developer store, which the status bar activates for this cell.
+        case .agents: []
+        // From the AI store's latest read and the developer store.
+        case .aiUsage: []
         }
     }
 
