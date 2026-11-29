@@ -17,7 +17,32 @@ PRD §9 sets a budget for the monitor's own use of the machine and asks that eve
 
 Where the time goes was found with `sample(1)` and the Time Profiler (`xcrun xctrace record --template 'Time Profiler' --attach <pid>`), which counts only time on a CPU.
 
-## Results
+## Performance modes
+
+Build `c17c7cd` (`scripts/make-app.sh --no-launch`), 2026-11-29 11:54–12:21, five minutes per run, each starting 20 s after launch. Each run used a copy of the bundle whose executable is renamed `SightglassPerf` and whose bundle identifier ends in `.perf`, so other sessions' `pkill -x Sightglass` could not stop it and its mode setting did not touch the real app's preferences. CPU is from `ps` CPU time; footprint is the peak of `footprint(1)` read every 10 s; resident (RSS, from `ps`) is shown too, because it is the figure `ps` and Activity Monitor's "Real Memory" show. Menu bar refresh 2 s, the combined item with CPU, memory and download.
+
+| Mode and what is open | CPU, share of one core | Footprint, peak | Resident, peak | Load average | PRD budget |
+|---|---|---|---|---|---|
+| Efficient, menu bar only | **0.28%** | **18 MB** | 67 MB | 12.9 | 0.5% (aim 0.3%), 40 MB |
+| Efficient, CPU panel open and pinned | **2.41%** | 35 MB | 100 MB | 11.0 | 2%, 120 MB |
+| Efficient, main window open | **1.94%** | 49 MB | 114 MB | 5.0 | 5%, 200 MB |
+| Balanced, menu bar only | 0.62% | 18 MB | 71 MB | 10.9 | |
+| Detailed, menu bar only | 0.79% | 19 MB | 75 MB | 3.2 | |
+
+The same Efficient states on `e89b005` (the same engine, 11:24–11:35): menu bar only 0.42% and 18 MB (load 8.4); CPU panel pinned 1.81% and 40 MB (load 4.2). The panel is within its budget at a load average of 4 and over it at 11: the load from other work on this Mac slows the efficiency cores Sightglass runs on, and it varied from 3 to 15 during these runs.
+
+**Engine alone.** The engine's own CPU time for one simulated minute, counted on its thread (`TickBudgetTests`, real sources, menu bar showing CPU, memory and network): Efficient 35 ms, Balanced 58 ms, Detailed 98 ms. That is 0.06%, 0.10% and 0.16% of a core. The rest of each mode's cost is the main thread drawing what changed.
+
+**Where the panel's cost goes.** A 60 s Time Profiler trace of the pinned CPU panel (Efficient) gives 1,919 ms: 1,538 ms on the main thread, of which SwiftUI's update of the panel is 866 ms and the Core Animation commit 418 ms, once per second (1.2 updates a second), and about 320 ms for the engine, mostly the process sweep every 2 s. The panel re-evaluates its whole view tree on each snapshot; its owner list and key-value rows could skip the seconds in which their figures did not change, as the window's owner table now does (`OwnersTable` is `Equatable`), which is why the main window, though it shows more, costs less. The panel views are being reworked on `feat/visual`; that change belongs there.
+
+**What caused the rise from about 0.3% to 1.3–1.6%.**
+
+- **CPU:** the VPN decision added in `e60853d` read the routing table and the VPN service list every 5 s, about 43 ms a time (Time Profiler, 260 ms in 30 s), which is 0.8% of a core on its own. `b3c6cf5` keeps the answer until macOS reports a network change, with a 2-minute fallback.
+- **Wake-ups:** a feed was counted as due 25% early, so the 2 s reads ran about every 1.5 s, and the slower feeds woke the engine on their own schedule. Fixed in `e89b005`: a read is never early, and slow feeds ride on the fast feed's wake-ups.
+- **Memory:** 72–75 MB is resident memory (RSS), not footprint. The footprint stayed at 18 to 21 MB throughout; RSS also counts the shared system frameworks (AppKit, Core Text, SwiftUI) the process has touched, which other apps share. The 16 MB of the earlier figures was footprint, the figure the PRD's budget uses.
+- **Start-up in the window:** a measurement that begins at launch includes the one-off start-up work (listing the SMC keys, the first sweep classifying every process, the battery health read), about 0.5 s of CPU. These runs start 20 s after launch.
+
+## Results before performance modes
 
 Menu bar only, three minutes each, 2026-11-29, before the fixes of the next round (see "Changes" below):
 
@@ -95,11 +120,11 @@ Time Profiler breakdown of the remaining engine cost over 60 s (296 ms of CPU, 2
 
 ## Memory
 
-The footprint stays at 16 to 17 MB with only the menu bar (budget 80 MB). Opening a panel loads SwiftUI and its view tree; closing it releases the panel's views.
+The footprint stays at 18 to 21 MB with only the menu bar. Opening a panel loads SwiftUI and its view tree; closing it releases the panel's views, and since `e89b005` closing the main window releases its views too (a hidden hosting view kept observing the model). Resident memory (RSS) is 67 to 80 MB with only the menu bar; most of it is shared framework pages.
 
 ## Not measured yet
 
-- On battery power, and with Low Power Mode on (PRD §9 asks rates to drop then; not built).
+- On battery power, and with Low Power Mode on. The policy steps one mode toward Efficient then (unit-tested), but no run was made on battery.
 - The main window on the Timeline (the Timeline does not exist yet).
 - Energy: the app's own `ri_energy_nj` is shown in its footer, but no run recorded it here.
 - Any chip other than M3 Pro.

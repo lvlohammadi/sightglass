@@ -30,6 +30,6 @@ enum PerformanceModeInfo {
         }
     }
 
-    /// Filled from the five-minute runs in docs/overhead.md.
-    static let measured: [PerformanceMode: String] = [.efficient: "0.4%", .balanced: "0.7%", .detailed: "1.0%"]
+    /// From the five-minute runs in docs/overhead.md ("Performance modes", 2026-11-29).
+    static let measured: [PerformanceMode: String] = [.efficient: "0.28%", .balanced: "0.62%", .detailed: "0.79%"]
 }

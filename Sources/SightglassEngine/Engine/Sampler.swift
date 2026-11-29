@@ -207,15 +207,17 @@ public actor Sampler: HistoryReading {
     private func sample(_ feeds: Set<Feed>, now: MonotonicTime) -> Snapshot {
         let cpuAtStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         defer { cpuNanoseconds &+= clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) &- cpuAtStart }
-        if feeds.contains(.cpu) { sampleCPU(now: now) }
-        if feeds.contains(.memory) { sampleMemory(now: now) }
-        if feeds.contains(.network) { sampleNetwork(now: now) }
-        if feeds.contains(.diskIO) { sampleDiskIO(now: now) }
-        if feeds.contains(.gpu) { markRead(.gpu, now: now); gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source") }
-        if feeds.contains(.processes) { sampleProcesses(now: now) }
-        if feeds.contains(.sensors) { sampleSensors(now: now) }
-        if feeds.contains(.battery) { markRead(.battery, now: now); battery = sources.battery?.readBattery() ?? .unavailable("No battery source") }
-        if feeds.contains(.diskSpace) { sampleSlow(now: now) }
+        // Each feed is timed at its own read, not at the start of the wake-up: a rate divides
+        // by the time between its two counter reads, whatever was read before it.
+        if feeds.contains(.cpu) { sampleCPU(now: clock.now()) }
+        if feeds.contains(.memory) { sampleMemory(now: clock.now()) }
+        if feeds.contains(.network) { sampleNetwork(now: clock.now()) }
+        if feeds.contains(.diskIO) { sampleDiskIO(now: clock.now()) }
+        if feeds.contains(.gpu) { markRead(.gpu, now: clock.now()); gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source") }
+        if feeds.contains(.processes) { sampleProcesses(now: clock.now()) }
+        if feeds.contains(.sensors) { sampleSensors(now: clock.now()) }
+        if feeds.contains(.battery) { markRead(.battery, now: clock.now()); battery = sources.battery?.readBattery() ?? .unavailable("No battery source") }
+        if feeds.contains(.diskSpace) { sampleSlow(now: clock.now()) }
         if !feeds.isDisjoint(with: Feed.vitals) {
             var resolution: [Feed: Double] = [:]
             for feed in [Feed.cpu, .memory, .network, .gpu, .diskIO, .sensors, .battery] {

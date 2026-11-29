@@ -82,6 +82,7 @@ public final class Verifier: @unchecked Sendable {
                     options.log("load round \(i + 1)/\(options.loadRounds)")
                     round(index: i)
                 }
+                powerStepCheck()
                 recorder.setChildren([])
                 generator.stop()
                 note("load removed; temporary folder deleted: \(!FileManager.default.fileExists(atPath: generator.folder.path))")

@@ -50,7 +50,7 @@ extension Verifier {
         windowPlacements = Self.placements(started: r.started, ended: r.ended, interval: Double(I))
         // When the output states each feed's window (wall clock, microseconds), use it exactly.
         stated = Self.statedWindows(j)
-        let placements = (stated["cpu"].map { [$0] } ?? windowPlacements).compactMap { recorder.shares(from: $0.start, to: $0.end) }
+        let placements = (stated["cpu"].map(Self.jittered) ?? windowPlacements).compactMap { recorder.shares(from: $0.start, to: $0.end) }
         let window = (center - w / 2, center + w / 2)
         cpuChecks(j, refs: placements, top: TopHeader.parseLast(topR.output), preSys: preSys.output, postSys: postSys.output)
         memoryChecks(j, pre: VMStat.parse(preVM.output), post: VMStat.parse(postVM.output), preSys: preSys, postSys: postSys)
@@ -88,6 +88,14 @@ extension Verifier {
             out[name] = (start, end)
         }
         return out
+    }
+
+    /// A stated window, with each edge moved by this tool's own sampling step (10 ms) either
+    /// way: the reference counters are known only at that step, so a burst inside the step at
+    /// an edge can fall on either side. The middle entry is the window itself.
+    static func jittered(_ w: (start: Double, end: Double)) -> [(start: Double, end: Double)] {
+        let step = 0.01
+        return [(w.start - step, w.end), (w.start, w.end - step), w, (w.start, w.end + step), (w.start + step, w.end)]
     }
 
     static func placements(started: Double, ended: Double, interval: Double) -> [(start: Double, end: Double)] {
@@ -318,7 +326,7 @@ extension Verifier {
         let ref = "same counter, every 10 ms, same window"
         var feed = "network"
         func bracket(_ f: (Double, Double) -> Double?) -> (mid: Double?, range: ClosedRange<Double>?) {
-            let v = (stated[feed].map { [$0] } ?? windowPlacements).compactMap { f($0.start, $0.end) }
+            let v = (stated[feed].map(Self.jittered) ?? windowPlacements).compactMap { f($0.start, $0.end) }
             return (v.isEmpty ? nil : v[v.count / 2], v.isEmpty ? nil : v.min()!...v.max()!)
         }
         var physical = [(Double, Double) -> (Double, Double)?]()

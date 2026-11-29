@@ -62,7 +62,7 @@ public struct FigureDefinition: Sendable, Equatable {
               rounding: "one decimal below 100 GB; menu bar whole GB", source: "volumeTotalCapacity and volumeAvailableCapacityForImportantUsage (available includes purgeable)"),
         .init(name: "GPU use", unit: "% of the GPU", window: "the driver's own short window", clock: "the driver's own", rounding: "whole percent",
               source: "IOAccelerator PerformanceStatistics, Device Utilization %"),
-        .init(name: "System power", unit: "watts", window: "the controller's one-second reading", clock: "the SMC's own",
+        .init(name: "System power", unit: "watts, the whole machine (SoC, memory, display, storage)", window: "the controller's reading, updated about once a second; follows a load change within about 1.5 s", clock: "the SMC's own",
               rounding: "one decimal from 1 W, whole mW below; menu bar one decimal below 10 W", source: "SMC key PSTR; the battery gauge's SystemLoad (60 s average) only as an estimate when the SMC fails"),
         .init(name: "Energy per owner", unit: "watts", window: sweep, clock: uptime, rounding: "one decimal from 1 W, whole mW below",
               source: "ri_energy_nj: energy the kernel charges to the CPU cores that ran the owner's processes; no GPU, display or memory. One busy P core ≈ 4 W, a lightly used E core a few mW"),

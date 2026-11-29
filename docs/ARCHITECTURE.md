@@ -67,6 +67,16 @@ What the engine reads, and how often, is decided in one place: `PerformancePolic
 - **Power:** on battery, in Low Power Mode or under serious thermal pressure the mode in effect steps once toward Efficient.
 - **Wake-ups:** a slow feed that would come due before the next wake-up is read on the current one, so the engine wakes only at the pace of its fastest feed; nothing is read early.
 - **Gaps:** a feed whose last read is more than five of its intervals old (the Mac slept, the app was paused) starts a new window instead of averaging across it.
+- **What the recorder can keep per mode.** The SQLite recorder stores what each snapshot carries, so a series can be no finer than its feed's read rate. Four series the insights rules ask for are not recorded yet (they need series keys in `SnapshotBridge`, part of wiring the recorder into the app):
+
+  | Series | Feed | Efficient | Balanced | Detailed | Note |
+  |---|---|---|---|---|---|
+  | Free disk space | disk space | 2 min | 1 min | 30 s | Enough for "disk filling up" in every mode |
+  | Fan speed | sensors | 30 s | 10 s | 5 s | Efficient sees sustained fan use, not short spin-ups |
+  | Connectivity (primary interface, router, VPN) | network | 10 s (2 s if the menu bar shows network) | 2 s | 1 s | A change of state, cheap to record as events |
+  | Battery power (system power on battery) | battery | 30 s | 10 s | 5 s | Battery impact over minutes works in Efficient; short spikes need Balanced or Detailed |
+
+  Recording them costs only rows: the reads already happen. Disk space and connectivity can be recorded in every mode; fan speed and battery power at Efficient's 30 s are coarse, so rules that judge seconds (a fan spin-up, a power spike) should say so instead of reading 30 s points as detail.
 - Not yet wired into the app, and so not read at all: per-app network flows, quality probes, containers, worktree and package scans (`SightglassNetwork`, `SightglassDeveloper`, `SightglassPackages`). When they are, they read only while their view is open or their recording is turned on.
 
 ## History
@@ -106,7 +116,7 @@ Defined in code in `FigureDefinition.all` (`Sources/SightglassEngine/Core/Defini
 | Disk activity | bytes per second, decimal | between two reads: 1 s while a view shows it; otherwise by performance mode (Efficient: the menu bar refresh if shown there, else 10 s; Balanced 2 s; Detailed 1 s) | CLOCK_UPTIME_RAW (stops in sleep) | as network rate | IOBlockStorageDriver statistics, per disk, summed over disks present in both samples |
 | Disk space | bytes, decimal (as Finder) | instant (30 s tier) | none: one read | one decimal below 100 GB; menu bar whole GB | volumeTotalCapacity and volumeAvailableCapacityForImportantUsage (available includes purgeable) |
 | GPU use | % of the GPU | the driver's own short window | the driver's own | whole percent | IOAccelerator PerformanceStatistics, Device Utilization % |
-| System power | watts | the controller's one-second reading | the SMC's own | one decimal from 1 W, whole mW below; menu bar one decimal below 10 W | SMC key PSTR; the battery gauge's SystemLoad (60 s average) only as an estimate when the SMC fails |
+| System power | watts, the whole machine (SoC, memory, display, storage) | the controller's reading, updated about once a second; follows a load change within about 1.5 s | the SMC's own | one decimal from 1 W, whole mW below; menu bar one decimal below 10 W | SMC key PSTR; the battery gauge's SystemLoad (60 s average) only as an estimate when the SMC fails |
 | Energy per owner | watts | between two process sweeps: 2 s with a view open; otherwise Efficient 30 s, Balanced 10 s, Detailed 5 s | CLOCK_UPTIME_RAW (stops in sleep) | one decimal from 1 W, whole mW below | ri_energy_nj: energy the kernel charges to the CPU cores that ran the owner's processes; no GPU, display or memory. One busy P core ≈ 4 W, a lightly used E core a few mW |
 | Temperature | °C | instant, read every 5 s with a view open; otherwise Efficient 30 s, Balanced 10 s, Detailed 5 s | none: one read | whole degree | SMC: mean of every performance-core (Tp*) and efficiency-core (Te*) sensor; the hottest is listed separately |
 | Fan speed | revolutions per minute | instant | none: one read | whole rpm | SMC F<n>Ac, read only |

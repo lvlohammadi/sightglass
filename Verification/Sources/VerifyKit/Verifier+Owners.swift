@@ -318,6 +318,38 @@ extension Verifier {
         }
     }
 
+    // MARK: Power step
+
+    /// System power with the load children running and then paused, a few seconds apart: the
+    /// drop should match the energy the children's own counters report. A same-minute step,
+    /// so other work on the Mac moves both readings alike. System power (SMC PSTR) follows a
+    /// load change within about 1.5 s, so each side waits 3 s before reading.
+    func powerStepCheck() {
+        guard let pids = load?.cpuPids, !pids.isEmpty else { return }
+        func power() -> Double? {
+            let reads = (0..<3).compactMap { _ in
+                JSONValue.parse(sh(options.sightglass, "vitals", "--json", "--interval", "0.3").output)?["battery"]["systemPowerWatts"].reading
+            }
+            return reads.isEmpty ? nil : reads.sorted()[reads.count / 2]
+        }
+        Thread.sleep(forTimeInterval: 3)
+        let before = loadRusage()
+        let running = power()
+        let after = loadRusage()
+        for pid in pids { kill(pid, SIGSTOP) }
+        Thread.sleep(forTimeInterval: 3)
+        let paused = power()
+        for pid in pids { kill(pid, SIGCONT) }
+        guard let b = before, let a = after, let running, let paused, a.time > b.time else {
+            note("power step check skipped: no reading"); return
+        }
+        let children = b.perPid.compactMap { pid, x in a.perPid[pid].map { ($0.energy - x.energy) / (a.time - b.time) } }.reduce(0, +)
+        add(Observation("battery.systemPowerWatts drop when the load children pause", reference: "Σ ri_energy_nj of the children while running (same minute)",
+                        unit: .watts, sightglass: running - paused, ref: children, tolerance: 0.3 * children, toleranceText: "drop ≥ 70% of children",
+                        bracket: (0.7 * children)...(children + 20),
+                        note: String(format: "running %.2f W, paused %.2f W", running, paused)))
+    }
+
     // MARK: Across phases
 
     func crossPhaseChecks() {
@@ -332,10 +364,12 @@ extension Verifier {
                             sightglass: sd, ref: 0, tolerance: 4, toleranceText: "≤ 4 °C"))
         }
         if let idle = median("systemPower", "idle"), let loaded = median("systemPower", "load"), let children = median("loadChildrenWatts", "load") {
+            // The idle and load medians are minutes apart on a Mac whose other work moves system
+            // power by 10 W or more, so this is context; the step check below decides.
             add(Observation("battery.systemPowerWatts rise vs load children energy", reference: "Σ ri_energy_nj of load children (per-process counter)",
                             unit: .watts, sightglass: loaded - idle, ref: children, tolerance: 0.2 * children, toleranceText: "rise ≥ 80% of children",
                             bracket: (0.8 * children)...(children + 40),
-                            note: "system power counts the whole machine, including memory, disk and fans the load also drives"))
+                            note: "idle baseline taken minutes earlier, not controlled; see the pause step check").info())
         }
         if let share = median("attributedShare", "idle") { note("median attributed share, idle: \(String(format: "%.1f%%", share * 100))") }
         if let share = median("attributedShare", "load") { note("median attributed share, load: \(String(format: "%.1f%%", share * 100))") }

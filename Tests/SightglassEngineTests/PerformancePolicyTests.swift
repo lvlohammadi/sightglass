@@ -166,6 +166,27 @@ final class CountingSources: Sendable {
         #expect(json.contains("\"cpu\" : {"))
     }
 
+    /// A rate divides by the time between its own two reads, not between two wake-ups: what was
+    /// read before it in a wake-up must not shift its window. (At 47 MB/s a few milliseconds
+    /// of difference were 1 to 4% of the figure.)
+    @Test func ratesUseTheTimeOfTheirOwnReads() async {
+        /// Each reading of the clock is 100 ms after the previous one.
+        final class TickingClock: EngineClock, @unchecked Sendable {
+            private let time = Mutex<UInt64>(1_000_000_000)
+            func now() -> MonotonicTime { MonotonicTime(nanoseconds: time.withLock { $0 += 100_000_000; return $0 }) }
+        }
+        let received = Scripted<UInt64>(0)
+        var sources = EngineSources(machine: testMachine)
+        sources.cpu = StubCPU(ticks: Scripted([CoreTicks(user: 0, system: 0, idle: 0, nice: 0), CoreTicks(user: 0, system: 0, idle: 0, nice: 0)]))
+        sources.network = StubNetwork(received: received)
+        let sampler = Sampler(sources: sources, clock: TickingClock(), plan: SamplingPlan(intervals: [.cpu: 1, .network: 1]))
+        await sampler.sampleOnce(feeds: [.cpu, .network])   // clock reads: wake-up, cpu, network
+        received.value = 1_000
+        let s = await sampler.sampleOnce(feeds: [.network])  // clock reads: wake-up, network
+        // Network reads were 2 clock reads (0.2 s) apart; the wake-ups were 3 (0.3 s) apart.
+        #expect(s.network.downBytesPerSecond.value.map { abs($0 - 5_000) < 1e-6 } == true)
+    }
+
     @Test func anEmptyPlanReadsNothingAndSleepsLong() async {
         let (c, sampler) = await run(SamplingPlan(intervals: [:]), seconds: 600)
         #expect(c.counts.withLock { $0.isEmpty })
