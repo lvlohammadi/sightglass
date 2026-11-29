@@ -1,0 +1,66 @@
+import Foundation
+import SightglassEngine
+import SightglassHistory
+@testable import SightglassNetwork
+@testable import SightglassUI
+import Synchronization
+import Testing
+
+@MainActor @Suite struct NetworkHistoryRecorderTests {
+    func temporaryFile(_ name: String) -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("sightglass-\(UUID().uuidString)-\(name)")
+    }
+
+    @Test func writesEachClosedMinuteWithNetworkMeasuresOnly() async {
+        let source = FakeNetworkSource()
+        var open = false
+        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { open }, privacy: { PrivacySettings() }, archiveURL: nil)
+        let written = Mutex<[UsageSample]>([])
+        let writer: NetworkHistoryRecorder.Writer = { sample in written.withLock { $0.append(sample) } }
+        let t0 = Date(timeIntervalSince1970: 1_800_000_030)
+        await recorder.tick(now: t0, writer: writer)               // first tick: no closed minute yet
+        #expect(written.withLock { $0 }.isEmpty)
+        let callsWhileClosed = source.calls.withLock { $0 }
+        #expect(callsWhileClosed == 1)                              // no view open: the recorder sampled
+        open = true
+        await recorder.tick(now: t0.addingTimeInterval(130), writer: writer)  // two minutes closed
+        #expect(source.calls.withLock { $0 } == callsWhileClosed)   // a view samples; the recorder does not
+        let samples = written.withLock { $0 }
+        #expect(samples.count == 2)
+        let browser = samples[0].owners.first { $0.owner.name == "Browser" }
+        #expect(browser?.values[.networkIn]?.value == 4_000_000)
+        #expect(browser?.values[.cpuTime] == nil)
+        #expect(samples[0].durationNanoseconds == 60_000_000_000)
+        #expect(browser?.owner.id == OwnerID(kind: .app, key: "browser"))
+    }
+
+    @Test func savesAndRestoresTheSiteHistory() async throws {
+        let url = temporaryFile("network.json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let source = FakeNetworkSource()
+        let privacy = PrivacySettings(siteHistory: .hours(48), excludedApps: ["app:chat"])
+        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { true }, privacy: { privacy }, archiveURL: url)
+        await recorder.save(now: Date())
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        #expect(source.privacySet.withLock { $0 }.last == privacy) // retention applied before saving
+        await recorder.restore()
+        #expect(source.restored.withLock { $0 }.count == 1)
+    }
+
+    @Test func receiptsShowTransferredOnceRecorded() async throws {
+        let url = temporaryFile("history.sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = try HistoryStore(configuration: HistoryConfiguration(fileURL: url))
+        let end = Date(timeIntervalSince1970: 1_800_000_060)
+        let sample = try #require(NetworkHistoryRecorder.usage(FakeNetworkSource.report(window: nil), minuteEnd: end))
+        await store.record(sample)
+        await store.record(UsageSample(time: end.addingTimeInterval(120), durationNanoseconds: 60_000_000_000,
+                                       owners: [], worktrees: [], processes: []))
+        await store.flush()
+        let reader = try HistoryReader(configuration: HistoryConfiguration(fileURL: url))
+        let receipt = try await reader.receipt(.owners([OwnerID(kind: .app, key: "browser")]), in: DateInterval(start: end.addingTimeInterval(-120), end: end.addingTimeInterval(60)))
+        #expect(receipt.networkIn.available)
+        #expect(receipt.networkIn.sum == 4_000_000)
+        await store.close()
+    }
+}

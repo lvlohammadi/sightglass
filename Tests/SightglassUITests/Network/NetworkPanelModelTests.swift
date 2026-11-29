@@ -67,8 +67,12 @@ final class FakeNetworkSource: NetworkFeedSource {
     func speedTest() async -> Reading<SpeedTestResult> { speedResult }
     let dnsHosts = Mutex<[String?]>([])
     func setDNSHost(_ host: String?) async { dnsHosts.withLock { $0.append(host) } }
-    func setPrivacy(_ settings: PrivacySettings) async {}
+    let privacySet = Mutex<[PrivacySettings]>([])
+    func setPrivacy(_ settings: PrivacySettings) async { privacySet.withLock { $0.append(settings) } }
     func clearSites() async {}
+    let restored = Mutex<[TrafficArchive]>([])
+    func archive() async -> TrafficArchive { TrafficArchive(buckets: []) }
+    func restore(_ archive: TrafficArchive) async { restored.withLock { $0.append(archive) } }
 }
 
 @MainActor @Suite struct NetworkPanelModelTests {

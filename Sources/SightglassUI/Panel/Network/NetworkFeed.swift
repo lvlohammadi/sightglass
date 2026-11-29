@@ -17,17 +17,21 @@ protocol NetworkFeedSource: Sendable {
     func speedTest() async -> Reading<SpeedTestResult>
     func setPrivacy(_ settings: PrivacySettings) async
     func clearSites() async
+    /// The traffic history, bounded, for saving; and restoring it at start-up.
+    func archive() async -> TrafficArchive
+    func restore(_ archive: TrafficArchive) async
 }
 
 /// The live source over the network module.
 final class LiveNetworkSource: NetworkFeedSource {
     private let monitor: NetworkMonitor
     private let quality: QualityMonitor
+    private let history = InMemoryTrafficHistory()
 
     init() {
         let link = LinkReader.read()
         let tunnel = TunnelDetector.detect(TunnelDetector.currentInputs())
-        monitor = NetworkMonitor(roles: LinkReader.roles(link: link, tunnel: tunnel.value),
+        monitor = NetworkMonitor(roles: LinkReader.roles(link: link, tunnel: tunnel.value), history: history,
                                  mediumInterfaces: LinkReader.mediumInterfaces(link))
         quality = QualityMonitor(settings: QualitySettings(probeRouter: true))
     }
@@ -51,6 +55,8 @@ final class LiveNetworkSource: NetworkFeedSource {
     func speedTest() async -> Reading<SpeedTestResult> { await Task.detached { SpeedTestRunner().run() }.value }
     func setPrivacy(_ settings: PrivacySettings) async { await monitor.updatePrivacy(settings) }
     func clearSites() async { await monitor.store.clearSites() }
+    func archive() async -> TrafficArchive { await history.archive() }
+    func restore(_ archive: TrafficArchive) async { await history.restore(archive) }
 }
 
 extension UsagePeriod: @unchecked Sendable {}
