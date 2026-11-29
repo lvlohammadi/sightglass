@@ -34,6 +34,11 @@ public struct CauseLink: Sendable, Hashable, Codable {
     public var facts: [Fact]
     /// What opens when the chip is clicked.
     public var evidence: Evidence
+
+    /// Creates a link.
+    public init(text: String, owner: Owner?, facts: [Fact], evidence: Evidence) {
+        self.text = text; self.owner = owner; self.facts = facts; self.evidence = evidence
+    }
 }
 
 /// Why a chain ends where it does.
@@ -53,6 +58,9 @@ public struct ChainStop: Sendable, Hashable, Codable {
     public var text: String
     /// Numbers behind the stop, when there are any.
     public var facts: [Fact]
+
+    /// Creates a stop.
+    public init(kind: Kind, text: String, facts: [Fact]) { self.kind = kind; self.text = text; self.facts = facts }
 }
 
 /// The answer to one question: links read left to right, effect first, each caused by the next.
@@ -65,6 +73,11 @@ public struct CauseChain: Sendable, Hashable, Codable {
     public var links: [CauseLink]
     /// Why the chain ends; nil when its last link names an owner.
     public var stop: ChainStop?
+
+    /// Creates a chain.
+    public init(question: WhyQuestion, window: TimeRange, links: [CauseLink], stop: ChainStop?) {
+        self.question = question; self.window = window; self.links = links; self.stop = stop
+    }
 
     /// "fans 4,100 rpm ← 91 °C ← Spotify 114% of a core", then the stop if there is one.
     public var text: String {

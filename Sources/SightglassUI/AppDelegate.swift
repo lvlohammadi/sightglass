@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 @MainActor
@@ -9,6 +10,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
     private var performance: PerformanceController!
+    private var alerts: AlertNotifier?
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
@@ -22,8 +24,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
+        // First launch: what Sightglass reads, the menu bar choice, permissions.
+        if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
+        // Asks once a day whether a newer release exists, when the user left that on.
+        UpdateChecker.shared.start()
         // History on disk: the recorder writes what the sampler publishes, in its own task.
-        if !arguments(contains: "--no-history") { model.historyStore.startRecording(from: model.sampler) }
+        if !arguments(contains: "--no-history") {
+            // --history-file <path>: record somewhere else (measurements, tests).
+            let args = ProcessInfo.processInfo.arguments
+            var configuration = HistoryConfiguration()
+            if let i = args.firstIndex(of: "--history-file"), i + 1 < args.count {
+                configuration = HistoryConfiguration(fileURL: URL(fileURLWithPath: args[i + 1]))
+            }
+            model.historyStore.startRecording(from: model.sampler, configuration: configuration)
+            // Alert rules saved in the Alerts area are evaluated once a minute and notify.
+            alerts = AlertNotifier(history: model.historyStore)
+            alerts?.start()
+        }
 
         let arguments = ProcessInfo.processInfo.arguments
         if let i = arguments.firstIndex(of: "--open"), i + 1 < arguments.count, let module = Module(rawValue: arguments[i + 1]) {
@@ -35,6 +52,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
         }
         if arguments.contains("--window") { openWindow(.overview) }
+        SingleInstance.onReopenRequest { [weak self] in self?.openWindow(.overview) }
+        // System-wide shortcuts: search everything, and the Lens over any app.
+        _ = GlobalShortcut.shared.register(.search) { [weak self] in
+            guard let self else { return }
+            SearchPaletteController.shared.toggle(model: self.model, actions: self)
+        }
+        _ = GlobalShortcut.shared.register(.lens) { [weak self] in
+            guard let self else { return }
+            LensController.shared.toggle(model: self.model)
+        }
+        // Panels pinned when the app last quit come back where they were.
+        for module in PinnedPanelMemory.shared.pinnedModules where !arguments.contains("--open") {
+            panels.show(module, anchor: nil)
+            panels.setPinned(module, true)
+        }
     }
 
     private func arguments(contains flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
@@ -59,10 +91,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if window == nil {
             let view = MainWindowView(model: model, coordinator: panels, state: windowState)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  styleMask: MainWindowChrome.styleMask,
                                   backing: .buffered, defer: false)
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
+            MainWindowChrome.apply(to: window)
             window.title = "Sightglass"
             window.contentView = Self.hostingView(view)
             window.minSize = NSSize(width: 980, height: 640)
@@ -93,15 +124,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     func openSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
-                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 680),
+                                  styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             window.title = "Sightglass Settings"
-            let content = VStack(alignment: .leading, spacing: 0) {
-                SettingsView(settings: model.settings)
-                PerformanceModeSection(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
+            let content = ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    SettingsView(settings: model.settings)
+                    VStack(alignment: .leading, spacing: 18) {
+                        PerformanceModeSection(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
+                        LoginItemToggle(loginItem: .shared)
+                        UpdateSettingsRow(checker: .shared)
+                        PermissionsSection(center: .shared)
+                        OutboundConnectionsList(connections: .shared)
+                    }
                     .padding([.horizontal, .bottom], 20)
+                }
             }
-            window.contentView = NSHostingView(rootView: content)
+            let hosting = NSHostingView(rootView: content)
+            hosting.sizingOptions = []
+            window.contentView = hosting
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window

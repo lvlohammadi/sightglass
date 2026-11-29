@@ -160,8 +160,9 @@ enum Options {
         }
     }
 
-    func render(_ spec: CellSpec, _ s: Snapshot?, history: MenuBarHistory = Options.history(), scale: Double, health: Health = .calm) throws -> (Ink, StatusItemSpec) {
-        let layout = StatusItemSpec.make(.overview, cells: [spec])
+    func render(_ spec: CellSpec, _ s: Snapshot?, history: MenuBarHistory = Options.history(), scale: Double, health: Health = .calm,
+                coreCount: Int = StatusItemMetrics.coreCount) throws -> (Ink, StatusItemSpec) {
+        let layout = StatusItemSpec.make(.overview, cells: [spec], coreCount: coreCount)
         let content = StatusContentBuilder.item(.overview, s, cells: [spec], health: health, isOpen: false, history: history)
         let image = StatusItemRenderer.image(content, spec: layout, appearance: try #require(NSAppearance(named: .aqua)), scale: scale)
         let rep = try #require(image.representations.first as? NSBitmapImageRep)
@@ -207,13 +208,14 @@ enum Options {
         #expect(topRight > 0 && topRight > bottomLeft * 3, "top right \(topRight), bottom left \(bottomLeft)")
     }
 
-    /// Busy performance cores sit on the left and their bars grow from the bottom.
+    /// Busy performance cores sit on the left and their bars grow from the bottom. The layout
+    /// takes the fixture's 11 cores, not this Mac's: a hosted runner has 3.
     @Test(arguments: [1.0, 2.0])
     func coreBarsArePerformanceFirstAndGrowUp(scale: Double) throws {
         var s = Fixtures.typical()
         s.cpu.cores = (0..<11).map { CoreUsage(index: $0, kind: $0 < 6 ? .efficiency : .performance, usage: .measured($0 < 6 ? 0 : 0.5)) }
         var spec = CellSpec(.cpu, .bars); spec.options.showLabel = false; spec.options.showValue = false
-        let (ink, layout) = try render(spec, s, scale: scale)
+        let (ink, layout) = try render(spec, s, scale: scale, coreCount: 11)
         let left = layout.padding, right = layout.padding + layout.widths[0], mid = (left + right) / 2
         #expect(ink.sum(x0: left, x1: mid, y0: 4, y1: 18) > ink.sum(x0: mid, x1: right, y0: 4, y1: 18) * 2)
         #expect(ink.sum(x0: left, x1: mid, y0: 11, y1: 18) > ink.sum(x0: left, x1: mid, y0: 4, y1: 10) * 2)

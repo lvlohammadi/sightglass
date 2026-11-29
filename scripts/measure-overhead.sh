@@ -1,14 +1,22 @@
 #!/bin/bash
 # Measures Sightglass's own CPU and memory from outside the process.
-#   scripts/measure-overhead.sh <seconds> [label]
+#   scripts/measure-overhead.sh [--pid <pid>] <seconds> [label]
+# --pid measures that process (when more than one Sightglass runs, for example another build).
 # CPU is the change in the process's CPU time (user + system, from ps) divided by the
 # wall time, as a share of one core. Memory is the physical footprint from footprint(1),
 # the figure Activity Monitor shows, sampled every 10 s; the peak and the last are kept.
 set -euo pipefail
+PID_GIVEN=""
+if [ "${1:-}" = "--pid" ]; then PID_GIVEN="${2:-}"; shift 2; fi
 SECONDS_TO_RUN="${1:-300}"
 LABEL="${2:-run}"
 [ "$SECONDS_TO_RUN" -gt 0 ] 2>/dev/null || { echo "usage: $0 <seconds> [label]" >&2; exit 64; }
-PIDS="$(pgrep -x Sightglass || true)"
+if [ -n "$PID_GIVEN" ]; then
+    kill -0 "$PID_GIVEN" 2>/dev/null || { echo "No process $PID_GIVEN" >&2; exit 1; }
+    PIDS="$PID_GIVEN"
+else
+    PIDS="$(pgrep -x Sightglass || true)"
+fi
 [ -n "$PIDS" ] || { echo "Sightglass is not running" >&2; exit 1; }
 [ "$(echo "$PIDS" | wc -l | tr -d ' ')" -eq 1 ] || { echo "More than one Sightglass is running: $PIDS" >&2; exit 1; }
 PID="$PIDS"

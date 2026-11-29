@@ -133,10 +133,13 @@ struct OverviewPanel: View {
     }
 
     private func footer(_ s: Snapshot?) -> some View {
-        HStack {
-            SelfCostLine(cost: s?.selfCost)
-            Spacer()
-            if model.isPaused { Chip(text: "Paused", style: .plain) }
+        VStack(alignment: .leading, spacing: 10) {
+            RewindEntry(model: model)
+            HStack {
+                SelfCostLine(cost: s?.selfCost)
+                Spacer()
+                if model.isPaused { Chip(text: "Paused", style: .plain) }
+            }
         }
         .padding(.horizontal, 4)
     }

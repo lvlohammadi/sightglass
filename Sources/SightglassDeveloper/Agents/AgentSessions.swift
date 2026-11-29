@@ -41,6 +41,25 @@ public struct AgentSession: Sendable, Codable, Equatable, Identifiable {
 
     /// How many processes the session has.
     public var processCount: Int { pids.count }
+
+    /// A value with every field given.
+    public init(id: String, tool: String, toolKey: String, pid: Int32, startedAt: Date, elapsedSeconds: Double, workingDirectory: String? = nil, worktree: String? = nil, pids: [Int32], cpu: Reading<Double>, memoryBytes: UInt64, energyWatts: Reading<Double>, cpuTimeSeconds: Double, activity: Reading<AgentActivity>, activityBasis: String) {
+        self.id = id
+        self.tool = tool
+        self.toolKey = toolKey
+        self.pid = pid
+        self.startedAt = startedAt
+        self.elapsedSeconds = elapsedSeconds
+        self.workingDirectory = workingDirectory
+        self.worktree = worktree
+        self.pids = pids
+        self.cpu = cpu
+        self.memoryBytes = memoryBytes
+        self.energyWatts = energyWatts
+        self.cpuTimeSeconds = cpuTimeSeconds
+        self.activity = activity
+        self.activityBasis = activityBasis
+    }
 }
 
 /// Finds coding-agent sessions in the process table.

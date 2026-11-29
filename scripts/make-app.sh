@@ -94,6 +94,16 @@ else
     flat_icon "no actool (Command Line Tools only)"
 fi
 
+step "Strings"
+# Packaging/Localizable.xcstrings (scripts/update-strings.sh) becomes <lang>.lproj/Localizable.strings.
+# Without Xcode there is no compiler for it; the English text in the code is shown, as it is now.
+if XCSTRINGS="$(xcrun --find xcstringstool 2>/dev/null)"; then
+    "$XCSTRINGS" compile Packaging/Localizable.xcstrings --output-directory "$APP/Contents/Resources"
+    echo "Compiled: $(cd "$APP/Contents/Resources" && ls -d *.lproj | tr '\n' ' ')"
+else
+    echo "No xcstringstool (Command Line Tools only): English only"
+fi
+
 step "Signing ad hoc with the hardened runtime"
 # Inner code first, then the bundle. --timestamp=none: an ad-hoc signature cannot be timestamped.
 codesign --force --sign - --options runtime --timestamp=none \

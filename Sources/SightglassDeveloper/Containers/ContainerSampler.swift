@@ -35,6 +35,14 @@ public struct ComposeInfo: Sendable, Codable, Equatable {
     public var workingDirectory: String?
     /// Compose files the project was started with.
     public var configFiles: [String]
+
+    /// A value with every field given.
+    public init(project: String, service: String? = nil, workingDirectory: String? = nil, configFiles: [String]) {
+        self.project = project
+        self.service = service
+        self.workingDirectory = workingDirectory
+        self.configFiles = configFiles
+    }
 }
 
 /// Limits set on a container. Nil fields mean no limit was set.
@@ -49,6 +57,15 @@ public struct ContainerLimits: Sendable, Codable, Equatable {
     public var pids: Int64?
     /// Restart policy, such as `unless-stopped`; nil for `no`.
     public var restartPolicy: String?
+
+    /// A value with every field given.
+    public init(memoryBytes: UInt64? = nil, cpus: Double? = nil, cpuset: String? = nil, pids: Int64? = nil, restartPolicy: String? = nil) {
+        self.memoryBytes = memoryBytes
+        self.cpus = cpus
+        self.cpuset = cpuset
+        self.pids = pids
+        self.restartPolicy = restartPolicy
+    }
 }
 
 /// Statistics computed from the runtime's counters, as `docker stats` computes them.
@@ -75,6 +92,21 @@ public struct ContainerFigures: Sendable, Codable, Equatable {
     public var readAt: String?
     /// Runtime time between the two CPU samples, when CPU was computed.
     public var windowSeconds: Double?
+
+    /// A value with every field given.
+    public init(cpuPercent: Reading<Double>, memoryUsedBytes: Reading<UInt64>, memoryLimitBytes: Reading<UInt64>, memoryPercent: Reading<Double>, networkReceivedBytes: Reading<UInt64>, networkSentBytes: Reading<UInt64>, blockReadBytes: Reading<UInt64>, blockWrittenBytes: Reading<UInt64>, pids: Reading<UInt64>, readAt: String? = nil, windowSeconds: Double? = nil) {
+        self.cpuPercent = cpuPercent
+        self.memoryUsedBytes = memoryUsedBytes
+        self.memoryLimitBytes = memoryLimitBytes
+        self.memoryPercent = memoryPercent
+        self.networkReceivedBytes = networkReceivedBytes
+        self.networkSentBytes = networkSentBytes
+        self.blockReadBytes = blockReadBytes
+        self.blockWrittenBytes = blockWrittenBytes
+        self.pids = pids
+        self.readAt = readAt
+        self.windowSeconds = windowSeconds
+    }
 }
 
 /// One container.
@@ -116,6 +148,27 @@ public struct ContainerInfo: Sendable, Codable, Equatable, Identifiable {
 
     /// The first 12 characters of the id, as `docker ps` shows it.
     public var shortID: String { String(id.prefix(12)) }
+
+    /// A value with every field given.
+    public init(id: String, name: String, image: String? = nil, state: String, statusText: String? = nil, createdAt: Date? = nil, compose: ComposeInfo? = nil, ports: [PublishedPort], bindSources: [String], health: String? = nil, restartCount: Reading<Int>, oomKilled: Bool? = nil, exitCode: Int? = nil, limits: ContainerLimits? = nil, figures: ContainerFigures? = nil, figuresUnavailableReason: String? = nil, worktree: String? = nil) {
+        self.id = id
+        self.name = name
+        self.image = image
+        self.state = state
+        self.statusText = statusText
+        self.createdAt = createdAt
+        self.compose = compose
+        self.ports = ports
+        self.bindSources = bindSources
+        self.health = health
+        self.restartCount = restartCount
+        self.oomKilled = oomKilled
+        self.exitCode = exitCode
+        self.limits = limits
+        self.figures = figures
+        self.figuresUnavailableReason = figuresUnavailableReason
+        self.worktree = worktree
+    }
 }
 
 /// What a runtime's own processes cost on the Mac: its virtual machine and helpers.
@@ -130,6 +183,15 @@ public struct RuntimeHostCost: Sendable, Codable, Equatable {
     public var processCount: Int
     /// The engine owner whose processes were summed.
     public var owner: String
+
+    /// A value with every field given.
+    public init(cpu: Reading<Double>, memoryBytes: UInt64, energyWatts: Reading<Double>, processCount: Int, owner: String) {
+        self.cpu = cpu
+        self.memoryBytes = memoryBytes
+        self.energyWatts = energyWatts
+        self.processCount = processCount
+        self.owner = owner
+    }
 }
 
 /// One runtime and its containers.
@@ -152,6 +214,19 @@ public struct RuntimeState: Sendable, Codable, Equatable {
     public var containers: [ContainerInfo]
     /// Filled in from the process table by the caller.
     public var hostCost: RuntimeHostCost?
+
+    /// A value with every field given.
+    public init(endpoint: ContainerRuntimeEndpoint, name: String, version: String? = nil, apiVersion: String? = nil, machineCPUs: Int? = nil, machineMemoryBytes: Int64? = nil, error: String? = nil, containers: [ContainerInfo], hostCost: RuntimeHostCost? = nil) {
+        self.endpoint = endpoint
+        self.name = name
+        self.version = version
+        self.apiVersion = apiVersion
+        self.machineCPUs = machineCPUs
+        self.machineMemoryBytes = machineMemoryBytes
+        self.error = error
+        self.containers = containers
+        self.hostCost = hostCost
+    }
 }
 
 /// Reads containers and their statistics from one or more runtimes. Keeps the

@@ -27,6 +27,13 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
   of one core, as in Activity Monitor. Every figure is defined in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - **An hour of history** in memory, and history by owner in the CPU panel.
+- **Behaves like a Mac app.** One screen on first run, then nothing. Lens (⌃⌥⌘L) shows a
+  card for the app in front: its CPU, memory, energy and network, its last hour, and
+  whether now is usual for it. Search (⌃⌥⌘K, or ⌘K in the window) finds apps, processes,
+  containers, ports, worktrees, models, findings and actions, keyboard only. Both
+  shortcuts can be changed and need no Accessibility permission. Pinned panels float and
+  come back where you left them. Start at login, quit and restart are in the item's menu;
+  a second launch brings the running copy forward.
 - **A command-line tool** for everything above and for modules that are not in the app
   yet: worktrees, coding agents, containers, package caches, toolchains, network quality,
   local models and coding-tool usage.
@@ -120,13 +127,17 @@ Other commands: `ports`, `net`, `worktrees`, `agents`, `containers`, `units`, `d
 
 - No telemetry, analytics or crash upload, and no server run by the project.
 - History stays in memory on this Mac. Site names from network traffic never leave it.
-- Outbound connections happen only for features you turn on, each off by default: the
-  public address lookup (to a service you choose), provider status pages, and coding-tool
-  limits after a per-tool opt-in. The speed test runs only when you start it.
+- One connection is on by default: once a day Sightglass asks `api.github.com` whether a
+  newer release exists. It downloads and installs nothing; it shows what is new and opens
+  the release page. The first-run screen and Settings have its switch.
+- Every other connection happens only for a feature you turn on: the public address lookup
+  (to a service you choose), provider status pages, and coding-tool limits after a
+  per-tool opt-in. The speed test runs only when you start it.
 - Local model servers are found on this Mac only. Credentials of other tools are read
   only after opt-in and are never stored.
-- macOS asks for Location only to show the Wi-Fi network's name, and for Local Network to
-  measure how quickly the router answers.
+- Permissions are asked when a feature first needs them, each with its reason and a "Not
+  now": Location only to show the Wi-Fi network's name, Notifications for alerts, and
+  Local Network to measure how quickly the router answers.
 - Nothing is written to hardware: temperatures and fans are read only.
 
 ## What it costs

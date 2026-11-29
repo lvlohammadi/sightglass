@@ -1,0 +1,194 @@
+import SightglassEngine
+import SightglassInsights
+import SwiftUI
+
+/// Insights (DESIGN 8.2, 15.3): the "Why" control, finding cards, and the rules with switches.
+struct InsightsContent: View {
+    @Bindable var vm: InsightsViewModel
+    var openTimeline: (TimeRange) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            WhyControl(vm: vm, openTimeline: openTimeline)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Findings").capStyle()
+                        Spacer()
+                        Toggle("Show resolved", isOn: $vm.showResolved).toggleStyle(.checkbox).font(Tokens.Typography.small)
+                        AreaPhaseNote(phase: vm.phase)
+                    }
+                    let shown = vm.shown
+                    if shown.isEmpty, vm.phase == .ready || vm.evaluatedAt != nil {
+                        QuietNote(text: "No findings in the last hour.")
+                    }
+                    ForEach(shown) { f in
+                        FindingCard(finding: f, graph: vm.graphs[f.id], onDismiss: { vm.dismiss(f) }, onOpen: { openTimeline(f.evidence.range) })
+                            .task { await vm.loadGraph(for: f) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                RuleList(vm: vm).frame(width: 300)
+            }
+        }
+        .padding(Tokens.Space.windowPad)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+/// Four questions, each answered by a chain of linked chips.
+struct WhyControl: View {
+    var vm: InsightsViewModel
+    var openTimeline: (TimeRange) -> Void
+
+    var body: some View {
+        AreaSection(title: "Why") {
+            HStack(spacing: 8) {
+                ForEach(WhyQuestion.allCases, id: \.self) { q in
+                    Button { Task { await vm.ask(q) } } label: {
+                        Text(q.question).font(Tokens.Typography.smallSemibold)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(vm.asking != nil)
+                }
+            }
+            ForEach(WhyQuestion.allCases.filter { vm.chains[$0] != nil }, id: \.self) { q in
+                if let chain = vm.chains[q] { ChainRow(chain: chain, openTimeline: openTimeline) }
+            }
+        }
+    }
+}
+
+/// A cause chain: chips left to right, effect first, each opening its stretch; then the stop.
+struct ChainRow: View {
+    var chain: CauseChain
+    var openTimeline: (TimeRange) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(chain.question.question).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            FlowChips(links: chain.links, openTimeline: openTimeline)
+            if let stop = chain.stop {
+                Text(stop.text).font(Tokens.Typography.small)
+                    .foregroundStyle(stop.kind == .noProblem ? Tokens.Palette.text2 : Tokens.Palette.text3)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
+struct FlowChips: View {
+    var links: [CauseLink]
+    var openTimeline: (TimeRange) -> Void
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Array(links.enumerated()), id: \.offset) { i, link in
+                if i > 0 { Image(systemName: "arrow.left").font(.system(size: 10, weight: .semibold)).foregroundStyle(Tokens.Palette.text3) }
+                Button { openTimeline(link.evidence.range) } label: {
+                    Text(link.text).font(Tokens.Typography.chip).lineLimit(1)
+                        .padding(.horizontal, 9).frame(height: 24)
+                        .foregroundStyle(link.owner == nil ? Tokens.Palette.text1 : Tokens.Palette.accentText)
+                        .background(Tokens.Palette.card2, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(link.facts.map { "\($0.label) \($0.text)" }.joined(separator: " · "))
+            }
+        }
+    }
+}
+
+/// One finding: title, rule chip, the sentence, the numbers, when, a small evidence graph, actions.
+struct FindingCard: View {
+    var finding: Finding
+    var graph: EvidenceGraph?
+    var onDismiss: () -> Void
+    var onOpen: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text(FindingCard.title(finding)).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
+                    Chip(text: finding.rule.title, style: severityStyle)
+                    if finding.isEstimate { Chip(text: "estimate", style: .outline) }
+                    Spacer()
+                    Chip(text: statusText, style: finding.status.isOpen ? .accent : .plain)
+                }
+                Text(finding.summary).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 18) {
+                    ForEach(Array(finding.facts.prefix(4).enumerated()), id: \.offset) { _, fact in
+                        FactLabel(label: fact.label, fact: fact)
+                    }
+                }
+                HStack(spacing: 10) {
+                    Text("\(finding.episode.start.areaClock)–\(finding.episode.end.areaClock)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    Spacer()
+                    Button("Show in Timeline", action: onOpen).buttonStyle(.borderless).font(Tokens.Typography.smallSemibold)
+                    if finding.status.isOpen { Button("Dismiss", action: onDismiss).buttonStyle(.borderless).font(Tokens.Typography.smallSemibold) }
+                }
+            }
+            Group {
+                if let graph, graph.values.contains(where: { $0 != nil }) {
+                    Sparkline(values: graph.values, color: color, ceiling: graph.ceiling, slots: graph.values.count, lineWidth: 1.3, showsNewest: false)
+                } else {
+                    Text("—").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                }
+            }
+            .frame(width: 150, height: 56)
+        }
+        .padding(Tokens.Space.cardPadH)
+        .card()
+        .opacity(finding.status.isOpen ? 1 : 0.7)
+    }
+
+    /// The owner, worktree or volume it is about; "This Mac" for system series and the machine.
+    static func title(_ f: Finding) -> String {
+        switch f.entity {
+        case .owner, .worktree: f.entity.name
+        case .volume(let mount): mount == "/" ? "Startup disk" : mount
+        case .series, .machine: "This Mac"
+        }
+    }
+
+    private var statusText: String {
+        switch finding.status {
+        case .open(let since): "open since \(since.areaClock)"
+        case .resolved(let at): "resolved \(at.areaClock)"
+        case .dismissed: "dismissed"
+        }
+    }
+
+    private var severityStyle: Chip.Style {
+        switch finding.severity { case .critical: .crit; case .warning: .warn; case .info: .plain }
+    }
+
+    private var color: Color {
+        switch finding.rule {
+        case .sustainedCPU, .thermalThrottling: Tokens.Palette.cpu
+        case .memoryPressure, .swapGrowth, .leakSuspect, .idleCost: Tokens.Palette.memory
+        case .batteryDrain: Tokens.Palette.power
+        case .diskFilling: Tokens.Palette.disk
+        case .networkDominance, .connectivityDrops: Tokens.Palette.network
+        }
+    }
+}
+
+/// Every rule with its switch and, when it could not judge, why.
+struct RuleList: View {
+    var vm: InsightsViewModel
+    var body: some View {
+        AreaSection(title: "Rules") {
+            ForEach(FindingRule.allCases, id: \.self) { rule in
+                VStack(alignment: .leading, spacing: 2) {
+                    Toggle(isOn: Binding(get: { !vm.disabled.contains(rule) }, set: { vm.setRule(rule, on: $0) })) {
+                        Text(rule.title).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text1)
+                    }
+                    .toggleStyle(.switch).controlSize(.mini)
+                    if let note = vm.note(for: rule) {
+                        Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+}

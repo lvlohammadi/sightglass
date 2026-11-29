@@ -276,6 +276,9 @@ struct ScanTests {
     func eventIDAdvances() async throws {
         let f = Fixture()
         f.file("r/node_modules/a.js", bytes: 2_000)
+        // The fixture's own creation events can reach the log after the first walk stores its
+        // id; then the replay sees a change inside the root and rightly refuses to reuse it.
+        try await Task.sleep(for: .seconds(1))
         let scanner = SizeScanner(useEventLog: true)
         _ = await scanner.measure([f.path("r/node_modules")])
         let first = try #require(await scanner.cache.entries[f.path("r/node_modules")]?.eventID)

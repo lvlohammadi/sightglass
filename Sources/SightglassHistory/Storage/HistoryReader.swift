@@ -131,6 +131,31 @@ final class SQLiteRowSource: RowSource {
         return Int64(text)
     }
 
+    func subject(_ slot: Int64) throws -> SubjectInfo? {
+        let s = try db.statement("SELECT kind, key, name, bundle_path FROM owners WHERE id = ?")
+        s.bind(1, slot)
+        defer { s.reset() }
+        guard try s.step(), let kind = s.text(0), let key = s.text(1) else { return nil }
+        return SubjectInfo(kind: kind, key: key, name: s.text(2) ?? key, bundlePath: s.text(3))
+    }
+
+    func hasRows(from: Int64, to: Int64) throws -> Bool {
+        let ids = try db.statement("SELECT id FROM series")
+        var all: [Int64] = []
+        while try ids.step() { all.append(ids.int64(0)) }
+        ids.reset()
+        let s = try db.statement("SELECT EXISTS(SELECT 1 FROM vitals WHERE series = ? AND level = ? AND t >= ? AND t < ?)")
+        for id in all {
+            for (level, tier) in vitalsTiers.tiers.enumerated() {
+                s.bind(1, id).bind(2, level).bind(3, from - tier.widthMilliseconds + 1).bind(4, to)
+                let found = try s.step() && s.int64(0) == 1
+                s.reset()
+                if found { return true }
+            }
+        }
+        return false
+    }
+
     /// Names may change while the app runs; forget cached ones.
     func forgetNames() { owners.removeAll(keepingCapacity: true) }
 
@@ -265,6 +290,17 @@ public actor HistoryReader: HistoryQuerying {
     /// See `HistoryQuerying.receipt(_:in:)`.
     public func receipt(_ subject: ReceiptSubject, in range: DateInterval) throws -> Receipt {
         try snapshot { try QueryFront.receipt($0, subject, in: range) }
+    }
+
+    /// See `HistoryQuerying.hasHistory(in:)`.
+    public func hasHistory(in range: DateInterval) async throws -> Bool {
+        let (a, b) = QueryFront.bounds(range)
+        return try snapshot { try $0.hasRows(from: a, to: b) }
+    }
+
+    /// See `HistoryQuerying.stackedWorktrees(_:in:step:top:)`.
+    public func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> StackedWorktrees {
+        try snapshot { try QueryFront.stackedWorktrees($0, measure, in: range, step: step, top: top) }
     }
 
     /// See `HistoryQuerying.replayFrames(series:measures:in:step:top:)`.

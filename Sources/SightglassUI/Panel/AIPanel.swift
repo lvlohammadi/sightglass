@@ -1,11 +1,230 @@
+import SightglassAI
+import SightglassEngine
 import SwiftUI
 
-/// AI: a placeholder until its view is built. Shows only the standard empty state.
+/// AI (DESIGN.md 7.9): coding-tool limits, local models, provider status, agents running now.
+/// Model servers and limit files are read only while this panel or the AI area is open.
 struct AIPanel: View {
     var model: AppModel
+    var feed: AIPanelModel = .shared
+    @State private var now = Date()
 
     var body: some View {
-        ContentUnavailableView("AI", systemImage: "sparkles", description: Text("Local model servers and coding tools appear here."))
-            .frame(width: 360, height: 240)
+        let snapshot = model.ai.value ?? feed.snapshot
+        VStack(alignment: .leading, spacing: Look.current.sectionGap) {
+            AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt)
+            AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil)
+            AIModelsSection(report: snapshot?.models, feed: feed)
+            AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
+            AIProvidersSection(feed: feed)
+        }
+        .padding(16)
+        .frame(width: Tokens.Space.panelWidth, alignment: .topLeading)
+        .onAppear { model.ai.activate() }
+        .onDisappear { model.ai.deactivate() }
+    }
+}
+
+struct AIHeader: View {
+    var state: StoreState
+    var takenAt: Date?
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sparkles").font(.system(size: 15, weight: .semibold)).foregroundStyle(Tokens.Palette.accentText)
+                .frame(width: 30, height: 30).background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("AI").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                Text(subtitle).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            }
+            Spacer()
+        }
+    }
+
+    var subtitle: String {
+        switch state {
+        case .idle, .loading: takenAt.map { "Read at \(AIRows.stamp($0, now: Date()))" } ?? "Reading"
+        case .ready: "Live"
+        case .stale(let since): "Stale since \(AIRows.stamp(since, now: Date()))"
+        case .unavailable(let reason): reason
+        }
+    }
+}
+
+/// One card per coding tool: ring, countdown or "no countdown", week bar, source chip, age.
+struct AIToolsSection: View {
+    var tools: [ToolUsage]
+    var now: Date
+    var loading: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("Coding tools")
+            if tools.isEmpty {
+                QuietNote(text: loading ? "Reading" : "No coding tool found")
+            }
+            ForEach(tools) { tool in card(tool) }
+        }
+    }
+
+    private func card(_ tool: ToolUsage) -> some View {
+        let lines = AIRows.lines(tool, now: now)
+        let first = lines.first
+        let week = lines.first { $0.label.lowercased().hasPrefix("weekly") }
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                RingGauge(value: first?.used, color: first?.isStale == true ? Tokens.Palette.text3 : Tokens.Palette.accent, lineWidth: 4) {
+                    Text(first?.used.map { Format.percent($0) } ?? "—").font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                }
+                .frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(tool.tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                        Chip(text: AIRows.sourceChip(tool.source), style: .outline, height: 17)
+                    }
+                    Text(AIRows.mainFigure(tool, now: now))
+                        .font(Tokens.Typography.mid).monospacedDigit()
+                        .foregroundStyle(first?.isStale == true ? Tokens.Palette.warn : Tokens.Palette.text1)
+                }
+                Spacer()
+            }
+            if let week {
+                HStack(spacing: 8) {
+                    Text("Week").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    ShareBar(fraction: week.used ?? 0, color: week.isStale ? Tokens.Palette.text3 : Tokens.Palette.accent, height: 4)
+                    Text(week.used.map { Format.percent($0) + "%" } ?? "—").font(Tokens.Typography.small).monospacedDigit()
+                        .foregroundStyle(Tokens.Palette.text2)
+                }
+            }
+            ForEach(lines.filter { !$0.isStale }) { line in
+                Text("\(line.label): \(line.usedText) · \(line.resetText)")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    .lineLimit(1)
+            }
+            // Stale windows: one short line, the full detail on hover (minimal-text rule).
+            let stale = lines.filter(\.isStale)
+            if let first = stale.first {
+                Text("Not current\(first.ageText.map { " · \($0)" } ?? "")")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn)
+                    .lineLimit(1)
+                    .help(stale.map { "\($0.label): \($0.usedText) · \($0.resetText)\($0.ageText.map { " · \($0)" } ?? "")" }
+                        .joined(separator: "\n"))
+            }
+            if lines.isEmpty, let reason = tool.limitsUnavailableReason {
+                Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(2)
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(radius: 12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Local model servers: state, memory held, Unload, Test speed on demand.
+struct AIModelsSection: View {
+    var report: ModelServersReport?
+    var feed: AIPanelModel
+
+    var body: some View {
+        let servers = report?.servers.filter(\.reachable) ?? []
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("Local models")
+            if report == nil {
+                QuietNote(text: "Looking")
+            } else if servers.isEmpty {
+                QuietNote(text: report?.noneFoundReason ?? "No model server running")
+            }
+            ForEach(servers) { server in
+                ForEach(server.models) { m in row(server, m) }
+                if server.models.isEmpty {
+                    QuietNote(text: "\(server.name): no model")
+                }
+            }
+            if let note = feed.actionNote { QuietNote(text: note) }
+        }
+    }
+
+    private func row(_ server: ModelServer, _ m: LocalModel) -> some View {
+        let key = server.id + "/" + m.name
+        let loaded = m.loaded.value == true
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Circle().fill(loaded ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
+                Text(m.name).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+                Text(server.name).foregroundStyle(Tokens.Palette.text3)
+                Spacer()
+                InlineValue(shown: Shown.bytes(m.memoryHeldBytes))
+                if loaded, server.endpoint.kind == .ollama {
+                    Button("Unload") { feed.unload(server, m) }.controlSize(.mini).disabled(feed.busy.contains(key))
+                }
+                Button(feed.busy.contains(key) ? "Testing…" : "Test speed") { feed.testSpeed(server, m) }
+                    .controlSize(.mini).disabled(feed.busy.contains(key))
+            }
+            if let result = feed.speed[key] {
+                switch result {
+                case .success(let r):
+                    Text("\(Shown.from(r.tokensPerSecond, unit: "tok/s") { Format.trimmed($0) }.inline) · first token \(Shown.from(r.timeToFirstTokenSeconds, unit: "s") { Format.trimmed($0) }.inline)")
+                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).padding(.leading, 15)
+                case .failure(let e):
+                    Text(e.message).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn).padding(.leading, 15).lineLimit(2)
+                }
+            }
+        }
+        .font(.system(size: 12))
+        .padding(.horizontal, 4)
+    }
+}
+
+/// Agents running now, from the engine's attribution.
+struct AIAgentsSection: View {
+    var agents: [OwnerUsage]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Agents now")
+            if agents.isEmpty { QuietNote(text: "None running") }
+            ForEach(agents) { a in
+                HStack {
+                    OwnerIcon(owner: a.owner, size: 20)
+                    Text(a.owner.name).foregroundStyle(Tokens.Palette.text1)
+                    Text(a.sessionCount == 1 ? "1 session" : "\(a.sessionCount) sessions").foregroundStyle(Tokens.Palette.text3)
+                    Spacer()
+                    InlineValue(shown: Shown.from(a.cpu, unit: "%") { Format.cpuPercent($0) })
+                }
+                .font(.system(size: 12))
+                .padding(.horizontal, 4)
+            }
+        }
+    }
+}
+
+/// Provider status pages: off until switched on; incidents tinted.
+struct AIProvidersSection: View {
+    @Bindable var feed: AIPanelModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: "Provider status") {
+                DrawnSwitch(isOn: $feed.providerStatusOn, label: "Provider status")
+                    .help("Reads the providers' public status pages every 5 minutes")
+            }
+            if !feed.providerStatusOn {
+                QuietNote(text: "Off")
+            } else if feed.providers.isEmpty {
+                QuietNote(text: "Reading")
+            }
+            ForEach(feed.providers) { p in
+                HStack {
+                    Text(p.provider.name).foregroundStyle(Tokens.Palette.text1)
+                    Spacer()
+                    Text(p.description ?? p.indicator.current.value?.rawValue ?? (p.indicator.current.reason ?? "—"))
+                        .foregroundStyle(p.needsAttention ? Tokens.Palette.warn : Tokens.Palette.text2).lineLimit(1)
+                }
+                .font(.system(size: 12))
+                .padding(.horizontal, 6).padding(.vertical, 3)
+                .background(p.needsAttention ? Tokens.Palette.warn.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
     }
 }

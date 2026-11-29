@@ -183,6 +183,11 @@ public struct Attribution: Sendable, Codable, Equatable {
 /// everything that is not a CPU core (display, GPU, memory). Always an estimate, because
 /// it is a difference of two measurements taken a few milliseconds apart.
 public struct Remainder: Sendable, Codable, Equatable {
+    /// The row's name wherever it is shown. Not "System": the readable macOS services have
+    /// their own row, and this one is other users' processes (root daemons among them) and
+    /// processes that ended inside the window, which no row can read.
+    public static let name = "Other users and ended processes"
+
     /// Busy cores not in any row (share of one core, like the rows).
     public var cpu: Reading<Double>
     /// Memory in use not in any row's footprint.

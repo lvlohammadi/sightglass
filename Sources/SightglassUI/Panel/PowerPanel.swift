@@ -88,6 +88,7 @@ struct PowerPanel: View {
                                      fraction: min(1, (r.energyWatts.value ?? 0) / max(top, 0.001)), color: Tokens.Palette.power,
                                      help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
                     }
+                    BatteryImpactEntry(model: model)
                 }
             }
             .processList(active: listMode == .processes || !expanded.isEmpty, model: model)

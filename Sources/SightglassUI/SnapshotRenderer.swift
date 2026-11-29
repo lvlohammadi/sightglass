@@ -44,6 +44,7 @@ public enum SnapshotRenderer {
                 }
             }
             writeStatusItems(model: model, to: directory)
+            writeRegistered(model: model, coordinator: coordinator, gallery: gallery, to: directory)
             if gallery {
                 Gallery.writeMenuBar(model: model, to: directory)
                 writePanelGallery(model: model, coordinator: coordinator, to: directory)
@@ -82,6 +83,26 @@ public enum SnapshotRenderer {
             }
         }
         Look.current = saved
+    }
+
+    /// Every view another file added through `GalleryRegistry`, in dark and light.
+    private static func writeRegistered(model: AppModel, coordinator: PanelCoordinator, gallery: Bool, to directory: URL) {
+        for entry in GalleryRegistry.all where gallery || !entry.galleryOnly {
+            for dark in [true, false] {
+                let scheme: ColorScheme = dark ? .dark : .light
+                let context = GalleryContext(model: model, coordinator: coordinator, scheme: scheme)
+                let url = directory.appendingPathComponent("\(entry.name)-\(dark ? "dark" : "light").png")
+                switch entry.frame {
+                case .panel:
+                    let view = entry.build(context).frame(width: entry.size?.width, height: entry.size?.height)
+                    write(view, scheme: scheme, appearance: dark ? .darkAqua : .aqua, to: url)
+                case .window, .mainWindow:
+                    let size = entry.size ?? CGSize(width: 900, height: 640)
+                    writeWindow(entry.build(context), size: NSSize(width: size.width, height: size.height), dark: dark,
+                                title: "Sightglass", mainWindow: entry.frame == .mainWindow, to: url)
+                }
+            }
+        }
     }
 
     private static func write<V: View>(_ view: V, scheme: ColorScheme, appearance: NSAppearance.Name, to url: URL) {
@@ -193,10 +214,12 @@ public enum SnapshotRenderer {
 
     /// A view hosted in a real window and drawn by AppKit, for views (forms, lists) that the
     /// SwiftUI image renderer cannot draw.
-    private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, to url: URL) {
+    private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, title: String = "Sightglass Settings",
+                                             mainWindow: Bool = false, to url: URL) {
         NSApp.setActivationPolicy(.accessory)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
-        window.title = "Sightglass Settings"
+        window.title = title
+        if mainWindow { MainWindowChrome.apply(to: window) }
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let hosting = NSHostingView(rootView: view.frame(height: size.height))
         hosting.sizingOptions = []

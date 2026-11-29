@@ -1,11 +1,85 @@
+import SightglassDeveloper
+import SightglassEngine
 import SwiftUI
 
-/// Developer: a placeholder until its view is built. Shows only the standard empty state.
+/// Developer area (DESIGN 8.2): worktrees, agent sessions, containers by Compose project with
+/// the runtime's host cost, listening ports, and work units with receipts.
 struct DeveloperArea: View {
     var model: AppModel
+    @State private var vm: DeveloperViewModel
+
+    init(model: AppModel, feed: (any DeveloperFeed)? = nil) {
+        self.model = model
+        _vm = State(initialValue: DeveloperViewModel.make(model: model, feed: feed))
+    }
 
     var body: some View {
-        ContentUnavailableView("Developer", systemImage: "chevron.left.forwardslash.chevron.right", description: Text("Worktrees, agents, containers and builds appear here."))
-            .frame(maxWidth: .infinity, minHeight: 420)
+        DeveloperAreaContent(vm: vm)
+            .onAppear { vm.activate() }
+            .onDisappear { vm.deactivate() }
+    }
+}
+
+/// What is selected for the detail beside the tables.
+enum DeveloperSelection: Hashable {
+    case worktree(String)
+    case container(String)
+}
+
+struct DeveloperAreaContent: View {
+    @Bindable var vm: DeveloperViewModel
+    @State var selection: DeveloperSelection?
+
+    var body: some View {
+        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                SearchField(text: $vm.query).frame(maxWidth: 280)
+                Spacer()
+                if case .stale(let since) = vm.phase { Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn) }
+            }
+            if let pending = vm.pending {
+                ConfirmationCard(confirmation: .of(pending), onCancel: { vm.pending = nil }, onConfirm: { Task { await vm.confirm() } })
+                    .frame(maxWidth: 520)
+            }
+            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            switch vm.phase {
+            case .loading: QuietNote(text: "Reading worktrees, agents and containers…")
+            case .unavailable(let reason): QuietNote(text: reason)
+            case .ready, .stale:
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        WorktreesTable(worktrees: rows.worktrees, selection: $selection)
+                        AgentCards(agents: rows.agents)
+                        ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
+                            vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
+                        }
+                        PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
+                        WorkUnitsSection(running: rows.running, receipts: rows.receipts)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    detail(rows).frame(width: 300)
+                }
+                .opacity({ if case .stale = vm.phase { 0.55 } else { 1 } }())
+            }
+        }
+        .padding(Tokens.Space.windowPad)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private func detail(_ rows: DeveloperAreaRows) -> some View {
+        switch selection {
+        case .worktree(let path):
+            if let w = rows.worktrees.first(where: { $0.path == path }) {
+                WorktreeDetail(worktree: w, agents: rows.agents) { vm.pending = .removeWorktree(path: w.path, branch: w.branch) }
+            }
+        case .container(let id):
+            if let c = rows.groups.flatMap(\.containers).first(where: { $0.id == id }),
+               let runtime = rows.runtimes.first(where: { $0.containers.contains { $0.id == id } }) {
+                ContainerDetail(container: c, runtime: runtime) { vm.pending = .stopContainer(id: c.id, name: c.name, runtime: runtime.endpoint) }
+            }
+        case nil:
+            QuietNote(text: "Select a worktree or a container.")
+        }
     }
 }
