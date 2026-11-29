@@ -56,6 +56,7 @@ struct CPUPanel: View {
         }
         .onDisappear { model.requestOwnerWindow(nil); recorded.clear(); graphPlayhead.reset() }
         .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+        .clusterFrequency(model: model)
     }
 
     @ViewBuilder private func graphSection(_ s: Snapshot?) -> some View {
