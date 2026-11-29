@@ -1,11 +1,295 @@
+import SightglassDeveloper
+import SightglassEngine
 import SwiftUI
 
-/// Developer: a placeholder until its view is built. Shows only the standard empty state.
+/// Developer (DESIGN 7.8): agents, worktrees, containers, listening ports, a reclaim row.
 struct DeveloperPanel: View {
     var model: AppModel
+    var coordinator: PanelCoordinator? = nil
+    @State private var vm: DeveloperViewModel
+
+    init(model: AppModel, coordinator: PanelCoordinator? = nil, feed: (any DeveloperFeed)? = nil) {
+        self.model = model
+        self.coordinator = coordinator
+        _vm = State(initialValue: DeveloperViewModel(feed: feed ?? DeveloperFeeds.live))
+    }
 
     var body: some View {
-        ContentUnavailableView("Developer", systemImage: "chevron.left.forwardslash.chevron.right", description: Text("Worktrees, agents, containers and builds appear here."))
-            .frame(width: 360, height: 240)
+        DeveloperPanelContent(vm: vm, openArea: { area in coordinator?.actions?.openWindow(area) })
+            .onAppear { vm.activate() }
+            .onDisappear { vm.deactivate() }
+    }
+}
+
+/// One live feed for the app, so closing and reopening the panel keeps the monitor's caches.
+@MainActor enum DeveloperFeeds {
+    static let live: any DeveloperFeed = LiveDeveloperFeed()
+}
+
+/// The panel's content, separate from the feed so renders and tests can drive it.
+struct DeveloperPanelContent: View {
+    @Bindable var vm: DeveloperViewModel
+    var openArea: (WindowArea) -> Void
+    var width: CGFloat = 400
+
+    var body: some View {
+        let rows = vm.rows
+        VStack(alignment: .leading, spacing: Look.current.sectionGap) {
+            header(rows)
+            SearchField(text: $vm.query)
+            if let pending = vm.pending {
+                ConfirmationCard(confirmation: .of(pending), onCancel: { vm.pending = nil }, onConfirm: { Task { await vm.confirm() } })
+            }
+            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            switch vm.phase {
+            case .loading:
+                QuietNote(text: "Reading worktrees, agents and containers…")
+            case .unavailable(let reason):
+                QuietNote(text: reason)
+            case .ready, .stale:
+                sections(rows).opacity(isStale ? 0.55 : 1)
+            }
+            reclaimRow
+        }
+        .padding(Look.current.panelPadding)
+        .frame(width: width, alignment: .topLeading)
+    }
+
+    private var isStale: Bool { if case .stale = vm.phase { true } else { false } }
+
+    private func header(_ rows: DeveloperRows) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: Module.developer.symbol)
+                .symbolRenderingMode(.hierarchical)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Module.developer.color)
+                .frame(width: 26, height: 26)
+                .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Developer").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                Text(subtitle(rows)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if case .stale(let since) = vm.phase {
+                Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn)
+            }
+            IconButton(symbol: "macwindow", label: "Open Developer in the main window") { openArea(.developer) }
+        }
+    }
+
+    private func subtitle(_ rows: DeveloperRows) -> String {
+        "\(rows.agents.count) agents · \(rows.worktrees.count) worktrees · \(rows.containers.filter(\.running).count) containers"
+    }
+
+    @ViewBuilder private func sections(_ rows: DeveloperRows) -> some View {
+        if rows.isEmpty {
+            QuietNote(text: vm.query.isEmpty ? "No agents, worktrees or containers." : "Nothing matches “\(vm.query)”.")
+        }
+        if !rows.agents.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle("Agents")
+                ForEach(rows.agents) { AgentLine(agent: $0) }
+            }
+        }
+        if !rows.worktrees.isEmpty || rows.gitUnavailable != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: "Worktrees") {
+                    Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
+                if let reason = rows.gitUnavailable { QuietNote(text: reason) }
+                ForEach(rows.worktrees.prefix(6)) { w in
+                    WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
+                }
+            }
+        }
+        if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle("Containers")
+                ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
+                ForEach(rows.containers.prefix(6)) { c in
+                    ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
+                }
+            }
+        }
+        if !rows.ports.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle("Listening ports")
+                PortChips(ports: rows.ports)
+            }
+        }
+    }
+
+    private var reclaimRow: some View {
+        Button { openArea(.packages) } label: {
+            HStack {
+                Image(systemName: "shippingbox").foregroundStyle(Tokens.Palette.text2)
+                Text("Reclaim space").foregroundStyle(Tokens.Palette.text1)
+                Spacer()
+                Text("Packages ›").foregroundStyle(Tokens.Palette.text2)
+            }
+            .font(Tokens.Typography.small)
+            .padding(.horizontal, 10).frame(height: 30)
+            .card(radius: 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SearchField: View {
+    @Binding var text: String
+    @Environment(\.isSnapshot) private var snapshot
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Tokens.Palette.text3)
+            // An AppKit text field cannot be drawn into an image; renders show the placeholder.
+            if snapshot {
+                Text(text.isEmpty ? "Search" : text).foregroundStyle(text.isEmpty ? Tokens.Palette.text3 : Tokens.Palette.text1)
+                Spacer()
+            } else {
+                TextField("Search", text: $text).textFieldStyle(.plain)
+            }
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 10).frame(height: 26)
+        .background(Tokens.Palette.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(Tokens.Palette.line, lineWidth: 1))
+    }
+}
+
+struct AgentLine: View {
+    var agent: DeveloperRows.Agent
+    var body: some View {
+        HStack(spacing: 8) {
+            Tile(mark: String(agent.tool.prefix(2)), size: 22)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(agent.tool).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                Text(agent.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.head)
+            }
+            Spacer(minLength: 6)
+            if agent.stateKnown {
+                // The state is always an estimate (≈).
+                Chip(text: agent.waiting ? "≈ waiting for you" : "≈ working", style: agent.waiting ? .warn : .plain)
+            }
+            InlineValue(shown: agent.cpu).frame(width: 52, alignment: .trailing)
+            InlineValue(shown: agent.memory).frame(width: 60, alignment: .trailing)
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct WorktreeLine: View {
+    var row: DeveloperRows.WorktreeRow
+    var onRemove: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            StateDot(state: row.state)
+            Text(row.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+                .layoutPriority(1)
+            Spacer(minLength: 6)
+            Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+            InlineValue(shown: row.memory).font(Tokens.Typography.small).frame(width: 60, alignment: .trailing)
+            // A fixed slot keeps the columns aligned whether or not Remove is offered.
+            Group {
+                if row.removable {
+                    Button("Remove…", action: onRemove).buttonStyle(.plain).foregroundStyle(Tokens.Palette.accentText)
+                } else {
+                    Color.clear
+                }
+            }
+            .font(Tokens.Typography.small).frame(width: 58, alignment: .trailing)
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 7 pt state dot (DESIGN 9): filled when busy or changed, hollow when idle.
+struct StateDot: View {
+    var state: DeveloperRows.WorktreeRow.State
+    var body: some View {
+        let color: Color = switch state {
+        case .active: Tokens.Palette.ok
+        case .changed: Tokens.Palette.warn
+        case .missing: Tokens.Palette.crit
+        case .clean, .merged: Tokens.Palette.text3
+        }
+        Group {
+            if state == .clean || state == .merged { Circle().strokeBorder(color, lineWidth: 1.5) } else { Circle().fill(color) }
+        }
+        .frame(width: 7, height: 7)
+        .accessibilityLabel(String(describing: state))
+    }
+}
+
+struct ContainerLine: View {
+    var row: DeveloperRows.ContainerRow
+    var onRestart: () -> Void
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(row.running ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
+            Text(row.name).font(Tokens.Typography.bodyMedium).foregroundStyle(row.running ? Tokens.Palette.text1 : Tokens.Palette.text2).lineLimit(1)
+            Spacer(minLength: 6)
+            if row.running {
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 3) {
+                        InlineValue(shown: row.memory)
+                        Text("/").foregroundStyle(Tokens.Palette.text3)
+                        InlineValue(shown: row.limit, color: Tokens.Palette.text2)
+                    }
+                    .lineLimit(1).fixedSize()
+                    UsageBar(fraction: row.fraction ?? 0, color: Tokens.Palette.memory, height: 3).frame(width: 90)
+                }
+                InlineValue(shown: row.cpu).frame(width: 46, alignment: .trailing)
+                IconButton(symbol: "arrow.clockwise", label: "Restart \(row.name)…", action: onRestart)
+            } else {
+                Text("stopped").foregroundStyle(Tokens.Palette.text3)
+            }
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Ports as chips; one reachable from the network is marked in `warn`.
+struct PortChips: View {
+    var ports: [DeveloperRows.PortChip]
+    var body: some View {
+        FlowRows(spacing: 6) {
+            ForEach(ports) { p in
+                Chip(text: "\(p.port) \(p.process)", style: p.reachable ? .warn : .outline)
+                    .help(p.reachable ? "Reachable from the network" : "This Mac only")
+            }
+        }
+    }
+}
+
+/// Wraps children onto new lines.
+struct FlowRows: Layout {
+    var spacing: CGFloat = 6
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 400
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0
+        for s in subviews {
+            let size = s.sizeThatFits(.unspecified)
+            if x + size.width > width, x > 0 { x = 0; y += line + spacing; line = 0 }
+            x += size.width + spacing; line = max(line, size.height)
+        }
+        return CGSize(width: width, height: y + line)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        for s in subviews {
+            let size = s.sizeThatFits(.unspecified)
+            if x + size.width > bounds.maxX, x > bounds.minX { x = bounds.minX; y += line + spacing; line = 0 }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing; line = max(line, size.height)
+        }
     }
 }

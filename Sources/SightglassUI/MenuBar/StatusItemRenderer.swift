@@ -103,22 +103,34 @@ enum StatusItemRenderer {
     private static func draw(_ content: StatusContent, spec: StatusItemSpec, size: NSSize, colour: Bool) {
         let height = Tokens.MenuBar.height
         let box = NSRect(x: 0, y: (size.height - height) / 2, width: size.width, height: height)
-        if content.isOpen {
-            let palette: Palette = colour ? .colour : .template
-            let path = NSBezierPath(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), xRadius: Tokens.MenuBar.corner, yRadius: Tokens.MenuBar.corner)
+        let palette: Palette = colour ? .colour : .template
+        func highlight(_ rect: NSRect) {
+            let path = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: Tokens.MenuBar.corner, yRadius: Tokens.MenuBar.corner)
             palette.fill.setFill()
             path.fill()
             palette.stroke.setStroke()
             path.lineWidth = 1
             path.stroke()
         }
+        if content.isOpen { highlight(box) }
+        if spec.grouped {
+            // Each open module's cells, out to half the gap on either side.
+            let reach = max(min(spec.gap / 2, 3), 1)
+            for module in content.openModules {
+                guard let span = spec.span(of: module) else { continue }
+                let minX = max(span.lowerBound - reach - (span.lowerBound <= spec.padding + 0.5 ? spec.padding - reach : 0), 0)
+                let maxX = min(span.upperBound + reach, size.width)
+                highlight(NSRect(x: minX, y: box.minY, width: maxX - minX, height: height))
+            }
+        }
         var x = spec.padding
         for (index, width) in spec.widths.enumerated() where index < content.cells.count {
-            let rect = NSRect(x: x, y: box.minY, width: width, height: height)
-            let cell = content.cells[index]
+            let rect = NSRect(x: x + spec.cellPadding, y: box.minY, width: max(width - 2 * spec.cellPadding, 0), height: height)
+            var cell = content.cells[index]
             let cellSpec = spec.cells.indices.contains(index) ? spec.cells[index] : CellSpec(.pressure)
+            StatusItemMetrics.dress(&cell, metric: cellSpec.metric, labels: spec.labelMode)
             drawCell(cell, spec: cellSpec, content: content, in: rect, coreCount: spec.coreCount, colour: colour)
-            x += width + Tokens.MenuBar.gap
+            x += width + spec.gap
         }
     }
 
@@ -154,10 +166,14 @@ enum StatusItemRenderer {
     static let labelGap: CGFloat = 3
     static let unitGap: CGFloat = 2
 
+    /// A label drawn as a symbol: 10 pt, in this square.
+    static let iconWidth: CGFloat = 12
+
     /// The width a value cell needs with its label, value and unit all drawn.
     static func cellWidth(_ cell: StatusContent.Cell) -> CGFloat {
         var total = cell.value.isEmpty ? 0 : width(of: cell.value, font: valueFont)
-        if !cell.label.isEmpty { total += width(of: cell.label, font: labelFont) + (cell.value.isEmpty ? 0 : labelGap) }
+        let label = StatusItemMetrics.labelWidth(cell)
+        if label > 0 { total += label + (cell.value.isEmpty ? 0 : labelGap) }
         if !cell.unit.isEmpty { total += unitGap + width(of: cell.unit, font: labelFont) }
         return total
     }
@@ -182,22 +198,57 @@ enum StatusItemRenderer {
 
     // MARK: Cells
 
+    private static var icons: [String: NSImage] = [:]
+
+    /// The label as text, or its symbol; false when the cell has neither.
+    private static func drawLabel(_ cell: StatusContent.Cell, ink: Ink, x: inout CGFloat, rect: NSRect, baseline: CGFloat) -> Bool {
+        if !cell.icon.isEmpty {
+            let symbol: NSImage? = icons[cell.icon] ?? {
+                let made = NSImage(systemSymbolName: cell.icon, accessibilityDescription: nil)?
+                    .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .medium))
+                icons[cell.icon] = made
+                return made
+            }()
+            if let symbol {
+                let size = symbol.size
+                let scale = min(iconWidth / max(size.width, 1), 13 / max(size.height, 1), 1)
+                let w = size.width * scale, h = size.height * scale
+                let target = NSRect(x: x + (iconWidth - w) / 2, y: rect.midY - h / 2, width: w, height: h)
+                // Tinted through the label ink: draw the symbol as a mask, then fill it.
+                if let cg = NSGraphicsContext.current?.cgContext,
+                   let mask = symbol.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    cg.saveGState()
+                    // The context is flipped; images draw upright only when flipped back locally.
+                    cg.translateBy(x: 0, y: target.maxY + target.minY)
+                    cg.scaleBy(x: 1, y: -1)
+                    cg.clip(to: target, mask: mask)
+                    cg.setFillColor(ink.label.cgColor)
+                    cg.fill(target)
+                    cg.restoreGState()
+                }
+            }
+            x += iconWidth
+            return true
+        }
+        guard !cell.label.isEmpty else { return false }
+        drawRun(cell.label, font: labelFont, color: ink.label, x: &x, baseline: baseline)
+        return true
+    }
+
     private static func drawCell(_ cell: StatusContent.Cell, spec: CellSpec, content: StatusContent, in rect: NSRect, coreCount: Int, colour: Bool) {
         let ink = Ink.make(cell, colour: colour)
         let base = baseline(rect)
         if cell.style == .value {
             // Label, value and unit as one run, right-aligned in the cell's fixed width.
             var x = rect.maxX - cellWidth(cell)
-            if !cell.label.isEmpty {
-                drawRun(cell.label, font: labelFont, color: ink.label, x: &x, baseline: base)
+            if drawLabel(cell, ink: ink, x: &x, rect: rect, baseline: base) {
                 if !cell.value.isEmpty { x += labelGap }
             }
             drawNumber(cell, maxX: rect.maxX, baseline: base, ink: ink)
             return
         }
         var x = rect.minX
-        if !cell.label.isEmpty {
-            drawRun(cell.label, font: labelFont, color: ink.label, x: &x, baseline: base)
+        if drawLabel(cell, ink: ink, x: &x, rect: rect, baseline: base) {
             x += StatusItemMetrics.innerGap
         }
         let graphicWidth = StatusItemMetrics.graphicWidth(spec, coreCount: coreCount)

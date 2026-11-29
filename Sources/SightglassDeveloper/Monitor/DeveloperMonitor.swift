@@ -24,6 +24,18 @@ public struct DeveloperSnapshot: Sendable, Codable, Equatable {
     public static func empty(at date: Date = Date()) -> DeveloperSnapshot {
         DeveloperSnapshot(takenAt: date, windowSeconds: nil, worktrees: [], agents: [], runtimes: [], gitUnavailableReason: nil)
     }
+
+    /// A value with every field given.
+    public init(takenAt: Date, windowSeconds: Double? = nil, worktrees: [Worktree], agents: [AgentSession], runtimes: [RuntimeState], gitUnavailableReason: String? = nil, workUnits: [WorkUnit] = [], finishedWorkUnits: [WorkUnit] = []) {
+        self.takenAt = takenAt
+        self.windowSeconds = windowSeconds
+        self.worktrees = worktrees
+        self.agents = agents
+        self.runtimes = runtimes
+        self.gitUnavailableReason = gitUnavailableReason
+        self.workUnits = workUnits
+        self.finishedWorkUnits = finishedWorkUnits
+    }
 }
 
 /// How often each part is read while something is watching.

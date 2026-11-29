@@ -1,0 +1,67 @@
+import SightglassDeveloper
+import SwiftUI
+
+/// What a destructive action will do, listed before it runs. Every remove, stop, restart,
+/// quit and clean in the developer and packages views goes through this one component.
+struct Confirmation: Equatable {
+    var title: String
+    /// Exactly what will happen: the command, or each path with its size.
+    var lines: [String]
+    /// A total, when the action frees space ("Frees 1.2 GB").
+    var total: String?
+    /// The button's label, ending with the verb ("Remove", "Restart").
+    var verb: String
+    /// Shown above the button when the action cannot be undone.
+    var irreversible: Bool
+
+    /// The confirmation for a developer action.
+    static func of(_ action: DeveloperAction) -> Confirmation {
+        switch action {
+        case .restartContainer(let id, let name, let runtime):
+            Confirmation(title: "Restart \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/restart", "on \(runtime.kind.displayName)"],
+                         total: nil, verb: "Restart", irreversible: false)
+        case .stopContainer(let id, let name, let runtime):
+            Confirmation(title: "Stop \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/stop", "on \(runtime.kind.displayName)"],
+                         total: nil, verb: "Stop", irreversible: false)
+        case .removeWorktree(let path, let branch):
+            Confirmation(title: "Remove worktree?", lines: ["git worktree remove \(path)", "Branch \(branch ?? "—") is kept"],
+                         total: nil, verb: "Remove", irreversible: true)
+        case .quitProcess(let pid, let name, let port):
+            Confirmation(title: "Quit \(name)?", lines: ["kill -TERM \(pid)", "Frees port \(port)"], total: nil, verb: "Quit", irreversible: false)
+        }
+    }
+}
+
+/// The card itself, shown in place of the list it came from.
+struct ConfirmationCard: View {
+    var confirmation: Confirmation
+    var onCancel: () -> Void
+    var onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(confirmation.title).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(confirmation.lines, id: \.self) { line in
+                    Text(line).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2)
+                        .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+            HStack {
+                if let total = confirmation.total { Text(total).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text1) }
+                if confirmation.irreversible { Chip(text: "Cannot be undone", style: .warn) }
+                Spacer()
+                Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
+                Button(confirmation.verb, role: .destructive, action: onConfirm)
+            }
+            .font(Tokens.Typography.small)
+        }
+        .padding(12)
+        .card(radius: 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(confirmation.title)
+    }
+}

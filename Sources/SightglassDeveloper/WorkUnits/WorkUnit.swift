@@ -111,6 +111,26 @@ public struct WorkUnit: Sendable, Codable, Equatable, Identifiable {
 
     /// Seconds from start to end (or to `now` while running).
     public func duration(now: Date = Date()) -> TimeInterval { (endedAt ?? now).timeIntervalSince(startedAt) }
+
+    /// A unit with every field given.
+    public init(id: String, kind: WorkUnitKind, label: String, command: [String], commandShape: String, worktree: String? = nil, workingDirectory: String? = nil, root: ProcessIdentity, processes: [ProcessIdentity], startedAt: Date, endedAt: Date? = nil, endExact: Bool, exitStatus: Int32? = nil, certain: Bool, detection: WorkUnitDetection, parentUnitID: String? = nil) {
+        self.id = id
+        self.kind = kind
+        self.label = label
+        self.command = command
+        self.commandShape = commandShape
+        self.worktree = worktree
+        self.workingDirectory = workingDirectory
+        self.root = root
+        self.processes = processes
+        self.startedAt = startedAt
+        self.endedAt = endedAt
+        self.endExact = endExact
+        self.exitStatus = exitStatus
+        self.certain = certain
+        self.detection = detection
+        self.parentUnitID = parentUnitID
+    }
 }
 
 /// A command split into what the pattern table looks at.

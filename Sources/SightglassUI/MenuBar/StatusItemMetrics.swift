@@ -33,13 +33,32 @@ public enum StatusItemMetrics {
     }
 
     /// The worst cases as the cell will draw them: its label, its options.
-    static func worstCells(_ spec: CellSpec, label: String) -> [StatusContent.Cell] {
+    static func worstCells(_ spec: CellSpec, label: String, labels: MenuBarLayout.Labels = .short) -> [StatusContent.Cell] {
         worstCases(spec.metric).map { base in
             var c = base
             c.label = spec.metric == .pressure ? "" : label
             StatusContentBuilder.applyOptions(&c, spec)
+            dress(&c, metric: spec.metric, labels: labels)
             return c
         }
+    }
+
+    /// Applies the label setting: no label, the short text, or the metric's symbol.
+    static func dress(_ cell: inout StatusContent.Cell, metric: ItemMetric, labels: MenuBarLayout.Labels) {
+        switch labels {
+        case .short: break
+        case .off: cell.label = ""
+        case .icon:
+            guard !cell.label.isEmpty else { return }
+            cell.label = ""
+            cell.icon = metric.icon
+        }
+    }
+
+    /// Width of the label or its symbol, and the gap after it, before a number.
+    static func labelWidth(_ cell: StatusContent.Cell) -> CGFloat {
+        if !cell.icon.isEmpty { return StatusItemRenderer.iconWidth }
+        return cell.label.isEmpty ? 0 : StatusItemRenderer.width(of: cell.label, font: StatusItemRenderer.labelFont)
     }
 
     /// The label a cell draws: a module's own item uses the module's short label.
@@ -72,9 +91,9 @@ public enum StatusItemMetrics {
     }
 
     /// The number's worst-case width (value and unit), and the label's.
-    static func textParts(_ spec: CellSpec, label: String) -> (label: CGFloat, number: CGFloat) {
-        let cells = worstCells(spec, label: label)
-        let labelWidth = cells.first.map { $0.label.isEmpty ? 0 : StatusItemRenderer.width(of: $0.label, font: StatusItemRenderer.labelFont) } ?? 0
+    static func textParts(_ spec: CellSpec, label: String, labels: MenuBarLayout.Labels = .short) -> (label: CGFloat, number: CGFloat) {
+        let cells = worstCells(spec, label: label, labels: labels)
+        let labelWidth = cells.first.map(labelWidth) ?? 0
         if spec.style == .split {
             let lines = cells.map { StatusItemRenderer.splitWidth($0.value, unit: $0.unit) }
             let up = worstCells(CellSpec(.upload, .value, options: spec.options), label: "").map { StatusItemRenderer.splitWidth($0.value, unit: $0.unit) }
@@ -89,11 +108,11 @@ public enum StatusItemMetrics {
     }
 
     /// The fixed width of one cell.
-    static func cellWidth(_ spec: CellSpec, label: String, coreCount: Int) -> CGFloat {
+    static func cellWidth(_ spec: CellSpec, label: String, coreCount: Int, labels: MenuBarLayout.Labels = .short) -> CGFloat {
         if spec.style == .value {
-            return (worstCells(spec, label: label).map(StatusItemRenderer.cellWidth).max() ?? 0).rounded(.up)
+            return (worstCells(spec, label: label, labels: labels).map(StatusItemRenderer.cellWidth).max() ?? 0).rounded(.up)
         }
-        let text = textParts(spec, label: label)
+        let text = textParts(spec, label: label, labels: labels)
         let graphic = graphicWidth(spec, coreCount: coreCount)
         var total = graphic
         if text.label > 0 { total += text.label + (graphic > 0 ? innerGap : StatusItemRenderer.labelGap) }
@@ -107,7 +126,8 @@ public enum StatusItemMetrics {
         if spec.style == .value { return StatusItemRenderer.cellWidth(cell) }
         let graphic = graphicWidth(spec, coreCount: coreCount)
         var total = graphic
-        if !cell.label.isEmpty { total += StatusItemRenderer.width(of: cell.label, font: StatusItemRenderer.labelFont) + (graphic > 0 ? innerGap : StatusItemRenderer.labelGap) }
+        let label = labelWidth(cell)
+        if label > 0 { total += label + (graphic > 0 ? innerGap : StatusItemRenderer.labelGap) }
         let number: CGFloat
         if spec.style == .split {
             number = max(StatusItemRenderer.splitWidth(cell.value, unit: cell.unit), StatusItemRenderer.splitWidth(cell.second, unit: cell.secondUnit))
@@ -126,22 +146,130 @@ public enum StatusItemMetrics {
 
 /// How one menu bar item is laid out, from the user's settings. One place, used by the
 /// status bar, the settings preview and the screenshot tool, so all draw the same item.
+/// A grouped item holds the cells of several modules; `owners` says whose each cell is.
 @MainActor
 struct StatusItemSpec: Equatable {
     var module: Module
     var cells: [CellSpec]
+    var owners: [Module]
     var labels: [String]
+    /// Each cell's width including `cellPadding` on both sides: the widest value it can show,
+    /// or, after `fitted(to:)` in fit mode, what it shows now.
     var widths: [CGFloat]
+    /// Space at the item's two ends.
     var padding: CGFloat
+    var gap: CGFloat
+    var cellPadding: CGFloat
+    var labelMode: MenuBarLayout.Labels
+    var fit: Bool
+    var grouped: Bool
     var width: CGFloat
     var coreCount: Int
 
-    static func make(_ module: Module, cells: [CellSpec], coreCount: Int = StatusItemMetrics.coreCount) -> StatusItemSpec {
-        let padding = module == .overview ? Tokens.MenuBar.padding : Tokens.MenuBar.modulePadding
-        let labels = cells.map { StatusItemMetrics.label($0, module: module) }
-        let widths = zip(cells, labels).map { StatusItemMetrics.cellWidth($0, label: $1, coreCount: coreCount) }
-        let width = padding * 2 + widths.reduce(0, +) + Tokens.MenuBar.gap * CGFloat(max(widths.count - 1, 0))
-        return StatusItemSpec(module: module, cells: cells, labels: labels, widths: widths, padding: padding, width: width.rounded(.up),
-                              coreCount: coreCount)
+    /// The layout of a separate item before spacing was configurable (DESIGN.md 6).
+    static let classic = MenuBarLayout(grouped: false, gap: Tokens.MenuBar.gap, padding: 0, width: .fixed, labels: .short)
+    /// Space at each end of a configurable item; the menu bar adds its own outside it.
+    static let edge: CGFloat = 4
+
+    static func make(_ module: Module, cells: [CellSpec], coreCount: Int = StatusItemMetrics.coreCount,
+                     layout: MenuBarLayout = classic) -> StatusItemSpec {
+        let padding = layout == classic ? (module == .overview ? Tokens.MenuBar.padding : Tokens.MenuBar.modulePadding) : edge
+        return build([(module, cells)], module: module, padding: padding, grouped: false, layout: layout, coreCount: coreCount)
+    }
+
+    /// Every item the settings ask for, left to right, each under the module that owns it
+    /// (the group under `.overview`). The status bar and the Settings preview both use this.
+    static func items(for settings: AppSettings, coreCount: Int = StatusItemMetrics.coreCount) -> [(key: Module, spec: StatusItemSpec)] {
+        let styles = settings.appearance
+        let modules = settings.enabledModules
+        let layout = styles.layout
+        if layout.grouped {
+            guard !modules.isEmpty else { return [] }
+            let parts = modules.map { (module: $0, cells: styles.cells(for: $0, glyphOnly: settings.glyphOnly)) }
+            return [(.overview, group(parts, coreCount: coreCount, layout: layout))]
+        }
+        return modules.map { ($0, make($0, cells: styles.cells(for: $0, glyphOnly: settings.glyphOnly), coreCount: coreCount, layout: layout)) }
+    }
+
+    /// What an item draws now.
+    func content(_ s: Snapshot?, health: Health, open: Set<Module>, history: MenuBarHistory?) -> StatusContent {
+        grouped ? StatusContentBuilder.group(self, s, health: health, open: open, history: history)
+            : StatusContentBuilder.item(module, s, cells: cells, health: health, isOpen: open.contains(module), history: history)
+    }
+
+    /// One item holding every module's cells, in order, each still its module's.
+    static func group(_ parts: [(module: Module, cells: [CellSpec])], coreCount: Int = StatusItemMetrics.coreCount,
+                      layout: MenuBarLayout) -> StatusItemSpec {
+        build(parts, module: parts.first?.module ?? .overview, padding: edge, grouped: true, layout: layout, coreCount: coreCount)
+    }
+
+    private static func build(_ parts: [(module: Module, cells: [CellSpec])], module: Module, padding: CGFloat, grouped: Bool,
+                              layout: MenuBarLayout, coreCount: Int) -> StatusItemSpec {
+        let layout = layout.clamped
+        var cells: [CellSpec] = [], owners: [Module] = [], labels: [String] = []
+        for part in parts {
+            for cell in part.cells {
+                var cell = cell
+                if layout.labels == .off { cell.options.showLabel = false }
+                cells.append(cell)
+                owners.append(part.module)
+                // In a group every module's cell carries the metric's own label.
+                labels.append(grouped ? cell.metric.label : StatusItemMetrics.label(cell, module: part.module))
+            }
+        }
+        let widths = zip(cells, labels).map {
+            StatusItemMetrics.cellWidth($0, label: $1, coreCount: coreCount, labels: layout.labels) + 2 * layout.padding
+        }
+        var spec = StatusItemSpec(module: module, cells: cells, owners: owners, labels: labels, widths: widths, padding: padding,
+                                  gap: layout.gap, cellPadding: layout.padding, labelMode: layout.labels, fit: layout.width == .fit,
+                                  grouped: grouped, width: 0, coreCount: coreCount)
+        spec.width = spec.total(widths)
+        return spec
+    }
+
+    private func total(_ widths: [CGFloat]) -> CGFloat {
+        (padding * 2 + widths.reduce(0, +) + gap * CGFloat(max(widths.count - 1, 0))).rounded(.up)
+    }
+
+    /// In fit mode, each cell as wide as what `content` draws, in whole points; otherwise unchanged.
+    func fitted(to content: StatusContent) -> StatusItemSpec {
+        guard fit else { return self }
+        var out = self
+        for index in widths.indices where index < content.cells.count {
+            var cell = content.cells[index]
+            StatusItemMetrics.dress(&cell, metric: cells[index].metric, labels: labelMode)
+            let drawn = StatusItemMetrics.drawnWidth(cell, spec: cells[index], coreCount: coreCount).rounded(.up)
+            out.widths[index] = min(drawn + 2 * cellPadding, widths[index])
+        }
+        out.width = out.total(out.widths)
+        return out
+    }
+
+    /// Each cell's horizontal span in the item, padding included.
+    var spans: [ClosedRange<CGFloat>] {
+        var x = padding
+        return widths.map { w in
+            defer { x += w + gap }
+            return x...(x + w)
+        }
+    }
+
+    /// The module whose cell is under `x`; between cells, the nearer one.
+    func owner(atX x: CGFloat) -> Module? {
+        guard !owners.isEmpty else { return nil }
+        let spans = spans
+        var best = 0, distance = CGFloat.infinity
+        for (index, span) in spans.enumerated() {
+            let d = span.contains(x) ? 0 : min(abs(x - span.lowerBound), abs(x - span.upperBound))
+            if d < distance { best = index; distance = d }
+        }
+        return owners[best]
+    }
+
+    /// The span of a module's cells, from the first to the last, or nil when it has none.
+    func span(of module: Module) -> ClosedRange<CGFloat>? {
+        let mine = zip(owners, spans).filter { $0.0 == module }.map(\.1)
+        guard let first = mine.first, let last = mine.last else { return nil }
+        return first.lowerBound...last.upperBound
     }
 }

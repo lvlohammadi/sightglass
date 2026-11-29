@@ -13,15 +13,24 @@ final class StyleSettings {
     var combined: [CellSpec] { didSet { save() } }
     /// Each module's own item.
     var modules: [Module: CellSpec] { didSet { save() } }
+    /// Grouping, spacing, widths and labels of the menu bar items.
+    var layout: MenuBarLayout { didSet { if layout != layout.clamped { layout = layout.clamped } else { save() } } }
 
     static let maxCells = 4
-    /// The combined item of DESIGN.md section 6: glyph, then CPU, memory and download values.
-    static let defaultCombined: [CellSpec] = [.glyph, CellSpec(.cpu, .value), CellSpec(.memory, .value), CellSpec(.download, .value)]
+    /// The combined item (DESIGN.md 16.2): the glyph, CPU core bars, memory composition and a
+    /// network graph, each with its number and no label. Value stays a style for every metric.
+    static let defaultCombined: [CellSpec] = [
+        .glyph,
+        CellSpec(.cpu, .bars, options: ItemOptions(showLabel: false, compact: true)),
+        CellSpec(.memory, .segments, options: ItemOptions(showLabel: false, compact: true)),
+        CellSpec(.network, .graph, options: ItemOptions(showLabel: false, showValue: false, compact: true)),
+    ]
 
     private let defaults: UserDefaults
     private static let lookKey = "appearance.look.v1"
     private static let combinedKey = "menuBar.combined.v1"
     private static let modulesKey = "menuBar.modules.v1"
+    private static let layoutKey = "menuBar.layout.v1"
 
     /// `legacy` seeds the combined item from the older three-column setting the first time.
     init(defaults: UserDefaults, legacy: [CombinedValue]? = nil) {
@@ -32,7 +41,8 @@ final class StyleSettings {
         if let data = defaults.data(forKey: Self.combinedKey), let cells = try? decoder.decode([CellSpec].self, from: data),
            (1...Self.maxCells).contains(cells.count) {
             combined = cells.map(Self.valid)
-        } else if let legacy, !legacy.isEmpty {
+        } else if let legacy, !legacy.isEmpty, legacy != [.cpu, .memory, .download] {
+            // Only a choice the user made carries over; the old default becomes the new one.
             combined = [.glyph] + legacy.prefix(Self.maxCells - 1).map { CellSpec(ItemMetric($0), .value) }
         } else {
             combined = Self.defaultCombined
@@ -46,6 +56,7 @@ final class StyleSettings {
             }
         }
         self.modules = modules
+        layout = (defaults.data(forKey: Self.layoutKey).flatMap { try? decoder.decode(MenuBarLayout.self, from: $0) } ?? .standard).clamped
         Look.current = look
     }
 
@@ -84,6 +95,7 @@ final class StyleSettings {
     func resetMenuBar() {
         combined = Self.defaultCombined
         modules = [:]
+        layout = .standard
     }
 
     /// Keeps a stored spec inside what its metric offers.
@@ -95,6 +107,7 @@ final class StyleSettings {
         if let data = try? encoder.encode(combined) { defaults.set(data, forKey: Self.combinedKey) }
         let byName = Dictionary(uniqueKeysWithValues: modules.map { ($0.key.rawValue, $0.value) })
         if let data = try? encoder.encode(byName) { defaults.set(data, forKey: Self.modulesKey) }
+        if let data = try? encoder.encode(layout) { defaults.set(data, forKey: Self.layoutKey) }
     }
 
     // MARK: The active instance
