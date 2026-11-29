@@ -1,11 +1,215 @@
+import SightglassEngine
+import SightglassPackages
 import SwiftUI
 
-/// Packages: a placeholder until its view is built. Shows only the standard empty state.
+/// Packages area (DESIGN 8.2): summary by language with any running install, package managers
+/// and shared caches, dependency folders with selection, toolchains, suggestion switches.
 struct PackagesArea: View {
     var model: AppModel
+    @State private var vm: PackagesViewModel
+
+    init(model: AppModel, feed: (any PackagesFeed)? = nil) {
+        self.model = model
+        _vm = State(initialValue: PackagesViewModel(feed: feed ?? PackagesFeeds.live))
+    }
 
     var body: some View {
-        ContentUnavailableView("Packages", systemImage: "shippingbox", description: Text("Dependency folders, caches and toolchains appear here."))
-            .frame(maxWidth: .infinity, minHeight: 420)
+        PackagesAreaContent(vm: vm)
+            .onAppear { vm.activate() }
+            .onDisappear { vm.deactivate() }
+    }
+}
+
+@MainActor enum PackagesFeeds {
+    static let live: any PackagesFeed = LivePackagesFeed()
+}
+
+struct PackagesAreaContent: View {
+    @Bindable var vm: PackagesViewModel
+    @AppStorage("packages.suggest.unused") private var suggestUnused = true
+    @AppStorage("packages.suggest.oldToolchains") private var suggestToolchains = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("Packages and toolchains").font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text1)
+                Spacer()
+                Button("Refresh") { vm.refresh() }.disabled(vm.phase == .loading)
+            }
+            if !vm.pending.isEmpty {
+                ConfirmationCard(confirmation: .of(vm.pending), onCancel: { vm.pending = [] }, onConfirm: { Task { await vm.confirm() } })
+                    .frame(maxWidth: 620)
+            }
+            ForEach(vm.results, id: \.self) { Text($0).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2) }
+            switch vm.phase {
+            case .loading: QuietNote(text: "Measuring caches, dependency folders and toolchains…")
+            case .unavailable(let reason): QuietNote(text: reason)
+            case .ready, .stale:
+                if let u = vm.update {
+                    summary(u)
+                    caches(u)
+                    folders(u)
+                    toolchains(u)
+                    suggestions(u)
+                }
+            }
+        }
+        .padding(Tokens.Space.windowPad)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    // MARK: Summary
+
+    private func summary(_ u: PackagesUpdate) -> some View {
+        let parts = PackagesRows.languageParts(u.summaries)
+        let total = parts.reduce(0) { $0 + $1.bytes }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                ValueText.mid(Shown(text: Format.diskBytes(total).value, unit: Format.diskBytes(total).unit))
+                Text("in caches, dependency folders and toolchains").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                Spacer()
+                ForEach(u.jobs, id: \.pid) { job in Chip(text: "\(job.commandLine) · \(DeveloperRows.folderName(job.workingDirectory))", style: .accent, live: true) }
+            }
+            GeometryReader { proxy in
+                HStack(spacing: 2) {
+                    ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
+                        RoundedRectangle(cornerRadius: 3).fill(PackagesRows.color(i))
+                            .frame(width: max(2, proxy.size.width * CGFloat(part.bytes) / CGFloat(max(total, 1)) - 2))
+                    }
+                }
+            }
+            .frame(height: 14)
+            .accessibilityLabel(parts.map { "\($0.name) \(Format.diskBytes($0.bytes).text)" }.joined(separator: ", "))
+            HStack(spacing: 14) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 2).fill(PackagesRows.color(i)).frame(width: 8, height: 8)
+                        Text(part.name).foregroundStyle(Tokens.Palette.text2)
+                        Text(Format.diskBytes(part.bytes).text).foregroundStyle(Tokens.Palette.text1).monospacedDigit()
+                    }
+                    .font(Tokens.Typography.small)
+                }
+            }
+        }
+        .padding(14).card(radius: 14)
+    }
+
+    // MARK: Caches
+
+    private func caches(_ u: PackagesUpdate) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Package managers and shared caches")
+            if u.caches.isEmpty && u.tools.isEmpty { EmptyLine(text: "No package managers found.") }
+            VStack(spacing: 0) {
+                ForEach(u.tools) { t in
+                    HStack(spacing: 10) {
+                        Text(t.name).font(Tokens.Typography.bodyMedium).frame(width: 90, alignment: .leading)
+                        InlineValue(shown: Shown.from(t.version) { $0.version }).frame(width: 80, alignment: .leading)
+                        Text(t.ecosystem.displayName).foregroundStyle(Tokens.Palette.text3)
+                        Spacer()
+                        Text(DeveloperRows.shortPath(t.executablePath)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                    }
+                    .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)
+                    Hairline()
+                }
+                ForEach(u.caches) { c in
+                    HStack(spacing: 10) {
+                        Toggle("", isOn: binding(c.id, in: \.selectedCaches)).labelsHidden().toggleStyle(.checkbox)
+                            .disabled(c.cleanCommand == nil).help(c.noCommandReason ?? c.cleanCommand?.effect ?? "")
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(c.name).font(Tokens.Typography.bodyMedium)
+                            Text(DeveloperRows.shortPath(c.path)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                        }
+                        Spacer()
+                        Text(c.cleanCommand?.displayString ?? "no clean command").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                        InlineValue(shown: PackagesRows.size(c.size)).frame(width: 80, alignment: .trailing)
+                    }
+                    .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)
+                    Hairline()
+                }
+            }
+            .card(radius: 12)
+        }
+    }
+
+    // MARK: Folders
+
+    private func folders(_ u: PackagesUpdate) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: "Dependency folders") {
+                if vm.selectedBytes > 0 || !vm.selectedFolders.isEmpty || !vm.selectedCaches.isEmpty {
+                    Button("Clean selected (\(Format.diskBytes(vm.selectedBytes).text))…") { vm.reviewSelection() }
+                }
+            }
+            if u.folders.isEmpty { EmptyLine(text: "No dependency folders under the scanned folders.") } else {
+                TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing), ("LINKED", 80, .trailing),
+                                      ("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
+                VStack(spacing: 0) {
+                    ForEach(u.folders) { f in
+                        HStack(spacing: 10) {
+                            Toggle("", isOn: binding(f.path, in: \.selectedFolders)).labelsHidden().toggleStyle(.checkbox)
+                                .disabled(!(f.rebuildSource?.canRebuild ?? false)).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(DeveloperRows.folderName(f.projectPath) + " / " + DeveloperRows.folderName(f.path)).font(Tokens.Typography.bodyMedium)
+                                Text(DeveloperRows.shortPath(f.path)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            InlineValue(shown: PackagesRows.own(f.size)).frame(width: 80, alignment: .trailing)
+                            InlineValue(shown: PackagesRows.linked(f.size), color: Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
+                            InlineValue(shown: PackagesRows.lastUsed(f.lastUsed)).frame(width: 90, alignment: .trailing)
+                            Text(f.rebuildSource?.rebuildHint ?? "—").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                                .frame(width: 110, alignment: .trailing)
+                        }
+                        .font(Tokens.Typography.small).monospacedDigit()
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+
+    // MARK: Toolchains
+
+    private func toolchains(_ u: PackagesUpdate) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Toolchains")
+            if u.toolchains.isEmpty { EmptyLine(text: "No version-managed toolchains found.") }
+            VStack(spacing: 0) {
+                ForEach(u.toolchains) { t in
+                    HStack(spacing: 10) {
+                        Text("\(t.runtime) \(t.version.version)").font(Tokens.Typography.bodyMedium).frame(width: 140, alignment: .leading)
+                        Text(t.managerID).foregroundStyle(Tokens.Palette.text3)
+                        if t.isDefault { Chip(text: "default", style: .outline) }
+                        Spacer()
+                        InlineValue(shown: PackagesRows.lastUsed(t.lastUsed)).frame(width: 90, alignment: .trailing)
+                        InlineValue(shown: PackagesRows.size(t.size)).frame(width: 80, alignment: .trailing)
+                    }
+                    .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)
+                    Hairline()
+                }
+            }
+            .card(radius: 12)
+        }
+    }
+
+    // MARK: Suggestions
+
+    private func suggestions(_ u: PackagesUpdate) -> some View {
+        let found = PackagesRows.suggestions(u, unusedDays: suggestUnused ? 90 : nil, oldToolchains: suggestToolchains)
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("Suggestions")
+            Toggle("Dependency folders unused for 90 days", isOn: $suggestUnused)
+            Toggle("Toolchains unused for 90 days, not the default", isOn: $suggestToolchains)
+            ForEach(found, id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2) }
+        }
+        .font(Tokens.Typography.small)
+        .toggleStyle(.checkbox)
+    }
+
+    private func binding(_ id: String, in keyPath: ReferenceWritableKeyPath<PackagesViewModel, Set<String>>) -> Binding<Bool> {
+        Binding(get: { vm[keyPath: keyPath].contains(id) },
+                set: { on in if on { vm[keyPath: keyPath].insert(id) } else { vm[keyPath: keyPath].remove(id) } })
     }
 }
