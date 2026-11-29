@@ -1,5 +1,6 @@
 import Foundation
 import SightglassEngine
+import Synchronization
 import Testing
 @testable import SightglassPackages
 
@@ -293,5 +294,42 @@ struct PackagesCLITests {
         #expect(throws: PackagesUsageError.self) { try PackagesCLI.parse(["deps", "--bogus"]) }
         #expect(throws: PackagesUsageError.self) { try PackagesCLI.parse(["deps", "--root"]) }
         #expect(throws: PackagesUsageError.self) { try PackagesCLI.parse(["vitals"]) }
+    }
+}
+
+/// Counts how often the process table is read.
+final class CountingProcesses: ProcessListing, @unchecked Sendable {
+    private let count = Mutex(0)
+    var reads: Int { count.withLock { $0 } }
+    func processes() -> [ProcessEntry] {
+        count.withLock { $0 += 1 }
+        return []
+    }
+}
+
+@Suite("Nothing runs unless asked")
+struct IdleTests {
+    @Test("Creating a scanner reads nothing, runs nothing and walks nothing until a method is called")
+    func idleUntilAsked() async throws {
+        let f = Fixture()
+        let (base, runner) = makeMachine(f)
+        let processes = CountingProcesses()
+        var env = base
+        env.processList = processes
+        let scanner = PackagesScanner(environment: env, sizeScanner: SizeScanner(useEventLog: false))
+        let sizes = SizeScanner()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(runner.calls.isEmpty)
+        #expect(processes.reads == 0)
+        #expect(await sizes.cache.entries.isEmpty)
+        #expect(await scanner.sizeScanner.cache.entries.isEmpty)
+
+        // The first explicit call does the work, once.
+        _ = await scanner.detect()
+        let afterDetect = runner.calls.count
+        #expect(afterDetect > 0)
+        _ = await scanner.detect()
+        #expect(runner.calls.count == afterDetect, "detect() is cached for the scanner")
+        #expect(processes.reads == 0, "detecting tools does not read the process table")
     }
 }

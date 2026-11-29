@@ -177,11 +177,18 @@ public actor PackagesScanner {
             validation: validation)
     }
 
+    /// Caches that do not lie inside another listed cache (Xcode's module cache sits inside DerivedData).
+    /// Sum these, not all caches, or the nested ones count twice.
+    public static func outermost(_ caches: [SharedCache]) -> [SharedCache] {
+        caches.filter { c in !caches.contains { $0.id != c.id && ScanRoots.isStrictlyInside(c.path, $0.path) } }
+    }
+
     /// Totals per ecosystem from measured caches, folders and toolchains. A toolchain kept inside a
     /// cache folder (rustup toolchains, Gradle distributions, Playwright browsers) is counted with the cache only.
     public static func summarize(tools: [DetectedTool], caches: [SharedCache], folders: [DependencyFolder],
                                  toolchains: [Toolchain]) -> [EcosystemSummary] {
         let toolchains = toolchains.filter { t in !caches.contains { ScanRoots.isInside(t.path, $0.path) } }
+        let caches = Self.outermost(caches)
         return Ecosystem.allCases.compactMap { e in
             let s = EcosystemSummary(
                 ecosystem: e, toolCount: tools.filter { $0.ecosystem == e }.count,

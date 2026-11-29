@@ -182,7 +182,7 @@ public enum PackagesCLI {
                        c.cleanCommand.map { shortened($0.displayString, home: home) } ?? "none: \(c.noCommandReason ?? "")"])
         }
         print(table.render())
-        let total = caches.reduce(UInt64(0)) { $0 + ($1.size?.allocatedBytes ?? 0) }
+        let total = PackagesScanner.outermost(caches).reduce(UInt64(0)) { $0 + ($1.size?.allocatedBytes ?? 0) }
         print("\n\(caches.count) caches, \(Format.diskBytes(total).text) in total. Clean-up commands are shown, never run, by this command.")
         if o.measure {
             print("By ecosystem: " + summary.filter { $0.cacheBytes > 0 }.sorted { $0.cacheBytes > $1.cacheBytes }

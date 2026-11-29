@@ -267,14 +267,66 @@ public struct AppleAdapter: EcosystemAdapter {
                              clean: .none("Spec repositories are git checkouts CocoaPods needs to resolve pods; remove one with `pod repo remove <name>`")) {
             f.caches.append(c)
         }
+        let noXcodeTool = "Xcode has no command-line tool that clears this; delete it from Xcode's settings or the Finder"
+        let derivedData = env.location(variables: ["DERIVED_DATA_DIR"], default: env.home("Library/Developer/Xcode/DerivedData"))
         if let c = env.cache(id: "xcode.deriveddata", tool: "xcode", ecosystem: .apple, name: "Xcode DerivedData", kind: .buildCache,
-                             at: (env.home("Library/Developer/Xcode/DerivedData"), "default location"),
-                             clean: .none("Xcode has no command-line tool that clears DerivedData")) {
+                             at: derivedData, clean: .none(noXcodeTool)) {
             f.caches.append(c)
         }
-        if let c = env.cache(id: "xcode.devicesupport", tool: "xcode", ecosystem: .apple, name: "iOS device support files",
-                             kind: .buildCache, at: (env.home("Library/Developer/Xcode/iOS DeviceSupport"), "default location"),
-                             clean: .none("Xcode has no command-line tool that clears device support files")) {
+        // Inside DerivedData; listed for its own size, counted once in totals (see PackagesScanner.summarize).
+        if let c = env.cache(id: "xcode.modulecache", tool: "xcode", ecosystem: .apple, name: "Xcode module cache", kind: .buildCache,
+                             at: (join(derivedData.path, "ModuleCache.noindex"), derivedData.source),
+                             clean: .none("Xcode rebuilds its module cache on the next build; there is no command to clear it")) {
+            f.caches.append(c)
+        }
+        if let userCache = env.userCacheDirectory {
+            if let c = env.cache(id: "clang.modulecache", tool: "swift", ecosystem: .apple, name: "Clang module cache (command line)",
+                                 kind: .buildCache, at: (join(userCache, "clang/ModuleCache"), "DARWIN_USER_CACHE_DIR"),
+                                 clean: .none("Clang rebuilds its module cache on the next build; there is no command to clear it")) {
+                f.caches.append(c)
+            }
+            if let c = env.cache(id: "xcode.usercache", tool: "xcode", ecosystem: .apple, name: "Xcode cache (per-user temporary)",
+                                 kind: .buildCache, at: (join(userCache, "com.apple.dt.Xcode"), "DARWIN_USER_CACHE_DIR"),
+                                 clean: .none(noXcodeTool)) {
+                f.caches.append(c)
+            }
+        }
+        if let c = env.cache(id: "xcode.caches", tool: "xcode", ecosystem: .apple, name: "Xcode caches", kind: .buildCache,
+                             at: (env.home("Library/Caches/com.apple.dt.Xcode"), "default location"), clean: .none(noXcodeTool)) {
+            f.caches.append(c)
+        }
+        for platform in ["iOS", "watchOS", "tvOS", "visionOS", "macOS"] {
+            if let c = env.cache(id: "xcode.devicesupport.\(platform.lowercased())", tool: "xcode", ecosystem: .apple,
+                                 name: "\(platform) device support files", kind: .buildCache,
+                                 at: (env.home("Library/Developer/Xcode/\(platform) DeviceSupport"), "default location"),
+                                 clean: .none(noXcodeTool + "; Xcode copies them again when that device connects")) {
+                f.caches.append(c)
+            }
+        }
+        if let c = env.cache(id: "xcode.archives", tool: "xcode", ecosystem: .apple, name: "Xcode archives", kind: .buildCache,
+                             at: (env.home("Library/Developer/Xcode/Archives"), "default location"),
+                             clean: .none("Archives are builds you may need for crash symbolication or resubmission; delete single ones in Xcode's Organizer")) {
+            f.caches.append(c)
+        }
+        if let c = env.cache(id: "xcode.downloads", tool: "xcode", ecosystem: .apple, name: "Xcode component downloads", kind: .downloadCache,
+                             at: (env.home("Library/Developer/DVTDownloads"), "default location"), clean: .none(noXcodeTool)) {
+            f.caches.append(c)
+        }
+        if let c = env.cache(id: "simulator.testdevices", tool: "xcode", ecosystem: .apple, name: "Simulator clones for tests",
+                             kind: .simulators, at: (env.home("Library/Developer/XCTestDevices"), "default location"),
+                             clean: .none("Xcode creates and removes test clones itself; Sightglass offers no command for them")) {
+            f.caches.append(c)
+        }
+        if let c = env.cache(id: "simulator.caches", tool: "xcode", ecosystem: .apple, name: "Simulator caches", kind: .simulators,
+                             at: (env.home("Library/Developer/CoreSimulator/Caches"), "default location"),
+                             clean: .none("The simulator rebuilds these caches; there is no command to clear them")) {
+            f.caches.append(c)
+        }
+        // Runtime disk images. The mounted runtimes under /Library/Developer/CoreSimulator/Volumes are other
+        // volumes and are not walked; their images here are what takes the space.
+        if let c = env.cache(id: "simulator.runtimes", tool: "xcode", ecosystem: .apple, name: "Simulator runtime images", kind: .simulators,
+                             at: (env.system("/Library/Developer/CoreSimulator/Images"), "default location"),
+                             clean: .none("Delete a runtime in Xcode's Components settings or with `xcrun simctl runtime delete <identifier>`")) {
             f.caches.append(c)
         }
         let xcrun = hasXcode ? env.which("xcrun") : nil
@@ -283,9 +335,18 @@ public struct AppleAdapter: EcosystemAdapter {
                              clean: xcrun.map { .resolved($0, ["simctl", "delete", "unavailable"],
                                 effect: "Deletes simulator devices whose runtime is no longer installed") }
                                 ?? .none("Xcode is not installed, so `simctl` cannot run")) {
-            f.caches.append(c)
+            var devices = c
+            devices.itemCount = Self.simulatorDeviceCount(in: c.path, env: env)
+            f.caches.append(devices)
         }
         return f
+    }
+}
+
+extension AppleAdapter {
+    /// Simulator devices: folders under CoreSimulator/Devices that hold a `device.plist`, which is what `simctl list devices` lists.
+    static func simulatorDeviceCount(in folder: String, env: MachineEnvironment) -> Int {
+        env.children(folder).filter { env.exists(join(folder, "\($0)/device.plist")) }.count
     }
 }
 
