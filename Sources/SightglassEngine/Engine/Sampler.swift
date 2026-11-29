@@ -42,6 +42,8 @@ public actor Sampler: HistoryReading {
     private var previousMemory: MemoryCounters?
     private var previousDiskIO: DiskIOSnapshot?
     private var processWindowTicks: [CoreTicks]?
+    /// Wall-clock time of the tick read that opened the current process window.
+    private var processWindowStart: Date?
     private var previousSelf: (counters: ProcessCounters, time: MonotonicTime)?
     private var aggregator = OwnerAggregator()
 
@@ -99,7 +101,7 @@ public actor Sampler: HistoryReading {
     public func pause() {
         stop()
         previousTicks = nil; previousInterfaces = nil; previousMemory = nil; previousDiskIO = nil
-        processWindowTicks = nil; previousSelf = nil
+        processWindowTicks = nil; processWindowStart = nil; previousSelf = nil
         aggregator.reset()
         last = SamplingPlan.TierTimes()
     }
@@ -249,16 +251,20 @@ public actor Sampler: HistoryReading {
         if let before = last.processes,
            now.seconds(since: before) > plan.processInterval(viewActive: processViewActive) * 5 {
             aggregator.reset()
-            processWindowTicks = nil
+            processWindowTicks = nil; processWindowStart = nil
         }
         last.processes = now
 
         // Busy cores over the same window as the sweep, for the coverage figure.
         var busyCores: Reading<Double> = .unavailable("No CPU source")
+        var window: (start: Date, end: Date)?
         if let cpuSource = sources.cpu, let ticks = try? cpuSource.readCoreTicks() {
-            let window = CPUCalculator.vitals(previous: processWindowTicks, current: ticks, kinds: cpuSource.coreKinds, load: [])
-            busyCores = window.total.map { $0 * Double(ticks.count) }
+            let readAt = Date()
+            let shares = CPUCalculator.vitals(previous: processWindowTicks, current: ticks, kinds: cpuSource.coreKinds, load: [])
+            busyCores = shares.total.map { $0 * Double(ticks.count) }
+            window = processWindowStart.map { ($0, readAt) }
             processWindowTicks = ticks
+            processWindowStart = readAt
         }
 
         // Thread counts cost a call per process; while a view shows them they are refreshed
@@ -268,6 +274,8 @@ public actor Sampler: HistoryReading {
         if processViewActive { threadsRead = true }
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
         attribution?.busyCores = busyCores
+        attribution?.windowStart = window?.start
+        attribution?.windowEnd = window?.end
         if let rows = attribution?.owners {
             attribution?.remainder = Remainder.compute(owners: rows, busyCores: busyCores, memoryUsed: memory.usedBytes,
                                                        systemPower: battery.systemPowerWatts)

@@ -75,6 +75,9 @@ enum Commands {
         var attributedCPUFraction: Reading<Double>
         /// Busy cores over the same window; rows plus the remainder's cpu add up to it.
         var busyCores: Reading<Double>
+        /// When the window of `busyCores` started and ended (wall clock, microseconds).
+        var windowStart: Date?
+        var windowEnd: Date?
         var coreCount: Int
         /// The base of every cpu figure in this output. `sightglass vitals` gives cpu as a share of
         /// all cores instead; multiply it by `coreCount` to compare.
@@ -151,6 +154,8 @@ enum Commands {
                 unreadableProcessCount: attribution.unreadableProcessCount,
                 attributedCPUFraction: attribution.attributedCPUFraction,
                 busyCores: attribution.busyCores,
+                windowStart: attribution.windowStart,
+                windowEnd: attribution.windowEnd,
                 coreCount: s.cpu.cores.count))
         }
         print(arguments.worktrees ? TopText.worktrees(attribution) : TopText.owners(shown, other: other, attribution: attribution))

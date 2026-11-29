@@ -80,6 +80,28 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
         ticks.value = t
     }
 
+    /// Audit D2: the VPN flag is the tunnel source's answer, whatever the traffic.
+    @Test func tunnelComesFromTheTunnelSourceNotTraffic() async {
+        struct QuietTunnel: TunnelSource {
+            func readTunnel() -> Reading<TunnelStatus> { .estimated(TunnelStatus(active: true, interface: "utun7", fullTunnel: true)) }
+        }
+        var sources = EngineSources(machine: testMachine)
+        sources.network = StubNetwork(received: received)
+        sources.tunnel = QuietTunnel()
+        let sampler = Sampler(sources: sources, clock: clock, plan: .default)
+        _ = await sampler.sampleOnce()
+        clock.advance(1)
+        let s = await sampler.sampleOnce()   // no bytes moved at all
+        #expect(s.network.tunnelActive)
+        #expect(s.network.tunnel.value?.interface == "utun7")
+
+        // Without a tunnel source the answer is unavailable, never a guessed "off".
+        let plain = makeSampler()
+        let p = await plain.sampleOnce()
+        #expect(!p.network.tunnel.isAvailable)
+        #expect(!p.network.tunnelActive)
+    }
+
     @Test func firstSnapshotHasNoRatesAndNoZeros() async {
         let sampler = makeSampler()
         let s = await sampler.sampleOnce()
@@ -188,6 +210,16 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
         #expect(second.selfCost.cpu == .measured(0.01))
         // One of two cores was 50% busy for the window: 0.5 busy cores. 0.01 / 0.5 = 2% attributed.
         #expect(attribution.attributedCPUFraction == .measured(0.02))
+        // The busy cores of the same window are carried with the rows, and rows plus the
+        // remainder add up to them (audit D1).
+        #expect(attribution.busyCores == .measured(0.5))
+        let remainder = try #require(attribution.remainder?.cpu.value)
+        let rows = attribution.owners.compactMap(\.cpu.value).reduce(0, +)
+        #expect(abs(rows + remainder - 0.5) < 1e-12)
+        // The window is placed in wall-clock time, so a reader can line it up with its own reads.
+        let start = try #require(attribution.windowStart), end = try #require(attribution.windowEnd)
+        #expect(end >= start)
+        #expect(first.attribution?.windowStart == nil)
     }
 
     @Test func streamDeliversIncreasingSnapshots() async {

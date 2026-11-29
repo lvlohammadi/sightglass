@@ -140,6 +140,10 @@ public struct Attribution: Sendable, Codable, Equatable {
     /// Busy cores over the same window, from the CPU tick counters (1.0 = one core busy):
     /// the total the rows plus the remainder add up to.
     public var busyCores: Reading<Double> = .unavailable("Not measured")
+    /// Wall-clock times of the two CPU tick reads that bound `busyCores`, so the window can be
+    /// placed exactly from the output.
+    public var windowStart: Date?
+    public var windowEnd: Date?
     public var remainder: Remainder?
 }
 

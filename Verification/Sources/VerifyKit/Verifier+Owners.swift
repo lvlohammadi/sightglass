@@ -86,9 +86,15 @@ extension Verifier {
             return
         }
         let window = j["windowSeconds"].double ?? Double(options.topInterval)
-        // The window ends just before the JSON is printed and the process exits.
-        let end = r.ended - 0.02
-        let ref = recorder.shares(from: end - window, to: end)
+        // The output places its window (wall clock, microseconds); older output did not, and
+        // then the window is taken to end just before the JSON is printed and the process exits.
+        let ref: CPUShares?
+        if let start = j["windowStart"].string.flatMap(JSONOutput.date), let stop = j["windowEnd"].string.flatMap(JSONOutput.date) {
+            ref = recorder.shares(from: start.timeIntervalSince1970, to: stop.timeIntervalSince1970)
+        } else {
+            let end = r.ended - 0.02
+            ref = recorder.shares(from: end - window, to: end)
+        }
         var owners = j["owners"].array
         if !j["other"].isNull { owners.append(j["other"]) }
         let rows = owners.compactMap { $0["cpu"].reading }.reduce(0, +)
