@@ -20,7 +20,8 @@ final class RegistryProbeGallery: GalleryEntries {
     }
 
     @Test func keepsTheFirstEntryOfAName() {
-        let probes = GalleryRegistry.all.filter { $0.name.hasPrefix("probe-") }
+        // Exact names: another test registers "probe-called" and tests run in parallel.
+        let probes = GalleryRegistry.all.filter { ["probe-panel", "probe-window"].contains($0.name) }
         #expect(probes.map(\.name) == ["probe-panel", "probe-window"])
         #expect(probes.first?.size == nil)
         #expect(probes.last?.galleryOnly == true)
