@@ -42,6 +42,26 @@ enum DeveloperPreviewData {
                       figuresUnavailableReason: running ? nil : "Not running", worktree: "/Users/dev/shop")
     }
 
+    static func unit(_ id: String, _ kind: WorkUnitKind, _ args: [String], worktree: String, start: Double, seconds: Double,
+                     processes: Int, status: Int32 = 0) -> WorkUnit {
+        let c = ParsedCommand(arguments: args, executablePath: nil, name: args.first ?? "")
+        let root = ProcessIdentity(pid: 4000, startTimeMicroseconds: UInt64((now.timeIntervalSince1970 + start) * 1e6), parentPid: 1,
+                                   name: c.tool, arguments: args, workingDirectory: worktree, seenAt: now)
+        return WorkUnit(id: id, kind: kind, label: args.prefix(2).joined(separator: " "), command: args, commandShape: c.shape,
+                        worktree: worktree, workingDirectory: worktree, root: root,
+                        processes: Array(repeating: root, count: processes), startedAt: now.addingTimeInterval(start),
+                        endedAt: now.addingTimeInterval(start + seconds), endExact: true, exitStatus: status, certain: true,
+                        detection: .processEvent, parentUnitID: nil)
+    }
+
+    /// Finished units, oldest first: two swift builds (so the newer has a previous run), a failed test, an install.
+    static var finished: [WorkUnit] {
+        [unit("u1", .build, ["swift", "build"], worktree: "/Users/dev/shop-wt/search", start: -900, seconds: 74, processes: 61),
+         unit("u2", .install, ["npm", "install"], worktree: "/Users/dev/shop", start: -600, seconds: 22, processes: 140),
+         unit("u3", .test, ["swift", "test"], worktree: "/Users/dev/shop-wt/search", start: -300, seconds: 41, processes: 35, status: 1),
+         unit("u4", .build, ["swift", "build"], worktree: "/Users/dev/shop-wt/search", start: -120, seconds: 58, processes: 59)]
+    }
+
     static var update: DeveloperUpdate {
         let snapshot = DeveloperSnapshot(
             takenAt: now, windowSeconds: 2,
@@ -63,7 +83,7 @@ enum DeveloperPreviewData {
                                                  container("shop-worker", running: false, memory: 0, limit: 1, cpu: 0, project: "shop")],
                                     hostCost: RuntimeHostCost(cpu: .measured(0.12), memoryBytes: 4_500 << 20, energyWatts: .measured(0.3),
                                                               processCount: 11, owner: "Docker"))],
-            gitUnavailableReason: nil)
+            gitUnavailableReason: nil, finishedWorkUnits: finished)
         let ports = [
             ListeningPort(port: 3000, proto: "tcp", addresses: ["127.0.0.1"], pid: 1001, processName: "node"),
             ListeningPort(port: 5432, proto: "tcp", addresses: ["*"], pid: 900, processName: "com.docker.backend"),

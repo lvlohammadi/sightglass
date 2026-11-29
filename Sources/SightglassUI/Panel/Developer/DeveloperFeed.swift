@@ -110,6 +110,8 @@ final class PreviewDeveloperFeed: DeveloperFeed {
 final class DeveloperViewModel {
     private(set) var phase: FeedPhase = .loading
     private(set) var update: DeveloperUpdate?
+    /// Finished units, newest first, kept while the view model lives (the history store keeps them for good).
+    private(set) var finishedUnits: [WorkUnit] = []
     var query = ""
     var pending: DeveloperAction?
     private(set) var lastError: String?
@@ -143,6 +145,9 @@ final class DeveloperViewModel {
     func receive(_ update: DeveloperUpdate, at now: Date = Date()) {
         self.update = update
         lastUpdate = now
+        if !update.snapshot.finishedWorkUnits.isEmpty {
+            finishedUnits = Array((update.snapshot.finishedWorkUnits.reversed() + finishedUnits).prefix(100))
+        }
         phase = .ready
     }
 

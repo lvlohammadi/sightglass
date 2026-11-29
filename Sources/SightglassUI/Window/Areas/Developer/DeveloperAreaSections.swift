@@ -1,0 +1,256 @@
+import SightglassDeveloper
+import SightglassEngine
+import SwiftUI
+
+/// A table header row in `text3`, 11 pt (DESIGN 9).
+struct TableHeader: View {
+    var columns: [(String, CGFloat?, Alignment)]
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(Array(columns.enumerated()), id: \.offset) { _, c in
+                Text(c.0).font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
+                    .frame(width: c.1, alignment: c.2).frame(maxWidth: c.1 == nil ? .infinity : nil, alignment: c.2)
+            }
+        }
+        .padding(.horizontal, 10)
+    }
+}
+
+/// An empty list's line: what is looked for.
+struct EmptyLine: View {
+    var text: String
+    var body: some View { QuietNote(text: text).padding(.vertical, 6) }
+}
+
+struct WorktreesTable: View {
+    var worktrees: [Worktree]
+    @Binding var selection: DeveloperSelection?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Worktrees")
+            if worktrees.isEmpty { EmptyLine(text: "No worktrees. Add a folder in Settings.") } else {
+                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 56, .trailing),
+                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing), ("DERIVED", 70, .trailing), ("PROCS", 44, .trailing)])
+                VStack(spacing: 0) {
+                    ForEach(worktrees) { w in
+                        let selected = selection == .worktree(w.path)
+                        Button { selection = .worktree(w.path) } label: {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
+                                    Text(DeveloperRows.status(w)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                InlineValue(shown: Shown.from(w.changedFiles) { String($0) }).frame(width: 64, alignment: .trailing)
+                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 56, alignment: .trailing)
+                                InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
+                                    .frame(width: 84, alignment: .trailing)
+                                InlineValue(shown: .bytes(w.size)).frame(width: 70, alignment: .trailing)
+                                InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                Text(String(w.activity.processes.count)).foregroundStyle(Tokens.Palette.text2).frame(width: 44, alignment: .trailing)
+                            }
+                            .font(Tokens.Typography.small).monospacedDigit()
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(selected ? Tokens.Palette.accent.opacity(0.14) : .clear)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+
+    private func aheadBehind(_ w: Worktree) -> String {
+        guard let a = w.ahead.value, let b = w.behind.value else { return "—" }
+        return "\(a) \(b)"
+    }
+}
+
+struct AgentCards: View {
+    var agents: [AgentSession]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("Agent sessions")
+            if agents.isEmpty { EmptyLine(text: "No coding agents running.") } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10) {
+                    ForEach(agents) { a in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(a.tool).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                                Spacer()
+                                if let state = a.activity.value {
+                                    Chip(text: state == .waiting ? "≈ waiting for you" : "≈ working", style: state == .waiting ? .warn : .plain)
+                                        .help(a.activityBasis)
+                                }
+                            }
+                            Text(DeveloperRows.shortPath(a.worktree ?? a.workingDirectory)).font(Tokens.Typography.small)
+                                .foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.head)
+                            HStack(spacing: 12) {
+                                Metric(label: "CPU", shown: Shown.from(a.cpu, unit: "%") { Format.cpuPercent($0) })
+                                Metric(label: "Memory", shown: .bytes(.measured(a.memoryBytes)))
+                                Metric(label: "Energy", shown: .watts(a.energyWatts))
+                                Metric(label: "Up", shown: Shown(text: Format.duration(seconds: a.elapsedSeconds)))
+                                Metric(label: "Procs", shown: Shown(text: String(a.processCount)))
+                            }
+                        }
+                        .padding(12).card(radius: 12)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A small label over a value.
+struct Metric: View {
+    var label: String
+    var shown: Shown
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
+            InlineValue(shown: shown).font(Tokens.Typography.smallSemibold)
+        }
+        .lineLimit(1).fixedSize()
+    }
+}
+
+struct ContainersTable: View {
+    var groups: [ContainerGroup]
+    var runtimes: [RuntimeState]
+    @Binding var selection: DeveloperSelection?
+    var onRestart: (ContainerInfo, ContainerRuntimeEndpoint) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: "Containers") {
+                HStack(spacing: 10) {
+                    ForEach(runtimes, id: \.endpoint) { r in
+                        if let cost = r.hostCost {
+                            Text("\(r.name) on the Mac: \(Shown.from(cost.cpu, unit: "%") { Format.cpuPercent($0) }.inline) · \(Shown.bytes(.measured(cost.memoryBytes)).inline)")
+                                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                        }
+                    }
+                }
+            }
+            if groups.isEmpty {
+                EmptyLine(text: runtimes.isEmpty ? "No container runtime found." : runtimes.compactMap(\.error).first ?? "No containers.")
+            }
+            ForEach(groups) { g in
+                Text(g.title).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4).padding(.top, 4)
+                VStack(spacing: 0) {
+                    ForEach(g.containers) { c in
+                        let runtime = runtimes.first { $0.containers.contains { $0.id == c.id } }
+                        HStack(spacing: 10) {
+                            Circle().fill(c.state == "running" ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
+                            Text(c.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
+                            InlineValue(shown: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? ""), unit: "%") { Format.fixed($0, decimals: 1) })
+                                .frame(width: 54, alignment: .trailing)
+                            InlineValue(shown: .bytes(c.figures?.memoryUsedBytes ?? .unavailable(c.figuresUnavailableReason ?? ""))).frame(width: 70, alignment: .trailing)
+                            Text(c.ports.map { String($0.hostPort) }.joined(separator: ",")).foregroundStyle(Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
+                            Text(c.health ?? "").foregroundStyle(c.health == "unhealthy" ? Tokens.Palette.crit : Tokens.Palette.text3).frame(width: 64, alignment: .trailing)
+                            if c.state == "running", let runtime {
+                                IconButton(symbol: "arrow.clockwise", label: "Restart \(c.name)…") { onRestart(c, runtime.endpoint) }
+                            } else { Color.clear.frame(width: 28, height: 28) }
+                        }
+                        .font(Tokens.Typography.small).monospacedDigit()
+                        .padding(.horizontal, 10).padding(.vertical, 3)
+                        .background(selection == .container(c.id) ? Tokens.Palette.accent.opacity(0.14) : .clear)
+                        .contentShape(Rectangle())
+                        .onTapGesture { selection = .container(c.id) }
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+}
+
+struct PortsTable: View {
+    var ports: [ListeningPort]
+    var onQuit: (ListeningPort) -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Listening ports")
+            if ports.isEmpty { EmptyLine(text: "No listening ports visible. Other users' ports need elevated access.") } else {
+                VStack(spacing: 0) {
+                    ForEach(ports) { p in
+                        HStack(spacing: 10) {
+                            Text(String(p.port)).font(Tokens.Typography.bodyMedium).monospacedDigit().frame(width: 56, alignment: .leading)
+                            Text(p.processName).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).frame(width: 140, alignment: .trailing)
+                            Chip(text: p.isLocalOnly ? "this Mac" : "network", style: p.isLocalOnly ? .outline : .warn)
+                            IconButton(symbol: "xmark.circle", label: "Quit \(p.processName)…") { onQuit(p) }
+                        }
+                        .font(Tokens.Typography.small)
+                        .padding(.horizontal, 10).padding(.vertical, 2)
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+}
+
+struct WorkUnitsSection: View {
+    var running: [WorkUnit]
+    var receipts: [Receipt]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionTitle("Builds, tests and installs")
+            ForEach(running) { u in
+                HStack {
+                    PulseDot(color: Tokens.Palette.accent)
+                    Text(u.label).font(Tokens.Typography.bodyMedium)
+                    Text(DeveloperRows.folderName(u.worktree ?? u.workingDirectory)).foregroundStyle(Tokens.Palette.text3)
+                    Spacer()
+                    Text(Format.duration(seconds: u.duration())).monospacedDigit().foregroundStyle(Tokens.Palette.text2)
+                }
+                .font(Tokens.Typography.small).padding(.horizontal, 10)
+            }
+            if running.isEmpty && receipts.isEmpty { EmptyLine(text: "No builds, tests or installs since this view opened.") }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
+                ForEach(receipts) { ReceiptCard(receipt: $0) }
+            }
+        }
+    }
+}
+
+struct ReceiptCard: View {
+    var receipt: Receipt
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(receipt.label).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                if receipt.failed { Chip(text: "failed", style: .crit) }
+                Spacer()
+                Text(receipt.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                GridRow { Text("").gridColumnAlignment(.leading); Text("This run"); Text("Previous") }
+                    .font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
+                row("Duration", receipt.duration, receipt.previousDuration)
+                row("Core-time", receipt.coreTime, nil)
+                row("Peak memory", receipt.peakMemory, nil)
+                row("Energy", receipt.energy, nil)
+                row("Written", receipt.bytes, nil)
+                row("Processes", Shown(text: String(receipt.processes)), nil)
+            }
+            .font(Tokens.Typography.small)
+        }
+        .padding(12).card(radius: 12)
+    }
+
+    private func row(_ label: String, _ now: Shown, _ before: Shown?) -> some View {
+        GridRow {
+            Text(label).foregroundStyle(Tokens.Palette.text2)
+            InlineValue(shown: now)
+            InlineValue(shown: before ?? .dash(receipt.previousDuration == nil ? "No earlier similar run" : Receipt.needsHistory), color: Tokens.Palette.text2)
+        }
+    }
+}
