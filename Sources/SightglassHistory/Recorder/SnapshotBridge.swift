@@ -12,6 +12,18 @@ import SightglassEngine
 ///   monotonic window. The engine does not publish its raw deltas or its window yet, so
 ///   these are as exact as the two windows agree (they are taken on the same tick).
 /// - Gauges are stored as read, in integer units (bytes, millidegrees, parts per million).
+extension SeriesDescriptor {
+    /// Free space on the boot volume, in bytes (Finder's "available").
+    static let diskAvailable = SeriesDescriptor(key: "disk.available", kind: .gauge, unit: .bytes)
+    static let diskCapacity = SeriesDescriptor(key: "disk.capacity", kind: .gauge, unit: .bytes)
+    /// Fastest fan, revolutions per minute.
+    static let fanSpeed = SeriesDescriptor(key: "thermal.fan", kind: .gauge, unit: .level)
+    /// 1 with a primary interface, 0 without.
+    static let networkConnected = SeriesDescriptor(key: "network.connected", kind: .gauge, unit: .level)
+    /// 1 on battery, 0 on power.
+    static let onBattery = SeriesDescriptor(key: "power.onBattery", kind: .gauge, unit: .level)
+}
+
 enum SnapshotBridge {
     static func vitals(_ snapshot: Snapshot, time: Date, durationNanoseconds: Int64) -> VitalsSample {
         var values: [SeriesValue] = []
@@ -75,6 +87,18 @@ enum SnapshotBridge {
         level(.thermalPressure, snapshot.thermal.pressure) { pressure in
             switch pressure { case .nominal: 0; case .fair: 1; case .serious: 2; case .critical: 3 }
         }
+
+        // Series the insights rules read (keys as in SightglassInsights' InsightSeries).
+        if let boot = snapshot.disk.bootVolume {
+            values.append(SeriesValue(.diskAvailable, Int64(clamping: boot.availableBytes), estimated: false))
+            values.append(SeriesValue(.diskCapacity, Int64(clamping: boot.totalBytes), estimated: false))
+        }
+        level(.fanSpeed, snapshot.thermal.fans) { fans in Int64((fans.map(\.rpm).max() ?? 0).rounded()) }
+        // Only when the network was read: an unread network is unknown, not disconnected.
+        if snapshot.windows[.network] != nil || snapshot.network.primaryName != nil {
+            values.append(SeriesValue(.networkConnected, snapshot.network.primaryName == nil ? 0 : 1, estimated: false))
+        }
+        level(.onBattery, snapshot.battery.isOnACPower) { $0 ? 0 : 1 }
 
         counter(.selfCPU, snapshot.selfCost.cpu, perSecond: 1e9)
         gauge(.selfMemory, snapshot.selfCost.footprintBytes)

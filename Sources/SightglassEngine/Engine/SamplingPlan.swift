@@ -40,11 +40,12 @@ public struct SamplingPlan: Sendable, Equatable {
         self.timerTolerance = timerTolerance
     }
 
-    /// Every feed: vitals each second, processes every 5 s, sensors every 5 s, disk space every 30 s.
+    /// Every feed: vitals each second, processes every 5 s, sensors every 5 s, disk space every
+    /// 30 s, and thread counts (one-shot sampling and renders show them).
     public static let `default` = SamplingPlan(intervals: [
         .cpu: 1, .memory: 1, .network: 1, .gpu: 1, .diskIO: 1,
         .sensors: 5, .battery: 5, .processes: 5, .diskSpace: 30,
-    ])
+    ], includeThreads: true)
 
     public func interval(_ feed: Feed) -> Double? { intervals[feed] }
 

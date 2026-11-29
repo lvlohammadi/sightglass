@@ -559,3 +559,30 @@ final class CountingFiles: FileProbing, @unchecked Sendable {
         #expect(!DiskIOCalculator.rates(previous: [:], current: [:], elapsedSeconds: 1).read.isAvailable)
     }
 }
+
+
+/// The remainder is not a second "system" row, and with the rows it never exceeds the busy
+/// cores it was computed against.
+@Suite struct RemainderNamingTests {
+    @Test func nameIsNotSystem() {
+        #expect(!Remainder.name.localizedCaseInsensitiveContains("system"))
+        #expect(!Remainder.name.localizedCaseInsensitiveContains("macOS"))
+    }
+
+    @Test func rowsPlusRemainderNeverExceedBusyCores() {
+        var rng = SplitMix64(seed: 77)
+        for _ in 0..<300 {
+            let busy = Double(rng.next() % 1_100) / 100
+            let rows = (0..<Int(rng.next() % 12)).map { i -> OwnerUsage in
+                var o = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: i == 0 ? .system : .app, key: "\(i)"), name: "\(i)"))
+                o.cpu = .measured(Double(rng.next() % 300) / 100)
+                return o
+            }
+            let r = Remainder.compute(owners: rows, busyCores: .measured(busy), memoryUsed: .unavailable(""), systemPower: .unavailable(""))
+            let sum = rows.compactMap(\.cpu.value).reduce(0, +)
+            let total = sum + (r.cpu.value ?? 0)
+            #expect(total <= max(busy, sum) + 1e-9)
+            if sum <= busy { #expect(abs(total - busy) < 1e-9) } else { #expect(r.cpu.value == 0) }
+        }
+    }
+}

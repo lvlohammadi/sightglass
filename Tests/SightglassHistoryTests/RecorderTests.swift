@@ -247,4 +247,30 @@ struct RecorderTests {
         #expect(values["thermal.pressure"]?.value == 0)
         #expect(values["network.in"] == nil && values["battery.charge"] == nil)
     }
+
+    /// The series the insights rules read: free disk, fastest fan, connected, on battery.
+    @Test func snapshotBridgeRecordsWhatTheInsightsRulesRead() {
+        var s = snapshot(cpu: 0.2)
+        s.disk.volumes = [VolumeSpace(name: "Macintosh HD", mountPoint: "/", totalBytes: 494_000_000_000,
+                                      availableBytes: 64_000_000_000, purgeableBytes: .unavailable("x"), isBoot: true)]
+        s.thermal.fans = .measured([Fan(index: 0, rpm: 1_200, minimumRPM: nil, maximumRPM: nil),
+                                    Fan(index: 1, rpm: 2_450.4, minimumRPM: nil, maximumRPM: nil)])
+        s.network.primaryName = "en0"
+        s.windows[.network] = FeedWindow(start: nil, end: epoch)
+        s.battery.isPresent = true
+        s.battery.isOnACPower = .measured(false)
+        let values = Dictionary(uniqueKeysWithValues: SnapshotBridge.vitals(s, time: epoch, durationNanoseconds: 1_000_000_000)
+            .values.map { ($0.descriptor.key, $0.value) })
+        #expect(values["disk.available"] == 64_000_000_000)
+        #expect(values["disk.capacity"] == 494_000_000_000)
+        #expect(values["thermal.fan"] == 2_450)
+        #expect(values["network.connected"] == 1)
+        #expect(values["power.onBattery"] == 1)
+        s.network.primaryName = nil
+        s.battery.isOnACPower = .measured(true)
+        let off = Dictionary(uniqueKeysWithValues: SnapshotBridge.vitals(s, time: epoch, durationNanoseconds: 1_000_000_000)
+            .values.map { ($0.descriptor.key, $0.value) })
+        #expect(off["network.connected"] == 0)
+        #expect(off["power.onBattery"] == 0)
+    }
 }
