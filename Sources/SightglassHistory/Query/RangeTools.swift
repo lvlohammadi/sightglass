@@ -27,20 +27,29 @@ public struct StackedWorktrees: Sendable, Equatable {
 public struct HistoryExport: Sendable, Codable, Equatable {
     /// One series' points.
     public struct Series: Sendable, Codable, Equatable {
+        /// The series name, such as `cpu.total`.
         public var key: String
         /// The display unit of the values ("cores", "W", "B/s", "B", "°C", "fraction", "level").
         public var unit: String
+        /// Buckets in time order.
         public var points: [Point]
     }
 
     /// One bucket.
     public struct Point: Sendable, Codable, Equatable {
+        /// Start of the bucket.
         public var start: Date
+        /// Width of the bucket in seconds.
         public var seconds: Double
+        /// Exact average in the series' display unit.
         public var average: Double
+        /// Lowest single sample.
         public var minimum: Double
+        /// Highest single sample.
         public var maximum: Double
+        /// Samples in the bucket.
         public var samples: Int
+        /// True when a sample was an estimate.
         public var estimated: Bool
     }
 
@@ -48,23 +57,32 @@ public struct HistoryExport: Sendable, Codable, Equatable {
     public struct OwnerTotal: Sendable, Codable, Equatable {
         /// Nil when names are hidden.
         public var name: String?
+        /// The owner kind, or "other".
         public var kind: String
         /// The exact integer sum in the measure's unit.
         public var sum: Int64
+        /// Share of the measured total, 0...1.
         public var share: Double
     }
 
+    /// Start of the range.
     public var start: Date
+    /// End of the range.
     public var end: Date
+    /// The series asked for.
     public var series: [Series]
     /// CPU time per owner in core-nanoseconds; the last entry, kind "other", is everyone else.
     public var cpuOwners: [OwnerTotal]
+    /// Stretches with no recording.
     public var gaps: [ExportGap]
 
     /// A gap in the export.
     public struct ExportGap: Sendable, Codable, Equatable {
+        /// First instant without samples.
         public var start: Date
+        /// First instant with samples again.
         public var end: Date
+        /// Why nothing was recorded.
         public var reason: String
     }
 }
