@@ -131,7 +131,8 @@ if [ "$LAUNCH" = 1 ]; then
     # Started directly, not through `open`, so it never attaches to a copy that is
     # already running. It has to stay up for five seconds (its first samples and the
     # menu bar item), then it is asked to quit.
-    "$APP/Contents/MacOS/Sightglass" >"$WORK/launch.log" 2>&1 &
+    # --no-single-instance: an installed copy that is running must not make the check fail.
+    "$APP/Contents/MacOS/Sightglass" --no-single-instance --no-history >"$WORK/launch.log" 2>&1 &
     PID=$!
     sleep 5
     if kill -0 "$PID" 2>/dev/null; then

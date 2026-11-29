@@ -11,7 +11,11 @@ if let index = arguments.firstIndex(of: "--render"), index + 1 < arguments.count
     }
 } else {
     // One Sightglass at a time: a second launch asks the first to come forward and exits.
-    guard MainActor.assumeIsolated({ SingleInstance.claim() }) else { exit(0) }
+    // `--no-single-instance` is for the bundle script's launch check, which must run even
+    // while an installed copy is open.
+    if !arguments.contains("--no-single-instance") {
+        guard MainActor.assumeIsolated({ SingleInstance.claim() }) else { exit(0) }
+    }
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         let delegate = AppDelegate()
