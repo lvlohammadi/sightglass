@@ -130,6 +130,8 @@ final class NetworkPanelModel {
     static let shared: NetworkPanelModel = {
         let model = NetworkPanelModel(source: sharedSource)
         if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }
+        // The demo has one canned speed test in its history, so the card shows a result.
+        if DemoMode.isOn { model.runSpeedTest() }
         return model
     }()
 

@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Renders every panel to a PNG from live data on this Mac. The panels' real glass
@@ -22,6 +23,9 @@ public enum SnapshotRenderer {
         PanelPreviewSource.shared.coordinator = coordinator
         model.start()
         model.viewerAppeared()
+        // The demo network model runs its canned speed test when first made; make it now, so the
+        // result is in before the first image.
+        if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared }
         // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
         Task { @MainActor in
             while true {
@@ -39,10 +43,17 @@ public enum SnapshotRenderer {
             try? await Task.sleep(for: .seconds(gallery ? 64 : 14))
             // The demo stores are read once before drawing, so no view shows a loading state.
             if DemoMode.isOn {
+                // Active, so their state is current rather than stale since the last read.
+                model.developer.activate(); model.ai.activate(); model.packages.activate()
                 await model.developer.refresh()
                 await model.ai.refresh()
                 await model.packages.refresh()
                 await model.insights.findings.refresh()
+                // The week of demo history is written in the background; wait for it, so the
+                // Timeline and Alerts captures show it instead of their loading state.
+                if let reader = model.historyStore.reader {
+                    _ = try? await reader.series(.cpuTotal, in: DateInterval(start: Date().addingTimeInterval(-3_600), end: Date()), step: 60)
+                }
             }
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
@@ -243,7 +254,8 @@ public enum SnapshotRenderer {
         // `OffscreenWindow` keeps it (AppKit would otherwise move a titled window on screen).
         window.setFrameOrigin(OffscreenWindow.farAway(size: window.frame.size))
         window.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        // Demo areas read their week of history when they appear; give them time to draw it.
+        RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.0))
         // screencapture draws exactly what the window server shows; it needs Screen Recording
         // permission for the terminal. Without it, AppKit's own cache drawing is the fallback.
         let capture = Process()

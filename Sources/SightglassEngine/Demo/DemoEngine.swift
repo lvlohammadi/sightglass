@@ -408,7 +408,10 @@ struct DemoMemorySource: MemorySource {
     }
 }
 
-struct DemoNetworkSource: NetworkSource {
+struct DemoNetworkSource: NetworkRouteSource {
+    /// Addresses from the documentation range (RFC 5737), the IP counterpart of example.com.
+    func routeDetails() -> (router: String?, dns: [String]) { ("192.0.2.1", ["192.0.2.53"]) }
+
     let world: DemoWorld
     private static let down = DemoSignal(1_400_000, [.init(amplitude: 800_000, period: 47, phase: 0.4),
                                                      .init(amplitude: 400_000, period: 13, phase: 2.1)])

@@ -36,16 +36,65 @@ enum ReadmeComposer {
         for dark in [true, false] {
             let scheme: ColorScheme = dark ? .dark : .light
             let suffix = dark ? "dark" : "light"
-            hero(model: model, coordinator: coordinator, scheme: scheme, to: out.appendingPathComponent("hero-\(suffix).jpg"))
-            modules(model: model, coordinator: coordinator, scheme: scheme, to: out.appendingPathComponent("modules-\(suffix).jpg"))
-            window(captures.appendingPathComponent("window-overview-\(suffix).png"), scheme: scheme,
-                   to: out.appendingPathComponent("window-\(suffix).jpg"))
-            developer(model: model, coordinator: coordinator, captures: captures, scheme: scheme,
-                      to: out.appendingPathComponent("developer-ai-\(suffix).jpg"))
-            styles(model: model, coordinator: coordinator, scheme: scheme, to: out.appendingPathComponent("styles-\(suffix).jpg"))
-            Look.current = .standard
+            write(ReadmePosters.heroLayered(model: model, coordinator: coordinator, scheme: scheme), scale: 1.5,
+                  to: out.appendingPathComponent("hero-\(suffix).jpg"))
+            write(ReadmePosters.heroCalm(model: model, coordinator: coordinator, scheme: scheme), scale: 1.5,
+                  to: out.appendingPathComponent("banner-\(suffix).jpg"))
+            write(ReadmePosters.modules(model: model, coordinator: coordinator, scheme: scheme), scale: 0.94,
+                  to: out.appendingPathComponent("modules-\(suffix).jpg"))
+            write(ReadmePosters.window(model: model, coordinator: coordinator, captures: captures, scheme: scheme), scale: 1.5,
+                  to: out.appendingPathComponent("window-\(suffix).jpg"))
+            write(ReadmePosters.developer(model: model, coordinator: coordinator, captures: captures, scheme: scheme), scale: 4.0 / 3.0,
+                  to: out.appendingPathComponent("developer-ai-\(suffix).jpg"))
         }
+        write(ReadmePosters.styles(model: model, coordinator: coordinator), scale: 1.5, to: out.appendingPathComponent("styles.jpg"))
         Look.current = saved
+        wiki(captures: captures, to: out.appendingPathComponent("wiki"))
+    }
+
+    /// The per-panel, per-area and per-feature images for the wiki, from the gallery's captures,
+    /// as JPEG: `panel-<module>-<scheme>`, `area-<name>-<scheme>`, `feature-<name>-<scheme>`.
+    static func wiki(captures: URL, to out: URL) {
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        var names: [(from: String, to: String)] = Module.allCases.map { ("panel-\($0.rawValue)", "panel-\($0.rawValue)") }
+        // Left out: the Apps area (its AppKit table loses its name column in a capture without
+        // Screen Recording permission) and the Timeline and Alerts areas (their history loads do
+        // not finish inside an off-screen capture, so they would show their loading state).
+        for area in ["overview", "insights", "ai", "network"] {
+            names.append(("readme-window-\(area)", "area-\(area)"))
+        }
+        // The Developer and Packages areas from their own gallery views (the window capture draws
+        // the Developer tables without their name column).
+        names += [("area-developer", "area-developer"), ("area-packages", "area-packages")]
+        names += [("panel-layout-custom", "panel-layout-custom"), ("panel-layout-edit", "panel-layout-edit"),
+                  ("feature-rewind", "feature-rewind"), ("feature-receipt-card", "feature-receipt"),
+                  ("feature-share-card", "feature-share-card"), ("shell-lens", "feature-lens"),
+                  ("settings-menuBar", "area-settings"), ("menubar", "menu-bar")]
+        for (from, to) in names {
+            for suffix in ["dark", "light"] {
+                guard let image = NSImage(contentsOf: captures.appendingPathComponent("\(from)-\(suffix).png")),
+                      let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
+                writeJPEG(downscaled(cg, maxWidth: 1800), quality: 0.75, to: out.appendingPathComponent("\(to)-\(suffix).jpg"))
+            }
+        }
+    }
+
+    /// The image no wider than `maxWidth` pixels, scaled with high quality.
+    static func downscaled(_ image: CGImage, maxWidth: Int) -> CGImage {
+        guard image.width > maxWidth, let srgb = CGColorSpace(name: CGColorSpace.sRGB) else { return image }
+        let height = image.height * maxWidth / image.width
+        guard let context = CGContext(data: nil, width: maxWidth, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: srgb,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: maxWidth, height: height))
+        return context.makeImage() ?? image
+    }
+
+    static func writeJPEG(_ image: CGImage, quality: Double, to url: URL) {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        if CGImageDestinationFinalize(destination) { try? (data as Data).write(to: url) }
     }
 
     // MARK: Pieces
@@ -80,10 +129,15 @@ enum ReadmeComposer {
 
     /// The menu bar across the top: the grouped item (glyph, CPU, memory, network) with the
     /// overview open, drawn by the status bar's own renderer.
-    static func menuBar(model: AppModel, scheme: ColorScheme, width: CGFloat, trailing: CGFloat = 140) -> some View {
+    static func menuBar(model: AppModel, scheme: ColorScheme, width: CGFloat, trailing: CGFloat = 140, zoom: CGFloat = 1) -> some View {
         let dark = scheme == .dark
         let styles = model.settings.appearance
-        let parts: [(module: Module, cells: [CellSpec])] = [(.overview, styles.cells(for: .overview, glyphOnly: false))]
+        // The combined item grouped with the power item: glyph, CPU cores, memory, network, temperature, battery.
+        let plain = ItemOptions(showLabel: false)
+        let parts: [(module: Module, cells: [CellSpec])] = [
+            (.overview, styles.cells(for: .overview, glyphOnly: false)),
+            (.power, [CellSpec(.temperature, .value, options: plain), CellSpec(.battery, .segments, options: plain)]),
+        ]
         let spec = StatusItemSpec.group(parts, layout: styles.layout)
         let content = spec.content(model.snapshot, health: model.health, open: [.overview], history: Gallery.history(from: model.history))
         let fitted = spec.fitted(to: content)
@@ -99,9 +153,10 @@ enum ReadmeComposer {
                 }
             }
             .frame(width: fitted.width, height: Tokens.MenuBar.height)
+            .scaleEffect(zoom, anchor: .trailing)
             .padding(.trailing, trailing)
         }
-        .frame(width: width, height: 34)
+        .frame(width: width, height: 34 * zoom)
         .background(dark ? Color.black.opacity(0.42) : Color.white.opacity(0.55))
         .overlay(alignment: .bottom) { Rectangle().fill(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.06)).frame(height: 1) }
     }

@@ -17,7 +17,13 @@ struct WhyEntry: View {
     }
 
     var body: some View {
-        if isSnapshot { button } else { button.popover(isPresented: $open, arrowEdge: .bottom) { popover } }
+        if isSnapshot {
+            // The borderless button is drawn by AppKit, which the image renderer cannot draw.
+            Label("Why?", systemImage: "questionmark.bubble").font(Tokens.Typography.smallSemibold)
+                .foregroundStyle(Tokens.Palette.accentText)
+        } else {
+            button.popover(isPresented: $open, arrowEdge: .bottom) { popover }
+        }
     }
 
     private var button: some View {

@@ -9,13 +9,17 @@ import SightglassPackages
 @testable import SightglassUI
 import Testing
 
-@Suite struct DemoStoresTests {
+/// Serialized, with one week of history shared by every test: filling a week is a few seconds of
+/// work, and four fills at once starved the timing tests that run beside these.
+@Suite(.serialized) struct DemoStoresTests {
     let now = Date(timeIntervalSince1970: 1_795_900_000)
-    var calendar: Calendar {
+    static let sharedHistory = DemoHistory.week(ending: Date(timeIntervalSince1970: 1_795_900_000), calendar: DemoStoresTests.fixedCalendar)
+    static var fixedCalendar: Calendar {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .gmt
         return c
     }
+    var calendar: Calendar { Self.fixedCalendar }
 
     @Test func fixturesAreDeterministic() throws {
         #expect(DemoFixtures.developer(now: now) == DemoFixtures.developer(now: now))
@@ -58,7 +62,7 @@ import Testing
     }
 
     @Test func noFixtureNamesARealPersonOrEmployer() async throws {
-        let history = DemoHistory.week(ending: now, calendar: calendar)
+        let history = Self.sharedHistory
         let range = DateInterval(start: now.addingTimeInterval(-7 * 86_400), end: now)
         let texts: [String] = [
             String(describing: DemoFixtures.developer(now: now)),
@@ -79,16 +83,23 @@ import Testing
             String(describing: try await history.processTotals(.cpuTime, in: range, limit: 20).processes),
             String(describing: try await history.markers(in: range, kinds: Set(MarkerKind.allCases))),
         ]
+        // Names that must never appear, kept encoded so the repository does not spell them out.
+        let forbidden = ["ZGlnaWthbGE=", "ZGlnaWV4cHJlc3M=", "ZGV4dA=="].compactMap { Data(base64Encoded: $0).flatMap { String(data: $0, encoding: .utf8) } }
+        #expect(forbidden.count == 3)
         for text in texts {
             let lower = text.lowercased()
-            for forbidden in ["digikala", "digiexpress", "dext", "/users/mohammadi"] {
-                #expect(!lower.contains(forbidden), "found \(forbidden) in \(text.prefix(120))")
+            for name in forbidden {
+                #expect(!lower.contains(name), "found a forbidden name in \(text.prefix(120))")
+            }
+            // Only the invented home folder appears in a path.
+            for range in lower.ranges(of: "/users/") {
+                #expect(lower[range.upperBound...].hasPrefix("demo/"), "found a real home folder in \(text.prefix(120))")
             }
         }
     }
 
     @Test func historyAnswersEveryQueryTheWindowAsks() async throws {
-        let history = DemoHistory.week(ending: now, calendar: calendar)
+        let history = Self.sharedHistory
         let day = DateInterval(start: now.addingTimeInterval(-86_400), end: now)
         let week = DateInterval(start: now.addingTimeInterval(-7 * 86_400), end: now)
 
@@ -113,7 +124,7 @@ import Testing
     }
 
     @Test func insightsFindTheGrowingApp() async throws {
-        let history = DemoHistory.week(ending: now, calendar: calendar)
+        let history = Self.sharedHistory
         let report = try await InsightsEngine(history: history).evaluate(.allFindings, at: now)
         #expect(!report.findings.isEmpty)
         #expect(report.findings.contains { $0.rule == .leakSuspect && "\($0.entity)".contains("Safari") })

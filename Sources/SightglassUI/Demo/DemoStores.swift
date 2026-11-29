@@ -706,7 +706,8 @@ struct DemoHistory: HistoryQuerying {
     let ready: Task<InMemoryHistory, Never>
 
     static func week(ending end: Date, calendar: Calendar = .current) -> DemoHistory {
-        DemoHistory(ready: Task(priority: .userInitiated) { await fill(end: end, calendar: calendar) })
+        // Detached and at utility priority: the fill takes a few seconds and must never hold the main actor.
+        DemoHistory(ready: Task.detached(priority: .utility) { await fill(end: end, calendar: calendar) })
     }
 
     /// A deterministic value in 0..<1 for `x`.

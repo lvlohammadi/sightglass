@@ -44,6 +44,8 @@ enum ReadmePosters {
                             .fill((dark ? Color.black : Color(red: 0.86, green: 0.89, blue: 0.96)).opacity(depth))
                     }
                 }
+                // Panels further back go soft as well as dim, so no half-hidden word can be read.
+                .blur(radius: depth * 16)
                 .shadow(color: .black.opacity(dark ? 0.55 : 0.2), radius: 38 * scale, y: 22 * scale)
                 .shadow(color: .black.opacity(dark ? 0.35 : 0.08), radius: 6 * scale, y: 3 * scale)
                 .background {
@@ -111,11 +113,11 @@ enum ReadmePosters {
                 .frame(width: 760, height: 700).blur(radius: 120)
                 .opacity(scheme == .dark ? 0.62 : 0.5)
                 .offset(x: panelX - 100, y: 110)
-            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: 200 + 400 * scale - 220)
+            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: 200 + 400 * scale - 300, zoom: 1.4)
             panel(panelImage, scale: scale, scheme: scheme)
-                .offset(x: panelX, y: 58)
-            title(scheme, size: 72, model: model)
-                .offset(x: 130, y: 360)
+                .offset(x: panelX, y: 72)
+            title(scheme, size: 96, model: model)
+                .offset(x: 120, y: 320)
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipped()
@@ -138,16 +140,136 @@ enum ReadmePosters {
             panel(ai, scale: backScale, depth: 0.3, scheme: scheme).offset(x: width - 70 - 400 * backScale, y: 210)
             panel(cpu, scale: midScale, glow: Tokens.Palette.cpu, depth: 0.14, scheme: scheme).offset(x: 300, y: 120)
             panel(memory, scale: midScale, glow: Tokens.Palette.memory, depth: 0.14, scheme: scheme).offset(x: width - 300 - 400 * midScale, y: 120)
-            panel(front, scale: frontScale, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: frontX, y: 52)
+            panel(front, scale: frontScale, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: frontX, y: 66)
             // The lower edge fades into the field, so the back panels recede instead of being cut.
             LinearGradient(colors: [floor(scheme).opacity(0), floor(scheme).opacity(0.92), floor(scheme)], startPoint: .top, endPoint: .bottom)
                 .frame(width: width, height: 300).offset(y: height - 300)
-            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: frontX + 400 * frontScale / 2 - 120)
+            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: frontX + 400 * frontScale / 2 - 200, zoom: 1.4)
             HStack(alignment: .lastTextBaseline, spacing: 22) {
                 title(scheme, size: 38, model: model, line: false)
                 Text(tagline).font(.system(size: 19)).foregroundStyle(scheme == .dark ? Color.white.opacity(0.66) : Color(red: 0.2, green: 0.24, blue: 0.32))
             }
             .frame(width: width).offset(y: height - 92)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .clipped()
+    }
+}
+
+// MARK: Section posters
+
+extension ReadmePosters {
+    /// A window capture placed as the app shows it: rounded, with its hairline and shadow.
+    @ViewBuilder static func windowImage(_ image: NSImage?, width: CGFloat, depth: Double = 0, scheme: ColorScheme) -> some View {
+        if let image {
+            let dark = scheme == .dark
+            Image(nsImage: image).resizable().interpolation(.high)
+                .frame(width: width, height: width * image.size.height / max(image.size.width, 1))
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(dark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 1))
+                .overlay {
+                    if depth > 0 {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous).fill((dark ? Color.black : Color(red: 0.86, green: 0.89, blue: 0.96)).opacity(depth))
+                    }
+                }
+                .blur(radius: depth * 16)
+                .shadow(color: .black.opacity(dark ? 0.6 : 0.22), radius: 44, y: 26)
+        }
+    }
+
+    static func caption(_ text: String, scheme: ColorScheme, size: CGFloat = 30) -> some View {
+        Text(text).font(.system(size: size, weight: .semibold)).tracking(-size * 0.01)
+            .foregroundStyle(scheme == .dark ? Color.white.opacity(0.92) : Color(red: 0.08, green: 0.1, blue: 0.16))
+    }
+
+    /// Every module panel as it opens from its item: a staggered procession, the busy ones
+    /// forward, each panel whole and readable; the lower edge fades into the field.
+    static func modules(model: AppModel, coordinator: PanelCoordinator, scheme: ColorScheme) -> some View {
+        let order: [Module] = [.network, .disk, .cpu, .memory, .power, .developer, .ai]
+        let images = order.map { ReadmeComposer.panel($0, model: model, coordinator: coordinator, scheme: scheme) }
+        let width: CGFloat = 2560, height: CGFloat = 1180
+        let scale: CGFloat = 0.82, step: CGFloat = 400 * scale + 30
+        let lifts: [CGFloat] = [150, 100, 60, 40, 60, 100, 150]
+        let glows: [Color?] = [nil, nil, Tokens.Palette.cpu, Tokens.Palette.memory, nil, nil, nil]
+        let left = (width - step * 7 + 30) / 2
+        return ZStack(alignment: .topLeading) {
+            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.5, y: 0.25))
+            ForEach(0..<7, id: \.self) { i in
+                panel(images[i], scale: scale, glow: glows[i], scheme: scheme)
+                    .offset(x: left + CGFloat(i) * step, y: lifts[i])
+            }
+            LinearGradient(colors: [floor(scheme).opacity(0), floor(scheme)], startPoint: .top, endPoint: .bottom)
+                .frame(width: width, height: 220).offset(y: height - 220)
+            caption(String(localized: "Every module, one click from the menu bar"), scheme: scheme, size: 34)
+                .frame(width: width).offset(y: height - 96)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .clipped()
+    }
+
+    /// The main window large, the Overview panel standing in front of its lower right corner.
+    static func window(model: AppModel, coordinator: PanelCoordinator, captures: URL, scheme: ColorScheme) -> some View {
+        let suffix = scheme == .dark ? "dark" : "light"
+        let capture = NSImage(contentsOf: captures.appendingPathComponent("readme-window-overview-\(suffix).png"))
+        let front = overview(model: model, coordinator: coordinator, scheme: scheme)
+        let width: CGFloat = 1600, height: CGFloat = 900
+        return ZStack(alignment: .topLeading) {
+            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.3, y: 0.3))
+            windowImage(capture, width: 1060, scheme: scheme).offset(x: 70, y: 70)
+            // Beside the window, lower: the same figures in the panel the menu bar opens.
+            panel(front, scale: 0.86, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: 1186, y: 230)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .clipped()
+    }
+
+    /// The Developer area with the Developer and AI panels in front, stepped down to the right.
+    static func developer(model: AppModel, coordinator: PanelCoordinator, captures: URL, scheme: ColorScheme) -> some View {
+        // The Developer area as its own view (worktrees, agent sessions, containers), on the panel glass;
+        // the window capture draws its tables without their name column.
+        let vm = DeveloperViewModel.make(model: model, feed: nil)
+        let area = ReadmeComposer.image(DeveloperAreaContent(vm: vm).frame(width: 1180, height: 812, alignment: .top).clipped(), scheme: scheme)
+        let dev = ReadmeComposer.panel(.developer, model: model, coordinator: coordinator, scheme: scheme)
+        let ai = ReadmeComposer.panel(.ai, model: model, coordinator: coordinator, scheme: scheme)
+        let width: CGFloat = 1800, height: CGFloat = 900 // area 1180 × 812 at 0.84
+        return ZStack(alignment: .topLeading) {
+            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.75, y: 0.6))
+            panel(area, scale: 0.84, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: 70, y: 110)
+            panel(dev, scale: 0.8, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: 1110, y: 170)
+            panel(ai, scale: 0.8, glow: Tokens.Palette.gpu, scheme: scheme).offset(x: 1450, y: 90)
+            LinearGradient(colors: [floor(scheme).opacity(0), floor(scheme)], startPoint: .top, endPoint: .bottom)
+                .frame(width: width, height: 160).offset(y: height - 160)
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .clipped()
+    }
+
+    /// The looks: the same Overview in six settings on a field split between night and day,
+    /// three dark above, three light below.
+    static func styles(model: AppModel, coordinator: PanelCoordinator) -> some View {
+        // Each tile differs visibly: glass and solid, spectrum and mono, the four graph kinds, compact density.
+        let darkLooks: [Look] = [Look(), Look(theme: .solid, palette: .mono, graph: .line), Look(graph: .step, figures: .rounded)]
+        let lightLooks: [Look] = [Look(graph: .bars), Look(theme: .solid, palette: .mono), Look(graph: .line, density: .compact)]
+        func render(_ look: Look, _ scheme: ColorScheme) -> NSImage? {
+            Look.current = look
+            defer { Look.current = .standard }
+            return overview(model: model, coordinator: coordinator, scheme: scheme)
+        }
+        let darks = darkLooks.map { render($0, .dark) }, lights = lightLooks.map { render($0, .light) }
+        let width: CGFloat = 1600, height: CGFloat = 1400, scale: CGFloat = 0.84
+        let colW = 400 * scale, gap: CGFloat = 60, left = (width - colW * 3 - gap * 2) / 2
+        return ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                field(.dark, width: width, height: height / 2, accent: UnitPoint(x: 0.7, y: 0.4))
+                field(.light, width: width, height: height / 2, accent: UnitPoint(x: 0.3, y: 0.6))
+            }
+            ForEach(0..<3, id: \.self) { i in
+                // The middle column stands a little higher, so the rows read as a set, not a table.
+                let lift: CGFloat = i == 1 ? -26 : 0
+                panel(darks[i], scale: scale, scheme: .dark).offset(x: left + CGFloat(i) * (colW + gap), y: 80 + lift)
+                panel(lights[i], scale: scale, scheme: .light).offset(x: left + CGFloat(i) * (colW + gap), y: height / 2 + 60 + lift)
+            }
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipped()
