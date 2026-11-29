@@ -8,6 +8,8 @@ struct PowerPanel: View {
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
     @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -61,20 +63,25 @@ struct PowerPanel: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 SectionTitle(title: "Using energy") {
+                    OwnerListSwitch(mode: $listMode)
                     Button("All ›") { coordinator.openInWindow(.power) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
                 let rows = Array(model.energyOwners.prefix(Look.current.ownerRows - 1))
-                if rows.isEmpty {
+                if listMode == .processes {
+                    ProcessRows(attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power, limit: Look.current.ownerRows - 1)
+                } else if rows.isEmpty {
                     QuietNote(text: "Measuring energy per app…")
                 } else {
                     let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
                     let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
                     ForEach(rows) { o in
-                        OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
-                                 fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
-                                 trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
-                            .help("CPU energy of this owner's processes")
+                        ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power) {
+                            OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
+                                     fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
+                                     trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
+                                .help("CPU energy of this owner's processes")
+                        }
                     }
                     if let r = model.snapshot?.attribution?.remainder {
                         RemainderRow(title: "Rest of the system", value: .watts(r.energyWatts),
@@ -83,6 +90,7 @@ struct PowerPanel: View {
                     }
                 }
             }
+            .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         } footer: {
             HStack {
                 RangeControl(range: $range)

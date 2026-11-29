@@ -10,6 +10,8 @@ struct CPUPanel: View {
     @State private var playhead: Int?
     @State private var pinned = false
     @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
 
     var body: some View {
         let s = model.snapshot
@@ -46,6 +48,7 @@ struct CPUPanel: View {
             recorded.load([.cpuTotal, .gpuUtilization], range: new, store: model.historyStore)
         }
         .onDisappear { model.requestOwnerWindow(nil); recorded.clear() }
+        .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
     }
 
     /// The last hour stacked by owner, with a playhead and one activity strip per owner.
@@ -164,18 +167,26 @@ struct CPUPanel: View {
     private func owners(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: "Using the CPU") {
+                OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.cpu) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             let rows = rowsForRange()
-            if rows.isEmpty {
+            let measure = ProcessMeasure.cpu(cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
+            if listMode == .processes {
+                // Single processes are measured live; the range's history is kept per app.
+                ProcessRows(attribution: s?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: Look.current.ownerRows)
+                remainder(s, top: max(s?.attribution?.processes?.compactMap(\.cpu.value).max() ?? 1, 0.25))
+            } else if rows.isEmpty {
                 QuietNote(text: "Measuring who is using the CPU…")
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
-                    OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
-                             detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
-                             trend: range == .live ? .cpu : nil)
+                    ExpandableOwner(id: o.id, expanded: $expanded, attribution: s?.attribution, measure: measure, color: Tokens.Palette.cpu) {
+                        OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
+                                 detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
+                                 trend: range == .live ? .cpu : nil)
+                    }
                 }
                 if range == .live { remainder(s, top: top) }
             }

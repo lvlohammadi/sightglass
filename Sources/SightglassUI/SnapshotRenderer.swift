@@ -24,6 +24,7 @@ public enum SnapshotRenderer {
         Task { @MainActor in
             while true {
                 OwnerTrends.shared.record(model.snapshot)
+                ProcessTrends.shared.record(model.snapshot)
                 try? await Task.sleep(for: .seconds(1))
             }
         }

@@ -5,6 +5,8 @@ import SwiftUI
 struct OverviewPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
 
     var body: some View {
         let s = model.snapshot
@@ -105,22 +107,29 @@ struct OverviewPanel: View {
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: "Using your Mac now") {
+                OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.overview) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             let rows = Array(model.cpuOwners.prefix(3))
-            if rows.isEmpty {
+            let measure = ProcessMeasure.cpu(cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
+            if listMode == .processes {
+                ProcessRows(attribution: model.snapshot?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: 3)
+            } else if rows.isEmpty {
                 QuietNote(text: "Measuring who is using the Mac…")
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
                     let cpu = CPUFigures.owner(o.cpu, cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
                     let text = "\(cpu.inline) · \(Format.bytes(o.memoryBytes).text) · \(Shown.watts(o.energyWatts).inline)"
-                    OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
-                             fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu, trend: .cpu)
+                    ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: measure, color: Tokens.Palette.cpu) {
+                        OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
+                                 fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu, trend: .cpu)
+                    }
                 }
             }
         }
+        .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
     }
 
     private func footer(_ s: Snapshot?) -> some View {

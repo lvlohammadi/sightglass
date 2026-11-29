@@ -8,6 +8,8 @@ struct MemoryPanel: View {
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
     @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
 
     var body: some View {
         let s = model.snapshot
@@ -171,26 +173,37 @@ struct MemoryPanel: View {
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: "Holding memory") {
+                OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.memory) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             let rows = Array(model.memoryOwners.prefix(Look.current.ownerRows))
-            if rows.isEmpty {
+            if listMode == .processes {
+                ProcessRows(attribution: model.snapshot?.attribution, measure: .memory, color: Tokens.Palette.memory, limit: Look.current.ownerRows)
+                remainderRow(top: Double(max(model.snapshot?.attribution?.processes?.map(\.memoryBytes).max() ?? 1, 1)))
+            } else if rows.isEmpty {
                 QuietNote(text: "Measuring who is holding memory…")
             } else {
                 let top = Double(max(rows.map(\.memoryBytes).max() ?? 1, 1))
                 ForEach(rows) { o in
-                    OwnerRow(owner: o, value: .bytes(.measured(o.memoryBytes)), detail: ownerDetail(o),
-                             fraction: Double(o.memoryBytes) / top, color: Tokens.Palette.memory,
-                             trailingNote: growthNote(o), trend: .memory)
-                        .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
+                    ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .memory, color: Tokens.Palette.memory) {
+                        OwnerRow(owner: o, value: .bytes(.measured(o.memoryBytes)), detail: ownerDetail(o),
+                                 fraction: Double(o.memoryBytes) / top, color: Tokens.Palette.memory,
+                                 trailingNote: growthNote(o), trend: .memory)
+                            .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
+                    }
                 }
-                if let s = model.snapshot, let r = s.attribution?.remainder {
-                    RemainderRow(value: .bytes(r.memoryBytes), fraction: Double(r.memoryBytes.value ?? 0) / top,
-                                 color: Tokens.Palette.memory,
-                                 help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
-                }
+                remainderRow(top: top)
             }
+        }
+        .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+    }
+
+    @ViewBuilder private func remainderRow(top: Double) -> some View {
+        if let s = model.snapshot, let r = s.attribution?.remainder {
+            RemainderRow(value: .bytes(r.memoryBytes), fraction: min(Double(r.memoryBytes.value ?? 0) / top, 1),
+                         color: Tokens.Palette.memory,
+                         help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
         }
     }
 
