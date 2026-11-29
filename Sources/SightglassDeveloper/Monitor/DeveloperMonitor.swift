@@ -97,6 +97,8 @@ public actor DeveloperMonitor {
     private var worktrees: [Worktree] = []
     private var latest: DeveloperSnapshot?
     private let workUnits: WorkUnitTracker?
+    /// Apple's `container` tool when installed; nil otherwise, and then nothing about it is read.
+    private let appleContainer: AppleContainerRuntime?
     private var recentUnits: [WorkUnit] = []
     /// Finished units kept in memory for `previousSimilarRun(to:)`.
     public static let recentUnitLimit = 500
@@ -116,9 +118,11 @@ public actor DeveloperMonitor {
                 detector: AgentSessionDetector = AgentSessionDetector(),
                 statusPolicy: StatusPolicy = StatusPolicy(),
                 workUnits: WorkUnitTracker? = WorkUnitTracker(),
+                appleContainer: AppleContainerRuntime? = AppleContainerRuntime(),
                 clock: any EngineClock = SystemClock()) {
         self.statusPolicy = statusPolicy
         self.workUnits = workUnits
+        self.appleContainer = appleContainer
         self.configuration = configuration
         self.processes = processes
         self.portSource = ports
@@ -214,8 +218,13 @@ public actor DeveloperMonitor {
             }
             runtimes.append(state)
         }
+        if let apple = appleContainer {
+            var state = apple.sample()
+            state.hostCost = window.hostCost(ownerKey: ContainerRuntimeEndpoint.Kind.appleContainer.ownerKey ?? "", owners: classification.owners)
+            runtimes.append(state)
+        }
         // A runtime that went away is looked for again on the next probe.
-        if runtimes.contains(where: { $0.error != nil }) {
+        if runtimes.contains(where: { $0.error != nil && $0.endpoint.kind != .appleContainer }) {
             endpoints = locator.locate()
             lastProbe = now
         }

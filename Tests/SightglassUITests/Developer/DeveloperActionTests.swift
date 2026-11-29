@@ -72,3 +72,15 @@ import Testing
 }
 
 enum DeveloperClientEmpty { static var disk: RuntimeDisk { DockerClient.emptyDisk } }
+
+@MainActor @Suite struct AppleContainerActionTests {
+    let apple = ContainerRuntimeEndpoint(kind: .appleContainer, socketPath: "/usr/local/bin/container", resolvedPath: "/usr/local/bin/container")
+
+    @Test func confirmationsAndLogsUseTheToolsOwnCommands() {
+        #expect(Confirmation.of(.stopContainer(id: "db", name: "db", runtime: apple)).lines == ["/usr/local/bin/container stop db", "on Apple container"])
+        #expect(Confirmation.of(.restartContainer(id: "db", name: "db", runtime: apple)).lines
+                == ["/usr/local/bin/container stop db", "/usr/local/bin/container start db", "on Apple container"])
+        #expect(DeveloperOpener.plan(.openLogs(containerID: "db", socketPath: apple.socketPath)).kind
+                == .runInTerminal(script: "#!/bin/sh\nexec '/usr/local/bin/container' logs --follow -n 200 'db'\n"))
+    }
+}

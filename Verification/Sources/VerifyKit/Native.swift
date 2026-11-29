@@ -144,8 +144,16 @@ public final class TickRecorder: @unchecked Sendable {
     private var thread: Thread?
     private var running = false
     private var childPids: [Int32] = []
+    /// While set, the GPU counter is not read. The driver's utilisation figure covers the time
+    /// since the previous read by any process, so reading it here would shorten Sightglass's window.
+    private var gpuPaused = false
     public let interval: Double
     private let io = IORegistryReader()
+
+    public func pauseGPU(_ paused: Bool) { lock.lock(); gpuPaused = paused; lock.unlock() }
+
+    /// One read of the GPU counter now, for the quiet GPU step.
+    public func readGPUOnce() -> (utilization: Double?, memory: Double?) { io.gpu() }
 
     public init(interval: Double = 0.01) { self.interval = interval }
 
@@ -155,12 +163,12 @@ public final class TickRecorder: @unchecked Sendable {
         lock.lock(); running = true; lock.unlock()
         let t = Thread { [self] in
             while true {
-                lock.lock(); let go = running; let pids = childPids; lock.unlock()
+                lock.lock(); let go = running; let pids = childPids; let skipGPU = gpuPaused; lock.unlock()
                 if !go { break }
                 var children: [Int32: Double] = [:]
                 for pid in pids { if let r = Native.rusage(pid) { children[pid] = r.cpuSeconds } }
                 let s = CounterSample(time: Clock.wall(), ticks: Native.coreTicks(), interfaces: Native.interfaceBytes(),
-                                      disk: io.diskTotals(), gpu: io.gpu(), children: children)
+                                      disk: io.diskTotals(), gpu: skipGPU ? (nil, nil) : io.gpu(), children: children)
                 lock.lock()
                 samples.append(s)
                 // Keep the last two minutes.

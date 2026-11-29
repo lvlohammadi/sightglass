@@ -104,6 +104,7 @@ public final class Verifier: @unchecked Sendable {
 
     func round(index: Int) {
         vitalsRound()
+        gpuRound()
         processesRound(index: index)
         ownersRound()
     }

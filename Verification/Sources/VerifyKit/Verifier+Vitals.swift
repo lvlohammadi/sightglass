@@ -13,8 +13,8 @@ extension Verifier {
         let preDF = sh("/bin/df", "-k", "/")
 
         // The window: Sightglass (JSON and text, side by side), top and iostat over the same seconds.
-        let sg = RunningCommand(options.sightglass, ["vitals", "--json", "--interval", String(I)])
-        let sgText = RunningCommand(options.sightglass, ["vitals", "--interval", String(I)])
+        let sg = RunningCommand(options.sightglass, ["vitals", "--sample", "--json", "--interval", String(I)])
+        let sgText = RunningCommand(options.sightglass, ["vitals", "--sample", "--interval", String(I)])
         let top = RunningCommand("/usr/bin/top", ["-l", "2", "-s", String(I), "-n", "0"])
         let iostat = RunningCommand("/usr/sbin/iostat", ["-d", "-K", "-w", String(I), "-c", "2"])
         let r = sg.wait()
@@ -310,14 +310,48 @@ extension Verifier {
         let mem = IORegPlist.number(stats, "In use system memory")
         add(Observation("gpu.memoryInUseBytes", reference: "ioreg IOAccelerator In use system memory (read after)", unit: .bytes,
                         sightglass: g["memoryInUseBytes"].reading, ref: mem, tolerance: max((mem ?? 0) * 0.1, 32 * 1_048_576), toleranceText: "±max(10%, 32 MiB)").info())
-        // Sightglass reads the GPU once, at its second sample: the end of its window.
+        // Utilisation is not compared with the 10 ms samples: the driver's figure covers the time
+        // since the previous read by any process, so this tool's own reads (and the text run's)
+        // cut Sightglass's window short and no two readers ever cover the same window. The quiet
+        // step (`gpuRound`) checks it. Memory in use is a plain level and is compared here.
         let near = recorder.gpu(near: sampleTime, slack: slack)
-        add(Observation("gpu.utilization", reference: "same counter, every 10 ms, range while the sample can be taken", unit: .percentPoints,
-                        sightglass: g["utilization"].reading, ref: near.utilization.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 0.01,
-                        toleranceText: "±1 pp outside range", bracket: near.utilization))
         add(Observation("gpu.memoryInUseBytes", reference: "same counter, every 10 ms, range while the sample can be taken", unit: .bytes,
                         sightglass: g["memoryInUseBytes"].reading, ref: near.memory.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 1_048_576,
                         toleranceText: "±1 MiB outside range", bracket: near.memory))
+    }
+
+    /// GPU utilisation with no other reader of the counter. The driver's figure covers the time since
+    /// the previous read by any process, so no second reader can share Sightglass's window. This tool
+    /// therefore stops reading the counter, measures one window of Sightglass's length just before it
+    /// runs, lets `sightglass vitals --json` run alone, then measures one window of the same length just
+    /// after. The reference is the bracket of those two adjacent windows, as the other before-and-after
+    /// checks bracket a level.
+    func gpuRound() {
+        let I = options.vitalsInterval
+        recorder.pauseGPU(true)
+        defer { recorder.pauseGPU(false) }
+        // The window before: reset the driver's window, wait the expected length, read.
+        let expected = Double(I)
+        _ = recorder.readGPUOnce()
+        Thread.sleep(forTimeInterval: expected)
+        let before = recorder.readGPUOnce().utilization
+        // This read is the start of Sightglass's first window; nothing else reads until it exits.
+        let r = RunningCommand(options.sightglass, ["vitals", "--sample", "--json", "--interval", String(I)]).wait()
+        guard r.status == 0, let j = JSONValue.parse(r.output),
+              let window = Self.statedWindows(j)["gpu"], window.end > window.start else {
+            note("gpu round: sightglass vitals failed or stated no GPU window")
+            return
+        }
+        // Sightglass's reported figure covers [start, end]; the window after covers [end, end + the same length].
+        let length = window.end - window.start
+        let wait = window.end + length - Clock.wall()
+        if wait > 0 { Thread.sleep(forTimeInterval: wait) }
+        let after = recorder.readGPUOnce().utilization
+        let bracket = Self.bracket(before, after)
+        add(Observation("gpu.utilization", reference: "same counter, alone, adjacent windows of equal length before and after", unit: .percentPoints,
+                        sightglass: j["gpu"]["utilization"].reading, ref: bracket.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 0.15,
+                        toleranceText: "±15 pp outside range", bracket: bracket,
+                        note: String(format: "windows %.2f s each", length)))
     }
 
     /// Interface and disk rates against the same counters read every 10 ms by this tool and

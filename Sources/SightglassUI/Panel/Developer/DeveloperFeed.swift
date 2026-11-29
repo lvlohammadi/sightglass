@@ -58,13 +58,17 @@ struct RuntimeDiskRow: Identifiable, Sendable {
 extension DeveloperFeed {
     func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String] {
         try await Task.detached(priority: .utility) {
-            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(5)).logTail(containerID, tail: 200)
+            if let apple = appleRuntime(runtime) { return try apple.logTail(containerID, tail: 200) }
+            return try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(5)).logTail(containerID, tail: 200)
         }.value
     }
 
     func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow] {
         await Task.detached(priority: .utility) {
             runtimes.map { r in
+                if r.kind == .appleContainer {
+                    return RuntimeDiskRow(runtime: r, disk: .unavailable("Apple container does not report its disk use"))
+                }
                 do { return RuntimeDiskRow(runtime: r, disk: .measured(try DockerClient(socketPath: r.socketPath, timeout: .seconds(60)).diskUsage())) }
                 catch { return RuntimeDiskRow(runtime: r, disk: .unavailable("\(error)")) }
             }
@@ -110,16 +114,27 @@ final class LiveDeveloperFeed: DeveloperFeed {
     func perform(_ action: DeveloperAction) async throws { try await DeveloperActions.perform(action) }
 }
 
+/// Apple's `container` tool for an endpoint of that kind (the endpoint's path is the binary).
+func appleRuntime(_ endpoint: ContainerRuntimeEndpoint) -> AppleContainerRuntime? {
+    endpoint.kind == .appleContainer ? AppleContainerRuntime(executable: endpoint.socketPath) : nil
+}
+
 /// Carries out confirmed actions against the real Mac.
 enum DeveloperActions {
     static func perform(_ action: DeveloperAction) async throws {
         switch action {
         case .startContainer(let id, _, let runtime):
-            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).start(id)
+            if let apple = appleRuntime(runtime) { try apple.start(id) } else {
+                try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).start(id)
+            }
         case .restartContainer(let id, _, let runtime):
-            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).restart(id)
+            if let apple = appleRuntime(runtime) { try apple.restart(id) } else {
+                try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).restart(id)
+            }
         case .stopContainer(let id, _, let runtime):
-            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).stop(id)
+            if let apple = appleRuntime(runtime) { try apple.stop(id) } else {
+                try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).stop(id)
+            }
         case .removeWorktree(let path, _):
             // Never forced: git refuses a worktree with changes, and that refusal is shown.
             guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
