@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SightglassAI
 import SightglassDeveloper
@@ -18,6 +19,7 @@ public enum SightglassCommand {
             exit(await InsightsCLI.run(argv, diskHoldings: { await InsightsDiskHoldings.measure(folders: $0) }))
         }
         if let first = argv.first, HistoryCLI.commands.contains(first) { exit(await HistoryCLI.run(argv)) }
+        if argv.first == MetricsCLI.command { exit(await MetricsCLI.run(Array(argv.dropFirst()))) }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))
             switch arguments.command {
@@ -59,15 +61,55 @@ enum Commands {
         print(String(decoding: try encoder.encode(value), as: UTF8.self))
     }
 
+    /// Prints `value` as JSON with top-level `source` (and `sampledAt`, when known) added, so
+    /// every output says where its figures came from.
+    static func printJSON<T: Encodable>(_ value: T, source: String, sampledAt: Date? = nil) throws {
+        print(try jsonText(value, source: source, sampledAt: sampledAt))
+    }
+
+    static func jsonText<T: Encodable>(_ value: T, source: String, sampledAt: Date? = nil) throws -> String {
+        let encoder = JSONOutput.encoder()
+        let data = try encoder.encode(value)
+        guard var object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return String(decoding: data, as: UTF8.self)
+        }
+        object["source"] = source
+        if let sampledAt { object["sampledAt"] = JSONOutput.timestamp(sampledAt) }
+        let merged = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        return String(decoding: merged, as: UTF8.self)
+    }
+
+    // MARK: The running app's sample
+
+    /// The sample the running app shows, when it runs and answers within a second.
+    static func appSample() async -> LiveSnapshotExchange.Answer? {
+        guard !NSRunningApplication.runningApplications(withBundleIdentifier: LiveSnapshotExchange.appBundleIdentifier).isEmpty else { return nil }
+        return await LiveSnapshotClient.fetch()
+    }
+
+    /// Says where the figures came from when the running app supplied them.
+    static func appSampleNote(_ answer: LiveSnapshotExchange.Answer) -> String {
+        let age = max(0, answer.writtenAt.timeIntervalSince(answer.snapshot.timestamp))
+        let time = answer.snapshot.timestamp.formatted(date: .omitted, time: .standard)
+        return String(format: "From the running Sightglass app: the sample it shows, taken at %@ (%.1f s before it answered). Use --sample to sample here.",
+                      time, age)
+    }
+
     // MARK: vitals
 
     static func vitals(_ arguments: Arguments) async throws {
+        if !arguments.sample, let answer = await appSample() {
+            if arguments.json { return try printJSON(answer.snapshot, source: "app-live", sampledAt: answer.snapshot.timestamp) }
+            print(VitalsText.render(answer.snapshot, interval: answer.snapshot.windows[.cpu].map { $0.end.timeIntervalSince($0.start ?? $0.end) } ?? 1))
+            print("\n" + appSampleNote(answer))
+            return
+        }
         if !arguments.sample, let store = await HistoryCLI.recentStore() {
             return try await HistoryCLI.vitals(store, json: arguments.json, database: HistoryConfiguration.defaultFileURL)
         }
         let interval = arguments.interval ?? 1
         let s = try await sample(interval: interval, tiers: [.vitals, .sensors, .slow])
-        if arguments.json { return try printJSON(s) }
+        if arguments.json { return try printJSON(s, source: "own-sample", sampledAt: s.timestamp) }
         print(VitalsText.render(s, interval: interval))
         print("\n" + ownSampleNote(arguments, interval: interval))
     }
@@ -82,6 +124,8 @@ enum Commands {
     // MARK: top
 
     struct TopOutput: Encodable {
+        /// "app-live" (the running app's sample), "own-sample" or, from the history path, "app-history".
+        var source: String
         var windowSeconds: Double
         var owners: [OwnerUsage]?
         var worktrees: [WorktreeUsage]?
@@ -148,12 +192,17 @@ enum Commands {
     }
 
     static func top(_ arguments: Arguments) async throws {
-        if !arguments.sample, !arguments.worktrees, let store = await HistoryCLI.recentStore() {
+        // The running app's owners first (they carry worktree rows too); single processes are
+        // listed by the app only while a view shows them, so --processes samples here.
+        var live: LiveSnapshotExchange.Answer?
+        if !arguments.sample, !arguments.processes, let answer = await appSample(), answer.snapshot.attribution != nil { live = answer }
+        if live == nil, !arguments.sample, !arguments.worktrees, let store = await HistoryCLI.recentStore() {
             return try await HistoryCLI.top(store, arguments)
         }
-        if arguments.processes { return try await processes(arguments) }
+        if live == nil, arguments.processes { return try await processes(arguments) }
         let interval = arguments.interval ?? 2
-        let s = try await sample(interval: interval, tiers: [.vitals, .processes, .sensors])
+        let s: Snapshot
+        if let live { s = live.snapshot } else { s = try await sample(interval: interval, tiers: [.vitals, .processes, .sensors]) }
         guard let attribution = s.attribution else {
             throw UsageError("No process data could be read on this Mac")
         }
@@ -167,6 +216,7 @@ enum Commands {
 
         if arguments.json {
             return try printJSON(TopOutput(
+                source: live == nil ? "own-sample" : "app-live",
                 windowSeconds: attribution.elapsedSeconds,
                 owners: arguments.worktrees ? nil : shown,
                 worktrees: arguments.worktrees ? attribution.worktrees : nil,
@@ -181,6 +231,7 @@ enum Commands {
                 coreCount: s.cpu.cores.count))
         }
         print(arguments.worktrees ? TopText.worktrees(attribution) : TopText.owners(shown, other: other, attribution: attribution))
+        if let live { return print("\n" + appSampleNote(live)) }
         print("\n" + (arguments.worktrees && !arguments.sample
             ? String(format: "Sampled by this command over %.1f s: the app's history does not keep worktree rows for top.", interval)
             : ownSampleNote(arguments, interval: interval)))
