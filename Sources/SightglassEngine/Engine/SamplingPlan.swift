@@ -1,23 +1,91 @@
-/// How often each group of readings is taken. Rates never depend on these
-/// numbers: they always divide by the time that actually passed.
+/// One kind of reading the engine can take, each with its own interval.
+public enum Feed: String, Sendable, Codable, CaseIterable, Hashable {
+    /// CPU ticks and load average.
+    case cpu
+    /// Page counts, swap, pressure.
+    case memory
+    /// Interface counters, router, DNS, tunnel.
+    case network
+    /// GPU utilisation and memory.
+    case gpu
+    /// Disk read and write counters.
+    case diskIO
+    /// SMC temperatures and fans, and the monitor's own cost.
+    case sensors
+    /// Charge, adapter and whole-system power.
+    case battery
+    /// The per-process sweep and attribution.
+    case processes
+    /// Volume capacities.
+    case diskSpace
+
+    /// The readings that feed the once-a-second vitals.
+    public static let vitals: Set<Feed> = [.cpu, .memory, .network, .gpu, .diskIO]
+}
+
+/// How often each feed is read, in seconds; a feed with no interval is not read at all.
+/// Rates never depend on these numbers: they always divide by the time that actually passed.
+///
+/// Plans come from `PerformancePolicy`; the command-line tool and tests build their own.
 public struct SamplingPlan: Sendable, Equatable {
-    /// CPU, memory, network, GPU, disk activity. 0.5 to 5 seconds.
-    public var vitalsInterval: Double = 1
-    /// Per-process sweep while a view is showing it.
-    public var processIntervalActive: Double = 2
-    /// Per-process sweep when only the recorder needs it.
-    public var processIntervalIdle: Double = 5
-    /// Temperatures, fans, power, battery charge, the monitor's own cost, while a view shows them.
-    public var sensorInterval: Double = 5
-    /// The same when only the menu bar needs them. Reading every SMC sensor costs about
-    /// 4 ms of CPU, and temperatures move slowly.
-    public var sensorIntervalIdle: Double = 10
-    /// Disk space and other things that barely move.
-    public var slowInterval: Double = 30
+    public var intervals: [Feed: Double]
+    /// Thread counts cost a call per process: read only while a view shows them.
+    public var includeThreads: Bool
+    /// Spread allowed on each wake-up, as a fraction of the delay (timer coalescing).
+    public var timerTolerance: Double
 
-    public init() {}
-    public static let `default` = SamplingPlan()
+    public init(intervals: [Feed: Double], includeThreads: Bool = false, timerTolerance: Double = 0.1) {
+        self.intervals = intervals
+        self.includeThreads = includeThreads
+        self.timerTolerance = timerTolerance
+    }
 
+    /// Every feed: vitals each second, processes every 5 s, sensors every 5 s, disk space every 30 s.
+    public static let `default` = SamplingPlan(intervals: [
+        .cpu: 1, .memory: 1, .network: 1, .gpu: 1, .diskIO: 1,
+        .sensors: 5, .battery: 5, .processes: 5, .diskSpace: 30,
+    ])
+
+    public func interval(_ feed: Feed) -> Double? { intervals[feed] }
+
+    /// Sets every vitals feed at once (the command-line tool's --interval).
+    public var vitalsInterval: Double {
+        get { Feed.vitals.compactMap { intervals[$0] }.min() ?? 1 }
+        set { for feed in Feed.vitals { intervals[feed] = newValue } }
+    }
+
+    /// The fastest interval in the plan: nothing needs the engine more often.
+    public var fastest: Double? { intervals.values.min() }
+
+    /// The feeds due at `now`, given when each was last read.
+    ///
+    /// The fastest feeds are due on time (timers fire late, never early; 20 ms covers clock
+    /// rounding). A slower feed that would come due before the next wake-up anyway is read
+    /// now, so slow feeds ride on the fast feed's wake-ups instead of adding their own.
+    public func due(now: MonotonicTime, lastRead: [Feed: MonotonicTime]) -> Set<Feed> {
+        let fastest = self.fastest ?? 1
+        var set = Set<Feed>()
+        for (feed, interval) in intervals {
+            guard let last = lastRead[feed] else { set.insert(feed); continue }
+            let early = interval > fastest * 1.5 ? min(interval * max(timerTolerance, 0.1), fastest * 0.6) : 0.02
+            if now.seconds(since: last) >= interval - early { set.insert(feed) }
+        }
+        return set
+    }
+
+    /// When the next feed comes due. Nil when a feed has never been read (sample now) or the
+    /// plan reads nothing.
+    public func nextDeadline(lastRead: [Feed: MonotonicTime]) -> MonotonicTime? {
+        var next: MonotonicTime?
+        for (feed, interval) in intervals {
+            guard let last = lastRead[feed] else { return nil }
+            let deadline = last.advanced(bySeconds: interval)
+            if next.map({ deadline < $0 }) ?? true { next = deadline }
+        }
+        return next
+    }
+
+    /// The old tier names, kept for one-shot sampling (the command-line tool and tests).
     public struct TierSet: OptionSet, Sendable, Hashable {
         public let rawValue: Int
         public init(rawValue: Int) { self.rawValue = rawValue }
@@ -26,46 +94,14 @@ public struct SamplingPlan: Sendable, Equatable {
         public static let sensors = TierSet(rawValue: 4)
         public static let slow = TierSet(rawValue: 8)
         public static let all: TierSet = [.vitals, .processes, .sensors, .slow]
-    }
 
-    public struct TierTimes: Sendable, Equatable {
-        public var vitals, processes, sensors, slow: MonotonicTime?
-        public init(vitals: MonotonicTime? = nil, processes: MonotonicTime? = nil,
-                    sensors: MonotonicTime? = nil, slow: MonotonicTime? = nil) {
-            self.vitals = vitals; self.processes = processes; self.sensors = sensors; self.slow = slow
+        public var feeds: Set<Feed> {
+            var set = Set<Feed>()
+            if contains(.vitals) { set.formUnion(Feed.vitals) }
+            if contains(.processes) { set.insert(.processes) }
+            if contains(.sensors) { set.formUnion([.sensors, .battery]) }
+            if contains(.slow) { set.insert(.diskSpace) }
+            return set
         }
-    }
-
-    public func processInterval(viewActive: Bool) -> Double {
-        viewActive ? processIntervalActive : processIntervalIdle
-    }
-
-    public func sensorInterval(viewActive: Bool) -> Double {
-        viewActive ? sensorInterval : sensorIntervalIdle
-    }
-
-    /// A timer may fire a little early; that still counts as due.
-    private var slack: Double { vitalsInterval * 0.1 }
-
-    public func due(now: MonotonicTime, last: TierTimes, processViewActive: Bool) -> TierSet {
-        func isDue(_ last: MonotonicTime?, _ interval: Double) -> Bool {
-            guard let last else { return true }
-            return now.seconds(since: last) >= interval - slack
-        }
-        var set: TierSet = []
-        if isDue(last.vitals, vitalsInterval) { set.insert(.vitals) }
-        if isDue(last.processes, processInterval(viewActive: processViewActive)) { set.insert(.processes) }
-        if isDue(last.sensors, sensorInterval(viewActive: processViewActive)) { set.insert(.sensors) }
-        if isDue(last.slow, slowInterval) { set.insert(.slow) }
-        return set
-    }
-
-    /// When the next tier comes due. Nil when a tier has never run (sample now).
-    public func nextDeadline(last: TierTimes, processViewActive: Bool) -> MonotonicTime? {
-        guard let v = last.vitals, let p = last.processes, let s = last.sensors, let w = last.slow else { return nil }
-        return [v.advanced(bySeconds: vitalsInterval),
-                p.advanced(bySeconds: processInterval(viewActive: processViewActive)),
-                s.advanced(bySeconds: sensorInterval(viewActive: processViewActive)),
-                w.advanced(bySeconds: slowInterval)].min()
     }
 }

@@ -17,6 +17,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var glyphOnly = false
     private var combinedValues: [CombinedValue] = []
     private var drawnAt: [Module: Date] = [:]
+    /// The VoiceOver label last set on each item: setting it again, even unchanged, sends the
+    /// item through AppKit's status item update.
+    private var spokenLabels: [Module: String] = [:]
 
     init(model: AppModel, panels: PanelCoordinator, actions: AppActions) {
         self.model = model
@@ -74,6 +77,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         drawn.removeAll()
         drawnDark.removeAll()
         drawnAt.removeAll()
+        spokenLabels.removeAll()
         refresh()
         if ProcessInfo.processInfo.arguments.contains("--debug-status") {
             Task { @MainActor in
@@ -108,8 +112,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 drawnAt[module] = Date()
                 let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
                 button.image = StatusItemRenderer.image(content, layout: entry.spec.layout, width: entry.spec.width, appearance: appearance, scale: scale)
+                // Updated with the image, not on every snapshot: VoiceOver reads the item as drawn.
+                let spoken = StatusContentBuilder.spoken(module, s, values: model.settings.combinedValues)
+                if spokenLabels[module] != spoken {
+                    spokenLabels[module] = spoken
+                    button.setAccessibilityLabel(spoken)
+                }
             }
-            button.setAccessibilityLabel(StatusContentBuilder.spoken(module, s, values: model.settings.combinedValues))
         }
     }
 

@@ -36,11 +36,8 @@ enum Commands {
 
     /// Two samples `interval` apart: a rate needs both ends of a window.
     static func sample(interval: Double, tiers: SamplingPlan.TierSet) async throws -> Snapshot {
-        var plan = SamplingPlan.default
-        plan.vitalsInterval = interval
-        plan.processIntervalActive = interval
-        plan.processIntervalIdle = interval
-        plan.sensorInterval = interval
+        // One window for every feed: the two samples a rate needs, `interval` apart.
+        let plan = SamplingPlan(intervals: Dictionary(uniqueKeysWithValues: Feed.allCases.map { ($0, interval) }), includeThreads: true)
         var sources = EngineSources.system()
         sources.tunnel = SystemTunnelSource()
         let sampler = Sampler(sources: sources, plan: plan)

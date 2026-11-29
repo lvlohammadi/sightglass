@@ -58,6 +58,12 @@ let package = Package(
             dependencies: ["SightglassCLI", "SightglassEngine", "SightglassDeveloper", "SightglassPackages"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // The app's models (what is on screen, as engine demand), apart from the view tests.
+        .testTarget(
+            name: "SightglassModelsTests",
+            dependencies: ["SightglassUI", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "SightglassUITests",
             dependencies: ["SightglassUI", "SightglassEngine"],

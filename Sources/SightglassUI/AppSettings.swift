@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SightglassEngine
 
 /// The user's choices, stored in the app's defaults.
 @MainActor @Observable
@@ -23,6 +24,8 @@ final class AppSettings {
     var glyphOnly: Bool { didSet { save() } }
     /// How per-owner CPU is shown.
     var cpuScale: CPUScale { didSet { save() } }
+    /// How much is read and recorded while nobody is looking (`PerformancePolicy`).
+    var performanceMode: PerformanceMode { didSet { save() } }
 
     private let defaults: UserDefaults
     private static let itemsKey = "menuBarItems"
@@ -35,6 +38,7 @@ final class AppSettings {
     static let defaultMenuBarRefresh: Double = 2
     private static let glyphKey = "glyphOnly"
     private static let scaleKey = "cpuScale"
+    private static let modeKey = "performanceMode"
 
     static let defaultItems: [Item] = [
         Item(module: .cpu, enabled: false), Item(module: .memory, enabled: false),
@@ -66,6 +70,7 @@ final class AppSettings {
         menuBarRefresh = [1, 2, 5].contains(refresh) ? refresh : Self.defaultMenuBarRefresh
         glyphOnly = defaults.bool(forKey: Self.glyphKey)
         cpuScale = defaults.string(forKey: Self.scaleKey).flatMap(CPUScale.init(rawValue:)) ?? .oneCore
+        performanceMode = defaults.string(forKey: Self.modeKey).flatMap(PerformanceMode.init(rawValue:)) ?? .efficient
     }
 
     var enabledModules: [Module] { items.filter(\.enabled).map(\.module) }
@@ -93,5 +98,6 @@ final class AppSettings {
         defaults.set(menuBarRefresh, forKey: Self.refreshKey)
         defaults.set(glyphOnly, forKey: Self.glyphKey)
         defaults.set(cpuScale.rawValue, forKey: Self.scaleKey)
+        defaults.set(performanceMode.rawValue, forKey: Self.modeKey)
     }
 }

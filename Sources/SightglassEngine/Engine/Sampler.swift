@@ -24,17 +24,27 @@ public struct EngineSources: Sendable {
     }
 }
 
-/// Reads the sources on their tiers, off the main thread, and publishes one
-/// coalesced snapshot per tick.
+/// Reads each feed on its own interval, off the main thread at utility priority, and
+/// publishes one coalesced snapshot per wake-up. What to read and how often comes from the
+/// plan (`PerformancePolicy`); a feed the plan leaves out is never read.
 public actor Sampler: HistoryReading {
     private let sources: EngineSources
     private let clock: any EngineClock
     private var plan: SamplingPlan
 
     private var sequence: UInt64 = 0
-    private var last = SamplingPlan.TierTimes()
+    /// When each feed was last read, and the interval it was read at then.
+    private var lastRead: [Feed: MonotonicTime] = [:]
+    private var readInterval: [Feed: Double] = [:]
     private var processViewActive = false
     private var historyActive = true
+    /// How many times each feed was read: for tests and the cost of a tick.
+    public private(set) var readCounts: [Feed: Int] = [:]
+    /// CPU time the engine spent reading and computing, on its own thread (nanoseconds).
+    /// Counted per call, so other work in the process does not change it.
+    public private(set) var cpuNanoseconds: UInt64 = 0
+    /// How many times the engine woke up and read something.
+    public private(set) var wakeUps = 0
 
     // Baselines for rates.
     private var previousTicks: [CoreTicks]?
@@ -47,7 +57,7 @@ public actor Sampler: HistoryReading {
     private var previousSelf: (counters: ProcessCounters, time: MonotonicTime)?
     private var aggregator = OwnerAggregator()
 
-    // Latest value of every tier.
+    // Latest value of every feed.
     private var cpu = CPUVitals.unavailable("Not read yet")
     private var memory: MemoryVitals
     private var network = NetworkVitals.unavailable("Not read yet")
@@ -80,11 +90,13 @@ public actor Sampler: HistoryReading {
 
     public func start() {
         guard loop == nil else { return }
-        loop = Task { [weak self] in
+        // Utility priority: the readings are background work and belong on the efficiency
+        // cores. Each wake-up may be coalesced by the plan's tolerance.
+        loop = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                let delay = await self.tick()
-                try? await Task.sleep(for: .seconds(delay), tolerance: .seconds(delay * 0.1))
+                let (delay, tolerance) = await self.tick()
+                try? await Task.sleep(for: .seconds(delay), tolerance: .seconds(delay * tolerance))
             }
         }
     }
@@ -103,12 +115,24 @@ public actor Sampler: HistoryReading {
         previousTicks = nil; previousInterfaces = nil; previousMemory = nil; previousDiskIO = nil
         processWindowTicks = nil; processWindowStart = nil; previousSelf = nil
         aggregator.reset()
-        last = SamplingPlan.TierTimes()
+        lastRead = [:]; readInterval = [:]
+        rings.breakGrid()
     }
 
-    public func setPlan(_ plan: SamplingPlan) { self.plan = plan }
+    /// A new plan applies from the next wake-up; a feed that became faster is read at once.
+    public func setPlan(_ plan: SamplingPlan) {
+        let wasRunning = loop != nil
+        let faster = plan.intervals.contains { feed, interval in (self.plan.intervals[feed] ?? .infinity) > interval * 1.5 }
+        self.plan = plan
+        if wasRunning && faster {
+            // Restart the loop so a sleeping 30 s wait does not delay the panel that just opened.
+            stop(); start()
+        }
+    }
 
-    /// Tells the engine a view is showing per-process data, so it sweeps more often.
+    public var currentPlan: SamplingPlan { plan }
+
+    /// Tells the engine a view is listing threads. Kept for callers without a full plan.
     public func setProcessViewActive(_ active: Bool) { processViewActive = active }
 
     /// A stream of snapshots that keeps only the newest one for a slow consumer.
@@ -133,32 +157,70 @@ public actor Sampler: HistoryReading {
 
     // MARK: Sampling
 
-    /// Samples whatever is due, publishes, and returns the seconds until the next tick.
-    private func tick() -> Double {
+    /// Reads whatever is due, publishes, and returns the seconds until the next feed is due
+    /// with the tolerance allowed on that wait. Nothing wakes the engine sooner than that.
+    func tick() -> (delay: Double, tolerance: Double) {
         let now = clock.now()
-        let due = plan.due(now: now, last: last, processViewActive: processViewActive)
+        let due = plan.due(now: now, lastRead: lastRead)
         if !due.isEmpty {
+            wakeUps += 1
             let snapshot = sample(due, now: now)
             for continuation in subscribers.values { continuation.yield(snapshot) }
         }
-        guard let deadline = plan.nextDeadline(last: last, processViewActive: processViewActive) else { return 0.01 }
-        return min(max(deadline.seconds(since: clock.now()), 0.01), plan.vitalsInterval)
+        guard let deadline = plan.nextDeadline(lastRead: lastRead) else {
+            return (plan.intervals.isEmpty ? 60 : 0.01, plan.timerTolerance)
+        }
+        return (min(max(deadline.seconds(since: clock.now()), 0.01), plan.fastest ?? 60), plan.timerTolerance)
     }
 
     /// Takes one sample of the given tiers right now. Used by the command-line tool and tests.
     @discardableResult
     public func sampleOnce(_ tiers: SamplingPlan.TierSet = .all) -> Snapshot {
-        sample(tiers, now: clock.now())
+        sample(tiers.feeds, now: clock.now())
     }
 
-    private func sample(_ tiers: SamplingPlan.TierSet, now: MonotonicTime) -> Snapshot {
-        if tiers.contains(.vitals) { sampleVitals(now: now) }
-        if tiers.contains(.processes) { sampleProcesses(now: now) }
-        if tiers.contains(.sensors) { sampleSensors(now: now) }
-        if tiers.contains(.slow) { sampleSlow(now: now) }
-        if tiers.contains(.vitals) { rings.append(time: Date(), cpu: cpu, memory: memory, network: network, gpu: gpu,
-                                                  diskRead: diskRead, diskWrite: diskWrite,
-                                                  battery: battery, thermal: thermal) }
+    /// Reads the given feeds right now.
+    @discardableResult
+    public func sampleOnce(feeds: Set<Feed>) -> Snapshot {
+        sample(feeds, now: clock.now())
+    }
+
+    /// Seconds since a feed was last read, and whether that is too long to rate across (the
+    /// Mac slept, the app was paused): then the feed starts a new window instead.
+    private func elapsed(_ feed: Feed, now: MonotonicTime) -> (seconds: Double, stale: Bool) {
+        guard let last = lastRead[feed] else { return (0, false) }
+        let seconds = now.seconds(since: last)
+        let interval = max(readInterval[feed] ?? 1, plan.interval(feed) ?? 1)
+        return (seconds, seconds > interval * 5)
+    }
+
+    private func markRead(_ feed: Feed, now: MonotonicTime) {
+        lastRead[feed] = now
+        readInterval[feed] = plan.interval(feed) ?? 1
+        readCounts[feed, default: 0] += 1
+    }
+
+    private func sample(_ feeds: Set<Feed>, now: MonotonicTime) -> Snapshot {
+        let cpuAtStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+        defer { cpuNanoseconds &+= clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) &- cpuAtStart }
+        if feeds.contains(.cpu) { sampleCPU(now: now) }
+        if feeds.contains(.memory) { sampleMemory(now: now) }
+        if feeds.contains(.network) { sampleNetwork(now: now) }
+        if feeds.contains(.diskIO) { sampleDiskIO(now: now) }
+        if feeds.contains(.gpu) { gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source"); markRead(.gpu, now: now) }
+        if feeds.contains(.processes) { sampleProcesses(now: now) }
+        if feeds.contains(.sensors) { sampleSensors(now: now) }
+        if feeds.contains(.battery) { battery = sources.battery?.readBattery() ?? .unavailable("No battery source"); markRead(.battery, now: now) }
+        if feeds.contains(.diskSpace) { sampleSlow(now: now) }
+        if !feeds.isDisjoint(with: Feed.vitals) {
+            var resolution: [Feed: Double] = [:]
+            for feed in [Feed.cpu, .memory, .network, .gpu, .diskIO, .sensors, .battery] {
+                resolution[feed] = plan.interval(feed) ?? readInterval[feed] ?? 1
+            }
+            let gap = max(plan.fastest ?? 1, Feed.vitals.compactMap { readInterval[$0] }.max() ?? 1) * 5
+            rings.record(now: now, wall: Date(), maxGap: gap, resolution: resolution, cpu: cpu, memory: memory, network: network, gpu: gpu,
+                         diskRead: diskRead, diskWrite: diskWrite, battery: battery, thermal: thermal)
+        }
         sequence += 1
         let snapshot = Snapshot(
             sequence: sequence, timestamp: Date(), machine: sources.machine,
@@ -170,90 +232,87 @@ public actor Sampler: HistoryReading {
         return snapshot
     }
 
-    private func sampleVitals(now: MonotonicTime) {
-        let elapsed = last.vitals.map { now.seconds(since: $0) }
-        // After a stall the old baseline would average over the gap; start a new window instead.
-        let stale = (elapsed ?? 0) > plan.vitalsInterval * 5
-        if stale {
-            previousTicks = nil; previousInterfaces = nil; previousMemory = nil; previousDiskIO = nil
+    private func sampleCPU(now: MonotonicTime) {
+        if elapsed(.cpu, now: now).stale { previousTicks = nil }
+        markRead(.cpu, now: now)
+        guard let source = sources.cpu else { cpu = .unavailable("No CPU source"); return }
+        do {
+            let ticks = try source.readCoreTicks()
+            var vitals = CPUCalculator.vitals(previous: previousTicks, current: ticks, kinds: source.coreKinds, load: source.loadAverage())
+            vitals.performanceFrequencyHz = cpu.performanceFrequencyHz
+            vitals.efficiencyFrequencyHz = cpu.efficiencyFrequencyHz
+            cpu = vitals
+            previousTicks = ticks
+        } catch {
+            cpu = .unavailable(Self.reason(error)); previousTicks = nil
         }
-        let seconds = elapsed ?? 0
-        last.vitals = now
+    }
 
-        if let source = sources.cpu {
-            do {
-                let ticks = try source.readCoreTicks()
-                var vitals = CPUCalculator.vitals(previous: previousTicks, current: ticks, kinds: source.coreKinds, load: source.loadAverage())
-                vitals.performanceFrequencyHz = cpu.performanceFrequencyHz
-                vitals.efficiencyFrequencyHz = cpu.efficiencyFrequencyHz
-                cpu = vitals
-                previousTicks = ticks
-            } catch {
-                cpu = .unavailable(Self.reason(error)); previousTicks = nil
+    private func sampleMemory(now: MonotonicTime) {
+        let (seconds, stale) = elapsed(.memory, now: now)
+        if stale { previousMemory = nil }
+        markRead(.memory, now: now)
+        guard let source = sources.memory else {
+            memory = .unavailable("No memory source", totalBytes: sources.machine.memoryBytes); return
+        }
+        do {
+            let counters = try source.readMemory()
+            memory = MemoryCalculator.vitals(current: counters, previous: previousMemory, elapsedSeconds: seconds)
+            previousMemory = counters
+        } catch {
+            memory = .unavailable(Self.reason(error), totalBytes: sources.machine.memoryBytes); previousMemory = nil
+        }
+    }
+
+    private func sampleNetwork(now: MonotonicTime) {
+        let (seconds, stale) = elapsed(.network, now: now)
+        if stale { previousInterfaces = nil }
+        markRead(.network, now: now)
+        guard let source = sources.network else { network = .unavailable("No network source"); return }
+        do {
+            let interfaces = try source.readInterfaces()
+            network = NetworkCalculator.vitals(previous: previousInterfaces, current: interfaces, elapsedSeconds: seconds)
+            if let details = (source as? SystemNetworkSource)?.routeDetails() {
+                network.router = details.router
+                network.dnsServers = details.dns
             }
-        } else {
-            cpu = .unavailable("No CPU source")
-        }
-
-        if let source = sources.memory {
-            do {
-                let counters = try source.readMemory()
-                memory = MemoryCalculator.vitals(current: counters, previous: previousMemory, elapsedSeconds: seconds)
-                previousMemory = counters
-            } catch {
-                memory = .unavailable(Self.reason(error), totalBytes: sources.machine.memoryBytes); previousMemory = nil
+            if let tunnel = sources.tunnel {
+                network.tunnel = tunnel.readTunnel()
+                network.tunnelActive = network.tunnel.value?.active ?? false
             }
-        } else {
-            memory = .unavailable("No memory source", totalBytes: sources.machine.memoryBytes)
+            previousInterfaces = interfaces
+        } catch {
+            network = .unavailable(Self.reason(error)); previousInterfaces = nil
         }
+    }
 
-        if let source = sources.network {
-            do {
-                let interfaces = try source.readInterfaces()
-                network = NetworkCalculator.vitals(previous: previousInterfaces, current: interfaces, elapsedSeconds: seconds)
-                if let details = (source as? SystemNetworkSource)?.routeDetails() {
-                    network.router = details.router
-                    network.dnsServers = details.dns
-                }
-                if let tunnel = sources.tunnel {
-                    network.tunnel = tunnel.readTunnel()
-                    network.tunnelActive = network.tunnel.value?.active ?? false
-                }
-                previousInterfaces = interfaces
-            } catch {
-                network = .unavailable(Self.reason(error)); previousInterfaces = nil
-            }
-        } else {
-            network = .unavailable("No network source")
+    private func sampleDiskIO(now: MonotonicTime) {
+        let (seconds, stale) = elapsed(.diskIO, now: now)
+        if stale { previousDiskIO = nil }
+        markRead(.diskIO, now: now)
+        guard let source = sources.diskIO else {
+            diskRead = .unavailable("No disk activity source"); diskWrite = diskRead; return
         }
-
-        if let source = sources.diskIO {
-            do {
-                let io = try source.readDiskIO()
-                (diskRead, diskWrite) = DiskIOCalculator.rates(previous: previousDiskIO, current: io, elapsedSeconds: seconds)
-                previousDiskIO = io
-            } catch {
-                diskRead = .unavailable(Self.reason(error)); diskWrite = diskRead; previousDiskIO = nil
-            }
-        } else {
-            diskRead = .unavailable("No disk activity source"); diskWrite = diskRead
+        do {
+            let io = try source.readDiskIO()
+            (diskRead, diskWrite) = DiskIOCalculator.rates(previous: previousDiskIO, current: io, elapsedSeconds: seconds)
+            previousDiskIO = io
+        } catch {
+            diskRead = .unavailable(Self.reason(error)); diskWrite = diskRead; previousDiskIO = nil
         }
-
-        gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source")
     }
 
     private func sampleProcesses(now: MonotonicTime) {
+        let stale = elapsed(.processes, now: now).stale
+        markRead(.processes, now: now)
         guard let source = sources.processes else {
             attribution = nil
-            last.processes = now
             return
         }
-        if let before = last.processes,
-           now.seconds(since: before) > plan.processInterval(viewActive: processViewActive) * 5 {
+        if stale {
             aggregator.reset()
             processWindowTicks = nil; processWindowStart = nil
         }
-        last.processes = now
 
         // Busy cores over the same window as the sweep, for the coverage figure.
         var busyCores: Reading<Double> = .unavailable("No CPU source")
@@ -270,8 +329,9 @@ public actor Sampler: HistoryReading {
         // Thread counts cost a call per process; while a view shows them they are refreshed
         // every third sweep (6 s), which is fresh enough for a count.
         processSweeps += 1
-        let sweep = source.sweep(includeThreads: processViewActive && (processSweeps % 3 == 1 || !threadsRead))
-        if processViewActive { threadsRead = true }
+        let threads = plan.includeThreads || processViewActive
+        let sweep = source.sweep(includeThreads: threads && (processSweeps % 3 == 1 || !threadsRead))
+        if threads { threadsRead = true }
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
         attribution?.busyCores = busyCores
         attribution?.windowStart = window?.start
@@ -285,10 +345,9 @@ public actor Sampler: HistoryReading {
     }
 
     private func sampleSensors(now: MonotonicTime) {
-        let stale = last.sensors.map { now.seconds(since: $0) > plan.sensorInterval(viewActive: processViewActive) * 5 } ?? false
-        last.sensors = now
+        let stale = elapsed(.sensors, now: now).stale
+        markRead(.sensors, now: now)
         thermal = sources.thermal?.readThermal() ?? .unavailable("No thermal source")
-        battery = sources.battery?.readBattery() ?? .unavailable("No battery source")
 
         guard let source = sources.processes, let me = source.counters(for: sources.selfPid) else {
             selfCost = SelfCost(cpu: .unavailable("The monitor could not read its own process"),
@@ -315,7 +374,7 @@ public actor Sampler: HistoryReading {
     private var worktreesCheckedAt: MonotonicTime?
 
     private func sampleSlow(now: MonotonicTime) {
-        last.slow = now
+        markRead(.diskSpace, now: now)
         volumes = sources.diskSpace?.readVolumes() ?? []
         // Branch names are re-read every five minutes; re-probing every directory on each
         // slow tick was a fifth of the attribution cost.
@@ -330,10 +389,14 @@ public actor Sampler: HistoryReading {
     }
 }
 
-/// Fixed-size storage behind `VitalsHistory`.
+/// Fixed-size storage behind `VitalsHistory`: one point per second of wall-clock time,
+/// whatever the read rate. A read that covers several seconds fills them all, so a graph
+/// keeps its time scale when the performance mode reads every 10 s; `resolution` records how
+/// coarse each point is. Memory is fixed from the first point: an hour of every series.
 struct HistoryRings: Sendable {
     typealias Ring = RingBuffer<Double?>
     private static func ring() -> Ring { Ring(capacity: VitalsHistory.capacity) }
+    static let resolutionFeeds: [Feed] = [.cpu, .memory, .network, .gpu, .diskIO, .sensors, .battery]
 
     var times = RingBuffer<Date>(capacity: VitalsHistory.capacity)
     var cpuTotal = ring(), cpuUser = ring(), cpuSystem = ring()
@@ -341,10 +404,56 @@ struct HistoryRings: Sendable {
     var memory = ring(), swap = ring(), gpu = ring()
     var netDown = ring(), netUp = ring(), diskRead = ring(), diskWrite = ring()
     var power = ring(), temperature = ring()
+    var resolution: [Feed: RingBuffer<Double>] = [:]
+    /// The engine-clock time of the newest point on the one-second grid. The grid follows the
+    /// monotonic clock, so setting the wall clock never stretches or folds the history.
+    private(set) var gridTime: MonotonicTime?
 
-    mutating func append(time: Date, cpu: CPUVitals, memory m: MemoryVitals, network: NetworkVitals, gpu g: GPUVitals,
-                         diskRead r: Reading<Double>, diskWrite w: Reading<Double>,
-                         battery: BatteryVitals, thermal: ThermalVitals) {
+    /// The next point starts a new grid: after a pause nothing is filled across the gap.
+    mutating func breakGrid() { gridTime = nil }
+
+    /// Adds one point per whole second since the last point, each with the newest values.
+    /// A wait longer than `maxGap` is a gap, not a run of repeated values: one empty point
+    /// marks it and the grid starts again.
+    mutating func record(now: MonotonicTime, wall: Date, maxGap: Double, resolution steps: [Feed: Double], cpu: CPUVitals,
+                         memory m: MemoryVitals, network: NetworkVitals, gpu g: GPUVitals, diskRead r: Reading<Double>,
+                         diskWrite w: Reading<Double>, battery: BatteryVitals, thermal: ThermalVitals) {
+        var count = 1
+        if let grid = gridTime {
+            let elapsed = now.seconds(since: grid)
+            if elapsed < 0.5 { return }   // faster than the grid: the point already stands
+            if elapsed > maxGap {
+                appendGap(at: wall.addingTimeInterval(-1), coreCount: cpu.cores.count, steps: steps)
+            } else {
+                count = min(max(Int(elapsed.rounded()), 1), VitalsHistory.capacity)
+            }
+        }
+        for i in stride(from: count - 1, through: 0, by: -1) {
+            append(time: wall.addingTimeInterval(-Double(i)), steps: steps, cpu: cpu, memory: m, network: network, gpu: g,
+                   diskRead: r, diskWrite: w, battery: battery, thermal: thermal)
+        }
+        gridTime = now
+    }
+
+    private mutating func appendGap(at time: Date, coreCount: Int, steps: [Feed: Double]) {
+        times.append(time)
+        for ring in [\HistoryRings.cpuTotal, \.cpuUser, \.cpuSystem, \.memory, \.swap, \.gpu, \.netDown, \.netUp,
+                     \.diskRead, \.diskWrite, \.power, \.temperature] as [WritableKeyPath<HistoryRings, Ring>] {
+            self[keyPath: ring].append(nil)
+        }
+        for i in cores.indices { cores[i].append(nil) }
+        appendResolution(steps)
+    }
+
+    private mutating func appendResolution(_ steps: [Feed: Double]) {
+        for feed in Self.resolutionFeeds {
+            resolution[feed, default: RingBuffer<Double>(capacity: VitalsHistory.capacity)].append(steps[feed] ?? 1)
+        }
+    }
+
+    private mutating func append(time: Date, steps: [Feed: Double], cpu: CPUVitals, memory m: MemoryVitals, network: NetworkVitals,
+                                 gpu g: GPUVitals, diskRead r: Reading<Double>, diskWrite w: Reading<Double>,
+                                 battery: BatteryVitals, thermal: ThermalVitals) {
         times.append(time)
         cpuTotal.append(cpu.total.value)
         cpuUser.append(cpu.user.value)
@@ -363,6 +472,7 @@ struct HistoryRings: Sendable {
         diskWrite.append(w.value)
         power.append(battery.systemPowerWatts.value)
         temperature.append(thermal.cpuTemperatureCelsius.value)
+        appendResolution(steps)
     }
 
     func history() -> VitalsHistory {
@@ -374,6 +484,7 @@ struct HistoryRings: Sendable {
         h.networkDown = netDown.elements; h.networkUp = netUp.elements
         h.diskRead = diskRead.elements; h.diskWrite = diskWrite.elements
         h.systemPowerWatts = power.elements; h.cpuTemperature = temperature.elements
+        h.resolution = resolution.mapValues(\.elements)
         return h
     }
 }

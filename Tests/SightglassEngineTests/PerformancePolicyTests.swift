@@ -1,0 +1,205 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import SightglassEngine
+
+/// M2P: the policy is a pure function of mode, power state and what is on screen.
+@Suite struct PerformancePolicyTests {
+    let menuBar = Demand(menuBar: [.cpu, .memory, .network], menuBarRefresh: 2)
+
+    @Test func efficientReadsOnlyTheMenuBarQuickly() {
+        let plan = PerformancePolicy.plan(mode: .efficient, power: .normal, demand: menuBar)
+        #expect(plan.interval(.cpu) == 2 && plan.interval(.memory) == 2 && plan.interval(.network) == 2)
+        #expect(plan.interval(.gpu) == 10 && plan.interval(.diskIO) == 10)
+        #expect(plan.interval(.sensors) == 30 && plan.interval(.battery) == 30)
+        #expect(plan.interval(.processes) == 30)
+        #expect(plan.interval(.diskSpace) == 120)
+        #expect(!plan.includeThreads)
+        #expect(plan.fastest == 2)
+    }
+
+    @Test func anOpenPanelGetsFullRateForItsFeedsOnly() {
+        var demand = menuBar
+        demand.visible = [.cpu, .processes]
+        demand.showsThreads = true
+        let plan = PerformancePolicy.plan(mode: .efficient, power: .normal, demand: demand)
+        #expect(plan.interval(.cpu) == 1)
+        #expect(plan.interval(.processes) == 2)
+        #expect(plan.includeThreads)
+        #expect(plan.interval(.gpu) == 10)       // not shown: still quiet
+        #expect(plan.interval(.sensors) == 30)
+    }
+
+    @Test func constrainedPowerStepsOneModeTowardEfficient() {
+        let battery = PowerConditions(onBattery: true)
+        #expect(PerformancePolicy.effectiveMode(.detailed, power: battery) == .balanced)
+        #expect(PerformancePolicy.effectiveMode(.balanced, power: PowerConditions(lowPowerMode: true)) == .efficient)
+        #expect(PerformancePolicy.effectiveMode(.efficient, power: PowerConditions(thermalPressure: true)) == .efficient)
+        #expect(PerformancePolicy.effectiveMode(.detailed, power: .normal) == .detailed)
+        // Several conditions together still move one step.
+        let all = PowerConditions(onBattery: true, lowPowerMode: true, thermalPressure: true)
+        #expect(PerformancePolicy.effectiveMode(.detailed, power: all) == .balanced)
+        #expect(PerformancePolicy.plan(mode: .detailed, power: battery, demand: menuBar)
+                == PerformancePolicy.plan(mode: .balanced, power: .normal, demand: menuBar))
+    }
+
+    @Test func slowReadingsInTheMenuBarAreCapped() {
+        let demand = Demand(menuBar: [.sensors, .battery, .diskSpace], menuBarRefresh: 1)
+        let plan = PerformancePolicy.plan(mode: .efficient, power: .normal, demand: demand)
+        #expect(plan.interval(.sensors) == 5)
+        #expect(plan.interval(.battery) == 5)
+        #expect(plan.interval(.diskSpace) == 30)
+    }
+
+    /// Over every mode, power state and on-screen combination: the more detailed mode is never
+    /// slower, a visible feed is never slower than live, and a menu bar feed never slower than
+    /// its refresh or the quiet rate.
+    @Test func invariantsHoldForEveryInput() {
+        var rng = SplitMix64(seed: 0x2A5)
+        let feeds = Feed.allCases
+        for _ in 0..<500 {
+            let pick = { (rng: inout SplitMix64) -> Set<Feed> in Set(feeds.filter { _ in rng.next() % 3 == 0 }) }
+            let demand = Demand(menuBar: pick(&rng), menuBarRefresh: [1.0, 2, 5][Int(rng.next() % 3)],
+                                visible: pick(&rng), showsThreads: rng.next() % 2 == 0)
+            let power = PowerConditions(onBattery: rng.next() % 4 == 0, lowPowerMode: rng.next() % 4 == 0,
+                                        thermalPressure: rng.next() % 8 == 0)
+            let plans = PerformanceMode.allCases.map { PerformancePolicy.plan(mode: $0, power: power, demand: demand) }
+            for feed in feeds {
+                let e = plans[0].interval(feed)!, b = plans[1].interval(feed)!, d = plans[2].interval(feed)!
+                #expect(d <= b && b <= e)
+                if demand.visible.contains(feed) { #expect(e <= PerformancePolicy.live[feed]!) }
+                if demand.menuBar.contains(feed) {
+                    #expect(e <= max(PerformancePolicy.menuBarInterval(feed, refresh: demand.menuBarRefresh), 1))
+                }
+            }
+            #expect(plans.allSatisfy { $0.includeThreads == demand.showsThreads })
+        }
+    }
+}
+
+/// A source of each kind that counts its reads.
+final class CountingSources: Sendable {
+    let counts = Mutex<[String: Int]>([:])
+    func hit(_ name: String) { counts.withLock { $0[name, default: 0] += 1 } }
+    func count(_ name: String) -> Int { counts.withLock { $0[name] ?? 0 } }
+
+    struct CPU: CPUSource {
+        let c: CountingSources
+        var coreKinds: [CoreKind] { [.performance] }
+        func readCoreTicks() throws -> [CoreTicks] { c.hit("cpu"); return [CoreTicks(user: 1, system: 1, idle: 1, nice: 0)] }
+        func loadAverage() -> [Double] { [] }
+    }
+    struct Memory: MemorySource { let c: CountingSources; func readMemory() throws -> MemoryCounters { c.hit("memory"); return MemoryCalculatorTests.counters() } }
+    struct Network: NetworkSource { let c: CountingSources; func readInterfaces() throws -> [InterfaceCounters] { c.hit("network"); return [] } }
+    struct GPU: GPUSource { let c: CountingSources; func readGPU() -> GPUVitals { c.hit("gpu"); return .unavailable("stub") } }
+    struct DiskIO: DiskIOSource { let c: CountingSources; func readDiskIO() throws -> DiskIOSnapshot { c.hit("diskIO"); return [:] } }
+    struct Space: DiskSpaceSource { let c: CountingSources; func readVolumes() -> [VolumeSpace] { c.hit("diskSpace"); return [] } }
+    struct Battery: BatterySource { let c: CountingSources; func readBattery() -> BatteryVitals { c.hit("battery"); return .unavailable("stub") } }
+    struct Thermal: ThermalSource { let c: CountingSources; func readThermal() -> ThermalVitals { c.hit("sensors"); return .unavailable("stub") } }
+
+    func engineSources() -> EngineSources {
+        var s = EngineSources(machine: testMachine)
+        s.cpu = CPU(c: self); s.memory = Memory(c: self); s.network = Network(c: self); s.gpu = GPU(c: self)
+        s.diskIO = DiskIO(c: self); s.diskSpace = Space(c: self); s.battery = Battery(c: self); s.thermal = Thermal(c: self)
+        return s
+    }
+}
+
+/// M2P: no feed is read more often than the plan needs, and nothing the plan leaves out is
+/// read at all; the engine wakes only as often as its fastest feed.
+@Suite struct SamplerReadsOnlyWhatIsNeededTests {
+    /// Runs the sampler's own scheduling for `seconds` of simulated time.
+    func run(_ plan: SamplingPlan, seconds: Double) async -> (CountingSources, Sampler) {
+        let counting = CountingSources()
+        let clock = ManualClock()
+        let sampler = Sampler(sources: counting.engineSources(), clock: clock, plan: plan)
+        var elapsed = 0.0
+        while elapsed < seconds {
+            let (delay, _) = await sampler.tick()
+            clock.advance(delay); elapsed += delay
+        }
+        return (counting, sampler)
+    }
+
+    @Test func efficientMenuBarOnly() async {
+        let plan = PerformancePolicy.plan(mode: .efficient, power: .normal,
+                                          demand: Demand(menuBar: [.cpu, .memory, .network], menuBarRefresh: 2))
+        let (c, sampler) = await run(plan, seconds: 120)
+        // 120 s: every 2 s for the menu bar, every 10 s, 30 s and 120 s for the rest (+1 for the first read).
+        #expect((60...61).contains(c.count("cpu")))
+        #expect((60...61).contains(c.count("memory")))
+        #expect((12...13).contains(c.count("gpu")))
+        #expect((12...13).contains(c.count("diskIO")))
+        #expect((4...5).contains(c.count("sensors")))
+        #expect((4...5).contains(c.count("battery")))
+        #expect((1...2).contains(c.count("diskSpace")))
+        // Slow feeds ride on the menu bar's wake-ups: no extra wake-ups for them.
+        #expect(await sampler.wakeUps <= 61)
+    }
+
+    @Test func aFeedLeftOutOfThePlanIsNeverRead() async {
+        var plan = PerformancePolicy.plan(mode: .efficient, power: .normal, demand: Demand(menuBar: [.cpu], menuBarRefresh: 2))
+        plan.intervals[.gpu] = nil
+        plan.intervals[.sensors] = nil
+        let (c, _) = await run(plan, seconds: 60)
+        #expect(c.count("gpu") == 0)
+        #expect(c.count("sensors") == 0)
+        #expect(c.count("cpu") >= 30)
+    }
+
+    @Test func anEmptyPlanReadsNothingAndSleepsLong() async {
+        let (c, sampler) = await run(SamplingPlan(intervals: [:]), seconds: 600)
+        #expect(c.counts.withLock { $0.isEmpty })
+        #expect(await sampler.wakeUps == 0)
+    }
+
+    /// History stays on a one-second grid when feeds are read every 10 s, and says how coarse.
+    @Test func coarseReadsFillTheGridAndSaySo() async {
+        let plan = SamplingPlan(intervals: [.cpu: 10, .memory: 10])
+        let counting = CountingSources()
+        let clock = ManualClock()
+        let sampler = Sampler(sources: counting.engineSources(), clock: clock, plan: plan)
+        await sampler.sampleOnce(feeds: [.cpu, .memory])
+        clock.advance(10)
+        await sampler.sampleOnce(feeds: [.cpu, .memory])
+        let h = await sampler.history()
+        // One point for the first read, then ten for the ten seconds the second read covers.
+        #expect(h.times.count == 11)
+        #expect(h.times.count == h.cpuTotal.count)
+        #expect(h.resolution[.cpu]?.last == 10)
+        #expect(h.coarse(.cpu, lastPoints: 60)?.step == 10)
+        // A long silence is a gap, not a run of repeated values.
+        clock.advance(600)
+        await sampler.sampleOnce(feeds: [.cpu, .memory])
+        let g = await sampler.history()
+        #expect(g.times.count == 13)
+        #expect(g.cpuTotal[11] == nil)
+    }
+}
+
+/// M2P budget: the engine's own CPU time for one simulated minute of each mode, with this
+/// Mac's real sources and the menu bar showing CPU, memory and network. Thread CPU time, so
+/// other tests running at the same time do not change it.
+@Suite(.serialized) struct TickBudgetTests {
+    static let budgets: [PerformanceMode: Double] = [.efficient: 0.120, .balanced: 0.400, .detailed: 0.800]
+
+    @Test(arguments: PerformanceMode.allCases)
+    func oneMinuteFitsTheBudget(mode: PerformanceMode) async {
+        let plan = PerformancePolicy.plan(mode: mode, power: .normal,
+                                          demand: Demand(menuBar: [.cpu, .memory, .network], menuBarRefresh: 2))
+        let clock = ManualClock()
+        let sampler = Sampler(sources: .system(), clock: clock, plan: plan)
+        // Warm-up: the first process sweep classifies every process once.
+        _ = await sampler.tick()
+        let start = await sampler.cpuNanoseconds
+        var elapsed = 0.0
+        while elapsed < 60 {
+            let (delay, _) = await sampler.tick()
+            clock.advance(delay); elapsed += delay
+        }
+        let seconds = Double(await sampler.cpuNanoseconds - start) / 1e9
+        let reads = await sampler.readCounts
+        print("engine \(mode): \(Int(seconds * 1000)) ms CPU per simulated minute; reads \(reads.sorted { $0.key.rawValue < $1.key.rawValue }.map { "\($0.key.rawValue) \($0.value)" }.joined(separator: ", "))")
+        #expect(seconds <= Self.budgets[mode]!, "\(mode): \(Int(seconds * 1000)) ms of engine CPU per minute")
+    }
+}

@@ -245,31 +245,37 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
 @Suite struct SamplingPlanTests {
     let plan = SamplingPlan.default
     let t0 = MonotonicTime(nanoseconds: 5_000_000_000)
+    var all: [Feed: MonotonicTime] { Dictionary(uniqueKeysWithValues: Feed.allCases.map { ($0, t0) }) }
 
     @Test func everythingIsDueAtTheStart() {
-        #expect(plan.due(now: t0, last: .init(), processViewActive: false) == .all)
+        #expect(plan.due(now: t0, lastRead: [:]) == Set(Feed.allCases))
     }
 
-    @Test func tiersComeDueAtTheirOwnIntervals() {
-        let last = SamplingPlan.TierTimes(vitals: t0, processes: t0, sensors: t0, slow: t0)
-        #expect(plan.due(now: t0.advanced(bySeconds: 0.5), last: last, processViewActive: false) == [])
-        #expect(plan.due(now: t0.advanced(bySeconds: 1), last: last, processViewActive: false) == [.vitals])
-        #expect(plan.due(now: t0.advanced(bySeconds: 2), last: last, processViewActive: true) == [.vitals, .processes])
-        #expect(plan.due(now: t0.advanced(bySeconds: 2), last: last, processViewActive: false) == [.vitals])
-        #expect(plan.due(now: t0.advanced(bySeconds: 5), last: last, processViewActive: false) == [.vitals, .processes])
-        #expect(plan.due(now: t0.advanced(bySeconds: 5), last: last, processViewActive: true) == [.vitals, .processes, .sensors])
-        #expect(plan.due(now: t0.advanced(bySeconds: 10), last: last, processViewActive: false) == [.vitals, .processes, .sensors])
-        #expect(plan.due(now: t0.advanced(bySeconds: 30), last: last, processViewActive: false) == .all)
+    @Test func feedsComeDueAtTheirOwnIntervals() {
+        #expect(plan.due(now: t0.advanced(bySeconds: 0.5), lastRead: all) == [])
+        #expect(plan.due(now: t0.advanced(bySeconds: 1), lastRead: all) == Feed.vitals)
+        #expect(plan.due(now: t0.advanced(bySeconds: 5), lastRead: all) == Feed.vitals.union([.processes, .sensors, .battery]))
+        #expect(plan.due(now: t0.advanced(bySeconds: 30), lastRead: all) == Set(Feed.allCases))
     }
 
-    @Test func aTimerThatFiresSlightlyEarlyStillCounts() {
-        let last = SamplingPlan.TierTimes(vitals: t0, processes: t0, sensors: t0, slow: t0)
-        #expect(plan.due(now: t0.advanced(bySeconds: 0.97), last: last, processViewActive: false) == [.vitals])
+    /// Timers fire late, never early: the fastest feed is not read ahead of time.
+    @Test func theFastestFeedIsNeverReadEarly() {
+        #expect(plan.due(now: t0.advanced(bySeconds: 0.97), lastRead: all) == [])
+        #expect(plan.due(now: t0.advanced(bySeconds: 0.985), lastRead: all) == Feed.vitals)
     }
 
-    @Test func nextDeadlineIsTheEarliestTier() {
-        let last = SamplingPlan.TierTimes(vitals: t0.advanced(bySeconds: 4), processes: t0, sensors: t0, slow: t0)
-        let next = plan.nextDeadline(last: last, processViewActive: false)
-        #expect(next == t0.advanced(bySeconds: 5))   // the process tier; sensors wait 10 s when idle
+    /// A slow feed due before the next wake-up is read on this one.
+    @Test func slowFeedsRideOnTheFastWakeUps() {
+        let p = SamplingPlan(intervals: [.cpu: 2, .gpu: 10], timerTolerance: 0.25)
+        let last: [Feed: MonotonicTime] = [.cpu: t0.advanced(bySeconds: 8), .gpu: t0.advanced(bySeconds: 0.5)]
+        // At 10 s the GPU is 0.5 s short of its 10 s; the next wake-up would be 2 s away.
+        #expect(p.due(now: t0.advanced(bySeconds: 10), lastRead: last) == [.cpu, .gpu])
+    }
+
+    @Test func nextDeadlineIsTheEarliestFeed() {
+        var last = all
+        for feed in Feed.vitals { last[feed] = t0.advanced(bySeconds: 4) }
+        #expect(plan.nextDeadline(lastRead: last) == t0.advanced(bySeconds: 5))
+        #expect(SamplingPlan(intervals: [:]).nextDeadline(lastRead: [:]) == nil)
     }
 }

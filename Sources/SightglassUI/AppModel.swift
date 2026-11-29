@@ -21,6 +21,12 @@ final class AppModel {
     /// Memory each owner held at the start of the growth window, for "+1.2 GB" deltas.
     private(set) var memoryGrowth: [OwnerID: Int64] = [:]
     private(set) var memoryGrowthMinutes: Int = 0
+    /// The main window is open and not minimised.
+    var windowShowing = false
+    /// The Mac runs on battery, from the last battery reading. Changes only when it flips.
+    private(set) var onBattery = false
+    /// The plan the engine runs on, from `PerformanceController`.
+    private(set) var plan: SamplingPlan?
 
     let settings: AppSettings
     let sampler: Sampler
@@ -42,10 +48,9 @@ final class AppModel {
     func start() {
         guard stream == nil else { return }
         let sampler = sampler
-        var plan = SamplingPlan.default
-        plan.vitalsInterval = settings.vitalsInterval
+        let plan = plan
         stream = Task { [weak self] in
-            await sampler.setPlan(plan)
+            if let plan { await sampler.setPlan(plan) }
             let snapshots = await sampler.snapshots()
             await sampler.start()
             for await snapshot in snapshots {
@@ -53,6 +58,12 @@ final class AppModel {
                 await self.apply(snapshot)
             }
         }
+    }
+
+    /// Runs the engine on a new plan (`PerformanceController` decides it).
+    func apply(plan: SamplingPlan) {
+        self.plan = plan
+        Task { [sampler] in await sampler.setPlan(plan) }
     }
 
     func setPaused(_ paused: Bool) {
@@ -67,7 +78,6 @@ final class AppModel {
         viewers += 1
         if viewers == 1 {
             Task { [sampler] in
-                await sampler.setProcessViewActive(true)
                 let h = await sampler.history()
                 await MainActor.run { self.history = h }
             }
@@ -77,7 +87,6 @@ final class AppModel {
     func viewerDisappeared() {
         viewers = max(0, viewers - 1)
         if viewers == 0 {
-            Task { [sampler] in await sampler.setProcessViewActive(false) }
             // Drop the copy; the engine keeps its own ring buffers.
             history = VitalsHistory()
         }
@@ -102,6 +111,7 @@ final class AppModel {
 
     private func apply(_ snapshot: Snapshot) async {
         self.snapshot = snapshot
+        if let ac = snapshot.battery.isOnACPower.value, snapshot.battery.isPresent, onBattery == ac { onBattery = !ac }
         // Owners change only when the process tier runs, every 2 to 5 s.
         if let attribution = snapshot.attribution, snapshot.attributionSequence != rankedSequence {
             rankedSequence = snapshot.attributionSequence

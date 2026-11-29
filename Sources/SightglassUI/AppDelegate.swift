@@ -8,6 +8,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var model: AppModel!
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
+    private var performance: PerformanceController!
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
@@ -18,6 +19,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         panels = PanelCoordinator(model: model)
         panels.actions = self
         statusBar = StatusBarController(model: model, panels: panels, actions: self)
+        let panels = panels!
+        performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
 
         let arguments = ProcessInfo.processInfo.arguments
@@ -59,6 +62,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
         if window?.isVisible == false { model.viewerAppeared() }
         if window?.isMiniaturized == true { window?.deminiaturize(nil) }
+        model.windowShowing = true
         // Shown in the Dock and the app switcher only while the window is open.
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
@@ -80,7 +84,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
                                   styleMask: [.titled, .closable], backing: .buffered, defer: false)
             window.title = "Sightglass Settings"
-            window.contentView = NSHostingView(rootView: SettingsView(settings: model.settings))
+            let content = VStack(alignment: .leading, spacing: 0) {
+                SettingsView(settings: model.settings)
+                PerformanceModeSection(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
+                    .padding([.horizontal, .bottom], 20)
+            }
+            window.contentView = NSHostingView(rootView: content)
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
@@ -95,17 +104,24 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     public func windowDidMiniaturize(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
         model.viewerDisappeared()
+        model.windowShowing = false
     }
 
     public func windowDidDeminiaturize(_ notification: Notification) {
         guard (notification.object as? NSWindow) === window else { return }
         model.viewerAppeared()
+        model.windowShowing = true
     }
 
     public func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
         // A window closed while minimised was already uncounted.
         if !closing.isMiniaturized { model.viewerDisappeared() }
+        model.windowShowing = false
+        // Release the window and its SwiftUI tree: a hidden hosting view still observes the
+        // model and recomputes its views on every snapshot. It is rebuilt when it opens again.
+        closing.contentView = nil
+        window = nil
         NSApp.setActivationPolicy(.accessory)
     }
 }

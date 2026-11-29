@@ -27,6 +27,17 @@ struct OverviewView: View {
                 card("Power", Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), "system",
                      model.history.systemPowerWatts, nil, Tokens.Palette.power, .power)
             }
+            if let note = ResolutionNote.text(model.history, feed: .cpu, points: 120, mode: model.settings.performanceMode) {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 12))
+                    Text(note)
+                    if model.settings.performanceMode != .detailed {
+                        Button("Keep every second") { model.settings.performanceMode = .detailed }
+                            .buttonStyle(.link)
+                    }
+                }
+                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            }
             HStack(alignment: .top, spacing: 16) {
                 owners(s).frame(minWidth: 520).layoutPriority(1)
                 VStack(spacing: 16) {

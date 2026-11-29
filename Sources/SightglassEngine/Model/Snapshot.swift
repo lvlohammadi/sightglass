@@ -45,8 +45,25 @@ public struct VitalsHistory: Sendable {
     public var diskWrite: [Double?] = []
     public var systemPowerWatts: [Double?] = []
     public var cpuTemperature: [Double?] = []
+    /// Seconds between real reads of each feed at each point, aligned with `times`. The rings
+    /// keep one point per second; where a feed was read every 10 s (Efficient mode with no
+    /// view open) its points repeat that read, and this says so.
+    public var resolution: [Feed: [Double]] = [:]
 
     public init() {}
+
+    /// Where the last `points` of a feed's series are coarser than one second: the coarsest
+    /// step, and when the newest coarse point was taken. Nil when every point is a real read.
+    /// A graph uses it to say "10-second points before 10:42" instead of hiding it.
+    public func coarse(_ feed: Feed, lastPoints points: Int) -> (step: Double, until: Date)? {
+        guard let steps = resolution[feed], !steps.isEmpty, steps.count == times.count else { return nil }
+        let start = max(steps.count - points, 0)
+        var step = 0.0, until: Date?
+        for i in start..<steps.count where steps[i] > 1.5 {
+            step = max(step, steps[i]); until = times[i]
+        }
+        return until.map { (step, $0) }
+    }
 }
 
 public enum Downsample {
