@@ -41,7 +41,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             model.historyStore.startRecording(from: model.sampler, configuration: configuration)
             // Per-app network traffic goes into the same history; per-site traffic is saved beside it.
             if let store = model.historyStore.usageWriter {
-                NetworkHistoryRecorder.shared.start { await store.record($0) }
+                NetworkHistoryRecorder.shared.start(attribution: { [weak model] in model?.snapshot?.attribution }) { await store.record($0) }
             }
             // Alert rules saved in the Alerts area are evaluated once a minute and notify.
             alerts = AlertNotifier(history: model.historyStore)
