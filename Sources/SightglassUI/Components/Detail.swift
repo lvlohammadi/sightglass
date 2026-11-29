@@ -44,25 +44,26 @@ struct CoreMap: View {
         .fixedSize()
     }
 
+    /// One cell: a track and a fill whose height and opacity follow the load. Two flat layers,
+    /// no gradient or border: eleven cells redraw every second (docs/overhead.md).
     private func cell(_ core: CoreUsage, color: Color) -> some View {
-        let load = core.usage.value
-        return GeometryReader { proxy in
-            ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Tokens.Palette.card2)
+        let load = core.usage.value.map { min(max($0, 0), 1) }
+        return RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(Tokens.Palette.card2)
+            .overlay(alignment: .bottom) {
                 if let load {
-                    let f = min(max(load, 0), 1)
-                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(LinearGradient(colors: [color.opacity(0.55 + 0.45 * f), color.opacity(0.35 + 0.35 * f)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(height: max(3, proxy.size.height * f))
+                    GeometryReader { proxy in
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(color.opacity(0.45 + 0.55 * load))
+                            .frame(height: max(3, proxy.size.height * load))
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
                 }
-                RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1)
             }
-        }
-        .help("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores)): \(Shown.percent(core.usage).inline)")
-        .accessibilityElement()
-        .accessibilityLabel("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores))")
-        .accessibilityValue(Shown.percent(core.usage).spoken())
+            .help("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores)): \(Shown.percent(core.usage).inline)")
+            .accessibilityElement()
+            .accessibilityLabel("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores))")
+            .accessibilityValue(Shown.percent(core.usage).spoken())
     }
 }
 

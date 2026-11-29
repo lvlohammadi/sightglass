@@ -182,8 +182,7 @@ struct Sparkline: View {
                     .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
             }
             if showsNewest, style != .bars {
-                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 7).fill(color.opacity(0.10))
-                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 4.5).fill(color.opacity(0.24))
+                NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 5).fill(color.opacity(0.22))
                 NewestPoint(values: values, slots: slots, ceiling: ceiling, radius: 2).fill(color)
             }
         }

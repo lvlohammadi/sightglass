@@ -89,11 +89,19 @@ struct RingGauge<Content: View>: View {
             Circle().inset(by: lineWidth / 2).stroke(Tokens.Palette.card2, lineWidth: lineWidth)
             if let value {
                 let f = min(max(value, 0), 1)
-                ArcShape(start: 0, end: max(f, 0.004), inset: lineWidth / 2)
-                    .stroke(AngularGradient(colors: [color.opacity(0.45), color], center: .center,
-                                            startAngle: .degrees(-90), endAngle: .degrees(270)),
-                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                    .opacity(estimated ? 0.6 : 1)
+                // Small rings (overview cards) are a flat stroke: a gradient there is invisible
+                // at 24 pt and costs a layer on every one-second update.
+                if lineWidth < 5 {
+                    ArcShape(start: 0, end: max(f, 0.004), inset: lineWidth / 2)
+                        .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .opacity(estimated ? 0.6 : 1)
+                } else {
+                    ArcShape(start: 0, end: max(f, 0.004), inset: lineWidth / 2)
+                        .stroke(AngularGradient(colors: [color.opacity(0.45), color], center: .center,
+                                                startAngle: .degrees(-90), endAngle: .degrees(270)),
+                                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                        .opacity(estimated ? 0.6 : 1)
+                }
                 if let band, f > 0.06 {
                     let start = band * f
                     ArcShape(start: max(start - 0.05, 0), end: min(start + 0.03, f), inset: lineWidth / 2)

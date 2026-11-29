@@ -167,6 +167,7 @@ While its panel is open, the wave may bob 1.5 pt every 1.6 s.
 - **Combined item (default):** glyph plus up to three values the user chooses. Fixed columns: glyph 16, then value columns sized for their worst case (for example `CPU 100%`, `MEM 100%`, `↓ ≈999 MB/s`), 6 pt gaps. Values are right-aligned in their columns. The label and the unit are always drawn; a column is never narrowed by dropping them. Measured on macOS 27.2 with the system font: CPU and GPU 61 pt, memory and temperature 63 pt, power 70 pt, each rate 71 pt; the default combined item (CPU, memory, download) is 245 pt. `StatusItemMetrics` computes these from the fonts; tests check every worst case.
 - **Glyph only:** the glyph alone, for crowded menu bars.
 - **Per-module items:** short label plus value, each fixed width: `CPU 23%`, `MEM 71%`, `NET ↓ 4.2`, `SSD 212 G`, `PWR 62°`, `DEV 3`, `AI 62%`. A module may show a 44 pt mini graph instead of, or beside, its value.
+- **Styles:** every item and every cell of the combined item can be drawn in one of the styles of section 16.2.
 - A value that needs attention takes `warn` or `critical`; nothing else in the item changes colour.
 - Values never wrap and the item never changes width. Test every item with its widest possible value.
 - Click opens the panel. Right-click offers Open window, Pause recording, Settings, Quit.
@@ -428,7 +429,7 @@ Options per item: **label** on or off, **unit** on or off, **number** on or off 
 
 Rules that do not change: the width depends only on the settings, never on the value; an unavailable reading is a dash (Value), an empty track (Graph, Bars, Ring, Segments, Level) or a hollow dot (Dot), never a zero-height bar that reads as 0; an estimate keeps its ≈ in the number and draws its graphic at 60% opacity. Graph cells keep the last 60 samples of their metric in a small ring inside the status bar controller (480 bytes per metric); nothing else is recorded for the menu bar.
 
-The Settings window has a live preview of every item, drawn by the real renderer at the real size on a strip that looks like the menu bar, so what is picked is exactly what the menu bar shows.
+The Settings window has a live preview of every enabled item, drawn by the real renderer at the real size from the same snapshot and history the status items use, on a strip in the menu bar's appearance, so what is picked is exactly what the menu bar shows. Each item row opens to its editor: metric, style, the option checkboxes and the colour choice; the combined item lists its cells with add and remove.
 
 ### 16.3 Panel components
 

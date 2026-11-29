@@ -335,9 +335,9 @@ enum Options {
 
     @Test func smallValuesAreNotZero() {
         let s = Self.tiny()
-        let cells = StatusContentBuilder.combined(s, values: [.download, .power], health: .calm, isOpen: false).cells
+        let cells = StatusContentBuilder.item(.overview, s, cells: [CellSpec(.download, .value), CellSpec(.power, .value)], health: .calm, isOpen: false).cells
         #expect(cells.map(\.value) == ["↓ <1", "<0.1"])
-        let disk = StatusContentBuilder.module(.disk, s, isOpen: false).cells.first?.value
+        let disk = StatusContentBuilder.item(.disk, s, cells: [Module.disk.defaultItem], health: .calm, isOpen: false).cells.first?.value
         #expect(disk == "<1 G")
     }
 
@@ -350,10 +350,13 @@ enum Options {
 
     /// The worst cases the widths are sized for still cover the new forms.
     @Test func newFormsFitTheMeasuredColumns() {
-        for value in [CombinedValue.download, .power] {
-            let width = StatusItemMetrics.columnWidth(value)
-            for cell in StatusContentBuilder.combined(Self.tiny(), values: [value], health: .calm, isOpen: false).cells {
-                #expect(StatusItemRenderer.cellWidth(cell) <= width)
+        for metric in [ItemMetric.download, .power] {
+            for style in metric.styles {
+                let spec = CellSpec(metric, style)
+                let width = StatusItemMetrics.cellWidth(spec, label: metric.label, coreCount: 11)
+                for cell in StatusContentBuilder.item(.overview, Self.tiny(), cells: [spec], health: .calm, isOpen: false).cells {
+                    #expect(StatusItemMetrics.drawnWidth(cell, spec: spec, coreCount: 11) <= width)
+                }
             }
         }
     }

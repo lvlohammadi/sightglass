@@ -85,7 +85,11 @@ In memory: one hour of every vitals series on a one-second grid (3,600 points pe
 
 ## Menu bar item
 
-Rasterised once per change into a bitmap and handed to the status bar button as an image (a template, so macOS tints it per menu bar; coloured only while a value needs attention). Each column is sized for its worst case (`StatusItemMetrics`), so labels and units are always drawn and the width never changes while running. AppKit re-renders every status item into the menu bar's replicas on each change (about 12 ms of main-thread time on macOS 27.2), so the item redraws only when what it shows changes, at most once per "Menu bar refresh" interval.
+Rasterised once per change into a bitmap and handed to the status bar button as an image (a template, so macOS tints it per menu bar; coloured only while a value needs attention or when the user picked a tinted style). An item is a row of cells, each one metric in one style (value, graph, bars, ring, split, segments, level, dot; DESIGN.md 16.2), chosen in `StyleSettings`. Each cell is sized for its worst case (`StatusItemMetrics`), so labels and units are always drawn and the width never changes while running. Graph cells read a 60-sample ring per metric (`MenuBarHistory`) that the status bar fills from the snapshots it already receives; owner rows' one-minute trends (`OwnerTrends`) are fed the same way from each process sweep, bounded to 24 owners per resource. AppKit re-renders every status item into the menu bar's replicas on each change (about 12 ms of main-thread time on macOS 27.2), so the item redraws only when what it shows changes, at most once per "Menu bar refresh" interval.
+
+## Appearance
+
+`Look` (theme, palette, graph style, density, figure font) is one value read through `Look.current`; the resource colours and figure fonts in `Tokens` are computed from it, and reading them inside a view body registers an Observation dependency, so a change in Settings redraws every open view. It is persisted by `StyleSettings` (`Styles/AppSettings+Appearance.swift`), kept apart from `AppSettings` so that file does not change shape.
 
 ## Definitions of every number
 
