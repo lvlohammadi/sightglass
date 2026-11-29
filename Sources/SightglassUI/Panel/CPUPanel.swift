@@ -36,9 +36,10 @@ struct CPUPanel: View {
             owners(s)
             gpu(s)
         } footer: {
-            HStack {
+            // Five ranges need the whole row; the panel's own line sits under them.
+            VStack(alignment: .leading, spacing: 6) {
                 RangeControl(range: $range)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 SelfCostLine(cost: s?.selfCost)
             }
         }
@@ -188,7 +189,15 @@ struct CPUPanel: View {
                                  trend: range == .live ? .cpu : nil)
                     }
                 }
-                if range == .live { remainder(s, top: top) }
+                if range == .live {
+                    let rest = model.cpuOwners.dropFirst(rows.count)
+                    let restCPU = rest.compactMap(\.cpu.value).reduce(0, +)
+                    if !rest.isEmpty {
+                        MoreOwnersRow(count: rest.count, value: CPUFigures.owner(.measured(restCPU), cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
+                                      share: restCPU / max(s?.attribution?.busyCores.value ?? 0, 0.001), color: Tokens.Palette.cpu)
+                    }
+                    remainder(s, top: top)
+                }
             }
         }
     }
@@ -208,8 +217,8 @@ struct CPUPanel: View {
     @ViewBuilder private func remainder(_ s: Snapshot?, top: Double) -> some View {
         if let s, let r = s.attribution?.remainder {
             RemainderRow(value: CPUFigures.owner(r.cpu, cores: s.machine.coreCount, scale: model.settings.cpuScale),
-                         fraction: (r.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
-                         help: "CPU used by processes Sightglass cannot read without elevated access (macOS services, the kernel, other users): the measured total minus the rows above.")
+                         share: (r.cpu.value ?? 0) / max(s.attribution?.busyCores.value ?? 0, 0.001), color: Tokens.Palette.cpu,
+                         help: "CPU used by processes of other accounts that apps cannot read without elevated access: WindowServer, Spotlight, the kernel and macOS services. It is the measured total minus every app above, not a guess; short-lived processes that exit between two samples are rare and small next to it.")
         }
     }
 
