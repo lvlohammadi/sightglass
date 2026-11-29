@@ -299,6 +299,8 @@ struct Segmented<Value: Hashable>: View {
                 } label: {
                     Text(option.label)
                         .font(Tokens.Typography.bodyMedium)
+                        .lineLimit(1)
+                        .fixedSize()
                         .foregroundStyle(on ? Tokens.Palette.text1 : (option.enabled ? Tokens.Palette.text2 : Tokens.Palette.text3))
                         .padding(.horizontal, 12)
                         .frame(height: 24)

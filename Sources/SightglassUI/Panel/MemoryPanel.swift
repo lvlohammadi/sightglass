@@ -43,9 +43,10 @@ struct MemoryPanel: View {
             }
             owners
         } footer: {
-            HStack {
+            // Five ranges need the whole row; the panel's own line sits under them.
+            VStack(alignment: .leading, spacing: 6) {
                 RangeControl(range: $range)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 SelfCostLine(cost: s?.selfCost)
             }
         }
@@ -193,6 +194,11 @@ struct MemoryPanel: View {
                             .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
                     }
                 }
+                let rest = model.memoryOwners.dropFirst(rows.count)
+                if !rest.isEmpty {
+                    let bytes = rest.reduce(UInt64(0)) { $0 + $1.memoryBytes }
+                    MoreOwnersRow(count: rest.count, value: .bytes(.measured(bytes)), share: Double(bytes) / Double(max(model.snapshot?.memory.usedBytes.value ?? 1, 1)), color: Tokens.Palette.memory)
+                }
                 remainderRow(top: top)
             }
         }
@@ -201,7 +207,8 @@ struct MemoryPanel: View {
 
     @ViewBuilder private func remainderRow(top: Double) -> some View {
         if let s = model.snapshot, let r = s.attribution?.remainder {
-            RemainderRow(value: .bytes(r.memoryBytes), fraction: min(Double(r.memoryBytes.value ?? 0) / top, 1),
+            RemainderRow(value: .bytes(r.memoryBytes),
+                         share: Double(r.memoryBytes.value ?? 0) / Double(max(s.memory.usedBytes.value ?? 1, 1)),
                          color: Tokens.Palette.memory,
                          help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
         }

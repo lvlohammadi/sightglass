@@ -61,9 +61,10 @@ struct DiskPanel: View {
             }
             .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         } footer: {
-            HStack {
+            // Five ranges need the whole row; the panel's own line sits under them.
+            VStack(alignment: .leading, spacing: 6) {
                 RangeControl(range: $range)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let ssd = s?.thermal.sensors.first(where: { $0.name == "SSD" }) {
                     Text("SSD temperature \(Int(ssd.celsius.rounded())) °C").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }

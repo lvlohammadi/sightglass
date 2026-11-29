@@ -55,9 +55,10 @@ struct NetworkPanel: View {
             interfaces(n)
 
         } footer: {
-            HStack {
+            // Five ranges need the whole row; the panel's own line sits under them.
+            VStack(alignment: .leading, spacing: 6) {
                 RangeControl(range: $range)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 SelfCostLine(cost: s?.selfCost)
             }
         }

@@ -85,7 +85,7 @@ struct PowerPanel: View {
                     }
                     if let r = model.snapshot?.attribution?.remainder {
                         RemainderRow(title: "Rest of the system", value: .watts(r.energyWatts),
-                                     fraction: min(1, (r.energyWatts.value ?? 0) / max(top, 0.001)), color: Tokens.Palette.power,
+                                     share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
                                      help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
                     }
                     BatteryImpactEntry(model: model)
@@ -93,9 +93,10 @@ struct PowerPanel: View {
             }
             .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         } footer: {
-            HStack {
+            // Five ranges need the whole row; the panel's own line sits under them.
+            VStack(alignment: .leading, spacing: 6) {
                 RangeControl(range: $range)
-                Spacer()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(t?.lowPowerMode ?? false ? "Low Power Mode on" : "Low Power Mode off")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }

@@ -429,30 +429,83 @@ private struct OwnerRowContent: View, Equatable {
 
 /// The last row of an owner list: what no row accounts for, so the list adds up to the
 /// machine's total. Always an estimate; the reason it exists is in the tooltip.
+///
+/// It is often the largest share (WindowServer, Spotlight and the kernel run under other
+/// accounts), so it sits apart from the rows: under a hairline, its bar a thin track showing
+/// its share of the machine's total, not on the rows' scale.
 struct RemainderRow: View {
-    var title: String = "System (not readable)"
+    var title: String = "Kernel and other accounts"
     var value: Shown
-    var fraction: Double
+    /// Share of the machine's measured total, 0...1.
+    var share: Double
     var color: Color
     var help: String
 
     var body: some View {
+        VStack(spacing: 0) {
+            Hairline().padding(.vertical, 3)
+            HStack(spacing: 9) {
+                SymbolTile(symbol: "lock.shield")
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(title).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+                        Spacer(minLength: 6)
+                        InlineValue(shown: value).font(Tokens.Typography.small)
+                    }
+                    TotalShareTrack(share: share, color: color)
+                        .help("\(Int((min(max(share, 0), 1) * 100).rounded()))% of the total")
+                }
+            }
+            .padding(.vertical, Look.current.rowPadding)
+            .padding(.horizontal, 6)
+        }
+        .help(help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value.spoken()). \(help)")
+    }
+}
+
+/// A 2 pt track filled to a share of the machine's total: unlike a row's share bar, which is
+/// on the scale of the busiest row.
+struct TotalShareTrack: View {
+    var share: Double
+    var color: Color
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(Tokens.Palette.line)
+            LeadingBar(fraction: min(max(share, 0), 1)).fill(color.opacity(0.45))
+        }
+        .frame(height: 2)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The owners a list leaves out, as one row, so the list adds up. Together they can exceed
+/// the busiest row, so the bar shows their share of the total, not the rows' scale.
+struct MoreOwnersRow: View {
+    var count: Int
+    var value: Shown
+    /// Share of the machine's measured total, 0...1.
+    var share: Double
+    var color: Color
+
+    var body: some View {
         HStack(spacing: 9) {
-            SymbolTile(symbol: "lock.shield")
+            SymbolTile(symbol: "ellipsis")
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(title).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+                    Text(count == 1 ? "1 more app" : "\(count) more apps").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
                     Spacer(minLength: 6)
                     InlineValue(shown: value).font(Tokens.Typography.small)
                 }
-                ShareBar(fraction: fraction, color: color.opacity(0.5))
+                TotalShareTrack(share: share, color: color)
+                    .help("\(Int((min(max(share, 0), 1) * 100).rounded()))% of the total")
             }
         }
         .padding(.vertical, Look.current.rowPadding)
         .padding(.horizontal, 6)
-        .help(help)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title), \(value.spoken()). \(help)")
+        .accessibilityElement(children: .combine)
     }
 }
 
