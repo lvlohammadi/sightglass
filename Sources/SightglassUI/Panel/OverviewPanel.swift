@@ -176,7 +176,10 @@ struct VitalCard: View {
             }
             Text(sub ?? " ").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
                 .monospacedDigit().fontDesign(Look.current.fontDesign)
-            Sparkline(values: Array(values.suffix(60)), color: color, ceiling: ceiling, slots: 60, fillOpacity: 0.34)
+            // Until a minute has been recorded the graph spans what there is, so a card opened
+            // just after launch is not empty on its left.
+            let recent = Array(values.suffix(60))
+            Sparkline(values: recent, color: color, ceiling: ceiling, slots: min(max(recent.count, 2), 60), fillOpacity: 0.34)
                 .frame(height: graphHeight)
                 .padding(.horizontal, -12)
                 .padding(.top, 4)

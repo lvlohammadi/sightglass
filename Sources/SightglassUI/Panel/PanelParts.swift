@@ -245,7 +245,8 @@ struct OwnerIcon: View {
         case .app: "app.dashed"
         case .appExtension: "puzzlepiece.extension"
         case .process: "terminal"
-        case .system: "apple.logo"
+        // A neutral mark: the Apple logo is not a generic symbol for the system.
+        case .system: "gearshape.2"
         case .other: "ellipsis"
         }
     }
@@ -341,8 +342,11 @@ private struct OwnerRowContent: View, Equatable {
                 HStack(spacing: 6) {
                     let name = Text(owner.owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                     let qualifier = Text(detail.map { " · \($0)" } ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(Tokens.Palette.text3)
-                    Text("\(name)\(qualifier)")
-                        .lineLimit(1).truncationMode(.tail)
+                    // The qualifier goes whole or not at all: "Docker · container r…" says less than "Docker".
+                    ViewThatFits(in: .horizontal) {
+                        Text("\(name)\(qualifier)").lineLimit(1)
+                        name.lineLimit(1).truncationMode(.tail)
+                    }
                     Spacer(minLength: 6)
                     if let note {
                         Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.warn ? Tokens.Palette.warn : Tokens.Palette.text3)
