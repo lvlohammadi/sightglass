@@ -133,10 +133,17 @@ final class RecordedHistoryStore {
         }
         let recorder = HistoryRecorder(writer: store, maintenance: { _ = await store.maintain() })
         self.recorder = recorder
+        self.writer = store
         recording = Task(priority: .utility) {
             await recorder.record(from: sampler)   // also records the busiest single processes
         }
     }
+
+    @ObservationIgnored private var writer: HistoryStore?
+
+    /// The open store, for usage samples from outside the engine's snapshots (per-app network
+    /// traffic); nil while not recording.
+    var usageWriter: HistoryStore? { writer }
 
     /// The running recorder, for flushing at quit without the main actor.
     var activeRecorder: HistoryRecorder? { recorder }

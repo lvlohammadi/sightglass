@@ -84,9 +84,15 @@ final class NetworkPanelModel {
     private(set) var speedRunning = false
     private(set) var speedError: String?
     private(set) var isActive = false
+    /// Site history and excluded apps, remembered across launches (and so in settings export).
     var privacy = PrivacySettings(siteHistory: .hours(24)) {
-        didSet { let p = privacy; Task { await source.setPrivacy(p) } }
+        didSet {
+            let p = privacy
+            defaults.set(try? JSONEncoder().encode(p), forKey: Self.privacyKey)
+            Task { await source.setPrivacy(p) }
+        }
     }
+    static let privacyKey = "network.privacy.v1"
 
     private let source: any NetworkFeedSource
     private var loop: Task<Void, Never>?
@@ -104,12 +110,42 @@ final class NetworkPanelModel {
         }
     }
     static let dnsHostKey = "network.dnsTestHost.v1"
+
+    /// A public target probed beside the router, so a drop past the router shows. Off (nil) by
+    /// default: it is an outbound connection.
+    var publicTarget: String? {
+        didSet {
+            let target = publicTarget.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+            defaults.set(target, forKey: Self.publicTargetKey)
+            Task { await source.setPublicTarget(target) }
+        }
+    }
+    static let publicTargetKey = "network.qualityTarget.v1"
+
+    /// Latency and loss to the public target, or why there is none.
+    var targetSummary: Shown {
+        guard publicTarget != nil else {
+            return Shown(text: String(localized: "Off"), state: .unavailable(String(localized: "Set a public target in the Network window")))
+        }
+        guard let stats = quality?.publicStats, let median = stats.median else { return .dash(String(localized: "No reply yet")) }
+        let ms = NetworkRows.milliseconds(median)
+        let loss = stats.loss.map { " · " + String(localized: "loss \(Format.percent($0))%") } ?? ""
+        return Shown(text: ms.text + " ms" + loss, state: quality?.publicPathIsTunnel == true ? .estimated : .measured)
+    }
     @ObservationIgnored private let defaults: UserDefaults
 
     init(source: any NetworkFeedSource, interval: Double = 2, defaults: UserDefaults = .standard) {
         self.source = source
         self.interval = interval
         self.defaults = defaults
+        if let data = defaults.data(forKey: Self.privacyKey), let saved = try? JSONDecoder().decode(PrivacySettings.self, from: data) {
+            privacy = saved
+            Task { await source.setPrivacy(saved) }
+        }
+        if let saved = defaults.string(forKey: Self.publicTargetKey) {
+            publicTarget = saved
+            Task { await source.setPublicTarget(saved) }
+        }
         if let saved = defaults.string(forKey: Self.dnsHostKey) {
             dnsHost = saved
             Task { await source.setDNSHost(saved) }

@@ -907,6 +907,9 @@
     "Interface" : {
 
     },
+    "Internet" : {
+
+    },
     "Internet quality" : {
 
     },
@@ -1028,9 +1031,6 @@
 
     },
     "Lookup" : {
-
-    },
-    "Lookups go to the DNS servers while Sightglass is open" : {
 
     },
     "Loss" : {
@@ -1231,6 +1231,9 @@
 
     },
     "No recorded history yet." : {
+
+    },
+    "No reply yet" : {
 
     },
     "No rules." : {
@@ -1530,6 +1533,9 @@
     "Privileged helper" : {
 
     },
+    "Probes go out of this Mac every few seconds while Sightglass is open" : {
+
+    },
     "Probes go to the router %arg" : {
 
     },
@@ -1555,6 +1561,9 @@
 
     },
     "Public address lookup" : {
+
+    },
+    "Public target" : {
 
     },
     "Pull" : {
@@ -1750,6 +1759,9 @@
 
     },
     "Series" : {
+
+    },
+    "Set a public target in the Network window" : {
 
     },
     "Settings" : {
@@ -2232,6 +2244,9 @@
 
     },
     "left" : {
+
+    },
+    "loss %arg%%" : {
 
     },
     "macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected." : {
