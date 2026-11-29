@@ -51,6 +51,12 @@ public actor CodexAdapter: CodingToolAdapter {
         self.maxAge = maxAge
     }
 
+    /// Whether Codex's session folders exist; reads no file.
+    public nonisolated func isInstalled() -> Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: root + "/sessions") || fm.fileExists(atPath: root + "/archived_sessions")
+    }
+
     public func read(now: Date, timeZone: TimeZone) async throws -> ToolUsage {
         let sessions = root + "/sessions", archived = root + "/archived_sessions"
         let fm = FileManager.default

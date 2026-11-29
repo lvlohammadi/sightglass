@@ -130,7 +130,7 @@ struct AIMonitorTests {
                                         clock: clock, wallClock: clock)
         let usage = CodingToolUsageReader(adapters: [ClaudeCodeAdapter(home: home.path, environment: [:]),
                                                      CodexAdapter(home: home.path, environment: [:]),
-                                                     CursorAdapter(home: home.path, appPath: home.path + "/Cursor.app")])
+                                                     CursorAdapter(home: home.path, appPath: home.path + "/Cursor.app")], consent: { _ in true })
         let monitor = AIMonitor(configuration: AIConfiguration(modelsInterval: .milliseconds(50)), models: models, usage: usage, clock: clock)
         #expect(await monitor.isPolling == false)
         #expect(http.log.isEmpty)
@@ -154,7 +154,7 @@ struct AIMonitorTests {
         let clock = TestClock(utc("2026-11-29T06:30:00Z"))
         let models = ModelServerMonitor(configuration: ModelServerConfiguration(probeDefaultPorts: false), processes: FakeProcesses([]),
                                         ports: FakePorts(ports: []), gpu: nil, http: FakeHTTP(), clock: clock, wallClock: clock)
-        let monitor = AIMonitor(models: models, usage: CodingToolUsageReader(adapters: CodingToolUsageReader.defaultAdapters(home: home.path)),
+        let monitor = AIMonitor(models: models, usage: CodingToolUsageReader(adapters: CodingToolUsageReader.defaultAdapters(home: home.path), consent: { _ in true }),
                                 clock: clock)
         let a = await monitor.poll()
         clock.advance(10)

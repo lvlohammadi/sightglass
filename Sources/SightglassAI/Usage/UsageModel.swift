@@ -176,6 +176,14 @@ public struct ToolUsage: Sendable, Codable, Equatable, Identifiable {
                          files: [], notes: [])
     }
 
+    /// A tool whose files the owner has not allowed Sightglass to read: nothing was read.
+    public static func notAllowed(_ tool: CodingTool, installed: Bool, at date: Date) -> ToolUsage {
+        let reason = "Reading \(tool.displayName)'s usage files is not allowed yet"
+        return ToolUsage(tool: tool, installed: installed, source: .none, limits: [], limitsUnavailableReason: reason,
+                         estimates: [], estimatesUnavailableReason: reason, plan: nil, agentSessionIDs: [], readAt: date,
+                         files: [], notes: [])
+    }
+
     /// A tool whose adapter failed; the other tools are unaffected.
     public static func failed(_ tool: CodingTool, reason: String, at date: Date) -> ToolUsage {
         ToolUsage(tool: tool, installed: true, source: .none, limits: [], limitsUnavailableReason: reason, estimates: [],

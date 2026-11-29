@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassAI
 import SightglassHistory
 import SwiftUI
 
@@ -170,6 +171,7 @@ struct PerformanceSettings: View {
 struct PrivacySettingsView: View {
     @Bindable var connections: OutboundConnections
     @Bindable var permissions: PermissionCenter
+    var feed: AIPanelModel = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -177,6 +179,9 @@ struct PrivacySettingsView: View {
                 .foregroundStyle(Tokens.Palette.text2)
             SettingsGroup(title: String(localized: "Connections")) {
                 OutboundConnectionsList(connections: connections).padding(12)
+            }
+            SettingsGroup(title: String(localized: "Coding tools")) {
+                CodingToolPrivacyList(consent: feed.consent, feed: feed).padding(12)
             }
             SettingsGroup(title: String(localized: "Permissions")) {
                 PermissionRow(kind: .location, center: permissions)
@@ -336,5 +341,47 @@ struct SettingsSidebar: View {
         guard let index = all.firstIndex(of: selection) else { return .ignored }
         selection = all[min(max(index + step, 0), all.count - 1)]
         return .handled
+    }
+}
+
+/// Per coding tool: whether its usage files may be read, and its live limits. The same stored
+/// values as the switches on the AI cards.
+struct CodingToolPrivacyList: View {
+    @Bindable var consent: LocalFileConsent
+    @Bindable var feed: AIPanelModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(CodingTool.allCases, id: \.self) { tool in
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: Binding(get: { consent.isAllowed(tool) }, set: { consent.set(tool, allowed: $0) })) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Read \(tool.displayName)'s usage files")
+                            Text("On this Mac only; nothing is sent").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    live(tool)
+                }
+            }
+        }
+        .onAppear { feed.refreshClaudeLiveState() }
+    }
+
+    @ViewBuilder
+    private func live(_ tool: CodingTool) -> some View {
+        switch tool {
+        case .claudeCode:
+            if feed.claudeLiveState == .taken {
+                LabeledContent("Claude Code live limits") { Text("Status line in use").foregroundStyle(.secondary) }
+            } else {
+                Toggle("Claude Code live limits", isOn: Binding(get: { feed.claudeLiveState == .on }, set: { feed.setClaudeLive($0) }))
+                    .help("Adds Sightglass as Claude Code's status line, which receives the plan's limits after each response")
+            }
+        case .codex:
+            Toggle("Codex live limits", isOn: Binding(get: { feed.codexCLIOn }, set: { feed.codexCLIOn = $0 }))
+                .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
+        case .cursor:
+            EmptyView()
+        }
     }
 }

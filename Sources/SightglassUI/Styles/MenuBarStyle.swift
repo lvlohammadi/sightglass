@@ -5,6 +5,8 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
     case pressure, cpu, gpu, memory, download, upload, network, disk, temperature, power, battery
     /// Running coding-agent sessions, marked when one waits for the user (the Developer item).
     case agents
+    /// The nearest coding-tool limit's used share, else running agents (the AI item).
+    case aiUsage
 
     /// The short label drawn in the cell.
     var label: String {
@@ -20,6 +22,7 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .power: String(localized: "PWR")
         case .battery: String(localized: "BAT")
         case .agents: String(localized: "AGT")
+        case .aiUsage: String(localized: "AI")
         }
     }
 
@@ -37,12 +40,13 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .power: String(localized: "Power")
         case .battery: String(localized: "Battery")
         case .agents: String(localized: "Agents")
+        case .aiUsage: String(localized: "AI usage")
         }
     }
 
     var resource: Resource? {
         switch self {
-        case .pressure, .agents: nil
+        case .pressure, .agents, .aiUsage: nil
         case .cpu: .cpu
         case .gpu: .gpu
         case .memory: .memory
@@ -67,6 +71,7 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .power: [.value, .graph, .dot]
         case .battery: [.value, .segments, .ring, .dot]
         case .agents: [.value]
+        case .aiUsage: [.value, .ring, .dot]
         }
     }
 
@@ -169,8 +174,7 @@ extension Module {
         case .disk: [.disk]
         case .power: [.temperature, .power, .battery]
         case .developer: [.agents]
-        // Placeholder until the AI item gets metrics of its own.
-        case .ai: [.cpu]
+        case .ai: [.aiUsage]
         }
     }
 

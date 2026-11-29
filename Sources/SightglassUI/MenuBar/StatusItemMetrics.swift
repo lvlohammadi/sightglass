@@ -22,6 +22,7 @@ public enum StatusItemMetrics {
         case .power: [.init(label: "", value: "≈999", unit: "W")]
         case .disk: [.init(label: "", value: "999 G"), .init(label: "", value: "9.9 T")]
         case .agents: [.init(label: "", value: "99!"), .init(label: "", value: "—")]
+        case .aiUsage: [.init(label: "", value: "100%"), .init(label: "", value: "99"), .init(label: "", value: "—")]
         }
     }
 

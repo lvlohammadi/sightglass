@@ -96,7 +96,10 @@ enum Gallery {
         // The Developer item's figure comes from the developer store: a sample with one session waiting.
         let previousAgents = AgentFigureFeed.current
         AgentFigureFeed.current = AgentFigure(running: 3, waiting: 1)
-        defer { AgentFigureFeed.current = previousAgents }
+        // The AI item's figure: a sample limit at 42% used.
+        let previousAI = AIFigureFeed.current
+        AIFigureFeed.current = .limit(0.42)
+        defer { AgentFigureFeed.current = previousAgents; AIFigureFeed.current = previousAI }
         func whole(_ module: Module, _ cells: [CellSpec], open: Bool = false) -> (image: NSImage, width: CGFloat) {
             let spec = StatusItemSpec.make(module, cells: cells)
             let content = StatusContentBuilder.item(module, snapshot, cells: cells, health: health, isOpen: open, history: history)

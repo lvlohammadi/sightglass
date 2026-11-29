@@ -330,6 +330,9 @@
     "AI provider status pages" : {
 
     },
+    "AI usage" : {
+
+    },
     "About" : {
 
     },
@@ -574,13 +577,13 @@
     "Codex live limits" : {
 
     },
+    "Codex's server, through the codex command" : {
+
+    },
     "Coding agent" : {
 
     },
     "Coding tools" : {
-
-    },
-    "Coding-tool limits" : {
 
     },
     "Colour" : {
@@ -1341,6 +1344,9 @@
     "On disk" : {
 
     },
+    "On this Mac only; nothing is sent" : {
+
+    },
     "One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items." : {
 
     },
@@ -1611,6 +1617,12 @@
     "Read %arg" : {
 
     },
+    "Read %arg's usage files" : {
+
+    },
+    "Read %arg's usage files on this Mac to show its limits and token counts? Nothing is sent anywhere." : {
+
+    },
     "Reading" : {
 
     },
@@ -1621,6 +1633,9 @@
 
     },
     "Reading images, volumes and build cache…" : {
+
+    },
+    "Reading its files is off · Settings › Privacy" : {
 
     },
     "Reading recorded history…" : {
@@ -2256,9 +2271,6 @@
 
     },
     "cache write %arg" : {
-
-    },
-    "each tool's own service, after sign-in" : {
 
     },
     "free of %arg" : {

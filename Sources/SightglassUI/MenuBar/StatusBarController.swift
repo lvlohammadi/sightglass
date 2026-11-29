@@ -68,7 +68,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.settings.appearance.look
             _ = model.settings.appearance.layout
             _ = panels.openModules
-            if showsAgents { _ = model.developer.value }
+            if showsAgents || showsAI { _ = model.developer.value }
+            if showsAI { _ = model.ai.value }
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -128,10 +129,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// Whether an agents cell is in the menu bar: the developer store is read only then.
     private var showsAgents = false
+    /// Whether an AI cell is in the menu bar. It uses the developer store's agents (kept active
+    /// for it, as for the agents cell) and the AI store's latest read. The AI store is not kept
+    /// active from the menu bar: it would probe model servers every 5 s.
+    private var showsAI = false
 
-    /// Keeps the developer store active exactly while a cell shows the agent figure.
+    /// Keeps the developer store active exactly while a cell shows the agent or AI figure.
     private func updateAgentsViewer() {
-        let shows = specs.values.contains { $0.cells.contains { $0.metric == .agents } }
+        let cells = specs.values.flatMap(\.cells)
+        showsAI = cells.contains { $0.metric == .aiUsage }
+        let shows = cells.contains { $0.metric == .agents } || showsAI
         guard shows != showsAgents else { return }
         showsAgents = shows
         if shows { model.developer.activate() } else { model.developer.deactivate() }
@@ -140,6 +147,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func refresh() {
         let s = model.snapshot
         AgentFigureFeed.current = showsAgents ? model.developer.value.map { AgentFigure($0.agents) } : nil
+        AIFigureFeed.current = showsAI ? AIFigure(ai: model.ai.value, agents: AgentFigureFeed.current, now: Date()) : nil
         history.record(s)
         OwnerTrends.shared.record(s)
         ProcessTrends.shared.record(s)

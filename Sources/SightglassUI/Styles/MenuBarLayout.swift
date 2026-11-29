@@ -73,6 +73,7 @@ extension ItemMetric {
         case .power: "bolt"
         case .battery: "battery.75percent"
         case .agents: "terminal"
+        case .aiUsage: "sparkles"
         }
     }
 }
