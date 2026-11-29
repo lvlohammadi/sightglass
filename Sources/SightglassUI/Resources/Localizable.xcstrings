@@ -326,6 +326,9 @@
     "Add cell" : {
 
     },
+    "Administrator" : {
+
+    },
     "Agent session" : {
 
     },
@@ -825,6 +828,18 @@
     "Install" : {
 
     },
+    "Install and remove work from the app in Applications." : {
+
+    },
+    "Installed version %arg is out of date" : {
+
+    },
+    "Installed, not answering: %arg" : {
+
+    },
+    "Install…" : {
+
+    },
     "Interface" : {
 
     },
@@ -1168,6 +1183,9 @@
     "Not current%arg" : {
 
     },
+    "Not installed" : {
+
+    },
     "Not now" : {
 
     },
@@ -1427,6 +1445,9 @@
     "Privacy" : {
 
     },
+    "Privileged helper" : {
+
+    },
     "Probes go to the router %arg" : {
 
     },
@@ -1503,6 +1524,9 @@
 
     },
     "Reading worktrees, agents and containers…" : {
+
+    },
+    "Reads the processes of macOS and other accounts, such as WindowServer, so they are measured instead of counted as one remainder. It runs as an administrator, only answers this app, and only reads." : {
 
     },
     "Reads the providers' public status pages every 5 minutes" : {
@@ -1596,6 +1620,9 @@
 
     },
     "Running" : {
+
+    },
+    "Running, version %arg" : {
 
     },
     "S" : {
@@ -1780,6 +1807,9 @@
     "Startup disk free" : {
 
     },
+    "Status" : {
+
+    },
     "Step" : {
 
     },
@@ -1933,6 +1963,9 @@
     "Update rate" : {
 
     },
+    "Update…" : {
+
+    },
     "Upload" : {
 
     },
@@ -2081,6 +2114,9 @@
 
     },
     "macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected." : {
+
+    },
+    "macOS asks for an administrator's password. Nothing is installed without it." : {
 
     },
     "macOS reports GPU use for the whole machine, not per app." : {

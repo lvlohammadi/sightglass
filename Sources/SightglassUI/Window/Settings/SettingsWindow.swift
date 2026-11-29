@@ -174,6 +174,7 @@ struct PrivacySettingsView: View {
             SettingsGroup(title: String(localized: "Permissions")) {
                 PermissionRow(kind: .location, center: permissions)
             }
+            HelperSettingsGroup(installer: .shared)
         }
     }
 }

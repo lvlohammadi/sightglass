@@ -540,7 +540,8 @@ extension EngineSources {
         sources.diskIO = SystemDiskIOSource()
         sources.battery = SystemBatterySource()
         sources.thermal = SystemThermalSource(chip: machine.chip)
-        sources.processes = SystemProcessSource()
+        // Through the optional privileged helper when it is installed; the same source without it.
+        sources.processes = HelperProcessSource(base: SystemProcessSource())
         sources.clusterFrequency = SystemClusterFrequencySource()
         return sources
     }

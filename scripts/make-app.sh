@@ -40,6 +40,7 @@ COMMIT="$(scripts/version.sh --commit)"
 step "Building Sightglass $VERSION (build $BUILD_NUMBER, $COMMIT), release, arm64"
 swift build "${SWIFT_FLAGS[@]}" --product SightglassApp
 swift build "${SWIFT_FLAGS[@]}" --product sightglass
+swift build "${SWIFT_FLAGS[@]}" --product sightglass-helper
 BIN="$(swift build "${SWIFT_FLAGS[@]}" --show-bin-path)"
 
 APP="$OUT/Sightglass.app"
@@ -49,12 +50,17 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Helpers" "$APP/Contents/Resources"
 cp "$BIN/SightglassApp" "$APP/Contents/MacOS/Sightglass"
 cp "$BIN/sightglass" "$APP/Contents/Helpers/sightglass"
+# The optional privileged helper and the scripts that install and remove it (Settings › Privacy).
+cp "$BIN/sightglass-helper" "$APP/Contents/Helpers/sightglass-helper"
+mkdir -p "$APP/Contents/Resources/helper"
+cp Packaging/helper/install-helper.sh Packaging/helper/remove-helper.sh "$APP/Contents/Resources/helper/"
 # Symbols go to dSYMs beside the bundle (for crash reports), then out of the binaries:
 # this halves their size.
 rm -rf "$OUT/dSYMs" && mkdir -p "$OUT/dSYMs"
 dsymutil "$APP/Contents/MacOS/Sightglass" -o "$OUT/dSYMs/Sightglass.app.dSYM"
 dsymutil "$APP/Contents/Helpers/sightglass" -o "$OUT/dSYMs/sightglass.dSYM"
-strip -S -x "$APP/Contents/MacOS/Sightglass" "$APP/Contents/Helpers/sightglass"
+dsymutil "$APP/Contents/Helpers/sightglass-helper" -o "$OUT/dSYMs/sightglass-helper.dSYM"
+strip -S -x "$APP/Contents/MacOS/Sightglass" "$APP/Contents/Helpers/sightglass" "$APP/Contents/Helpers/sightglass-helper"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
@@ -109,6 +115,8 @@ step "Signing ad hoc with the hardened runtime"
 codesign --force --sign - --options runtime --timestamp=none \
     --identifier io.github.lvlohammadi.sightglass.cli "$APP/Contents/Helpers/sightglass"
 codesign --force --sign - --options runtime --timestamp=none \
+    --identifier io.github.lvlohammadi.sightglass.helper "$APP/Contents/Helpers/sightglass-helper"
+codesign --force --sign - --options runtime --timestamp=none \
     --entitlements Packaging/Sightglass.entitlements "$APP"
 
 step "Checking the bundle"
@@ -125,6 +133,7 @@ for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion NSLocat
 done
 lipo -archs "$APP/Contents/MacOS/Sightglass"
 "$APP/Contents/Helpers/sightglass" --version
+"$APP/Contents/Helpers/sightglass-helper" --version
 
 if [ "$LAUNCH" = 1 ]; then
     step "Launching once"

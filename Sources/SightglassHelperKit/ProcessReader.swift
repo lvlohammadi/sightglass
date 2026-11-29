@@ -1,0 +1,69 @@
+import Darwin
+import Foundation
+
+/// Reads processes through libproc, as the engine does, but only for the processes the
+/// caller cannot read: those not owned by the caller. Root can read all of them. Run by
+/// anyone else it returns what that user can read, which tests use.
+public enum HelperProcessReader {
+    public static func otherProcesses(excludingUID uid: uid_t) -> [HelperProcess] {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        let numer = UInt64(max(timebase.numer, 1)), denom = UInt64(max(timebase.denom, 1))
+        let wanted = Int(proc_listallpids(nil, 0))
+        var pids = [pid_t](repeating: 0, count: wanted + 256)
+        let listed = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.stride)))
+        var out: [HelperProcess] = []
+        for pid in pids.prefix(max(listed, 0)) where pid > 0 {
+            guard out.count < HelperProtocol.maxProcesses else { break }
+            var info = proc_bsdinfo()
+            let infoSize = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, infoSize) == infoSize, info.pbi_uid != uid else { continue }
+            var usage = rusage_info_v6()
+            let ok = withUnsafeMutablePointer(to: &usage) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V6, $0) }
+            }
+            guard ok == 0 else { continue }
+            var task = proc_taskinfo()
+            let taskSize = Int32(MemoryLayout<proc_taskinfo>.size)
+            let threads = proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, taskSize) == taskSize ? Int(task.pti_threadnum) : 0
+            var name = string(info.pbi_name)
+            if name.isEmpty { name = string(info.pbi_comm) }
+            var pathBuffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+            let pathLength = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
+            let path = pathLength > 0 ? String(decoding: pathBuffer.prefix(Int(pathLength)).map { UInt8(bitPattern: $0) }, as: UTF8.self) : nil
+            let cpu = (usage.ri_user_time &+ usage.ri_system_time).multipliedReportingOverflow(by: numer)
+            out.append(HelperProcess(
+                pid: pid, parentPid: Int32(info.pbi_ppid), uid: info.pbi_uid,
+                startMicroseconds: info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec,
+                name: name, path: path,
+                cpuTimeNanoseconds: cpu.overflow ? UInt64.max / denom : cpu.partialValue / denom,
+                footprintBytes: usage.ri_phys_footprint,
+                diskBytesRead: usage.ri_diskio_bytesread, diskBytesWritten: usage.ri_diskio_byteswritten,
+                energyNanojoules: usage.ri_energy_nj, wakeups: usage.ri_pkg_idle_wkups &+ usage.ri_interrupt_wkups,
+                threadCount: threads))
+        }
+        return out
+    }
+
+    private static func string<T>(_ tuple: T) -> String {
+        withUnsafeBytes(of: tuple) { raw in
+            let bytes = raw.prefix { $0 != 0 }
+            return String(decoding: bytes, as: UTF8.self)
+        }
+    }
+
+    /// The answer to a request that passed validation.
+    public static func answer(_ request: HelperRequest, helperVersion: String,
+                              read: (uid_t) -> [HelperProcess] = otherProcesses(excludingUID:)) -> HelperResponse {
+        switch request.operation {
+        case .hello:
+            return HelperResponse(id: request.id, helperVersion: helperVersion)
+        case .otherProcesses:
+            var now = timeval()
+            gettimeofday(&now, nil)
+            let taken = UInt64(now.tv_sec) * 1_000_000 + UInt64(now.tv_usec)
+            return HelperResponse(id: request.id, helperVersion: helperVersion,
+                                  processes: read(request.callerUID ?? 0), takenAtMicroseconds: taken)
+        }
+    }
+}

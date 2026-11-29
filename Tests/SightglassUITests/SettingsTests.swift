@@ -184,3 +184,15 @@ private func freshDefaults() -> UserDefaults {
         }
     }
 }
+
+@Suite struct HelperInstallerTests {
+    @Test func everyWordIsQuotedForTheShell() {
+        let script = HelperInstaller.appleScript(script: #"/Applications/My "Tools"/Sightglass.app/x.sh"#, arguments: ["501"])
+        #expect(script == #"do shell script quoted form of "/Applications/My \"Tools\"/Sightglass.app/x.sh" & " " & quoted form of "501" with administrator privileges"#)
+    }
+
+    @Test func noArgumentsIsJustTheScript() {
+        #expect(HelperInstaller.appleScript(script: "/a b/remove-helper.sh", arguments: []) ==
+                #"do shell script quoted form of "/a b/remove-helper.sh" with administrator privileges"#)
+    }
+}
