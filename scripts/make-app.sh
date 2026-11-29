@@ -76,7 +76,9 @@ flat_icon() {
     echo "Flat AppIcon.icns drawn by Packaging/flatten-icon.swift: $1"
 }
 if ACTOOL="$(xcrun --find actool 2>/dev/null)"; then
-    if "$ACTOOL" Packaging/AppIcon.icon --compile "$APP/Contents/Resources" \
+    # Absolute paths: actool passes them to a long-lived agent process, which resolves a
+    # relative path against its own working directory, not this one.
+    if "$ACTOOL" "$PWD/Packaging/AppIcon.icon" --compile "$(cd "$APP/Contents/Resources" && pwd)" \
             --platform macosx --minimum-deployment-target 27.0 --app-icon AppIcon \
             --output-partial-info-plist "$WORK/icon.plist" --output-format human-readable-text \
             --errors --warnings --notices > "$WORK/actool.txt" 2>&1 \
