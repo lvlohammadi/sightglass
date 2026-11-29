@@ -4,6 +4,9 @@
     "" : {
 
     },
+    " / " : {
+
+    },
     " · %arg" : {
 
     },
@@ -901,6 +904,9 @@
     "Include ⌘, ⌥ or ⌃" : {
 
     },
+    "Inferred: %arg" : {
+
+    },
     "Insights" : {
 
     },
@@ -1783,9 +1789,6 @@
 
     },
     "Select a rule or add one." : {
-
-    },
-    "Select a worktree or a container." : {
 
     },
     "Select an owner." : {

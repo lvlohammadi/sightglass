@@ -22,6 +22,11 @@ public enum SnapshotRenderer {
         PanelPreviewSource.shared.coordinator = coordinator
         model.start()
         model.viewerAppeared()
+        // Developer views draw fixture data: no folder, branch or container of this Mac appears
+        // in an image, and every capture (the look variants too) shows the data, not "Reading…".
+        model.developer.seed(DeveloperPreviewData.update.snapshot)
+        DeveloperPortCache.latest = DeveloperPreviewData.update.ports
+        DeveloperRows.displayHome = DeveloperPreviewData.home
         // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
         Task { @MainActor in
             while true {

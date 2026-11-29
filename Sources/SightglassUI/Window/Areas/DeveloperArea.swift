@@ -63,7 +63,8 @@ struct DeveloperAreaContent: View {
                                          finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                    detail(rows).frame(width: 300)
+                    // The detail opens only for a selection; until then the tables use the whole width.
+                    if selection != nil { detail(rows).frame(width: 320) }
                 }
                 .opacity({ if case .stale = vm.phase { 0.55 } else { 1 } }())
             }
@@ -94,7 +95,7 @@ struct DeveloperAreaContent: View {
                                 logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) })
             }
         case nil:
-            QuietNote(text: String(localized: "Select a worktree or a container."))
+            EmptyView()
         }
     }
 }

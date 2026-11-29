@@ -37,6 +37,8 @@ final class ModuleStore<Value: Sendable> {
     @ObservationIgnored let interval: Duration
     @ObservationIgnored private let fetch: @Sendable () async throws -> Value
     @ObservationIgnored private var loop: Task<Void, Never>?
+    /// Set by `seed`: the value is fixed and reads no longer replace it.
+    @ObservationIgnored private var seeded = false
 
     init(interval: Duration, fetch: @escaping @Sendable () async throws -> Value) {
         self.interval = interval
@@ -64,8 +66,18 @@ final class ModuleStore<Value: Sendable> {
         if let updatedAt, case .ready = state { state = .stale(since: updatedAt) }
     }
 
+    /// Fills the store with a fixed value that later reads never replace. Only `--render` uses
+    /// it, so the images draw fixture data instead of this Mac's folders.
+    func seed(_ fixed: Value) {
+        seeded = true
+        value = fixed
+        updatedAt = Date()
+        state = .ready
+    }
+
     /// Reads once now, whether or not a view is active (on demand).
     func refresh() async {
+        guard !seeded else { return }
         do {
             let fresh = try await fetch()
             value = fresh
