@@ -95,7 +95,7 @@ enum SearchItems {
 struct SearchPalette: View {
     let items: [SearchItem]
     var close: () -> Void
-    @State private var query = ""
+    @State var query = ""
     @State private var selection = 0
     @FocusState private var focused: Bool
 

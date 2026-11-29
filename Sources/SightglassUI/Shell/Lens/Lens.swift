@@ -68,9 +68,9 @@ struct LensCard: View {
             if let usage = summary.usage {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     GridRow {
-                        figure("CPU", usage.cpu.map(Format.cpuPercent))
+                        figure("CPU", usage.cpu.map { Format.cpuPercent($0) + "%" })
                         figure("Memory", .measured(Format.bytes(usage.memoryBytes).text))
-                        figure("Energy", usage.energyWatts.map(Format.watts))
+                        figure("Energy", usage.energyWatts.map { Format.power($0).text })
                         figure("Network", usage.networkBytesPerSecond.map { Format.rate(bytesPerSecond: $0).text + "/s" })
                     }
                 }

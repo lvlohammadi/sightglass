@@ -63,11 +63,14 @@ struct FirstRunView: View {
                 .symbolRenderingMode(.hierarchical)
 
             section("Menu bar") {
-                Toggle("Glyph only", isOn: $settings.glyphOnly)
-                ForEach(settings.items) { item in
-                    Toggle(item.module.title, isOn: Binding(get: { settings.isEnabled(item.module) },
-                                                            set: { settings.setEnabled(item.module, $0) }))
+                LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                          alignment: .leading, spacing: 6) {
+                    ForEach(settings.items) { item in
+                        Toggle(item.module.title, isOn: Binding(get: { settings.isEnabled(item.module) },
+                                                                set: { settings.setEnabled(item.module, $0) }))
+                    }
                 }
+                Toggle("Glyph only", isOn: $settings.glyphOnly).padding(.top, 4)
             }
 
             section("Connections") {
@@ -76,7 +79,7 @@ struct FirstRunView: View {
 
             HStack {
                 Spacer()
-                Button("Start", action: done).keyboardShortcut(.defaultAction).controlSize(.large)
+                Button("Start", action: done).keyboardShortcut(.defaultAction).controlSize(.large).buttonStyle(.borderedProminent)
             }
         }
         .padding(24)

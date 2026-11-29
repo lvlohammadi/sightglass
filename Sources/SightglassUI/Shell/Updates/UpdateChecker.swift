@@ -182,6 +182,8 @@ final class UpdateChecker {
     }
 
     func dismiss() { if case .available = state { state = .upToDate } }
+
+    func setStateForGallery(_ state: State) { self.state = state }
 }
 
 /// Shown only when a newer version exists: its name, what is new, and the release page.
