@@ -60,7 +60,7 @@ struct AICLITests {
 struct LiveAITests {
     @Test("Cost of a usage read: the first, and one with nothing changed")
     func usageCost() async throws {
-        let reader = CodingToolUsageReader()
+        let reader = CodingToolUsageReader(consent: { _ in true })
         let clock = ContinuousClock()
         let t0 = clock.now
         let first = await reader.read(now: Date())

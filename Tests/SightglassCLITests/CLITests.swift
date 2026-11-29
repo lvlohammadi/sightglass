@@ -1,7 +1,8 @@
+import Foundation
 import Testing
 import SightglassDeveloper
 import SightglassEngine
-import SightglassInsights
+@testable import SightglassInsights
 import SightglassPackages
 @testable import SightglassCLI
 
@@ -120,3 +121,25 @@ import SightglassPackages
         #expect(starts.count == 1)
     }
 }
+
+@Suite struct InsightsDiskHoldingsTests {
+    @Test func folderOptionIsRepeatable() throws {
+        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/code/a", "--folder", "~/b"])
+        #expect(o.folders == ["/code/a", NSHomeDirectory() + "/b"])
+        #expect(try InsightsCLI.Options.parse(["insights"]).folders.isEmpty)
+    }
+
+    @Test func onlyMeasuredSizesBecomeHoldings() {
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let measured = Worktree(path: "/code/a", repository: "a", repositoryRoot: "/code/a", isMain: true, branch: "main", isDetached: false,
+                                isLocked: false, isPrunable: false, changedFiles: .measured(0), ahead: .measured(0), behind: .measured(0),
+                                lastCommit: .measured(at), isDefaultBranch: true, merged: .unavailable("default"), mergedInto: [],
+                                size: .measured(4_000_000_000), sizeMeasuredAt: at, activity: WorktreeActivity(processes: [], ports: [], containers: []))
+        var unknown = measured
+        unknown.path = "/code/b"; unknown.size = .unavailable("Not measured"); unknown.sizeMeasuredAt = nil
+        let holdings = InsightsDiskHoldings.holdings(worktrees: [measured, unknown], folders: [], measuredAt: at)
+        #expect(holdings.map(\.entity.key) == ["worktree:/code/a"])
+        #expect(holdings.first?.bytes == 4e9 && holdings.first?.lastActivity == at)
+    }
+}
+

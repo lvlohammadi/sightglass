@@ -1,3 +1,4 @@
+import os
 import Foundation
 import Synchronization
 import Observation
@@ -71,6 +72,7 @@ final class ModuleStore<Value: Sendable> {
             updatedAt = Date()
             state = viewers > 0 || loop != nil ? .ready : .stale(since: Date())
         } catch {
+            if case .unavailable = state {} else { Log.stores.error("A module store could not refresh: \(String(describing: error), privacy: .private)") }
             state = .unavailable(reason: (error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
@@ -107,6 +109,7 @@ final class RecordedHistoryStore {
             reader = try HistoryReader(configuration: configuration)
             state = .ready
         } catch {
+            Log.history.error("History could not be read: \(String(describing: error), privacy: .private)")
             state = .unavailable(reason: String(describing: error))
         }
     }
@@ -124,18 +127,29 @@ final class RecordedHistoryStore {
         guard recording == nil else { return }
         let store: HistoryStore
         do { store = try HistoryStore(configuration: configuration) } catch {
+            Log.history.error("History could not be opened for recording: \(String(describing: error), privacy: .private)")
             state = .unavailable(reason: "History could not be opened: \(error)")
             return
         }
         let recorder = HistoryRecorder(writer: store, maintenance: { _ = await store.maintain() })
         self.recorder = recorder
+        self.writer = store
         recording = Task(priority: .utility) {
             await recorder.record(from: sampler)   // also records the busiest single processes
         }
     }
 
+    @ObservationIgnored private var writer: HistoryStore?
+
+    /// The open store, for usage samples from outside the engine's snapshots (per-app network
+    /// traffic); nil while not recording.
+    var usageWriter: HistoryStore? { writer }
+
     /// The running recorder, for flushing at quit without the main actor.
     var activeRecorder: HistoryRecorder? { recorder }
+
+    /// Writes a marker (an alert that fired) into the recorded history; nothing when not recording.
+    func addMarker(_ marker: Marker) async { await recorder?.mark(marker) }
 
     func pauseRecording() async { await recorder?.pause() }
     func resumeRecording() async { await recorder?.resume() }
@@ -152,11 +166,12 @@ final class RecordedHistoryStore {
 final class InsightsStore {
     let findings: ModuleStore<InsightsReport>
 
-    init(history: RecordedHistoryStore) {
+    /// `holdings` gives the disk sizes the modules last measured, for the idle-cost rule.
+    init(history: RecordedHistoryStore, holdings: @escaping @MainActor () -> [DiskHolding] = { [] }) {
         findings = ModuleStore(interval: .seconds(300)) { @MainActor in
             history.open()
             guard let reader = history.reader else { throw StoreError.unavailable("No recorded history yet") }
-            return try await InsightsEngine(history: reader).evaluate(.allFindings, at: Date())
+            return try await InsightsEngine(history: reader, diskHoldings: holdings()).evaluate(.allFindings, at: Date())
         }
     }
 
@@ -187,8 +202,13 @@ final class ModuleStores {
         // creates these stores at launch, and the network monitor opens the per-connection
         // statistics feed as soon as it exists (it ran in every state, costing more the
         // busier the network was).
-        let developerMonitor = LazyBox { DeveloperMonitor() }
-        developer = ModuleStore(interval: .seconds(2)) { await developerMonitor.value.poll() }
+        let developerMonitor = LazyBox { DeveloperMonitor(configuration: DeveloperConfiguration(folders: ScanFolders.paths())) }
+        developer = ModuleStore(interval: .seconds(2)) {
+            // The scan folders are read on every poll, so a change in Settings applies at once.
+            let monitor = developerMonitor.value
+            await monitor.setFolders(ScanFolders.paths())
+            return await monitor.poll()
+        }
         let scanner = LazyBox { PackagesScanner() }
         packages = ModuleStore(interval: .seconds(600)) {
             let scanner = scanner.value
@@ -201,7 +221,8 @@ final class ModuleStores {
         network = ModuleStore(interval: .seconds(1)) { await networkMonitor.value.sample() }
         let aiMonitor = LazyBox { AIMonitor() }
         ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.value.poll() }
-        insights = InsightsStore(history: historyStore)
+        let developerStore = developer
+        insights = InsightsStore(history: historyStore) { DiskHoldingsFeed.holdings(developerStore.value) }
     }
 }
 

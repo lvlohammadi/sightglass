@@ -7,6 +7,27 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Shortcuts for Search and Lens can be changed in Settings › General, with a message when
+  the other shortcut or another app already uses a combination, and a reset.
+- When every Sightglass item is hidden from the menu bar, a short guide says how to bring
+  it back, once.
+- A log of errors and state changes (subsystem `io.github.lvlohammadi.sightglass`), and
+  **Copy diagnostics** in Settings › About for bug reports.
+
+### Fixed
+
+- Settings › Performance showed own-cost figures from before 0.1.0-beta.2; it now shows the
+  beta.2 figures with the release they were measured at, from one table that
+  `docs/overhead.md` names.
+
+### Changed
+
+- **Coding-tool files are read only after you allow it, per tool.** The AI view asks once on each tool's card; until you answer, the card shows a dash and no file of that tool is opened. Change it later in Settings › Privacy › Coding tools. `sightglass ai usage` still reads on request.
+- **One switch per connection.** "AI provider status pages" in Settings › Privacy and first run is the same stored value as the AI panel's Provider status switch; "Coding-tool limits" is now "Codex live limits", the same value as the Codex card's Live limits switch. Claude Code's live limits (no connection of Sightglass's own) are under Settings › Privacy › Coding tools.
+- **The AI menu bar item has its own figure**: the used share of the limit nearest to running out when one is known and current, else the number of running coding agents, else the glyph alone. It was a CPU placeholder. It uses the same per-module figure mechanism as the Developer item.
+
 ## [0.1.0-beta.2] - 2026-11-29
 
 Second pre-release. Signed ad hoc, not by Apple (no Apple Developer membership): the first
@@ -169,5 +190,6 @@ toolchain (Xcode 27.2 or its Command Line Tools).
 - Flows were lost when the network statistics framework reused a source's address.
 - Unavailable readings were shown as zero in some sums; partial sums are now marked.
 
-[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v0.1.0-beta.1...main
+[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v0.1.0-beta.2...main
+[0.1.0-beta.2]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.1

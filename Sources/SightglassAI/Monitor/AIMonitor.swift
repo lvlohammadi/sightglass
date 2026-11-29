@@ -151,7 +151,7 @@ public actor AIMonitor {
         let sessions = await agents?.currentSessions() ?? []
         var tools = latest?.usage ?? []
         let usageSeconds = Double(configuration.usageInterval.components.seconds)
-        if tools.isEmpty || lastUsageRead.map({ now.timeIntervalSince($0) >= usageSeconds || now < $0 }) ?? true {
+        if await usage.consentChanged() || tools.isEmpty || lastUsageRead.map({ now.timeIntervalSince($0) >= usageSeconds || now < $0 }) ?? true {
             tools = await usage.read(now: now, timeZone: timeZone(), agents: sessions)
             lastUsageRead = now
         }

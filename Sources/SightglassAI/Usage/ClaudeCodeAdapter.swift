@@ -57,6 +57,12 @@ public actor ClaudeCodeAdapter: CodingToolAdapter {
         self.maxAge = maxAge
     }
 
+    /// Whether Claude Code's folders exist; reads no file.
+    public nonisolated func isInstalled() -> Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: stateFile) || projectRoots.contains { fm.fileExists(atPath: $0) }
+    }
+
     public func read(now: Date, timeZone: TimeZone) async throws -> ToolUsage {
         let fm = FileManager.default
         let roots = projectRoots.filter { fm.fileExists(atPath: $0) }

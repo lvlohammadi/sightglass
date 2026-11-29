@@ -38,7 +38,7 @@ stretches them. One missing step with no recorded gap is jitter.
 | `battery-drain` | charge never rose by more than 0.5 point and fell ≥ 5 points over ≥ 10 min | rate, system power, owners by energy and share of system power (≈) | info; warning from −20%/h |
 | `disk-filling` | free space over 6 h (1-min steps, at least 3 h recorded): loss ≥ 2 GB, R² ≥ 0.7, full within 30 days | projected date and time left (≈) | critical ≤ 1 day, warning ≤ 7 days, else info |
 | `network-dominance` | per-owner traffic ≥ 100 MB and one owner ≥ 70% of it | owner, bytes, share | info |
-| `idle-cost` | a container runtime or model server holding ≥ 512 MB in every 5-min step of the last 30 min with ≤ 1% of a core; or a worktree or model (sized by its module, `DiskHolding`) holding ≥ 1 GB with no activity | memory or disk held, CPU (an upper bound when the owner was never kept by name) | info |
+| `idle-cost` | a container runtime or model server holding ≥ 512 MB in every 5-min step of the last 30 min with ≤ 1% of a core; or a worktree, dependency folder or model (sized by its module, `DiskHolding`; the app passes the latest developer and Packages sizes, `sightglass insights --folder <path>` measures them) holding ≥ 1 GB with no activity | memory or disk held, CPU (an upper bound when the owner was never kept by name) | info |
 | `connectivity-drops` | stretches of ≥ 30 s with no connection | count, total time, longest | info; warning from 3 drops |
 
 A rule whose data is missing produces a `RuleNote`, so silence is never "all clear".

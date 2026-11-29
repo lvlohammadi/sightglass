@@ -10,7 +10,7 @@ something watches `AIMonitor.snapshots()`; the last stream to end stops every re
 | `AIMonitor` | Actor. `snapshots()` → `AsyncStream<AISnapshot>` (models every 5 s, coding-tool files every 60 s, status on its own 5-minute timer). `poll()` reads once. |
 | `ModelServerMonitor` | Actor. `poll()` → `ModelServersReport`: servers, their models, the server process's footprint, CPU and energy, and system GPU load as a correlation. |
 | `SpeedTest` | `run(endpoint, model:)` → `SpeedTestResult`: tokens per second and per watt-hour. Only on demand. |
-| `CodingToolUsageReader` | Actor. `read(now:timeZone:agents:)` → `[ToolUsage]`, one per tool, each adapter isolated with a timeout. |
+| `CodingToolUsageReader` | Actor. `read(now:timeZone:agents:)` → `[ToolUsage]`, one per tool, each adapter isolated with a timeout. A tool is read only when `consent` allows it (default: the owner's answer under `AIUsageSettings.localFilesKey`, absent = no); otherwise it gets `ToolUsage.notAllowed`, with installation judged by folder existence alone. |
 | `ClaudeCodeAdapter`, `CodexAdapter`, `CursorAdapter` | One adapter per tool (`CodingToolAdapter`). |
 | `SignInOptIn`, `SignInGate`, `SignInLimitSource` | The hook for exact limits through a tool's stored sign-in. Off for every tool; no implementation ships. |
 | `ProviderStatusMonitor` | Actor. Statuspage `summary.json` for the providers the user enabled (none by default), only while watched. |

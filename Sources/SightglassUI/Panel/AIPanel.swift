@@ -72,7 +72,48 @@ struct AIToolsSection: View {
         }
     }
 
+    @ViewBuilder
     private func card(_ tool: ToolUsage) -> some View {
+        if feed.consent.isAllowed(tool.tool) { allowedCard(tool) } else { askCard(tool.tool) }
+    }
+
+    /// Before the owner allows a tool's files to be read: a dash and the question, asked once;
+    /// after "Not now", a dash and where to change it.
+    private func askCard(_ tool: CodingTool) -> some View {
+        let asked = feed.consent.answer(tool) == .declined
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                RingGauge(value: nil, color: Tokens.Palette.text3, lineWidth: 4) {
+                    Text("—").font(.system(size: 10, weight: .semibold))
+                }
+                .frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                    Text(asked ? String(localized: "Reading its files is off · Settings › Privacy") : String(localized: "Not read yet"))
+                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
+                }
+                Spacer()
+            }
+            if !asked {
+                Text(LocalFileConsent.question(tool))
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    Spacer()
+                    Button("Not now") { feed.consent.set(tool, allowed: false) }
+                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    Button("Allow") { feed.consent.set(tool, allowed: true) }
+                        .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(radius: 12)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func allowedCard(_ tool: ToolUsage) -> some View {
         let lines = AIRows.lines(tool, now: now)
         let first = lines.first
         let week = lines.first { $0.label.lowercased().hasPrefix("weekly") }

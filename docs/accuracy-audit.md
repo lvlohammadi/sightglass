@@ -1024,7 +1024,7 @@ Common to every rate: the window is the time between two samples (1 s for vitals
 | The menu bar app at run time | The app was not launched for this audit; screenshots in `docs/screenshots` were not used as evidence | Its formatters were read and checked against the CLI's (D4) |
 | Self-cost of the app | Measured by the builders' `scripts/measure-overhead.sh`, which needs the app running | Not audited |
 | Chips other than M3 Pro | Not available | None |
-| Cluster frequency, per-app network | Not implemented: both are always a dash with a reason | Checked that they are a dash, not zero |
+| Cluster frequency, per-app network | Not implemented at 6ab6552: both were a dash with a reason. Since then, cluster frequency is read from IOReport residency (the command-line tool asks for it) and per-app network is read while a Network view is open; neither has been re-audited | Checked that they were a dash, not zero |
 
 
 ## 6. Decisions made during the audit

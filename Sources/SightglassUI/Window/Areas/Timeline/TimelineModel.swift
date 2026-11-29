@@ -234,7 +234,7 @@ enum TimelineLoader {
         let netIn = try await history.series(.networkIn, in: range, step: step)
         let netOut = try await history.series(.networkOut, in: range, step: step)
         let temperature = try await history.series(.cpuTemperature, in: range, step: step)
-        let markers = try await history.markers(in: range, kinds: [.launch, .thermalChange, .finding, .clockChange, .spike])
+        let markers = try await history.markers(in: range, kinds: [.launch, .thermalChange, .finding, .clockChange, .spike, .alert])
         var compare: SeriesResult?
         if let period = r.comparePeriod {
             compare = try await history.previousPeriod(.cpuTotal, in: range, step: step, period: period)

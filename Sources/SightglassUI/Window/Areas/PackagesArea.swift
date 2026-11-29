@@ -37,7 +37,7 @@ struct PackagesAreaContent: View {
                 Button("Refresh") { vm.refresh() }.disabled(vm.phase == .loading)
             }
             if !vm.pending.isEmpty {
-                ConfirmationCard(confirmation: .of(vm.pending), onCancel: { vm.pending = [] }, onConfirm: { Task { await vm.confirm() } })
+                ConfirmationCard(confirmation: .of(vm.pending, uninstalls: vm.pendingUninstalls), onCancel: { vm.pending = [] }, onConfirm: { Task { await vm.confirm() } })
                     .frame(maxWidth: 620)
             }
             ForEach(vm.results, id: \.self) { Text($0).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2) }
@@ -137,7 +137,7 @@ struct PackagesAreaContent: View {
     private func folders(_ u: PackagesUpdate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle(title: String(localized: "Dependency folders")) {
-                if vm.selectedBytes > 0 || !vm.selectedFolders.isEmpty || !vm.selectedCaches.isEmpty {
+                if vm.selectedBytes > 0 || !vm.selectedFolders.isEmpty || !vm.selectedCaches.isEmpty || !vm.selectedToolchains.isEmpty {
                     Button("Clean selected (\(Format.diskBytes(vm.selectedBytes).text))…") { vm.reviewSelection() }
                 }
             }
@@ -174,15 +174,26 @@ struct PackagesAreaContent: View {
 
     private func toolchains(_ u: PackagesUpdate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Toolchains")
+            SectionTitle(title: String(localized: "Toolchains")) {
+                if !vm.selectedToolchains.isEmpty {
+                    Button("Uninstall selected…") { vm.reviewSelection() }
+                }
+            }
             if u.toolchains.isEmpty { EmptyLine(text: String(localized: "No version-managed toolchains found.")) }
             VStack(spacing: 0) {
                 ForEach(u.toolchains) { t in
                     HStack(spacing: 10) {
+                        // Offered only through the manager's own command, and never for the default.
+                        Toggle("", isOn: binding(t.id, in: \.selectedToolchains)).labelsHidden().toggleStyle(.checkbox)
+                            .disabled(t.uninstallCommand == nil || t.isDefault)
+                            .help(t.isDefault ? String(localized: "The default toolchain is not offered for removal")
+                                  : t.uninstallCommand?.effect ?? String(localized: "\(t.managerID) has no uninstall command Sightglass can run"))
                         Text("\(t.runtime) \(t.version.version)").font(Tokens.Typography.bodyMedium).frame(width: 140, alignment: .leading)
                         Text(t.managerID).foregroundStyle(Tokens.Palette.text3)
                         if t.isDefault { Chip(text: "default", style: .outline) }
                         Spacer()
+                        Text(t.uninstallCommand?.displayString ?? "no uninstall command").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            .lineLimit(1).truncationMode(.middle)
                         InlineValue(shown: PackagesRows.lastUsed(t.lastUsed)).lineLimit(1).frame(width: 140, alignment: .trailing)
                         InlineValue(shown: PackagesRows.size(t.size)).frame(width: 80, alignment: .trailing)
                     }
