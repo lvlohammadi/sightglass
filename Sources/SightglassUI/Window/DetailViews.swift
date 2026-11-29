@@ -19,6 +19,9 @@ struct CPUDetailView: View {
                     stat(String(localized: "Load 1 · 5 · 15 min"), Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
                     stat(String(localized: "Processes · threads"), s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
                     stat(String(localized: "Uptime"), s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
+                    stat(String(localized: "Cluster frequency"),
+                         .clusterFrequency(performance: s?.cpu.performanceFrequencyHz ?? .unavailable(String(localized: "Not read yet")),
+                                           efficiency: s?.cpu.efficiencyFrequencyHz ?? .unavailable(String(localized: "Not read yet"))))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 14)
                 StackedAreaGraph(total: range.slice(model.history.cpuTotal), lower: range.slice(model.history.cpuSystem),
@@ -75,6 +78,7 @@ struct CPUDetailView: View {
                 powerAndHeat(s).frame(width: 300)
             }
         }
+        .clusterFrequency(model: model)
     }
 
     private func stat(_ title: String, _ shown: Shown, hero: Bool = false) -> some View {

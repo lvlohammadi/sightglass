@@ -21,6 +21,12 @@ import Testing
         #expect(try Arguments.parse(["vitals", "--sample"]).sample)
     }
 
+    @Test func helpPrintsAndSucceeds() async {
+        #expect(await HistoryCLI.run(["history", "--help"]) == 0)
+        #expect(await HistoryCLI.run(["receipt", "-h"]) == 0)
+        #expect(await HistoryCLI.run(["receipt", "--bogus", "x"]) == 64)
+    }
+
     @Test func readsTheStoreOnlyWhileTheAppIsRecording() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cli-history-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -170,6 +170,8 @@ public enum MarkerKind: Int, Sendable, Codable, CaseIterable {
     case finding = 3
     /// The wall clock was changed; `value` is the jump in seconds (negative when set back).
     case clockChange = 4
+    /// A user's alert rule fired; `value` is the level it fired at, `detail` names the rule.
+    case alert = 5
 }
 
 /// A moment on the time axis.

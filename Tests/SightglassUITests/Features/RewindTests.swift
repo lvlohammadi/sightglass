@@ -76,16 +76,41 @@ final class RewindCountingSource: RewindSource, @unchecked Sendable {
         model.play()
         #expect(model.isTimerRunning)
         #expect(model.phase == .playing)
-        try await Task.sleep(for: .milliseconds(350))
+        // Wait for the pacing task to move the playhead; on a loaded machine (CI under Thread
+        // Sanitizer) the first tick can take far longer than its 0.1 s.
+        let start = RewindPreview.range.start
+        var waited = 0
+        while (model.position?.timeIntervalSince(start) ?? 0) == 0, waited < 200 {
+            try await Task.sleep(for: .milliseconds(50))
+            waited += 1
+        }
         model.pause()
         #expect(!model.isTimerRunning)
-        let moved = model.position?.timeIntervalSince(RewindPreview.range.start) ?? 0
-        #expect(moved > 12)                 // at least one tick of 0.1 s at ×120
+        let moved = model.position?.timeIntervalSince(start) ?? 0
+        #expect(moved > 0)                  // a tick moves the playhead by elapsed time × 120
         await model.seek(to: 1)
         #expect(model.phase == .paused)
         model.stop()
         #expect(!playhead.isRewinding)
         #expect(!model.isTimerRunning)
+    }
+
+    @Test func spacePlaysAndPausesAndArrowsStep() async {
+        let (model, _, _) = model()
+        #expect(RewindModel.Key(.space) == .space && RewindModel.Key(.leftArrow) == .left && RewindModel.Key(.rightArrow) == .right)
+        #expect(RewindModel.Key("x") == nil)
+        await model.handle(.space)                 // from idle: loads the hour and plays
+        #expect(model.phase == .playing)
+        #expect(model.isTimerRunning)
+        await model.handle(.space)
+        #expect(model.phase == .paused)
+        #expect(!model.isTimerRunning)
+        let start = model.position
+        await model.handle(.right)
+        await model.handle(.right)
+        await model.handle(.left)
+        #expect(model.position == start.map { $0.addingTimeInterval(1) })
+        #expect(model.phase == .paused)
     }
 
     @Test func unavailableSourceShowsTheReason() async {

@@ -344,6 +344,9 @@
     "Agents and containers" : {
 
     },
+    "Alert" : {
+
+    },
     "Alerts" : {
 
     },
@@ -402,6 +405,9 @@
 
     },
     "Available when Sightglass runs from Applications" : {
+
+    },
+    "Average running frequency of the performance and efficiency cores, read only while this view is open." : {
 
     },
     "BAT" : {
@@ -535,6 +541,9 @@
 
     },
     "Clear the selection" : {
+
+    },
+    "Cluster frequency" : {
 
     },
     "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
@@ -1226,6 +1235,9 @@
 
     },
     "Not now" : {
+
+    },
+    "Not read yet" : {
 
     },
     "Nothing needs a look" : {
@@ -2079,7 +2091,7 @@
     "When" : {
 
     },
-    "When the file reaches this size, the oldest history is dropped first." : {
+    "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
 
     },
     "Who is using it" : {
