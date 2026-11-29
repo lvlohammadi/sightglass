@@ -49,6 +49,7 @@ import Testing
     }
 }
 
+@MainActor
 @Suite struct ResolutionNoteTests {
     @Test func coarsePointsAreNamed() {
         var h = VitalsHistory()

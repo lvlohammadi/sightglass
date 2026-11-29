@@ -139,7 +139,10 @@ extension ScreenDemand {
     /// The engine feeds behind one menu bar metric.
     static func feeds(for metric: ItemMetric) -> Set<Feed> {
         switch metric {
-        case .pressure: [.cpu, .memory, .sensors]
+        // The glyph follows CPU, memory pressure and the thermal state. The thermal state is
+        // slow and comes with the quiet sensor read; demanding .sensors here read every SMC
+        // sensor every 5 s just for the glyph (most of the menu-bar-only engine cost).
+        case .pressure: [.cpu, .memory]
         case .cpu: [.cpu]
         case .gpu: [.gpu]
         case .memory: [.memory]

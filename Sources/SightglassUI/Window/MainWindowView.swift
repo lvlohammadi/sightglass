@@ -38,7 +38,7 @@ struct MainWindowView: View {
         // ⌘K inside the window opens search, whatever has focus.
         .background {
             Button("Search") {
-                if let actions = coordinator.actions { SearchPaletteController.shared.toggle(model: model, actions: actions) }
+                coordinator.actions?.toggleSearch()
             }
             .keyboardShortcut("k", modifiers: .command)
             .hidden()

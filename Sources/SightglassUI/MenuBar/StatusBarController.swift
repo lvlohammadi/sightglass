@@ -203,6 +203,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func showMenu(for module: Module, from button: NSStatusBarButton) {
         let menu = NSMenu()
         menu.addItem(withTitle: "Open Sightglass", action: #selector(openWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Search…", action: #selector(search), keyEquivalent: "k").target = self
         let pause = menu.addItem(withTitle: model.isPaused ? "Resume recording" : "Pause recording", action: #selector(togglePause), keyEquivalent: "")
         pause.target = self
 
@@ -229,6 +230,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func openWindow() { actions.openWindow(.overview) }
     @objc private func openSettings() { actions.openSettings() }
+    @objc private func search() { actions.toggleSearch() }
     @objc private func togglePause() { model.setPaused(!model.isPaused) }
     @objc private func quit() { NSApp.terminate(nil) }
 
@@ -243,4 +245,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 protocol AppActions: AnyObject {
     func openWindow(_ area: WindowArea)
     func openSettings()
+    /// Opens or closes search: the one action behind ⌃⌥⌘K, ⌘K in the window, the
+    /// "Search…" menu item and `--search`.
+    func toggleSearch()
 }

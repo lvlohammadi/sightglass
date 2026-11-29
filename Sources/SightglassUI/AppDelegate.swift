@@ -54,10 +54,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if arguments.contains("--window") { openWindow(.overview) }
         SingleInstance.onReopenRequest { [weak self] in self?.openWindow(.overview) }
         // System-wide shortcuts: search everything, and the Lens over any app.
-        _ = GlobalShortcut.shared.register(.search) { [weak self] in
-            guard let self else { return }
-            SearchPaletteController.shared.toggle(model: self.model, actions: self)
-        }
+        _ = GlobalShortcut.shared.register(.search) { [weak self] in self?.toggleSearch() }
+        if arguments.contains("--search") { toggleSearch() }
         _ = GlobalShortcut.shared.register(.lens) { [weak self] in
             guard let self else { return }
             LensController.shared.toggle(model: self.model)
@@ -85,6 +83,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     // MARK: AppActions
+
+    func toggleSearch() { SearchPaletteController.shared.toggle(model: model, actions: self) }
 
     func openWindow(_ area: WindowArea) {
         windowState.area = area.isAvailable ? area : .overview

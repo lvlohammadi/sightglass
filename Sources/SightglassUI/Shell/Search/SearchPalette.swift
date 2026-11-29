@@ -176,11 +176,17 @@ struct SearchPalette: View {
 final class SearchPaletteController {
     static let shared = SearchPaletteController()
     private var panel: NSPanel?
+    /// What the open palette can find: for tests and the --search check.
+    private(set) var items: [SearchItem] = []
+
+    /// The palette is on screen.
+    var isOpen: Bool { panel?.isVisible ?? false }
 
     func toggle(model: AppModel, actions: AppActions) {
         if let panel, panel.isVisible { close(); return }
         let ports = SystemPortSource().listeningPorts()
         let items = SearchItems.all(model: model, actions: actions, ports: ports)
+        self.items = items
         let view = SearchPalette(items: items) { [weak self] in self?.close() }
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         let panel = FloatingCard(contentRect: NSRect(x: 0, y: 0, width: 560, height: 380))
@@ -191,11 +197,12 @@ final class SearchPaletteController {
             panel.setFrameTopLeftPoint(NSPoint(x: frame.midX - 280, y: frame.maxY - frame.height * 0.2))
         }
         self.panel = panel
-        NSApp.activate()
+        NSApplication.shared.activate()
         panel.makeKeyAndOrderFront(nil)
     }
 
     func close() {
+        items = []
         panel?.orderOut(nil)
         panel?.contentView = nil
         panel = nil
