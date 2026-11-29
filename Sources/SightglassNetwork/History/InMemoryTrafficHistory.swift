@@ -112,6 +112,11 @@ public actor InMemoryTrafficHistory: TrafficHistory {
                                    attributionAvailable: available)
     }
 
+    /// Every bucket's slices with the times data was actually seen in it.
+    func windows() -> [(slices: [TrafficSlice], first: Date, last: Date)] {
+        buckets.values.map { (Array($0.slices.values), $0.firstData, $0.lastData) }
+    }
+
     public func clearSites() {
         dropSites { _ in true }
     }
