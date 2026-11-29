@@ -48,6 +48,11 @@ public struct AISnapshot: Sendable, Codable, Equatable {
     public var providers: [ProviderStatus]
     /// Agent sessions running now (from `SightglassDeveloper`).
     public var agents: [AgentLink]
+
+    /// A snapshot.
+    public init(takenAt: Date, models: ModelServersReport?, usage: [ToolUsage], providers: [ProviderStatus], agents: [AgentLink]) {
+        self.takenAt = takenAt; self.models = models; self.usage = usage; self.providers = providers; self.agents = agents
+    }
 }
 
 /// How often each part is read while something watches.

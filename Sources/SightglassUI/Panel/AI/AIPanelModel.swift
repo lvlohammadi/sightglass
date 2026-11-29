@@ -152,7 +152,8 @@ final class AIPanelModel {
     let consent: LocalFileConsent
     @ObservationIgnored let connections: OutboundConnections
     /// Claude Code: whether Sightglass's relay is Claude Code's status line.
-    private(set) var claudeLiveState: ClaudeStatusLineHook.State = .off
+    /// Set by `refreshClaudeLiveState()`; the gallery sets it to draw the switch on.
+    var claudeLiveState: ClaudeStatusLineHook.State = .off
     private(set) var claudeLiveProblem: String?
 
     /// The `sightglass` command next to the app (inside the bundle, or beside a development build).
@@ -249,10 +250,18 @@ final class AIPanelModel {
         let model = AIPanelModel(source: DemoMode.isOn ? DemoMode.aiSource() : LiveAISource())
         if RenderPrefill.isRendering {
             let source = model.source
-            model.snapshot = RenderPrefill.wait(timeout: 20) { await source.poll() }
+            // Longer than a usage read may take (the codex command can take 20 s).
+            model.snapshot = RenderPrefill.wait(timeout: 30) { await source.poll() }
         }
         return model
     }()
+
+    /// What the AI views draw: the shared store's read, or this model's own before the store has
+    /// one. A render prefers this model's read, which it finished before capturing; the store's
+    /// first read in a busy render process can still be running.
+    func displayed(_ store: AISnapshot?) -> AISnapshot? {
+        RenderPrefill.isRendering ? (snapshot ?? store) : (store ?? snapshot)
+    }
 
     func activate() {
         users += 1

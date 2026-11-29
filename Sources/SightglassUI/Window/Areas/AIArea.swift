@@ -8,7 +8,7 @@ struct AIArea: View {
     var feed: AIPanelModel = .shared
 
     var body: some View {
-        let snapshot = model.ai.value ?? feed.snapshot
+        let snapshot = feed.displayed(model.ai.value)
         let now = snapshot?.takenAt ?? Date()
         let tools = (snapshot?.usage ?? []).filter(\.installed)
         VStack(alignment: .leading, spacing: 16) {
@@ -23,7 +23,9 @@ struct AIArea: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            AIEstimatesSection(tools: tools, now: now)
+            // Tokens only for tools whose files may be read; nothing is drawn for the others.
+            let allowed = tools.filter { feed.consent.isAllowed($0.tool) }
+            if !allowed.isEmpty { AIEstimatesSection(tools: allowed, now: now) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .onAppear { model.ai.activate(); feed.activate() }

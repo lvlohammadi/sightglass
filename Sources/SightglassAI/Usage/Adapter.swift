@@ -29,8 +29,9 @@ public struct UsagePolicy: Sendable, Equatable {
     /// An adapter that takes longer is abandoned for this read and its last result marked stale.
     public var adapterTimeout: Duration
 
-    /// 15 minutes and 10 seconds.
-    public init(maxAge: TimeInterval = 15 * 60, adapterTimeout: Duration = .seconds(10)) {
+    /// 15 minutes and 25 seconds: longer than the Codex command's own 20-second timeout, so a
+    /// slow first answer from `codex app-server` is waited for instead of cut off as "unknown".
+    public init(maxAge: TimeInterval = 15 * 60, adapterTimeout: Duration = .seconds(25)) {
         self.maxAge = maxAge; self.adapterTimeout = adapterTimeout
     }
 }

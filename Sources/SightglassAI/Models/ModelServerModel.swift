@@ -134,4 +134,10 @@ public struct ModelServersReport: Sendable, Codable, Equatable {
     public var noneFoundReason: String?
     /// When this report was made.
     public var takenAt: Date
+
+    /// A report.
+    public init(servers: [ModelServer], systemGPU: Reading<Double>, systemGPUNote: String, noneFoundReason: String?, takenAt: Date) {
+        self.servers = servers; self.systemGPU = systemGPU; self.systemGPUNote = systemGPUNote
+        self.noneFoundReason = noneFoundReason; self.takenAt = takenAt
+    }
 }
