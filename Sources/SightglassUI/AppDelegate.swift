@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 @MainActor
@@ -23,7 +24,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
         // History on disk: the recorder writes what the sampler publishes, in its own task.
-        if !arguments(contains: "--no-history") { model.historyStore.startRecording(from: model.sampler) }
+        if !arguments(contains: "--no-history") {
+            // --history-file <path>: record somewhere else (measurements, tests).
+            let args = ProcessInfo.processInfo.arguments
+            var configuration = HistoryConfiguration()
+            if let i = args.firstIndex(of: "--history-file"), i + 1 < args.count {
+                configuration = HistoryConfiguration(fileURL: URL(fileURLWithPath: args[i + 1]))
+            }
+            model.historyStore.startRecording(from: model.sampler, configuration: configuration)
+        }
 
         let arguments = ProcessInfo.processInfo.arguments
         if let i = arguments.firstIndex(of: "--open"), i + 1 < arguments.count, let module = Module(rawValue: arguments[i + 1]) {
@@ -59,10 +68,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if window == nil {
             let view = MainWindowView(model: model, coordinator: panels, state: windowState)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),
-                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                  styleMask: MainWindowChrome.styleMask,
                                   backing: .buffered, defer: false)
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
+            MainWindowChrome.apply(to: window)
             window.title = "Sightglass"
             window.contentView = Self.hostingView(view)
             window.minSize = NSSize(width: 980, height: 640)

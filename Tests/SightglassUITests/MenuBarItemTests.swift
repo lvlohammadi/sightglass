@@ -40,9 +40,9 @@ enum Options {
 
 @MainActor
 @Suite struct MenuBarItemTests {
-    /// The default combined item is the text item of DESIGN.md section 6, at the same width.
-    @Test func defaultCombinedItemKeepsItsColumns() {
-        let spec = StatusItemSpec.make(.overview, cells: StyleSettings.defaultCombined)
+    /// The text item of DESIGN.md section 6 keeps its width in the classic layout.
+    @Test func textCombinedItemKeepsItsColumns() {
+        let spec = StatusItemSpec.make(.overview, cells: [.glyph, CellSpec(.cpu, .value), CellSpec(.memory, .value), CellSpec(.download, .value)], coreCount: 11)
         #expect(spec.widths[0] == Tokens.MenuBar.glyphColumn)
         let legacy = Tokens.MenuBar.padding * 2 + Tokens.MenuBar.glyphColumn
             + [ItemMetric.cpu, .memory, .download].map { StatusItemMetrics.cellWidth(CellSpec($0, .value), label: $0.label, coreCount: 11) + Tokens.MenuBar.gap }.reduce(0, +)
@@ -284,7 +284,7 @@ enum Options {
     }
 
     @Test func spokenSentence() {
-        let sentence = StatusContentBuilder.spoken(.overview, Fixtures.typical(), cells: StyleSettings.defaultCombined)
+        let sentence = StatusContentBuilder.spoken(.overview, Fixtures.typical(), cells: [.glyph, CellSpec(.cpu), CellSpec(.memory), CellSpec(.download)])
         #expect(sentence == "Sightglass: calm, CPU 23 percent, memory 71 percent, download 4.2 megabytes per second")
     }
 }

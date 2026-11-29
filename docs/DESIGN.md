@@ -425,9 +425,9 @@ Every item, and every cell of the combined item, is one **metric** drawn in one 
 | Level | The Sightglass glyph as a gauge (15.1). For the overall item, the liquid follows overall pressure; for a module, its own figure. | overall pressure, CPU, GPU, memory |
 | Dot | One state mark: a small dot whose fill steps with the level, amber when it needs a look, a red triangle when critical. | every metric |
 
-Options per item: **label** on or off, **unit** on or off, **number** on or off (for graphic styles), **compact** or regular width, and **colour**: monochrome (always a template image), module tint (the graphic in the resource hue, text in the menu bar's label colour), or attention only (a template until something needs attention; the default). The combined item is made of one to four cells, each with its own metric, style and options; the default is Level (no number), CPU value, memory value, download value, which is the item of section 6. "Glyph only" keeps working and shows the first Level cell alone.
+Options per item: **label** on or off, **unit** on or off, **number** on or off (for graphic styles), **compact** or regular width, and **colour**: monochrome (always a template image), module tint (the graphic in the resource hue, text in the menu bar's label colour), or attention only (a template until something needs attention; the default). The combined item is made of one to four cells, each with its own metric, style and options; the default is Level (no number), CPU core bars, memory segments and a network graph, each with its number and no label; Value stays a style for every metric, and a user who had picked other values in the older three-column setting keeps them. "Glyph only" keeps working and shows the first Level cell alone.
 
-Rules that do not change: the width depends only on the settings, never on the value; an unavailable reading is a dash (Value), an empty track (Graph, Bars, Ring, Segments, Level) or a hollow dot (Dot), never a zero-height bar that reads as 0; an estimate keeps its ≈ in the number and draws its graphic at 60% opacity. Graph cells keep the last 60 samples of their metric in a small ring inside the status bar controller (480 bytes per metric); nothing else is recorded for the menu bar.
+Rules that do not change: with fixed widths (16.5) the width depends only on the settings, never on the value; an unavailable reading is a dash (Value), an empty track (Graph, Bars, Ring, Segments, Level) or a hollow dot (Dot), never a zero-height bar that reads as 0; an estimate keeps its ≈ in the number and draws its graphic at 60% opacity. Graph cells keep the last 60 samples of their metric in a small ring inside the status bar controller (480 bytes per metric); nothing else is recorded for the menu bar.
 
 The Settings window has a live preview of every enabled item, drawn by the real renderer at the real size from the same snapshot and history the status items use, on a strip in the menu bar's appearance, so what is picked is exactly what the menu bar shows. Each item row opens to its editor: metric, style, the option checkboxes and the colour choice; the combined item lists its cells with add and remove.
 
@@ -453,4 +453,17 @@ Prose stays as in section 12: labels of one or two words; explanations in toolti
 
 ### 16.4 Proof
 
-`SightglassApp --render <folder> --gallery` writes, from live data: every menu bar style of every metric in dark and light, with each colour option and the three value states; and every panel in each theme, palette, graph style, density and figure setting. A screen is not done until these images have been looked at (section 14).
+Any file can add a view to the render: subclass `GalleryEntries` and return `GalleryEntry` values (name, size, panel or window frame, a builder that gets the model and colour scheme); each becomes `<name>-dark.png` and `<name>-light.png`. `SightglassApp --render <folder> --gallery` writes, from live data: every menu bar style of every metric in dark and light, with each colour option and the three value states; and every panel in each theme, palette, graph style, density and figure setting. A screen is not done until these images have been looked at (section 14).
+
+### 16.5 Grouping and spacing
+
+macOS puts its own gap between separate status items, and it is wide. In **group mode** (the default) every enabled module is drawn as cells of one status item, so the spacing is ours; each module's cells still open its own panel (a click is hit-tested to the cell under the pointer, the nearer cell between two), and an open module's cells carry the open highlight. Separate items remain an option ("Group" off).
+
+| Setting | Choices | Default |
+|---|---|---|
+| Gap between cells | Tight 4, Regular 8, Wide 14 pt, or a slider from 0 to 20 pt | Tight |
+| Padding inside a cell | 0 to 8 pt on each side | 1 pt |
+| Width | Fit the value, or fixed for the widest value | Fit |
+| Labels | Off, short ("CPU"), or the metric's SF Symbol | Short |
+
+Fit is the tightest: digits are tabular, so a one-digit change moves the cells to its right by at most one digit's width; fixed never moves and is wider most of the time. The trade-off is in the Width control's tooltip. The item's length is set only when its width changes. The Settings preview draws the items from the same layout code as the status bar, fitted to the same snapshot, with the system's gap between separate items. Tests cover every combination of mode, gap, padding, width and labels with worst-case values in all three value states.
