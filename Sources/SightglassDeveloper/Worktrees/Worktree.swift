@@ -61,6 +61,34 @@ public struct Worktree: Sendable, Codable, Equatable, Identifiable {
         guard let branch else { return "\(repository) / \(head.map { String($0.prefix(7)) } ?? "detached")" }
         return "\(repository) / \(branch)"
     }
+
+    /// A value with every field given.
+    public init(path: String, repository: String, repositoryRoot: String, isMain: Bool, branch: String? = nil, head: String? = nil, isDetached: Bool, isLocked: Bool, isPrunable: Bool, changedFiles: Reading<Int>, changes: GitStatus? = nil, upstream: String? = nil, ahead: Reading<Int>, behind: Reading<Int>, lastCommit: Reading<Date>, defaultBranch: String? = nil, isDefaultBranch: Bool, merged: Reading<Bool>, mergedInto: [String], size: Reading<UInt64>, sizeMeasuredAt: Date? = nil, activity: WorktreeActivity, derivedData: [String] = [], derivedDataSize: Reading<UInt64> = .unavailable("Not looked for")) {
+        self.path = path
+        self.repository = repository
+        self.repositoryRoot = repositoryRoot
+        self.isMain = isMain
+        self.branch = branch
+        self.head = head
+        self.isDetached = isDetached
+        self.isLocked = isLocked
+        self.isPrunable = isPrunable
+        self.changedFiles = changedFiles
+        self.changes = changes
+        self.upstream = upstream
+        self.ahead = ahead
+        self.behind = behind
+        self.lastCommit = lastCommit
+        self.defaultBranch = defaultBranch
+        self.isDefaultBranch = isDefaultBranch
+        self.merged = merged
+        self.mergedInto = mergedInto
+        self.size = size
+        self.sizeMeasuredAt = sizeMeasuredAt
+        self.activity = activity
+        self.derivedData = derivedData
+        self.derivedDataSize = derivedDataSize
+    }
 }
 
 /// What is running from a worktree.
