@@ -1186,6 +1186,9 @@
     "No recorded history yet." : {
 
     },
+    "No reply yet" : {
+
+    },
     "No rules." : {
 
     },
@@ -1705,6 +1708,9 @@
     "Series" : {
 
     },
+    "Set a public target in the Network window" : {
+
+    },
     "Settings" : {
 
     },
@@ -2173,6 +2179,9 @@
 
     },
     "left" : {
+
+    },
+    "loss %arg%%" : {
 
     },
     "macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected." : {

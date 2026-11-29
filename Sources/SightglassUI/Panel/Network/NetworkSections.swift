@@ -29,7 +29,7 @@ struct NetworkQualityCard: View {
                 }
                 LatencyLine(values: latencies)
                     .frame(height: 22)
-                if let target, target.text != "Off" {
+                if let target, target.text != String(localized: "Off") {
                     HStack {
                         Text("Internet").foregroundStyle(Tokens.Palette.text3)
                         Spacer()

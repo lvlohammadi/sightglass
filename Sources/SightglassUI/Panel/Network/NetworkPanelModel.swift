@@ -124,10 +124,12 @@ final class NetworkPanelModel {
 
     /// Latency and loss to the public target, or why there is none.
     var targetSummary: Shown {
-        guard publicTarget != nil else { return Shown(text: "Off", state: .unavailable("Set a public target in the Network window")) }
-        guard let stats = quality?.publicStats, let median = stats.median else { return .dash("No reply yet") }
+        guard publicTarget != nil else {
+            return Shown(text: String(localized: "Off"), state: .unavailable(String(localized: "Set a public target in the Network window")))
+        }
+        guard let stats = quality?.publicStats, let median = stats.median else { return .dash(String(localized: "No reply yet")) }
         let ms = NetworkRows.milliseconds(median)
-        let loss = stats.loss.map { " · loss \(Format.percent($0))%" } ?? ""
+        let loss = stats.loss.map { " · " + String(localized: "loss \(Format.percent($0))%") } ?? ""
         return Shown(text: ms.text + " ms" + loss, state: quality?.publicPathIsTunnel == true ? .estimated : .measured)
     }
     @ObservationIgnored private let defaults: UserDefaults

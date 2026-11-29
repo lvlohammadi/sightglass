@@ -13,8 +13,8 @@ import Testing
 
     @Test func writesEachClosedMinuteWithNetworkMeasuresOnly() async {
         let source = FakeNetworkSource()
-        var open = false
-        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { open }, privacy: { PrivacySettings() }, archiveURL: nil)
+        let open = Mutex(false)
+        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { open.withLock { $0 } }, privacy: { PrivacySettings() }, archiveURL: nil)
         let written = Mutex<[UsageSample]>([])
         let writer: NetworkHistoryRecorder.Writer = { sample in written.withLock { $0.append(sample) } }
         let t0 = Date(timeIntervalSince1970: 1_800_000_030)
@@ -22,7 +22,7 @@ import Testing
         #expect(written.withLock { $0 }.isEmpty)
         let callsWhileClosed = source.calls.withLock { $0 }
         #expect(callsWhileClosed == 1)                              // no view open: the recorder sampled
-        open = true
+        open.withLock { $0 = true }
         await recorder.tick(now: t0.addingTimeInterval(130), writer: writer)  // two minutes closed
         #expect(source.calls.withLock { $0 } == callsWhileClosed)   // a view samples; the recorder does not
         let samples = written.withLock { $0 }

@@ -175,7 +175,7 @@ final class FakeNetworkSource: NetworkFeedSource {
         let source = FakeNetworkSource()
         let model = NetworkPanelModel(source: source, defaults: defaults)
         #expect(model.publicTarget == nil)
-        #expect(model.targetSummary.text == "Off")
+        #expect(model.targetSummary.text == String(localized: "Off"))
         model.publicTarget = "1.1.1.1"
         await waitUntil { source.targets.withLock { $0 } == ["1.1.1.1"] }
         #expect(source.targets.withLock { $0 } == ["1.1.1.1"])
