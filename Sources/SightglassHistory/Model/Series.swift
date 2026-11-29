@@ -162,17 +162,27 @@ public enum OwnerMeasure: Int, Sendable, Codable, CaseIterable, Comparable {
 /// A stored usage series: a measure, sliced by owner or by worktree. Worktree slices are
 /// stored apart from owner slices (measure numbers from 64), so the two never mix.
 struct UsageKey: Hashable, Sendable, Comparable {
-    var measure: OwnerMeasure
-    var worktree: Bool
+    /// How the processes are grouped.
+    enum Slice: Int, Sendable { case owners = 0, worktrees = 64, processes = 128 }
 
-    static func owners(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, worktree: false) }
-    static func worktrees(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, worktree: true) }
+    var measure: OwnerMeasure
+    var slice: Slice
+
+    init(measure: OwnerMeasure, slice: Slice) { self.measure = measure; self.slice = slice }
+    init(measure: OwnerMeasure, worktree: Bool) { self.init(measure: measure, slice: worktree ? .worktrees : .owners) }
+
+    static func owners(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, slice: .owners) }
+    static func worktrees(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, slice: .worktrees) }
+    static func processes(_ measure: OwnerMeasure) -> UsageKey { UsageKey(measure: measure, slice: .processes) }
+
+    var worktree: Bool { slice == .worktrees }
 
     /// The number stored in the `measure` column.
-    var code: Int { (worktree ? 64 : 0) + measure.rawValue }
+    var code: Int { slice.rawValue + measure.rawValue }
 
-    /// Every stored usage series.
+    /// Every stored usage series. Single processes keep CPU time and memory only.
     static let all: [UsageKey] = OwnerMeasure.allCases.map(owners) + OwnerMeasure.allCases.map(worktrees)
+        + [processes(.cpuTime), processes(.memory)]
 
     static func < (lhs: UsageKey, rhs: UsageKey) -> Bool { lhs.code < rhs.code }
 }
@@ -186,6 +196,7 @@ struct SubjectInfo: Hashable, Sendable {
     var bundlePath: String?
 
     static let worktreeKind = "worktree"
+    static let processKind = "process-instance"
 
     init(kind: String, key: String, name: String, bundlePath: String?) {
         self.kind = kind; self.key = key; self.name = name; self.bundlePath = bundlePath
@@ -199,7 +210,24 @@ struct SubjectInfo: Hashable, Sendable {
         self.init(kind: Self.worktreeKind, key: worktree.path ?? "", name: worktree.title, bundlePath: nil)
     }
 
+    /// A single process: key "pid name"; the owner it belongs to is kept in `bundlePath` as
+    /// "ownerKind/ownerKey" (the column is otherwise unused for processes).
+    init(_ process: ProcessReading) {
+        self.init(kind: Self.processKind, key: "\(process.pid) \(process.name)", name: process.name,
+                  bundlePath: process.owner.map { "\($0.kind.rawValue)/\($0.key)" })
+    }
+
     var identity: SubjectID { SubjectID(kind: kind, key: key) }
+
+    /// The process this subject stands for, when it is one.
+    var process: (pid: Int32, name: String, owner: OwnerID?)? {
+        guard kind == Self.processKind, let pid = Int32(key.split(separator: " ").first ?? "") else { return nil }
+        let owner = bundlePath.flatMap { path -> OwnerID? in
+            guard let slash = path.firstIndex(of: "/"), let kind = OwnerKind(rawValue: String(path[..<slash])) else { return nil }
+            return OwnerID(kind: kind, key: String(path[path.index(after: slash)...]))
+        }
+        return (pid, name, owner)
+    }
 
     /// The owner, when this is one.
     var owner: Owner? {

@@ -18,6 +18,8 @@ public struct Arguments: Equatable, Sendable {
     public var sort: Sort = .cpu
     public var worktrees = false
     public var processes = false
+    /// vitals and top: sample here even when the app is recording.
+    public var sample = false
 
     /// Every command the tool answers, in the order the help lists them. The help table is
     /// built from this list, so the columns always line up and no command is left out.
@@ -34,7 +36,7 @@ public struct Arguments: Equatable, Sendable {
         ("caches", "Shared package caches and stores, with their clean-up commands (never run)"),
         ("toolchains", "Installed runtime versions and package managers"),
         ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
-    ] + InsightsCLI.commandTable
+    ] + HistoryCLI.commandTable + InsightsCLI.commandTable
 
     /// Options shared by the core commands, as (flag, summary).
     static let optionTable: [(flag: String, summary: String)] = [
@@ -44,6 +46,7 @@ public struct Arguments: Equatable, Sendable {
         ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
         ("--worktrees", "top: slice by git worktree instead of by owner"),
         ("--processes", "top: one row per process (with its owner) instead of per owner"),
+        ("--sample", "vitals, top: sample here even while the app is recording (otherwise its history is read)"),
         ("-h, --help", "Show this help"),
         ("--version", "Show the version"),
     ]
@@ -96,6 +99,8 @@ public struct Arguments: Equatable, Sendable {
                 args.worktrees = true
             case "--processes":
                 args.processes = true
+            case "--sample":
+                args.sample = true
             case "--interval":
                 let text = try value(for: a)
                 guard let seconds = Double(text), seconds >= 0.2, seconds <= 60 else {

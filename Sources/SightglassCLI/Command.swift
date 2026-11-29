@@ -2,6 +2,7 @@ import Foundation
 import SightglassAI
 import SightglassDeveloper
 import SightglassEngine
+import SightglassHistory
 import SightglassInsights
 import SightglassNetwork
 import SightglassPackages
@@ -14,6 +15,7 @@ public enum SightglassCommand {
         if argv.first == AICLI.command { exit(await AICLI.run(Array(argv.dropFirst()))) }
         if let first = argv.first, PackagesCLI.commands.contains(first) { exit(await PackagesCLI.run(argv)) }
         if let first = argv.first, InsightsCLI.commands.contains(first) { exit(await InsightsCLI.run(argv)) }
+        if let first = argv.first, HistoryCLI.commands.contains(first) { exit(await HistoryCLI.run(argv)) }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))
             switch arguments.command {
@@ -43,6 +45,7 @@ enum Commands {
         var sources = EngineSources.system()
         sources.tunnel = SystemTunnelSource()
         let sampler = Sampler(sources: sources, plan: plan)
+        await sampler.setFrequencyActive(true)
         await sampler.sampleOnce(tiers)
         try await Task.sleep(for: .seconds(interval))
         return await sampler.sampleOnce(tiers)
@@ -56,10 +59,21 @@ enum Commands {
     // MARK: vitals
 
     static func vitals(_ arguments: Arguments) async throws {
+        if !arguments.sample, let store = await HistoryCLI.recentStore() {
+            return try await HistoryCLI.vitals(store, json: arguments.json, database: HistoryConfiguration.defaultFileURL)
+        }
         let interval = arguments.interval ?? 1
         let s = try await sample(interval: interval, tiers: [.vitals, .sensors, .slow])
         if arguments.json { return try printJSON(s) }
         print(VitalsText.render(s, interval: interval))
+        print("\n" + ownSampleNote(arguments, interval: interval))
+    }
+
+    /// Says where the figures came from when this command sampled them itself.
+    static func ownSampleNote(_ arguments: Arguments, interval: Double) -> String {
+        arguments.sample
+            ? String(format: "Sampled by this command over %.1f s (--sample).", interval)
+            : String(format: "Sampled by this command over %.1f s: Sightglass is not recording.", interval)
     }
 
     // MARK: top
@@ -127,9 +141,13 @@ enum Commands {
         }
         print(table.render())
         print(String(format: "\nWindow %.2f s. Processes of other users are not readable without elevated access.", elapsed))
+        print(ownSampleNote(arguments, interval: interval))
     }
 
     static func top(_ arguments: Arguments) async throws {
+        if !arguments.sample, !arguments.worktrees, let store = await HistoryCLI.recentStore() {
+            return try await HistoryCLI.top(store, arguments)
+        }
         if arguments.processes { return try await processes(arguments) }
         let interval = arguments.interval ?? 2
         let s = try await sample(interval: interval, tiers: [.vitals, .processes, .sensors])
@@ -160,6 +178,9 @@ enum Commands {
                 coreCount: s.cpu.cores.count))
         }
         print(arguments.worktrees ? TopText.worktrees(attribution) : TopText.owners(shown, other: other, attribution: attribution))
+        print("\n" + (arguments.worktrees && !arguments.sample
+            ? String(format: "Sampled by this command over %.1f s: the app's history does not keep worktree rows for top.", interval)
+            : ownSampleNote(arguments, interval: interval)))
     }
 
     // MARK: ports
@@ -184,6 +205,7 @@ enum Commands {
         }
         print(table.render())
         print("\n\(ports.count) listening TCP \(ports.count == 1 ? "port" : "ports"). Ports held by other users' processes are not visible without elevated access.")
+        print("Read by this command: the app does not record ports.")
     }
 
     static func kindLabel(_ kind: OwnerKind) -> String {

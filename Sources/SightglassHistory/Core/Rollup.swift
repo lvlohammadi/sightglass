@@ -12,9 +12,15 @@ struct ResolvedUsageSample: Sendable, Equatable {
     var owners: [(slot: Int64, values: [OwnerMeasure: OwnerValue])]
     /// One entry per worktree slot.
     var worktrees: [(slot: Int64, values: [OwnerMeasure: OwnerValue])] = []
+    /// One entry per single-process slot.
+    var processes: [(slot: Int64, values: [OwnerMeasure: OwnerValue])] = []
 
     func slices(_ key: UsageKey) -> [(slot: Int64, values: [OwnerMeasure: OwnerValue])] {
-        key.worktree ? worktrees : owners
+        switch key.slice {
+        case .owners: owners
+        case .worktrees: worktrees
+        case .processes: processes
+        }
     }
 
     static func == (lhs: ResolvedUsageSample, rhs: ResolvedUsageSample) -> Bool {
@@ -22,7 +28,7 @@ struct ResolvedUsageSample: Sendable, Equatable {
             a.count == b.count && zip(a, b).allSatisfy { $0.slot == $1.slot && $0.values == $1.values }
         }
         return lhs.timeMilliseconds == rhs.timeMilliseconds && lhs.durationNanoseconds == rhs.durationNanoseconds
-            && same(lhs.owners, rhs.owners) && same(lhs.worktrees, rhs.worktrees)
+            && same(lhs.owners, rhs.owners) && same(lhs.worktrees, rhs.worktrees) && same(lhs.processes, rhs.processes)
     }
 }
 
@@ -42,7 +48,8 @@ enum Rollup {
 
     /// Sums duplicate owners and drops negative counter deltas. Nil for an invalid window.
     static func resolve(_ sample: UsageSample, slot: (Owner) -> Int64,
-                        worktreeSlot: (WorktreeReading) -> Int64 = { _ in 0 }) -> ResolvedUsageSample? {
+                        worktreeSlot: (WorktreeReading) -> Int64 = { _ in 0 },
+                        processSlot: (ProcessReading) -> Int64 = { _ in 0 }) -> ResolvedUsageSample? {
         guard sample.durationNanoseconds > 0 else { return nil }
         func combine(_ readings: [(Int64, [OwnerMeasure: OwnerValue])]) -> [(slot: Int64, values: [OwnerMeasure: OwnerValue])] {
             var order: [Int64] = []
@@ -63,7 +70,8 @@ enum Rollup {
         return ResolvedUsageSample(timeMilliseconds: TimeMath.milliseconds(sample.time),
                                    durationNanoseconds: sample.durationNanoseconds,
                                    owners: combine(sample.owners.map { (slot($0.owner), $0.values) }),
-                                   worktrees: combine(sample.worktrees.map { (worktreeSlot($0), $0.values) }))
+                                   worktrees: combine(sample.worktrees.map { (worktreeSlot($0), $0.values) }),
+                                   processes: combine(sample.processes.map { (processSlot($0), $0.values) }))
     }
 
     // MARK: Vitals
