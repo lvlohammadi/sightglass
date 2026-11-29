@@ -11,7 +11,7 @@ struct DiskPanel: View {
         let s = model.snapshot
         let d = s?.disk
         PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator) {
-            ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume, sequence: s?.sequence ?? 0) }
+            ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
             if d?.volumes.isEmpty ?? true { QuietNote(text: "Reading volume space…") }
 
             VStack(alignment: .leading, spacing: 6) {
@@ -71,10 +71,11 @@ struct DiskPanel: View {
 
 /// One volume as a glass tank (DESIGN.md 16.3): used space is the liquid, purgeable space a
 /// lighter band, the free figure beside the name.
-struct VolumeCard: View {
+struct VolumeCard: View, Equatable {
     var volume: VolumeSpace
-    var sequence: UInt64 = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func == (a: VolumeCard, b: VolumeCard) -> Bool { a.volume == b.volume }
 
     var body: some View {
         let total = Double(max(volume.totalBytes, 1))
@@ -92,9 +93,11 @@ struct VolumeCard: View {
                     .fontDesign(Look.current.fontDesign)
                 Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
-            // The meniscus leans one step per sample; still under Reduce Motion.
+            // The meniscus leans a little differently each time the level changes (space is read
+            // every 30 s), so it moves with the liquid and the card does not redraw every second.
+            // Still under Reduce Motion.
             GlassTank(used: used / total, purgeable: purgeable / total, color: Tokens.Palette.disk,
-                      tilt: reduceMotion ? 0 : sin(Double(sequence % 64) * 1.3))
+                      tilt: reduceMotion ? 0 : sin(Double((volume.availableBytes / 100_000_000) % 64) * 1.3))
             HStack(spacing: 12) {
                 legend("Used \(Format.diskBytes(UInt64(used)).text)", Tokens.Palette.disk)
                 if volume.purgeableBytes.isAvailable { legend("Purgeable \(Format.diskBytes(UInt64(purgeable)).text)", Tokens.Palette.disk.opacity(0.4)) }

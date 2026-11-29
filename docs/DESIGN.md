@@ -408,7 +408,7 @@ Sightglass shows before it states. Every figure keeps its number, and every numb
 | Density | **Regular**, Compact | Compact takes 4 pt off the panel padding and section gaps, 25% off graph heights and shows four owner rows instead of five. Type sizes do not change. |
 | Figures | **Standard**, Rounded, Monospaced | The design of the digits in values only (labels stay in the system font). All three are tabular, so widths stay fixed. |
 
-The current look lives in one place (`Look`, read by `Tokens`), so a change applies to every open view at once. A panel created after a theme change opens in the new theme.
+The current look lives in one place (`Look`, read by `Tokens`). Tokens read it without registering with Observation (they are read hundreds of times per update); each panel's root and the Settings window read it once, observed, so a change rebuilds the open panel at once. The main window picks a change up on its next update. A panel opened after a theme change opens in the new theme.
 
 ### 16.2 Menu bar item styles (per item)
 
@@ -437,17 +437,17 @@ The Settings window has a live preview of every enabled item, drawn by the real 
 |---|---|---|
 | Arc gauge | A 270° arc with a gradient stroke along the arc and round caps; the value inside; a small tick at the highest value of the last hour (from the in-memory history). | CPU hero, GPU card |
 | Ring | A 360° ring with the same stroke; small rings sit at the top right of overview cards. | Overview cards, battery |
-| Core map | Cores as rounded cells grouped by cluster (performance first), each cell filled from the bottom to its load with the cluster hue, the fill getting more opaque as load rises; a thin underline per cluster for frequency, dashed with the reason in a tooltip where the chip does not report it. | CPU |
+| Core map | Cores as equal rounded cells grouped by cluster (performance first, a wider gap between clusters), each filled from the bottom to its load in the cluster hue, the fill more opaque as load rises; a thin line under each cluster for its frequency, drawn only when the chip reports one (the engine does not read frequency yet; the section's tooltip says so). Two flat layers per cell, no gradient or border: it redraws every second. | CPU |
 | Owner row | The real app icon (or a drawn symbol), name, figure, a gradient share bar, and a 44 × 14 pt trend of that owner's last minute. Trends come from a bounded per-owner ring (at most 24 owners per resource, 60 s) fed by the process sweeps the engine already does. | CPU, memory, disk, power, overview |
 | Composition ring | Memory as a segmented ring (app, wired, compressed, cached, free) with the used figure in the centre; pressure as an outer arc in three zones with a marker; swap as a thin inner arc. | Memory |
 | Mirrored graph | Download above a centre line, upload below, each with a gradient fill and a glowing newest point. | Network, disk activity |
 | Dual micro-bars | Two 3 pt bars per row, down over up, on the panel's shared scale. | Network interfaces (per-app traffic needs elevated access on macOS 27) |
-| Glass tank | A horizontal sight glass per volume: a liquid fill for used space, a lighter band for purgeable space, a bright meniscus line at the liquid's edge and a highlight along the glass. The meniscus tilts one step per sample, so it moves only when the panel already redraws; it stands still under Reduce Motion. The tank is the product's own motif and is used for volumes only. | Disk |
+| Glass tank | A horizontal sight glass per volume: a liquid fill for used space, a lighter band for purgeable space, a bright meniscus line at the liquid's edge and a highlight along the glass. The meniscus leans a little differently each time the level changes (free space is read every 30 s), so it moves with the liquid and the card never redraws on its own; it stands still under Reduce Motion. (A meniscus stepping every second doubled the disk panel's cost.) The tank is the product's own motif and is used for volumes only. | Disk |
 | Heat strip | A cool-to-hot gradient track (memory hue to heat to critical) with a marker at the reading. 60 °C and above shows the marker filled. | Power and heat |
 | Battery ring | A ring at the charge level; while charging, a brighter band steps around the ring once per sample (still under Reduce Motion), and a bolt sits in the centre. | Power and heat |
 | Drawn symbols | The glyph and its states, worktree, container, agent and port, drawn on the glyph's 24-unit grid with its 1.6 pt stroke, for what SF Symbols lacks. | Owner tiles, gallery |
 
-Every graph uses the graph style of 16.1, round joins and caps, a haloed dot on the newest sample, and hover scrubbing: a hairline, a dot on the line and a small label with the value and the time. SF Symbols are drawn hierarchically; symbols that represent a level take it as a variable value (battery); a symbol bounces once when its state changes. Nothing loops: a looping animation re-renders the whole panel every frame (section 7, `docs/overhead.md`), and the budget wins. Under Reduce Motion even the one-shot effects are off.
+Owner rows compare their content and redraw only when the process sweep or their trend changes, not on every one-second snapshot. Every graph uses the graph style of 16.1, round joins and caps, a haloed dot on the newest sample, and hover scrubbing: a hairline, a dot on the line and a small label with the value and the time. SF Symbols are drawn hierarchically; symbols that represent a level take it as a variable value (battery); a symbol bounces once when its state changes. Nothing loops: a looping animation re-renders the whole panel every frame (section 7, `docs/overhead.md`), and the budget wins. Under Reduce Motion even the one-shot effects are off.
 
 Prose stays as in section 12: labels of one or two words; explanations in tooltips.
 

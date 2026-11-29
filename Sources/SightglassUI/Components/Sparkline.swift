@@ -119,7 +119,8 @@ struct SeriesBars: Shape {
     var values: [Double?]
     var slots: Int
     var ceiling: Double?
-    var maxBars = 60
+    /// At most 40 bars: each is a subpath the renderer fills on every one-second update.
+    var maxBars = 40
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -138,8 +139,7 @@ struct SeriesBars: Shape {
             guard let v = bucket.max() else { continue }
             let f = CGFloat(min(max(v / top, 0), 1))
             let h = max(1, f * (rect.height - 2))
-            path.addRoundedRect(in: CGRect(x: rect.minX + CGFloat(bar) * width + gap / 2, y: rect.maxY - h, width: max(width - gap, 0.8), height: h),
-                                cornerSize: CGSize(width: min(1.5, width / 3), height: min(1.5, width / 3)))
+            path.addRect(CGRect(x: rect.minX + CGFloat(bar) * width + gap / 2, y: rect.maxY - h, width: max(width - gap, 0.8), height: h))
         }
         return path
     }
@@ -172,8 +172,8 @@ struct Sparkline: View {
                 SeriesLine(values: values, slots: slots, ceiling: ceiling)
                     .stroke(color, style: StrokeStyle(lineWidth: lineWidth + 0.2, lineCap: .round, lineJoin: .round))
             case .bars:
-                SeriesBars(values: values, slots: slots, ceiling: ceiling)
-                    .fill(LinearGradient(colors: [color, color.opacity(0.45)], startPoint: .top, endPoint: .bottom))
+                // A flat fill: a gradient over many subpaths is the costliest thing a graph can draw.
+                SeriesBars(values: values, slots: slots, ceiling: ceiling).fill(color.opacity(0.8))
             case .step:
                 if fillOpacity > 0 {
                     SeriesStepLine(values: values, slots: slots, ceiling: ceiling, closed: true).fill(gradient.opacity(0.7))

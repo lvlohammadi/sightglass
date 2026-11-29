@@ -181,7 +181,7 @@ import Testing
         // Two bars, no bar for the missing samples.
         #expect(path.boundingRect.width > 40)
         var rects = 0
-        path.forEach { if case .move = $0 { rects += 1 } }
+        path.forEach { if case .closeSubpath = $0 { rects += 1 } }
         #expect(rects == 2)
     }
 }
