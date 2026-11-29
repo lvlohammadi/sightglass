@@ -65,9 +65,11 @@ defect is fixed.
   every user's listeners is done by hand from Terminal, and the tool says so.
 - `netstat -p tcp` prints nothing at all when started through Foundation's `Process`, so the tool
   never passes `-p`.
-- Sightglass's JSON timestamps have whole seconds, so its sampling window is placed from the start
-  and exit times of its process: each same-window reference is the bracket over every place the
-  window can be inside that span.
+- `sightglass top --json` states its window (`windowStart`, `windowEnd`, microseconds), and the owner
+  checks use it. The vitals output gives only the sample's timestamp, so its window is still placed
+  from the start and exit times of the process: each same-window reference is the bracket over every
+  place the window can be inside that span. Under heavy outside load (a load average near 30) a few
+  rounds of the loopback and disk rates can fall outside that bracket.
 - Rows marked **info** compare with a tool that measures a different window (`top`'s own samples,
   `iostat`, before-and-after deltas, the battery gauge). They are shown for context and never decide
   pass or fail.
