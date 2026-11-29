@@ -88,6 +88,24 @@ final class RewindCountingSource: RewindSource, @unchecked Sendable {
         #expect(!model.isTimerRunning)
     }
 
+    @Test func spacePlaysAndPausesAndArrowsStep() async {
+        let (model, _, _) = model()
+        #expect(RewindModel.Key(.space) == .space && RewindModel.Key(.leftArrow) == .left && RewindModel.Key(.rightArrow) == .right)
+        #expect(RewindModel.Key("x") == nil)
+        await model.handle(.space)                 // from idle: loads the hour and plays
+        #expect(model.phase == .playing)
+        #expect(model.isTimerRunning)
+        await model.handle(.space)
+        #expect(model.phase == .paused)
+        #expect(!model.isTimerRunning)
+        let start = model.position
+        await model.handle(.right)
+        await model.handle(.right)
+        await model.handle(.left)
+        #expect(model.position == start.map { $0.addingTimeInterval(1) })
+        #expect(model.phase == .paused)
+    }
+
     @Test func unavailableSourceShowsTheReason() async {
         let model = RewindModel(source: UnavailableRewindSource(reason: "No recorded history yet"), playhead: RewindPlayhead())
         await model.prepare()

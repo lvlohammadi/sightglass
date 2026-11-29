@@ -29,13 +29,26 @@ struct RewindControl: View {
         .padding(.horizontal, Tokens.Space.cardPadH)
         .padding(.vertical, Tokens.Space.cardPad)
         .card()
+        // Space plays and pauses, the arrow keys step one recorded frame (DESIGN 15.2), while
+        // the control has keyboard focus (click it or tab to it).
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.space, .leftArrow, .rightArrow]) { press in
+            guard let key = RewindModel.Key(press.key) else { return .ignored }
+            Task { await model.handle(key) }
+            return .handled
+        }
         .onDisappear { model.stop() }
     }
+
+    @FocusState private var focused: Bool
 
     private var canStep: Bool { model.phase == .paused || model.phase == .playing }
 
     private var playButton: some View {
         Button {
+            focused = true
             if model.phase == .idle || model.phase == .noHistory {
                 Task { await model.prepare(); model.play() }
             } else {
