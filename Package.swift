@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "SightglassEngine", targets: ["SightglassEngine"]),
         .executable(name: "sightglass", targets: ["sightglass"]),
+        .executable(name: "sightglass-helper", targets: ["sightglass-helper"]),
         // Named apart from the CLI: "Sightglass" and "sightglass" are the same path on a case-insensitive disk.
         .executable(name: "SightglassApp", targets: ["SightglassApp"]),
     ],
@@ -22,7 +23,7 @@ let package = Package(
         ),
         .target(
             name: "SightglassEngine",
-            dependencies: ["CSightglassPrivate"],
+            dependencies: ["CSightglassPrivate", "SightglassHelperKit"],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedFramework("IOKit"),
@@ -45,7 +46,7 @@ let package = Package(
         .target(
             name: "SightglassUI",
             dependencies: ["SightglassEngine", "SightglassNetwork", "SightglassHistory", "SightglassDeveloper",
-                           "SightglassPackages", "SightglassAI", "SightglassInsights"],
+                           "SightglassPackages", "SightglassAI", "SightglassInsights", "SightglassHelperKit"],
             // The String Catalog lives with the code it translates; scripts/update-strings.sh keeps
             // it in step and scripts/make-app.sh compiles it into the app's main bundle, where
             // SwiftUI looks. Processing it here would need Xcode for every build.
@@ -161,6 +162,23 @@ let package = Package(
         .testTarget(
             name: "SightglassInsightsTests",
             dependencies: ["SightglassInsights", "SightglassHistory", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // The optional privileged helper (PRD 7.10, 11): its protocol, shared with the engine, and
+        // the root daemon itself, which answers one read-only request.
+        .target(
+            name: "SightglassHelperKit",
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedFramework("Security")]
+        ),
+        .executableTarget(
+            name: "sightglass-helper",
+            dependencies: ["SightglassHelperKit"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassHelperKitTests",
+            dependencies: ["SightglassHelperKit", "SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]

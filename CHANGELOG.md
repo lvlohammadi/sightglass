@@ -90,6 +90,10 @@ toolchain (Xcode 27.2 or its Command Line Tools).
   an update rate per module, history retention and storage cap, and export and import
   of settings. Reduce Transparency forces the solid theme, Increase Contrast strengthens
   lines and secondary text, and Reduce Motion holds the menu bar glyph's wave still.
+- **Privileged helper (optional).** A root launchd daemon, installed and removed only from
+  Settings › Privacy through macOS's administrator prompt, that answers one read-only
+  question: the counters of processes owned by root and other accounts. With it, WindowServer
+  and the kernel are measured instead of being left in the unreadable remainder.
 - **Localisation.** A String Catalog (`Sources/SightglassUI/Resources/Localizable.xcstrings`) kept in step with
   the sources by `scripts/update-strings.sh` and compiled into the bundle.
 - **Release tooling.** An app icon in the system's layered format with light, dark and

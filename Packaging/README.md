@@ -10,6 +10,7 @@ Everything that turns the Swift package into a Mac app and a Homebrew formula.
 | `AppIcon.icon` | The app icon: an Icon Composer document (SVG layers and `icon.json`). |
 | `flatten-icon.swift` | Draws a flat `.icns` from `AppIcon.icon` on Macs without Xcode. |
 | `sightglass.rb` | The Homebrew formula, building from source. |
+| `helper/install-helper.sh`, `helper/remove-helper.sh` | Install and remove the optional privileged helper (copied into the bundle; run as root through the administrator prompt in Settings › Privacy). |
 
 ## The icon
 
@@ -63,3 +64,23 @@ git -C homebrew-tap commit -am "sightglass X.Y.Z" && git -C homebrew-tap push
 
 Users then run `brew install lvlohammadi/tap/sightglass`. The source archive is only
 downloadable once the `sightglass` repository is public.
+
+## The privileged helper
+
+`sightglass-helper` runs as root under launchd and answers one request: the counters of
+the processes the installing user cannot read (root's and other accounts'). It is
+optional; the app works without it.
+
+It is a plain launchd daemon, not `SMAppService.daemon`, because `SMAppService` daemons
+are tied to a Team ID that an ad-hoc signature does not have. Registration is refused
+("Operation not permitted"), or the job breaks at the first update with a launch
+constraint violation. A plain daemon in `/Library/LaunchDaemons`, installed by the owner with an
+administrator password, needs no certificate.
+
+- Install: Settings › Privacy › Install…, or `sudo "/Applications/Sightglass.app/Contents/Resources/helper/install-helper.sh" "$(id -u)"`.
+- Remove: Settings › Privacy › Remove…, or `sudo …/remove-helper.sh`.
+- It writes only its socket, `/var/run/io.github.lvlohammadi.sightglass.helper.socket`
+  (owned by the installing user, mode 0600).
+- It answers only that user, running code signed with Sightglass's identifiers.
+- It speaks a versioned JSON protocol (`Sources/SightglassHelperKit`).
+- After an app update that changes the protocol version, Settings offers Update….

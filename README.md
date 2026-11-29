@@ -153,6 +153,9 @@ Other commands: `ports`, `net`, `worktrees`, `agents`, `containers`, `units`, `d
   now": Location only to show the Wi-Fi network's name, Notifications for alerts, and
   Local Network to measure how quickly the router answers.
 - Nothing is written to hardware: temperatures and fans are read only.
+- The optional privileged helper (Settings › Privacy) runs as root only after you install it
+  with an administrator password. It answers one read-only question, only to your copy of
+  Sightglass, and is removed from the same place.
 
 ## What it costs
 
