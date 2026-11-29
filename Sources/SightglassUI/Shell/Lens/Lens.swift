@@ -1,0 +1,208 @@
+import AppKit
+import SightglassEngine
+import SwiftUI
+
+/// What Lens says about the app in front. Built from figures the app already holds; pure,
+/// so the matching and the verdict are tested without a window.
+struct LensSummary: Equatable {
+    /// How this moment compares with the app's own last hour (from the in-memory hour).
+    enum Verdict: Equatable {
+        case usual
+        case higher
+        case lower
+        /// Not among the hour's busiest owners, or not enough of the hour yet.
+        case unknown
+    }
+
+    var appName: String
+    var usage: OwnerUsage?
+    /// CPU share of one core per bucket over the last hour, nil where nothing was recorded.
+    var hour: [Double?]
+    var hourAverage: Double?
+    var verdict: Verdict
+
+    /// The owner the front app belongs to: same bundle first, then same name.
+    static func owner(bundlePath: String?, name: String, in owners: [OwnerUsage]) -> OwnerUsage? {
+        if let bundlePath, let found = owners.first(where: { $0.owner.bundlePath == bundlePath }) { return found }
+        return owners.first { $0.owner.name == name }
+    }
+
+    /// Higher when now is above twice the hour's average and at least 10 points of one core
+    /// above it; lower below half of it; usual otherwise. Unknown without at least ten
+    /// recorded buckets: a verdict needs a baseline.
+    static func verdict(now: Double?, hour: [Double?]) -> Verdict {
+        let recorded = hour.compactMap { $0 }
+        guard let now, recorded.count >= 10 else { return .unknown }
+        let average = recorded.reduce(0, +) / Double(recorded.count)
+        if now > average * 2, now - average >= 0.10 { return .higher }
+        if now < average / 2, average - now >= 0.10 { return .lower }
+        return .usual
+    }
+
+    static func make(appName: String, bundlePath: String?, owners: [OwnerUsage], window: HistoryWindow?) -> LensSummary {
+        let usage = owner(bundlePath: bundlePath, name: appName, in: owners)
+        let layer = usage.flatMap { usage in window?.layers.first { $0.owner.id == usage.owner.id } }
+        let hour = layer?.values ?? []
+        return LensSummary(appName: appName, usage: usage, hour: hour, hourAverage: layer?.average,
+                           verdict: verdict(now: usage?.cpu.value, hour: hour))
+    }
+}
+
+/// The card: the front app's CPU, memory, energy and network now, its last hour, whether
+/// that is usual for it, and what it belongs to.
+struct LensCard: View {
+    let summary: LensSummary
+    let icon: NSImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                if let icon { Image(nsImage: icon).resizable().frame(width: 32, height: 32) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(summary.appName).font(.headline).lineLimit(1)
+                    Text(belongsTo).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                verdictChip
+            }
+            if let usage = summary.usage {
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+                    GridRow {
+                        figure("CPU", usage.cpu.map(Format.cpuPercent))
+                        figure("Memory", .measured(Format.bytes(usage.memoryBytes).text))
+                        figure("Energy", usage.energyWatts.map(Format.watts))
+                        figure("Network", usage.networkBytesPerSecond.map { Format.rate(bytesPerSecond: $0).text + "/s" })
+                    }
+                }
+                HourLine(values: summary.hour)
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    .frame(height: 36)
+                    .overlay(alignment: .bottomLeading) {
+                        if summary.hour.compactMap({ $0 }).isEmpty {
+                            Text("Not among this hour's busiest").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                Text("Last hour").font(.caption2).foregroundStyle(.tertiary)
+            } else {
+                Text("No readable processes").foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(width: 340, alignment: .leading)
+    }
+
+    private var belongsTo: String {
+        guard let usage = summary.usage else { return "" }
+        let kind: String = switch usage.owner.id.kind {
+        case .app, .appExtension: String(localized: "App")
+        case .agentSession: String(localized: "Coding agent")
+        case .containerRuntime: String(localized: "Container runtime")
+        case .modelServer: String(localized: "Model server")
+        case .process, .other: String(localized: "Process")
+        case .system: "macOS"
+        }
+        return "\(kind) · \(usage.owner.name) · \(usage.processCount)"
+    }
+
+    @ViewBuilder private var verdictChip: some View {
+        switch summary.verdict {
+        case .usual: chip("Usual", .secondary)
+        case .higher: chip("Higher than usual", .orange)
+        case .lower: chip("Lower than usual", .secondary)
+        case .unknown: EmptyView()
+        }
+    }
+
+    private func chip(_ text: LocalizedStringKey, _ color: Color) -> some View {
+        Text(text).font(.caption.weight(.medium)).foregroundStyle(color)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Capsule().fill(color.opacity(0.12)))
+    }
+
+    private func figure(_ label: LocalizedStringKey, _ reading: Reading<String>) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+            switch reading {
+            case .measured(let text): Text(text).font(.body.monospacedDigit())
+            case .estimated(let text): Text("≈" + text).font(.body.monospacedDigit())
+            case .unavailable(let reason): Text("—").foregroundStyle(.secondary).help(reason)
+            }
+        }
+    }
+}
+
+/// The hour as a line, gaps left open. A shape, not a Canvas (AGENTS.md).
+struct HourLine: Shape {
+    var values: [Double?]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let peak = max(values.compactMap { $0 }.max() ?? 0, 0.01)
+        guard values.count > 1 else { return path }
+        var drawing = false
+        for (i, value) in values.enumerated() {
+            guard let value else { drawing = false; continue }
+            let point = CGPoint(x: rect.minX + rect.width * CGFloat(i) / CGFloat(values.count - 1),
+                                y: rect.maxY - rect.height * CGFloat(value / peak))
+            if drawing { path.addLine(to: point) } else { path.move(to: point); drawing = true }
+        }
+        return path
+    }
+}
+
+/// Opens the card for the app in front, over it, without taking it out of the front: the
+/// panel does not activate Sightglass. Esc, a click elsewhere or the shortcut again closes it.
+/// The front app comes from `NSWorkspace.frontmostApplication`, which needs no permission.
+///
+/// Hook in: `AppDelegate.applicationDidFinishLaunching`:
+/// `GlobalShortcut.shared.register(.lens) { [weak self] in guard let self else { return }; LensController.shared.toggle(model: self.model) }`
+@MainActor
+final class LensController {
+    static let shared = LensController()
+    private var panel: FloatingCard?
+
+    func toggle(model: AppModel) {
+        if panel != nil { close(); return }
+        guard let app = NSWorkspace.shared.frontmostApplication else { return }
+        let owners = model.snapshot?.attribution?.owners ?? []
+        let sampler = model.sampler
+        Task { @MainActor in
+            let window = await sampler.ownerWindow(.cpu, length: 3_600, end: Date(), buckets: 60)
+            let summary = LensSummary.make(appName: app.localizedName ?? "?", bundlePath: app.bundleURL?.path,
+                                           owners: owners, window: window)
+            self.show(LensCard(summary: summary, icon: app.icon))
+        }
+    }
+
+    private func show(_ card: LensCard) {
+        let panel = FloatingCard(contentRect: NSRect(x: 0, y: 0, width: 340, height: 220), takesFocus: false)
+        let hosting = NSHostingView(rootView: card.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous)))
+        hosting.sizingOptions = [.preferredContentSize]
+        panel.contentView = hosting
+        panel.setContentSize(hosting.fittingSize)
+        panel.onEscape = { [weak self] in self?.close() }
+        let mouse = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
+        if let visible = screen?.visibleFrame {
+            panel.setFrameTopLeftPoint(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.maxY - 24))
+        }
+        self.panel = panel
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    func close() {
+        panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel = nil
+    }
+}
+
+private extension Reading {
+    func map<T: Sendable>(_ transform: (Value) -> T) -> Reading<T> {
+        switch self {
+        case .measured(let v): .measured(transform(v))
+        case .estimated(let v): .estimated(transform(v))
+        case .unavailable(let reason): .unavailable(reason)
+        }
+    }
+}
