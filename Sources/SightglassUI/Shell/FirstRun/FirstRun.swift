@@ -18,12 +18,14 @@ struct FirstRunState {
 @MainActor
 enum FirstRunFlow {
     private static var window: NSWindow?
+    private static var state: FirstRunState?
 
     static func showIfNeeded(model: AppModel, defaults: UserDefaults = .standard) {
         let state = FirstRunState(defaults: defaults)
         guard state.shouldShow, window == nil else { return }
+        Self.state = state
         let view = FirstRunView(settings: model.settings, connections: .shared) {
-            state.complete()
+            Self.finish()
             window?.close()
         }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560),
@@ -35,12 +37,19 @@ enum FirstRunFlow {
         window.center()
         // Closing it counts as done too: the screen is shown once.
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in
-            state.complete()
-            MainActor.assumeIsolated { Self.window = nil }
+            MainActor.assumeIsolated {
+                Self.finish()
+                Self.window = nil
+            }
         }
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    private static func finish() {
+        state?.complete()
+        state = nil
     }
 }
 

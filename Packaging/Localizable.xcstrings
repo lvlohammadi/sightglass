@@ -7,6 +7,16 @@
     "%arg" : {
 
     },
+    "%arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg %2$arg"
+          }
+        }
+      }
+    },
     "%arg %arg degrees" : {
       "localizations" : {
         "en" : {
@@ -16,6 +26,9 @@
           }
         }
       }
+    },
+    "%arg apps excluded" : {
+
     },
     "%arg core %arg" : {
       "localizations" : {
@@ -40,6 +53,16 @@
     "%arg is available" : {
 
     },
+    "%arg led with %arg of CPU" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg led with %2$arg of CPU"
+          }
+        }
+      }
+    },
     "%arg on the Mac: %arg · %arg" : {
       "localizations" : {
         "en" : {
@@ -49,6 +72,9 @@
           }
         }
       }
+    },
+    "%arg percent" : {
+
     },
     "%arg performance · %arg efficiency" : {
       "localizations" : {
@@ -66,8 +92,21 @@
     "%arg pt" : {
 
     },
+    "%arg tokens" : {
+
+    },
     "%arg while on battery, in Low Power Mode or under heat" : {
 
+    },
+    "%arg · first token %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · first token %2$arg"
+          }
+        }
+      }
     },
     "%arg%%" : {
 
@@ -78,6 +117,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg%2$arg"
+          }
+        }
+      }
+    },
+    "%arg, %arg today, %arg percent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, %2$arg today, %3$arg percent"
           }
         }
       }
@@ -122,12 +171,32 @@
         }
       }
     },
+    "%arg: %arg · %arg%arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg: %2$arg · %3$arg%4$arg"
+          }
+        }
+      }
+    },
     "%arg: download %arg, upload %arg" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg: download %2$arg, upload %3$arg"
+          }
+        }
+      }
+    },
+    "%arg–%arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg–%2$arg"
           }
         }
       }
@@ -141,7 +210,16 @@
     "2 s" : {
 
     },
+    "24 h" : {
+
+    },
+    "30 days" : {
+
+    },
     "5 s" : {
+
+    },
+    "7 days" : {
 
     },
     "AI" : {
@@ -154,9 +232,6 @@
 
     },
     "Add cell" : {
-
-    },
-    "Alert rules and their history appear here." : {
 
     },
     "Alerts" : {
@@ -177,22 +252,25 @@
     "App" : {
 
     },
-    "Apps" : {
-
-    },
     "Apps, containers, ports, worktrees, models, findings" : {
 
     },
-    "Apps, sites, connection quality and speed appear here." : {
+    "Available when Sightglass runs from Applications" : {
 
     },
-    "Available when Sightglass runs from Applications" : {
+    "Battery cost" : {
+
+    },
+    "Belongs to" : {
 
     },
     "CPU" : {
 
     },
     "CPU energy of this owner's processes" : {
+
+    },
+    "CPU over the selected stretch" : {
 
     },
     "CPU per app" : {
@@ -219,6 +297,12 @@
     "Checking…" : {
 
     },
+    "Clean selected (%arg)…" : {
+
+    },
+    "Clear sites" : {
+
+    },
     "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
 
     },
@@ -243,13 +327,19 @@
     "Copy" : {
 
     },
+    "Core-time" : {
+
+    },
     "Cores" : {
 
     },
     "Custom" : {
 
     },
-    "Dependency folders, caches and toolchains appear here." : {
+    "Delete" : {
+
+    },
+    "Dependency folders unused for 90 days" : {
 
     },
     "Developer" : {
@@ -258,13 +348,19 @@
     "Disk reads and writes over %arg" : {
 
     },
+    "Dismiss" : {
+
+    },
     "Download above the line and upload below it, over %arg" : {
 
     },
-    "Every app and what it used appears here." : {
+    "Download over the last %arg tests" : {
 
     },
     "Everything stays on this Mac." : {
+
+    },
+    "Excluded apps keep their totals but no sites" : {
 
     },
     "Fan speed is read only; Sightglass never changes it." : {
@@ -273,7 +369,7 @@
     "Finding" : {
 
     },
-    "Findings about this Mac appear here." : {
+    "Findings" : {
 
     },
     "GPU" : {
@@ -303,13 +399,22 @@
     "Group" : {
 
     },
+    "Group by domain" : {
+
+    },
+    "Hide app names" : {
+
+    },
     "Holding memory" : {
 
     },
     "If the menu bar is full, hold ⌘ and drag other items aside." : {
 
     },
-    "Insights" : {
+    "Image…" : {
+
+    },
+    "JSON…" : {
 
     },
     "Keep every second" : {
@@ -333,13 +438,16 @@
     "Later" : {
 
     },
-    "Local model servers and coding tools appear here." : {
+    "Link" : {
 
     },
-    "Local model servers, coding-tool usage and provider status appear here." : {
+    "Loads the connection for about 15 seconds" : {
 
     },
     "Location is restricted on this Mac" : {
+
+    },
+    "Lookup URL (answers JSON)" : {
 
     },
     "Memory" : {
@@ -385,6 +493,9 @@
     "Move %arg right" : {
 
     },
+    "Name" : {
+
+    },
     "Needs the app bundle" : {
 
     },
@@ -394,7 +505,25 @@
     "Never checked" : {
 
     },
+    "New rule" : {
+
+    },
+    "No history recorded for this span" : {
+
+    },
+    "No history recorded in this range" : {
+
+    },
+    "No history recorded yet" : {
+
+    },
     "No network connections. Nothing leaves this Mac." : {
+
+    },
+    "No owner is drawing measurable power" : {
+
+    },
+    "No owners recorded at this moment" : {
 
     },
     "No public releases yet" : {
@@ -409,10 +538,16 @@
     "Not now" : {
 
     },
+    "Nothing recorded at this moment" : {
+
+    },
     "Now" : {
 
     },
     "Number" : {
+
+    },
+    "Off" : {
 
     },
     "One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items." : {
@@ -461,6 +596,9 @@
         }
       }
     },
+    "Owner" : {
+
+    },
     "P %arg · E %arg" : {
       "localizations" : {
         "en" : {
@@ -471,7 +609,7 @@
         }
       }
     },
-    "Packages" : {
+    "Packages and toolchains" : {
 
     },
     "Packages ›" : {
@@ -481,6 +619,9 @@
 
     },
     "Paused" : {
+
+    },
+    "Peak at %arg" : {
 
     },
     "Performance" : {
@@ -499,19 +640,37 @@
     "Port" : {
 
     },
+    "Position in the last hour" : {
+
+    },
     "Power and heat" : {
 
     },
     "Previous" : {
 
     },
+    "Previous period" : {
+
+    },
+    "Probes go to the router %arg" : {
+
+    },
     "Process" : {
+
+    },
+    "Processes" : {
 
     },
     "Public address lookup" : {
 
     },
+    "Quality" : {
+
+    },
     "Quit" : {
+
+    },
+    "Quit %arg…" : {
 
     },
     "Quit Sightglass" : {
@@ -520,10 +679,16 @@
     "Read %arg" : {
 
     },
+    "Reads the providers' public status pages every 5 minutes" : {
+
+    },
+    "Recent work" : {
+
+    },
     "Reclaim space" : {
 
     },
-    "Recorded history appears here." : {
+    "Refresh" : {
 
     },
     "Remove %arg" : {
@@ -559,6 +724,9 @@
     "Sampling" : {
 
     },
+    "Save and replay" : {
+
+    },
     "Search" : {
 
     },
@@ -569,6 +737,12 @@
 
     },
     "Show in Finder" : {
+
+    },
+    "Show in Timeline" : {
+
+    },
+    "Show resolved" : {
 
     },
     "Shows" : {
@@ -603,6 +777,9 @@
         }
       }
     },
+    "Site history" : {
+
+    },
     "Space" : {
 
     },
@@ -613,6 +790,9 @@
 
     },
     "Spectrum: one hue per resource. Mono: one blue, resources differ in lightness. Accent: the same from your accent colour." : {
+
+    },
+    "Speed" : {
 
     },
     "Start" : {
@@ -648,10 +828,10 @@
     "Threads are counted for your own processes; other users' processes need the optional helper." : {
 
     },
-    "Timeline" : {
+    "To tell you when something needs attention." : {
 
     },
-    "To tell you when something needs attention." : {
+    "Toolchains unused for 90 days, not the default" : {
 
     },
     "Under Allow in the Menu Bar, turn on Sightglass." : {
@@ -666,6 +846,9 @@
     "Unknown notification state" : {
 
     },
+    "Unload" : {
+
+    },
     "Up to date, checked %arg" : {
 
     },
@@ -675,10 +858,16 @@
     "Waiting for two process samples." : {
 
     },
+    "Week" : {
+
+    },
     "What is using this Mac, and why." : {
 
     },
     "Who is using the CPU" : {
+
+    },
+    "Who used the CPU" : {
 
     },
     "Wi-Fi network name" : {
@@ -687,13 +876,31 @@
     "Width" : {
 
     },
+    "Window 2 s; processes of other users are not readable without elevated access." : {
+
+    },
     "Worktree" : {
+
+    },
+    "about %arg of battery" : {
+
+    },
+    "above" : {
+
+    },
+    "below" : {
+
+    },
+    "between" : {
 
     },
     "each tool's own service, after sign-in" : {
 
     },
     "free of %arg" : {
+
+    },
+    "in caches, dependency folders and toolchains" : {
 
     },
     "left" : {
@@ -708,10 +915,22 @@
     "macOS shows the network name only to apps with Location access. Your location is not read." : {
 
     },
+    "not attributed %arg" : {
+
+    },
+    "not recorded" : {
+
+    },
+    "notify, and mark it on the Timeline" : {
+
+    },
     "of %arg" : {
 
     },
     "once a day" : {
+
+    },
+    "step %arg" : {
 
     },
     "stopped" : {
@@ -732,7 +951,32 @@
     "—" : {
 
     },
+    "— %arg" : {
+
+    },
+    "…" : {
+
+    },
+    "↓ %arg  ↑ %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "↓ %1$arg  ↑ %2$arg"
+          }
+        }
+      }
+    },
     "≈ " : {
+
+    },
+    "≈ %arg" : {
+
+    },
+    "≈ %arg msgs" : {
+
+    },
+    "≈ %arg requests that wrote code" : {
 
     }
   },
