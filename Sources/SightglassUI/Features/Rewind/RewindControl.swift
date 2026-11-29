@@ -9,11 +9,15 @@ struct RewindControl: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                IconButton(symbol: "backward.frame.fill", label: String(localized: "Step back")) { Task { await model.step(-1) } }
-                    .disabled(!canStep)
-                playButton
-                IconButton(symbol: "forward.frame.fill", label: String(localized: "Step forward")) { Task { await model.step(1) } }
-                    .disabled(!canStep)
+                // Playback controls keep their order right to left, as media controls do.
+                HStack(spacing: 6) {
+                    IconButton(symbol: "backward.frame.fill", label: String(localized: "Step back")) { Task { await model.step(-1) } }
+                        .disabled(!canStep)
+                    playButton
+                    IconButton(symbol: "forward.frame.fill", label: String(localized: "Step forward")) { Task { await model.step(1) } }
+                        .disabled(!canStep)
+                }
+                .environment(\.layoutDirection, .leftToRight)
                 timeLabel
                 Spacer(minLength: 8)
                 Segmented(options: RewindModel.Speed.allCases.map { ($0, $0.label, true) },

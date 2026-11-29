@@ -49,10 +49,8 @@ struct SettingsRoot: View {
     var body: some View {
         let _ = Look.observed
         NavigationSplitView {
-            List(SettingsSection.allCases, selection: $section) { section in
-                Label(section.title, systemImage: section.symbol).tag(section)
-            }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+            SettingsSidebar(selection: $section)
+                .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
         } detail: {
             ScrollView(.vertical) {
                 content
@@ -275,5 +273,53 @@ struct AboutSettings: View {
                 Link("Report a problem", destination: URL(string: "https://github.com/lvlohammadi/sightglass/issues")!)
             }
         }
+    }
+}
+
+/// The section list. Drawn with its own highlight and colours rather than a `List`
+/// selection, whose material is grey in an inactive window and absent from captures: the
+/// chosen section reads the same in the live window, an inactive one and a render.
+/// ↑ and ↓ move the selection once the list has keyboard focus.
+struct SettingsSidebar: View {
+    @Binding var selection: SettingsSection
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        ScrollView(.vertical) {
+            VStack(spacing: 2) {
+                ForEach(SettingsSection.allCases) { section in
+                    let selected = section == selection
+                    Button { selection = section } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: section.symbol).symbolRenderingMode(.hierarchical).frame(width: 20)
+                            Text(section.title).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(selected ? Tokens.Palette.onAccent : Tokens.Palette.text1)
+                        .padding(.horizontal, 10).padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(selected ? Tokens.Palette.accent : Color.clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(10)
+        }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.downArrow) { move(1) }
+        .onKeyPress(.upArrow) { move(-1) }
+        .accessibilityLabel("Settings sections")
+    }
+
+    private func move(_ step: Int) -> KeyPress.Result {
+        let all = SettingsSection.allCases
+        guard let index = all.firstIndex(of: selection) else { return .ignored }
+        selection = all[min(max(index + step, 0), all.count - 1)]
+        return .handled
     }
 }
