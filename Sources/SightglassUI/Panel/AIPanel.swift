@@ -96,10 +96,19 @@ struct AIToolsSection: View {
                         .foregroundStyle(Tokens.Palette.text2)
                 }
             }
-            ForEach(lines) { line in
-                Text("\(line.label): \(line.usedText) · \(line.resetText)\(line.ageText.map { " · \($0)" } ?? "")")
-                    .font(Tokens.Typography.small).foregroundStyle(line.isStale ? Tokens.Palette.warn : Tokens.Palette.text3)
-                    .lineLimit(2)
+            ForEach(lines.filter { !$0.isStale }) { line in
+                Text("\(line.label): \(line.usedText) · \(line.resetText)")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    .lineLimit(1)
+            }
+            // Stale windows: one short line, the full detail on hover (minimal-text rule).
+            let stale = lines.filter(\.isStale)
+            if let first = stale.first {
+                Text("Not current\(first.ageText.map { " · \($0)" } ?? "")")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn)
+                    .lineLimit(1)
+                    .help(stale.map { "\($0.label): \($0.usedText) · \($0.resetText)\($0.ageText.map { " · \($0)" } ?? "")" }
+                        .joined(separator: "\n"))
             }
             if lines.isEmpty, let reason = tool.limitsUnavailableReason {
                 Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(2)

@@ -181,7 +181,6 @@ private struct Sidebar: View {
                 }
             }
             Text("Own cost \(Shown.from(cost?.cpu ?? .unavailable(""), unit: "%") { Format.cpuPercent($0) }.inline) CPU · \(Shown.bytes(cost?.footprintBytes ?? .unavailable("")).inline)")
-            Text("Last hour kept in memory; history on disk comes next").foregroundStyle(Tokens.Palette.text3)
         }
         .font(Tokens.Typography.small)
         .foregroundStyle(Tokens.Palette.text2)
