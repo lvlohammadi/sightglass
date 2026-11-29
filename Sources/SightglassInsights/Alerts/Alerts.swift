@@ -93,6 +93,11 @@ public struct AlertFiring: Sendable, Hashable, Codable {
     public var extreme: Double
     /// Numbers behind it.
     public var facts: [Fact]
+
+    /// Creates a firing.
+    public init(ruleID: String, time: Date, since: Date, level: Double, extreme: Double, facts: [Fact]) {
+        self.ruleID = ruleID; self.time = time; self.since = since; self.level = level; self.extreme = extreme; self.facts = facts
+    }
 }
 
 /// The evaluation state of one rule: where it has read to and what it is in the middle of.

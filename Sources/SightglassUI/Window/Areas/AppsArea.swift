@@ -1,11 +1,21 @@
 import SwiftUI
 
-/// Apps: a placeholder until its view is built. Shows only the standard empty state.
+/// Apps (DESIGN 8.2): the owner table with totals and remainder, Apps | Processes, sort and
+/// filter, and an inspector with four small graphs, processes, memberships, the usual range
+/// and actions. Live figures come from the engine's snapshot; history only for the selection.
 struct AppsArea: View {
     var model: AppModel
+    @State private var vm: AppsViewModel
+
+    init(model: AppModel) {
+        self.model = model
+        let store = model.historyStore
+        _vm = State(initialValue: AppsViewModel(snapshot: { model.snapshot }, history: { store.open(); return store.reader }))
+    }
 
     var body: some View {
-        ContentUnavailableView("Apps", systemImage: "square.grid.2x2", description: Text("Every app and what it used appears here."))
-            .frame(maxWidth: .infinity, minHeight: 420)
+        AppsContent(vm: vm)
+            .onAppear { model.viewerAppeared(); vm.activate() }
+            .onDisappear { vm.deactivate(); model.viewerDisappeared() }
     }
 }
