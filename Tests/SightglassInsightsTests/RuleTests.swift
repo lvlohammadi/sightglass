@@ -78,6 +78,14 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(result.findings.first?.fact("for")?.value == minutes(12), "duration counts recorded time, not the jump")
     }
 
+    @Test func bucketStillFillingIsCutAtNow() async throws {
+        // Evaluated 15 s into minute 12: the last step counts 15 s, not a whole minute.
+        let result = try await run(.sustainedCPU, cpuSynth(rate: 1.2, busy: [0...20], span: 20), now: at(12).addingTimeInterval(15))
+        let f = try #require(result.findings.first)
+        #expect(f.episode.end == at(12).addingTimeInterval(15))
+        #expect(f.fact("for")?.value == minutes(12) + 15)
+    }
+
     @Test func ownerThatExitsResolves() async throws {
         let result = try await run(.sustainedCPU, cpuSynth(rate: 0.95, busy: [0...15], span: 25), now: at(25))
         let f = try #require(result.findings.first)
@@ -107,7 +115,7 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(f.episode == TimeRange(start: at(20), end: at(25)))
         #expect(f.fact("Docker launched")?.value == at(17).timeIntervalSince1970)
         #expect((f.fact("Docker grew by")?.value ?? 0) > 1.5 * gib)
-        #expect(f.summary.hasPrefix("Memory pressure reached warning at 08:20 for 5 m. In the 10 m before, Docker launched at 08:17; Docker grew by"))
+        #expect(f.summary.hasPrefix("Memory pressure reached warning at 08:20, for 5 m. In the 10 m before, Docker launched at 08:17; Docker grew by"))
         #expect(!f.ongoing)
     }
 
@@ -127,6 +135,19 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(none.findings.isEmpty)
         let missing = try await run(.memoryPressure, Synth(), now: at(30))
         #expect(missing.notes.first?.rule == .memoryPressure)
+    }
+
+    @Test func shortPausesJoinOneEpisode() async throws {
+        // Pressure 20–25, calm 2 minutes, 27–30, calm 7 minutes, 37–39: two episodes.
+        var s = Synth()
+        s.gauge(.memoryPressure, from: epoch, seconds: 2_700, every: 5) { i in
+            let m = i / 60
+            return (20..<25).contains(m) || (27..<30).contains(m) || (37..<39).contains(m) ? 1 : 0
+        }
+        let result = try await run(.memoryPressure, s, now: at(45))
+        #expect(result.findings.map(\.episode) == [TimeRange(start: at(20), end: at(30)), TimeRange(start: at(37), end: at(39))])
+        #expect(result.findings.first?.fact("for")?.value == minutes(8))
+        #expect(result.findings.first?.summary.hasPrefix("Memory pressure reached warning at 08:20, for 8 m within 08:20–08:30.") == true)
     }
 
     @Test func smallLaunchIsNotNamed() async throws {
@@ -302,6 +323,14 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(f.fact("projected full")?.estimated == true)
         #expect(f.severity == .warning)
         #expect(f.isEstimate)
+    }
+
+    @Test func noDateFromLessThanThreeHours() async throws {
+        var s = Synth()
+        s.gauge(InsightSeries.diskAvailable, from: epoch, seconds: 7_200, every: 60) { i in 100e9 - 20e9 * Double(i) / 7_200 }
+        let result = try await run(.diskFilling, s, now: at(120))
+        #expect(result.findings.isEmpty)
+        #expect(result.notes.first?.text == "Only 2 h 0 m of free-space history; 3 h 0 m are needed before a date is projected.")
     }
 
     @Test func lossBoundaryAndSteady() async throws {

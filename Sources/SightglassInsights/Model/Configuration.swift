@@ -65,7 +65,9 @@ public struct InsightThresholds: Sendable, Equatable, Codable {
     /// Disk filling: how far back to fit free space.
     public var diskWindow: TimeInterval = 6 * 3_600
     /// Width of each point of the fit.
-    public var diskStep: TimeInterval = 600
+    public var diskStep: TimeInterval = 60
+    /// Recorded free-space history needed before any date is projected.
+    public var diskMinimumHistory: TimeInterval = 3 * 3_600
     /// Smallest loss of free space over the fit, in bytes.
     public var diskLossBytes: Double = 2e9
     /// Smallest R² of the fit.

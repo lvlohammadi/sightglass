@@ -103,6 +103,22 @@ enum Runs {
         return runs
     }
 
+    /// Joins runs separated by less than `within` seconds with no breaking gap between them.
+    /// The joined run's duration is still the time the condition held.
+    static func merge(_ runs: [Run], within: TimeInterval, gaps: [Gap]) -> [Run] {
+        var out: [Run] = []
+        for run in runs {
+            if let last = out.last, run.start.timeIntervalSince(last.end) < within,
+               !gaps.contains(where: { $0.reason != .clockChange && $0.end > last.end && $0.start < run.start
+                   && $0.end.timeIntervalSince($0.start) >= breakingGap }) {
+                out[out.count - 1] = Run(steps: last.steps + run.steps)
+            } else {
+                out.append(run)
+            }
+        }
+        return out
+    }
+
     /// Splits steps into contiguous pieces regardless of level.
     static func pieces(_ steps: [Step], gaps: [Gap]) -> [[Step]] {
         find(steps, gaps: gaps) { _ in true }.map(\.steps)

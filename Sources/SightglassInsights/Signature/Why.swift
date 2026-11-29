@@ -268,7 +268,7 @@ public enum Why {
         if let stop = notEnough(covered, w, s, what: "battery charge") { chain.stop = stop; return chain }
         guard let first = charge.points.first, let last = charge.points.last else { return chain }
         let drop = first.average - last.average
-        let span = TimeRange(start: first.start, end: last.end)
+        let span = TimeRange(start: first.start, end: min(last.end, c.now))
         let rate = -drop / max(span.duration, 60) * 3_600
         let chargeFacts = [Fact("from", first.average, .fraction, range: TimeRange(start: first.start, end: first.end)),
                            Fact("to", last.average, .fraction, range: TimeRange(start: last.start, end: last.end)),
@@ -315,14 +315,14 @@ public enum Why {
     static func disk(_ c: RuleContext, _ s: WhySettings) async throws -> CauseChain {
         let w = window(c, s.diskWindow)
         var chain = CauseChain(question: .disk, window: w, links: [], stop: nil)
-        let free = try await c.history.series(InsightSeries.diskAvailable, in: w.interval, step: 600)
+        let free = try await c.history.series(InsightSeries.diskAvailable, in: w.interval, step: 60)
         guard let first = free.points.first, let last = free.points.last, last.end.timeIntervalSince(first.start) >= 1_800 else {
             chain.stop = ChainStop(kind: .notEnoughData,
                                    text: free.points.isEmpty ? "Free disk space is not recorded."
                                        : "Less than 30 m of free disk space recorded.", facts: [])
             return chain
         }
-        let span = TimeRange(start: first.start, end: last.end)
+        let span = TimeRange(start: first.start, end: min(last.end, c.now))
         let loss = first.average - last.average
         let freeFacts = [Fact("free now", last.average, .diskBytes, at: last.start), Fact("lost", loss, .diskBytes, range: span)]
         guard loss >= s.diskLossBytes else {

@@ -94,6 +94,22 @@ public struct RuleContext: Sendable {
     /// "14:02–14:14".
     func span(_ range: TimeRange) -> String { "\(clock(range.start))–\(clock(range.end))" }
 
+    /// Steps of a series, the last one cut at the evaluation time: a bucket still filling never
+    /// claims time that has not passed.
+    func steps(_ points: [SeriesPoint]) -> [Step] { clamp(points.map(Step.init)) }
+
+    /// Steps of an owner layer, cut at the evaluation time.
+    func layer(_ stacked: StackedOwners, index: Int) -> [Step] { clamp(Step.layer(stacked, index: index)) }
+
+    func clamp(_ steps: [Step]) -> [Step] {
+        steps.compactMap { step in
+            guard step.start < now else { return nil }
+            var cut = step
+            if cut.end > now { cut.width = now.timeIntervalSince(cut.start) }
+            return cut
+        }
+    }
+
     /// True when a stretch ending at `end` still holds at the evaluation time.
     func isOngoing(_ end: Date, step: TimeInterval = 0) -> Bool {
         end >= now.addingTimeInterval(-(thresholds.ongoingSlack + step))

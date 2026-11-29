@@ -21,7 +21,9 @@ let week = try await AlertEvaluator.backtest(rule, history: reader, in: lastSeve
 ## Rules
 
 Defaults live in `InsightThresholds`; every rule looks back `lookback` (1 h) unless stated.
-A stretch ("run") is contiguous one-minute steps, each at least half covered by samples. A
+A stretch ("run") is contiguous one-minute steps, each at least half covered by samples; the
+last step is cut at the evaluation time, so a bucket still filling never claims time that has
+not passed. A
 recorded gap of a minute or more (sleep, pause, not running, stall) ends a run; a wall-clock
 change does not, and run lengths are sums of recorded step widths, so a clock jump never
 stretches them. One missing step with no recorded gap is jitter.
@@ -29,12 +31,12 @@ stretches them. One missing step with no recorded gap is jitter.
 | Rule | Fires when | Names | Severity |
 |---|---|---|---|
 | `sustained-cpu` | one owner above 80% of a core in every minute for ≥ 10 min | owner, average, busiest minute, share of busy CPU (≈) | warning |
-| `memory-pressure` | pressure ≥ warning in a minute | onset (only after a recorded calm minute), launches of owners holding ≥ 512 MB at onset and the largest owner growth ≥ 512 MB in the 10 min before. "Before", never "because". | warning; critical at level 2 |
+| `memory-pressure` | pressure ≥ warning in a minute; pauses under 5 min join one episode | onset (only after a recorded calm minute), launches of owners holding ≥ 512 MB at onset and the largest owner growth ≥ 512 MB in the 10 min before. "Before", never "because". | warning; critical at level 2 |
 | `swap-growth` | swap rose ≥ 1 GiB from a low minute to a later high one | from, to, rate | warning |
 | `leak-suspect` | an owner's footprint over 2 h (5-min steps, ≥ 6): growth ≥ 512 MB, R² ≥ 0.8, ≥ 80% of steps not shrinking | the trend is an estimate | warning, estimate |
-| `thermal-throttling` | thermal state ≥ serious in a minute | duration, hottest CPU, top 3 owners by energy | warning; critical at critical |
+| `thermal-throttling` | thermal state ≥ serious in a minute; pauses under 5 min join one episode | duration, hottest CPU, top 3 owners by energy | warning; critical at critical |
 | `battery-drain` | charge never rose by more than 0.5 point and fell ≥ 5 points over ≥ 10 min | rate, system power, owners by energy and share of system power (≈) | info; warning from −20%/h |
-| `disk-filling` | free space over 6 h (10-min steps, ≥ 4): loss ≥ 2 GB, R² ≥ 0.7, full within 30 days | projected date and time left (≈) | critical ≤ 1 day, warning ≤ 7 days, else info |
+| `disk-filling` | free space over 6 h (1-min steps, at least 3 h recorded): loss ≥ 2 GB, R² ≥ 0.7, full within 30 days | projected date and time left (≈) | critical ≤ 1 day, warning ≤ 7 days, else info |
 | `network-dominance` | per-owner traffic ≥ 100 MB and one owner ≥ 70% of it | owner, bytes, share | info |
 | `idle-cost` | a container runtime or model server holding ≥ 512 MB in every 5-min step of the last 30 min with ≤ 1% of a core; or a worktree or model (sized by its module, `DiskHolding`) holding ≥ 1 GB with no activity | memory or disk held, CPU (an upper bound when the owner was never kept by name) | info |
 | `connectivity-drops` | stretches of ≥ 30 s with no connection | count, total time, longest | info; warning from 3 drops |

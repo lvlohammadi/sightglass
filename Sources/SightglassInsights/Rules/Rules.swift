@@ -42,7 +42,7 @@ enum Rules {
         var out = RuleResult()
         if stacked.points.isEmpty { out.notes.append(RuleNote(rule: .sustainedCPU, text: "No per-owner CPU recorded in the range.")) }
         for (index, owner) in stacked.owners.enumerated() {
-            let runs = Runs.find(Step.layer(stacked, index: index), gaps: stacked.gaps) { $0.level > t.cpuShareOfCore }
+            let runs = Runs.find(c.layer(stacked, index: index), gaps: stacked.gaps) { $0.level > t.cpuShareOfCore }
             for run in runs where run.duration >= t.cpuDuration {
                 let range = run.range
                 let busy = try await c.history.totals(.cpuTotal, in: range.interval)
@@ -79,8 +79,10 @@ enum Rules {
         guard !series.points.isEmpty else {
             out.notes.append(missing(.memoryPressure, SeriesDescriptor.memoryPressure.key)); return out
         }
-        let steps = series.points.map(Step.init)
-        let runs = Runs.find(steps, gaps: series.gaps) { $0.peak >= t.pressureLevel }
+        let steps = c.steps(series.points)
+        // Pressure that lets up for less than half the lead is one episode.
+        let runs = Runs.merge(Runs.find(steps, gaps: series.gaps) { $0.peak >= t.pressureLevel },
+                              within: t.pressureLead / 2, gaps: series.gaps)
         for run in runs {
             let range = run.range
             let peak = run.steps.map(\.peak).max() ?? t.pressureLevel
@@ -103,7 +105,7 @@ enum Rules {
                 // A launch is named only when the owner held at least `pressureGrowthBytes` at the onset.
                 var heldAtOnset: [OwnerID: Double] = [:]
                 for (index, owner) in memory.owners.enumerated() {
-                    if let last = Step.layer(memory, index: index).last { heldAtOnset[owner.id] = last.level }
+                    if let last = c.layer(memory, index: index).last { heldAtOnset[owner.id] = last.level }
                 }
                 let launches = try await c.history.markers(in: lead, kinds: [.launch]).filter { marker in
                     guard let id = marker.owner?.id else { return false }
@@ -111,7 +113,7 @@ enum Rules {
                 }
                 var growth: (owner: Owner, from: Step, to: Step)?
                 for (index, owner) in memory.owners.enumerated() {
-                    let layer = Step.layer(memory, index: index)
+                    let layer = c.layer(memory, index: index)
                     guard let first = layer.first, let last = layer.last, last.start > first.start else { continue }
                     let grew = last.level - first.level
                     if grew >= t.pressureGrowthBytes, grew > (growth.map { $0.to.level - $0.from.level } ?? 0) {
@@ -138,9 +140,10 @@ enum Rules {
             } else {
                 tie = " It may have begun before recording, so what came before is not known."
             }
+            let within = run.range.duration > run.duration + 1 ? " within \(c.span(range))" : ""
             let summary = (onsetKnown
-                ? "Memory pressure reached \(level) at \(c.clock(run.start)) for \(Format.duration(seconds: run.duration))."
-                : "Memory pressure was at \(level) from at least \(c.clock(run.start)), for \(Format.duration(seconds: run.duration)).") + tie
+                ? "Memory pressure reached \(level) at \(c.clock(run.start)), for \(Format.duration(seconds: run.duration))\(within)."
+                : "Memory pressure was at \(level) from at least \(c.clock(run.start)), for \(Format.duration(seconds: run.duration))\(within).") + tie
             out.findings.append(Finding(
                 rule: .memoryPressure, severity: peak >= 2 ? .critical : .warning,
                 entity: .series(SeriesDescriptor.memoryPressure.key), summary: summary, facts: facts, episode: range,
@@ -157,7 +160,7 @@ enum Rules {
     static func swapGrowth(_ c: RuleContext) async throws -> RuleResult {
         let series = try await c.history.series(.swapUsed, in: c.lookback, step: minute)
         var out = RuleResult()
-        let steps = series.points.map(Step.init)
+        let steps = c.steps(series.points)
         guard !steps.isEmpty else { out.notes.append(missing(.swapGrowth, SeriesDescriptor.swapUsed.key)); return out }
         var lowest = 0
         var best: (low: Int, high: Int)?
@@ -203,7 +206,7 @@ enum Rules {
         if stacked.points.isEmpty { out.notes.append(RuleNote(rule: .leakSuspect, text: "No per-owner memory recorded in the range.")) }
         // macOS's own services are many processes that start and stop; their sum growing is not a leak.
         for (index, owner) in stacked.owners.enumerated() where owner.id.kind != .system && owner.id.kind != .other {
-            for piece in Runs.pieces(Step.layer(stacked, index: index), gaps: stacked.gaps)
+            for piece in Runs.pieces(c.layer(stacked, index: index), gaps: stacked.gaps)
             where piece.count >= t.leakMinimumPoints {
                 guard let first = piece.first, let last = piece.last else { continue }
                 let origin = first.start
@@ -239,7 +242,8 @@ enum Rules {
         guard !series.points.isEmpty else {
             out.notes.append(missing(.thermalThrottling, SeriesDescriptor.thermalPressure.key)); return out
         }
-        for run in Runs.find(series.points.map(Step.init), gaps: series.gaps, holds: { $0.peak >= t.throttleLevel }) {
+        let runs = Runs.find(c.steps(series.points), gaps: series.gaps, holds: { $0.peak >= t.throttleLevel })
+        for run in Runs.merge(runs, within: 300, gaps: series.gaps) {
             let range = run.range
             let peak = run.steps.map(\.peak).max() ?? t.throttleLevel
             var facts = [Fact("highest thermal level", peak, .level, range: range), Fact("for", run.duration, .seconds, range: range)]
@@ -254,7 +258,7 @@ enum Rules {
             }
             let state = peak >= 3 ? "critical" : "serious"
             let summary = "The Mac was throttling (thermal state \(state)) for \(Format.duration(seconds: run.duration)) "
-                + "(\(c.span(range)))" + (names.isEmpty ? "; no per-owner energy was recorded then." : "; top energy users: "
+                + "(within \(c.span(range)))" + (names.isEmpty ? "; no per-owner energy was recorded then." : "; top energy users: "
                     + names.joined(separator: ", ") + ".")
             out.findings.append(Finding(
                 rule: .thermalThrottling, severity: peak >= 3 ? .critical : .warning, entity: .machine, summary: summary,
@@ -274,7 +278,7 @@ enum Rules {
         let t = c.thresholds
         let series = try await c.history.series(.batteryCharge, in: c.lookback, step: minute)
         var out = RuleResult()
-        let steps = series.points.map(Step.init)
+        let steps = c.steps(series.points)
         guard !steps.isEmpty else { out.notes.append(missing(.batteryDrain, SeriesDescriptor.batteryCharge.key)); return out }
         // Episodes: contiguous steps where the charge never rose by more than half a point.
         var episodes: [[Step]] = []
@@ -338,13 +342,19 @@ enum Rules {
         let range = DateInterval(start: c.now.addingTimeInterval(-t.diskWindow), end: c.now)
         let series = try await c.history.series(InsightSeries.diskAvailable, in: range, step: t.diskStep)
         var out = RuleResult()
-        let steps = series.points.map(Step.init)
+        let steps = c.steps(series.points)
         guard steps.count >= 2, let first = steps.first, let last = steps.last else {
             out.notes.append(missing(.diskFilling, InsightSeries.diskAvailable.key)); return out
         }
         let origin = first.start
-        guard steps.count >= 4, let fit = LineFit(steps.map { (x: $0.start.timeIntervalSince(origin), y: $0.level) }) else {
+        guard steps.count >= 4, let fit = LineFit(steps.map { (x: $0.start.timeIntervalSince(origin) + $0.width / 2, y: $0.level) }) else {
             out.notes.append(RuleNote(rule: .diskFilling, text: "Fewer than 4 points of free space in the range; no trend is judged."))
+            return out
+        }
+        let recorded = last.end.timeIntervalSince(first.start)
+        guard recorded >= t.diskMinimumHistory else {
+            out.notes.append(RuleNote(rule: .diskFilling, text: "Only \(Format.duration(seconds: recorded)) of free-space history; "
+                                      + "\(Format.duration(seconds: t.diskMinimumHistory)) are needed before a date is projected."))
             return out
         }
         let loss = first.level - last.level
@@ -435,7 +445,7 @@ enum Rules {
         }
         let memory = try await c.history.stackedOwners(.memory, in: window, step: 300, top: 20)
         for (index, owner) in memory.owners.enumerated() where owner.id.kind == .containerRuntime || owner.id.kind == .modelServer {
-            let layer = Step.layer(memory, index: index)
+            let layer = c.layer(memory, index: index)
             guard layer.count == memory.points.count, !layer.isEmpty,
                   let held = layer.map(\.level).min(), held >= t.idleMemoryBytes,
                   case let (share, bound) = cpuShare(owner.id), share <= t.idleCPUShare else { continue }
@@ -487,7 +497,7 @@ enum Rules {
         guard !series.points.isEmpty else {
             out.notes.append(missing(.connectivityDrops, InsightSeries.networkConnected.key)); return out
         }
-        let drops = Runs.find(series.points.map(Step.init), gaps: series.gaps) { $0.low < 0.5 }
+        let drops = Runs.find(c.steps(series.points), gaps: series.gaps) { $0.low < 0.5 }
             .filter { $0.duration >= t.dropDuration }
         guard let first = drops.first, let last = drops.last else { return out }
         let range = TimeRange(start: first.start, end: last.end)
