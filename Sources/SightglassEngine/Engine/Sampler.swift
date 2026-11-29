@@ -24,7 +24,7 @@ public struct EngineSources: Sendable {
 
 /// Reads the sources on their tiers, off the main thread, and publishes one
 /// coalesced snapshot per tick.
-public actor Sampler {
+public actor Sampler: HistoryReading {
     private let sources: EngineSources
     private let clock: any EngineClock
     private var plan: SamplingPlan
@@ -38,7 +38,7 @@ public actor Sampler {
     private var previousTicks: [CoreTicks]?
     private var previousInterfaces: [InterfaceCounters]?
     private var previousMemory: MemoryCounters?
-    private var previousDiskIO: DiskIOCounters?
+    private var previousDiskIO: DiskIOSnapshot?
     private var processWindowTicks: [CoreTicks]?
     private var previousSelf: (counters: ProcessCounters, time: MonotonicTime)?
     private var aggregator = OwnerAggregator()
@@ -55,9 +55,12 @@ public actor Sampler {
     private var thermal = ThermalVitals.unavailable("Not read yet")
     private var attribution: Attribution?
     private var attributionSequence: UInt64 = 0
+    private var processSweeps: UInt64 = 0
+    private var threadsRead = false
     private var selfCost = SelfCost.unknown
 
     private var rings = HistoryRings()
+    private var owners = OwnerHistory()
     private var subscribers: [UUID: AsyncStream<Snapshot>.Continuation] = [:]
     private var loop: Task<Void, Never>?
     public private(set) var latest: Snapshot?
@@ -120,6 +123,10 @@ public actor Sampler {
 
     public func history() -> VitalsHistory { rings.history() }
 
+    public func ownerWindow(_ resource: HistoryResource, length: TimeInterval, end: Date, buckets: Int) -> HistoryWindow {
+        owners.window(resource, length: length, end: end, buckets: buckets)
+    }
+
     // MARK: Sampling
 
     /// Samples whatever is due, publishes, and returns the seconds until the next tick.
@@ -145,7 +152,7 @@ public actor Sampler {
         if tiers.contains(.processes) { sampleProcesses(now: now) }
         if tiers.contains(.sensors) { sampleSensors(now: now) }
         if tiers.contains(.slow) { sampleSlow(now: now) }
-        if tiers.contains(.vitals) { rings.append(cpu: cpu, memory: memory, network: network, gpu: gpu,
+        if tiers.contains(.vitals) { rings.append(time: Date(), cpu: cpu, memory: memory, network: network, gpu: gpu,
                                                   diskRead: diskRead, diskWrite: diskWrite,
                                                   battery: battery, thermal: thermal) }
         sequence += 1
@@ -215,8 +222,7 @@ public actor Sampler {
         if let source = sources.diskIO {
             do {
                 let io = try source.readDiskIO()
-                diskRead = CounterRate.reading(previous: previousDiskIO?.bytesRead, current: io.bytesRead, elapsedSeconds: seconds)
-                diskWrite = CounterRate.reading(previous: previousDiskIO?.bytesWritten, current: io.bytesWritten, elapsedSeconds: seconds)
+                (diskRead, diskWrite) = DiskIOCalculator.rates(previous: previousDiskIO, current: io, elapsedSeconds: seconds)
                 previousDiskIO = io
             } catch {
                 diskRead = .unavailable(Self.reason(error)); diskWrite = diskRead; previousDiskIO = nil
@@ -249,8 +255,17 @@ public actor Sampler {
             processWindowTicks = ticks
         }
 
-        let sweep = source.sweep(includeThreads: processViewActive)
+        // Thread counts cost a call per process; while a view shows them they are refreshed
+        // every third sweep (6 s), which is fresh enough for a count.
+        processSweeps += 1
+        let sweep = source.sweep(includeThreads: processViewActive && (processSweeps % 3 == 1 || !threadsRead))
+        if processViewActive { threadsRead = true }
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
+        if let rows = attribution?.owners {
+            attribution?.remainder = Remainder.compute(owners: rows, busyCores: busyCores, memoryUsed: memory.usedBytes,
+                                                       systemPower: battery.systemPowerWatts)
+        }
+        if let attribution { owners.record(attribution, at: Date()) }
         attributionSequence += 1
     }
 
@@ -305,15 +320,17 @@ struct HistoryRings: Sendable {
     typealias Ring = RingBuffer<Double?>
     private static func ring() -> Ring { Ring(capacity: VitalsHistory.capacity) }
 
+    var times = RingBuffer<Date>(capacity: VitalsHistory.capacity)
     var cpuTotal = ring(), cpuUser = ring(), cpuSystem = ring()
     var cores: [Ring] = []
     var memory = ring(), swap = ring(), gpu = ring()
     var netDown = ring(), netUp = ring(), diskRead = ring(), diskWrite = ring()
     var power = ring(), temperature = ring()
 
-    mutating func append(cpu: CPUVitals, memory m: MemoryVitals, network: NetworkVitals, gpu g: GPUVitals,
+    mutating func append(time: Date, cpu: CPUVitals, memory m: MemoryVitals, network: NetworkVitals, gpu g: GPUVitals,
                          diskRead r: Reading<Double>, diskWrite w: Reading<Double>,
                          battery: BatteryVitals, thermal: ThermalVitals) {
+        times.append(time)
         cpuTotal.append(cpu.total.value)
         cpuUser.append(cpu.user.value)
         cpuSystem.append(cpu.system.value)
@@ -322,7 +339,8 @@ struct HistoryRings: Sendable {
         }
         for (i, core) in cpu.cores.enumerated() { cores[i].append(core.usage.value) }
         memory.append(m.usedFraction.value)
-        swap.append(m.swapUsedBytes.value.map(Double.init))
+        // Not `.map(Double.init)`: on a UInt64 that resolves to Double(bitPattern:).
+        swap.append(m.swapUsedBytes.value.map { Double($0) })
         gpu.append(g.utilization.value)
         netDown.append(network.downBytesPerSecond.value)
         netUp.append(network.upBytesPerSecond.value)
@@ -334,6 +352,7 @@ struct HistoryRings: Sendable {
 
     func history() -> VitalsHistory {
         var h = VitalsHistory()
+        h.times = times.elements
         h.cpuTotal = cpuTotal.elements; h.cpuUser = cpuUser.elements; h.cpuSystem = cpuSystem.elements
         h.cores = cores.map(\.elements)
         h.memoryUsedFraction = memory.elements; h.swapUsedBytes = swap.elements; h.gpu = gpu.elements

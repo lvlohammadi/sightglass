@@ -115,7 +115,7 @@ import Testing
         let open = source.listeningPorts(includeUDP: false)
         let mine = try #require(open.first { $0.port == port && $0.pid == getpid() })
         #expect(mine.proto == "tcp")
-        #expect(mine.address == "127.0.0.1")
+        #expect(mine.addresses == ["127.0.0.1"])
         #expect(mine.isLocalOnly)
 
         close(fd)
@@ -123,3 +123,30 @@ import Testing
     }
 }
 
+
+@Suite struct PortGroupingTests {
+    @Test func oneRowPerPortProtocolAndProcess() {
+        let rows = ListeningPort.grouped([
+            (1082, "tcp", "127.0.0.1", 73124, "MacPacketTunnel"),
+            (1082, "tcp", "192.168.50.35", 73124, "MacPacketTunnel"),
+            (1082, "tcp", "::1", 73124, "MacPacketTunnel"),
+            (5432, "tcp", "::1", 1108, "postgres"),
+            (5432, "tcp", "127.0.0.1", 1108, "postgres"),
+            (5000, "tcp", "0.0.0.0", 920, "ControlCenter"),
+            (5000, "tcp", "::", 920, "ControlCenter"),
+        ])
+        #expect(rows.count == 3)
+        #expect(rows.map(\.port) == [1082, 5000, 5432])
+        #expect(rows[0].addresses == ["127.0.0.1", "192.168.50.35", "::1"])
+        #expect(!rows[0].isLocalOnly)          // reachable on 192.168.50.35
+        #expect(rows[1].addresses == ["*"])
+        #expect(!rows[1].isLocalOnly)
+        #expect(rows[2].addresses == ["127.0.0.1", "::1"])
+        #expect(rows[2].isLocalOnly)
+    }
+
+    @Test func differentProcessesOnOnePortStayApart() {
+        let rows = ListeningPort.grouped([(80, "tcp", "127.0.0.1", 1, "a"), (80, "tcp", "127.0.0.2", 2, "b")])
+        #expect(rows.count == 2)
+    }
+}

@@ -33,6 +33,15 @@ struct StubNetwork: NetworkSource {
     }
 }
 
+struct StubMemory: MemorySource {
+    var swapUsed: UInt64
+    func readMemory() throws -> MemoryCounters {
+        var c = MemoryCalculatorTests.counters()
+        c.swapUsedBytes = swapUsed
+        return c
+    }
+}
+
 struct FailingMemory: MemorySource {
     func readMemory() throws -> MemoryCounters { throw SourceError("host_statistics64 failed") }
 }
@@ -143,6 +152,16 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
         #expect(h.cores[0].count == VitalsHistory.capacity)
         #expect(h.cpuTotal.last == .some(last?.cpu.total.value))
         #expect(h.cpuTotal.last == .some(0.1))
+    }
+
+    /// The swap series once held Double(bitPattern:) of the byte count (1.7e-314 for 3.5 GB).
+    @Test func swapHistoryHoldsBytes() async throws {
+        var sources = EngineSources(machine: testMachine)
+        sources.memory = StubMemory(swapUsed: 3_488_677_888)
+        let sampler = Sampler(sources: sources, clock: clock)
+        await sampler.sampleOnce([.vitals])
+        let h = await sampler.history()
+        #expect(h.swapUsedBytes.last == .some(3_488_677_888))
     }
 
     @Test func attributionAndSelfCostNeedTwoSweeps() async throws {

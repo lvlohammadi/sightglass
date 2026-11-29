@@ -5,21 +5,49 @@ public struct ListeningPort: Sendable, Codable, Hashable, Identifiable {
     public var port: UInt16
     /// "tcp" or "udp".
     public var proto: String
-    /// The address it is bound to: "*" for all interfaces, "127.0.0.1" for local only.
-    public var address: String
+    /// Every address this process listens on for this port: "*" for all interfaces,
+    /// "127.0.0.1" or "::1" for this Mac only, or a specific interface address.
+    public var addresses: [String]
     public var pid: Int32
     public var processName: String
     /// Filled in by the caller from the attribution, when known.
     public var owner: Owner?
 
-    public var id: String { "\(proto):\(port):\(pid):\(address)" }
+    public var id: String { "\(proto):\(port):\(pid)" }
 
-    /// True when only this Mac can reach it.
-    public var isLocalOnly: Bool { address == "127.0.0.1" || address == "::1" }
+    /// True when only this Mac can reach it: every address is a loopback address.
+    public var isLocalOnly: Bool { addresses.allSatisfy(Self.isLoopback) }
 
-    public init(port: UInt16, proto: String, address: String, pid: Int32, processName: String, owner: Owner? = nil) {
-        self.port = port; self.proto = proto; self.address = address
+    static func isLoopback(_ address: String) -> Bool {
+        address == "::1" || address.hasPrefix("127.")
+    }
+
+    public init(port: UInt16, proto: String, addresses: [String], pid: Int32, processName: String, owner: Owner? = nil) {
+        self.port = port; self.proto = proto; self.addresses = addresses
         self.pid = pid; self.processName = processName; self.owner = owner
+    }
+
+    /// One row per port, protocol and process, from one socket per address. Wildcards
+    /// (0.0.0.0, ::) become "*"; the addresses are sorted with "*" first, then IPv4, then IPv6.
+    public static func grouped(_ sockets: [(port: UInt16, proto: String, address: String, pid: Int32, name: String)]) -> [ListeningPort] {
+        var rows: [String: ListeningPort] = [:]
+        for socket in sockets {
+            let address = socket.address == "0.0.0.0" || socket.address == "::" ? "*" : socket.address
+            let key = "\(socket.proto):\(socket.port):\(socket.pid)"
+            var row = rows[key] ?? ListeningPort(port: socket.port, proto: socket.proto, addresses: [], pid: socket.pid, processName: socket.name)
+            if !row.addresses.contains(address) { row.addresses.append(address) }
+            rows[key] = row
+        }
+        func rank(_ a: String) -> Int { a == "*" ? 0 : (a.contains(":") ? 2 : 1) }
+        return rows.values.map { row in
+            var row = row
+            row.addresses.sort { rank($0) != rank($1) ? rank($0) < rank($1) : $0 < $1 }
+            return row
+        }.sorted {
+            if $0.port != $1.port { return $0.port < $1.port }
+            if $0.proto != $1.proto { return $0.proto < $1.proto }
+            return $0.pid < $1.pid
+        }
     }
 }
 
@@ -41,7 +69,7 @@ public struct SystemPortSource: PortSource {
 
         var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: 1_024)
         let stride = MemoryLayout<proc_fdinfo>.stride
-        var found = Set<ListeningPort>()
+        var found: [(port: UInt16, proto: String, address: String, pid: Int32, name: String)] = []
 
         for i in 0..<listed where pids[i] > 0 {
             let pid = pids[i]
@@ -73,24 +101,11 @@ public struct SystemPortSource: PortSource {
                 let port = UInt16(truncatingIfNeeded: socket.insi_lport).bigEndian
                 guard port != 0 else { continue }
                 if name == nil { name = Self.processName(pid) }
-                found.insert(ListeningPort(port: port, proto: proto, address: Self.address(socket), pid: pid, processName: name ?? "?"))
+                found.append((port, proto, Self.address(socket), pid, name ?? "?"))
             }
         }
 
-        // A dual-stack listener shows up once for IPv4 and once for IPv6; keep one row.
-        var merged: [String: ListeningPort] = [:]
-        for port in found {
-            let wildcard = port.address == "0.0.0.0" || port.address == "::"
-            let key = "\(port.proto):\(port.port):\(port.pid):\(wildcard ? "*" : port.address)"
-            var row = port
-            if wildcard { row.address = "*" }
-            merged[key] = row
-        }
-        return merged.values.sorted {
-            if $0.port != $1.port { return $0.port < $1.port }
-            if $0.proto != $1.proto { return $0.proto < $1.proto }
-            return $0.pid < $1.pid
-        }
+        return ListeningPort.grouped(found)
     }
 
     private static func address(_ socket: in_sockinfo) -> String {

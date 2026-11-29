@@ -40,7 +40,13 @@ struct Shown: Equatable {
         }
     }
 
-    static func watts(_ reading: Reading<Double>) -> Shown { from(reading, unit: "W") { Format.watts($0) } }
+    static func watts(_ reading: Reading<Double>) -> Shown {
+        switch reading {
+        case .measured(let v): let q = Format.power(v); return Shown(text: q.value, unit: q.unit, state: .measured)
+        case .estimated(let v): let q = Format.power(v); return Shown(text: q.value, unit: q.unit, state: .estimated)
+        case .unavailable(let reason): return .dash(reason)
+        }
+    }
     static func celsius(_ reading: Reading<Double>) -> Shown { from(reading, unit: "°C") { String(Int($0.rounded())) } }
 
     /// "23 percent", "about 14 watts", "unavailable: reason".
@@ -245,23 +251,17 @@ struct Chip: View {
     }
 }
 
-/// A 7 pt dot with a soft expanding ring every 1.8 s. Still when Reduce Motion is on.
+/// A 7 pt state dot with a soft halo. The design pulses it every 1.8 s, but a looping
+/// SwiftUI animation re-renders the whole panel on every display frame: with one dot in
+/// the overview header the panel cost 14% of a core instead of about 2% (measured
+/// 2026-11-29, docs/overhead.md). The budget wins, so the dot is still.
 struct PulseDot: View {
     var color: Color
-    @State private var pulsing = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Circle().fill(color).frame(width: 7, height: 7)
-            .background {
-                if !reduceMotion {
-                    Circle().stroke(color.opacity(pulsing ? 0 : 0.55), lineWidth: pulsing ? 6 : 0)
-                        .frame(width: pulsing ? 17 : 7, height: pulsing ? 17 : 7)
-                        .animation(.easeOut(duration: Tokens.Motion.pulseDuration).repeatForever(autoreverses: false), value: pulsing)
-                }
-            }
+            .background(Circle().fill(color.opacity(0.22)).frame(width: 13, height: 13))
             .frame(width: 7, height: 7)
-            .onAppear { pulsing = true }
             .accessibilityHidden(true)
     }
 }

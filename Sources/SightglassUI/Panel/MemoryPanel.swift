@@ -81,8 +81,8 @@ struct MemoryPanel: View {
     private func composition(_ m: MemoryVitals?) -> some View {
         let parts: [(String, Reading<UInt64>, Color, Bool)] = [
             ("App", m?.appBytes ?? .unavailable(""), Tokens.Palette.memory, false),
-            ("Wired", m?.wiredBytes ?? .unavailable(""), Tokens.Palette.gpu, false),
-            ("Compressed", m?.compressedBytes ?? .unavailable(""), Tokens.Palette.disk, false),
+            ("Wired", m?.wiredBytes ?? .unavailable(""), Tokens.Palette.cpu, false),
+            ("Compressed", m?.compressedBytes ?? .unavailable(""), Tokens.Palette.gpu, false),
             ("Cached", m?.cachedBytes ?? .unavailable(""), Tokens.Palette.text3, true),
             ("Free", m?.freeBytes ?? .unavailable(""), Tokens.Palette.card2, true),
         ]
@@ -102,14 +102,16 @@ struct MemoryPanel: View {
             .frame(height: 10)
             .accessibilityElement()
             .accessibilityLabel("Memory composition: \(spoken)")
-            HStack(spacing: 10) {
+            // A grid that wraps to two rows: a legend is never truncated.
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading),
+                                GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 5) {
                 ForEach(parts.indices, id: \.self) { i in
-                    HStack(spacing: 4) {
+                    HStack(spacing: 5) {
                         Circle().fill(parts[i].2.opacity(parts[i].3 ? 0.6 : 1)).frame(width: 7, height: 7)
                         Text(parts[i].0).foregroundStyle(Tokens.Palette.text1)
                         Text(Shown.bytes(parts[i].1).inline).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                     }
-                    .lineLimit(1)
+                    .fixedSize()
                 }
             }
             .font(.system(size: 11))
@@ -161,9 +163,12 @@ struct MemoryPanel: View {
                     OwnerRow(owner: o, value: .bytes(.measured(o.memoryBytes)), detail: ownerDetail(o),
                              fraction: Double(o.memoryBytes) / top, color: Tokens.Palette.memory,
                              trailingNote: growthNote(o))
+                        .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
                 }
-                if model.memoryGrowthMinutes > 0 {
-                    QuietNote(text: "Changes are over the last \(model.memoryGrowthMinutes) minutes.")
+                if let s = model.snapshot, let r = s.attribution?.remainder {
+                    RemainderRow(value: .bytes(r.memoryBytes), fraction: Double(r.memoryBytes.value ?? 0) / top,
+                                 color: Tokens.Palette.memory,
+                                 help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
                 }
             }
         }
