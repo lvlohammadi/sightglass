@@ -53,3 +53,23 @@ import Testing
         #expect(model.privacy.excludedApps.isEmpty)
     }
 }
+
+@MainActor @Suite struct NetworkPrivacyPersistenceTests {
+    @Test func privacyChoicesSurviveARelaunchAndTravelInExport() throws {
+        let name = "sightglass.test.privacy"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let model = NetworkPanelModel(source: FakeNetworkSource(), defaults: defaults)
+        #expect(model.privacy.siteHistory == .hours(24))
+        model.privacy.siteHistory = .off
+        model.toggleExclusion("app:chat")
+        let relaunched = NetworkPanelModel(source: FakeNetworkSource(), defaults: defaults)
+        #expect(relaunched.privacy.siteHistory == .off)
+        #expect(relaunched.privacy.excludedApps == ["app:chat"])
+        // Settings export carries the stored value; import writes it back.
+        let exported = SettingsTransfer.export(defaults.persistentDomain(forName: name) ?? [:])
+        let imported = try SettingsTransfer.settings(from: exported)
+        #expect(imported[NetworkPanelModel.privacyKey] as? Data == defaults.data(forKey: NetworkPanelModel.privacyKey))
+        defaults.removePersistentDomain(forName: name)
+    }
+}

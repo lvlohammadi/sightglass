@@ -84,9 +84,15 @@ final class NetworkPanelModel {
     private(set) var speedRunning = false
     private(set) var speedError: String?
     private(set) var isActive = false
+    /// Site history and excluded apps, remembered across launches (and so in settings export).
     var privacy = PrivacySettings(siteHistory: .hours(24)) {
-        didSet { let p = privacy; Task { await source.setPrivacy(p) } }
+        didSet {
+            let p = privacy
+            defaults.set(try? JSONEncoder().encode(p), forKey: Self.privacyKey)
+            Task { await source.setPrivacy(p) }
+        }
     }
+    static let privacyKey = "network.privacy.v1"
 
     private let source: any NetworkFeedSource
     private var loop: Task<Void, Never>?
@@ -110,6 +116,10 @@ final class NetworkPanelModel {
         self.source = source
         self.interval = interval
         self.defaults = defaults
+        if let data = defaults.data(forKey: Self.privacyKey), let saved = try? JSONDecoder().decode(PrivacySettings.self, from: data) {
+            privacy = saved
+            Task { await source.setPrivacy(saved) }
+        }
         if let saved = defaults.string(forKey: Self.dnsHostKey) {
             dnsHost = saved
             Task { await source.setDNSHost(saved) }
