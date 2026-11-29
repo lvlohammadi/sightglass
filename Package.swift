@@ -53,6 +53,24 @@ let package = Package(
             dependencies: ["SightglassUI"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // History store: durable, exact history of vitals and per-owner use (SQLite).
+        .target(
+            name: "SightglassHistory",
+            dependencies: ["SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .executableTarget(
+            name: "sightglass-history-bench",
+            dependencies: ["SightglassHistory", "SightglassEngine"],
+            path: "Sources/SightglassHistoryBench",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassHistoryTests",
+            dependencies: ["SightglassHistory", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "SightglassCLITests",
             dependencies: ["SightglassCLI", "SightglassEngine"],
