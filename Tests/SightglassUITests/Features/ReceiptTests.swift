@@ -15,7 +15,8 @@ import Testing
         // The worktree holds more than the build: figures carry ≈, duration does not.
         #expect(shown[0].shown.state == .measured)
         #expect(shown[1].shown.state == .estimated)
-        #expect(shown[1].shown.text == "23 m")
+        #expect(shown[1].shown.text == "23 m 32 s")
+        #expect(shown[0].shown.text == "4 m 12 s")
         // Unknown network is a dash, never zero.
         guard case .unavailable = shown[4].shown.state else { Issue.record("transferred should be unavailable"); return }
         #expect(shown[4].shown.text == "—")

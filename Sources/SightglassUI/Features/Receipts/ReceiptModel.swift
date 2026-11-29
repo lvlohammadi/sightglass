@@ -137,13 +137,21 @@ final class ReceiptModel {
             return .estimated(v)
         }
         return [
-            ("Duration", Shown(text: Format.duration(seconds: f.duration))),
-            ("Core time", Shown.from(mark(f.coreSeconds)) { Format.duration(seconds: $0) }),
+            ("Duration", Shown(text: Self.duration(f.duration))),
+            ("Core time", Shown.from(mark(f.coreSeconds)) { Self.duration($0) }),
             ("Peak memory", .bytes(mark(f.peakMemoryBytes))),
             ("Energy", Shown.from(mark(f.energyWattHours), unit: "Wh") { Format.trimmed($0) }),
             ("Transferred", Self.decimal(mark(f.transferredBytes))),
             ("Written", Self.decimal(mark(f.writtenBytes))),
         ]
+    }
+
+    /// "4 m 12 s" under an hour (a receipt keeps the seconds), otherwise the app's duration format.
+    static func duration(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "—" }
+        let total = Int(seconds.rounded())
+        guard total < 3_600 else { return Format.duration(seconds: seconds) }
+        return total >= 60 ? "\(total / 60) m \(total % 60) s" : "\(total) s"
     }
 
     /// Amounts of data moved, in decimal units like Finder and network tools.

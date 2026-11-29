@@ -12,11 +12,7 @@ struct BatteryImpactColumn: View {
             Color.clear.frame(width: 0, height: 0).help(reason).accessibilityHidden(true)
         case .shown(let rows):
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("Battery cost").capStyle()
-                    Spacer()
-                    Text("≈ time").capStyle()
-                }
+                Text("Battery cost").capStyle()
                 if rows.isEmpty {
                     Text("—").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).help("No owner is drawing measurable power")
                 }

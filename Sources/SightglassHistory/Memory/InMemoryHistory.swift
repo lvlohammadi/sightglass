@@ -338,13 +338,13 @@ public actor InMemoryHistory: HistoryWriting, HistoryQuerying {
     }
 
     /// See `HistoryQuerying.hasHistory(in:)`.
-    public func hasHistory(in range: DateInterval) -> Bool {
+    public func hasHistory(in range: DateInterval) async throws -> Bool {
         let (a, b) = QueryFront.bounds(range)
         return tables.hasRows(from: a, to: b)
     }
 
     /// See `HistoryQuerying.stackedWorktrees(_:in:step:top:)`.
-    public func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) throws -> StackedWorktrees {
+    public func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> StackedWorktrees {
         try QueryFront.stackedWorktrees(tables, measure, in: range, step: step, top: top)
     }
 
