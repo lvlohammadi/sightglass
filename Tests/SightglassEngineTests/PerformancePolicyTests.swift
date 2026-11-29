@@ -1,3 +1,4 @@
+import MachO
 import Foundation
 import Synchronization
 import Testing
@@ -217,10 +218,16 @@ final class CountingSources: Sendable {
     }
 }
 
+/// True when the Thread Sanitizer runtime is loaded in this test process (`swift test --sanitize=thread`).
+let threadSanitizerLoaded: Bool = (0..<_dyld_image_count()).contains { index in
+    _dyld_get_image_name(index).map { String(cString: $0).contains("libclang_rt.tsan") } ?? false
+}
+
 /// M2P budget: the engine's own CPU time for one simulated minute of each mode, with this
 /// Mac's real sources and the menu bar showing CPU, memory and network. Thread CPU time, so
 /// other tests running at the same time do not change it.
-@Suite(.serialized) struct TickBudgetTests {
+@Suite(.serialized, .disabled(if: threadSanitizerLoaded, "CPU budgets do not apply under Thread Sanitizer's instrumentation"))
+struct TickBudgetTests {
     static let budgets: [PerformanceMode: Double] = [.efficient: 0.120, .balanced: 0.400, .detailed: 0.800]
 
     @Test(arguments: PerformanceMode.allCases)
