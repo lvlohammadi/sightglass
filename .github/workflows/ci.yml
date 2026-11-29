@@ -56,6 +56,11 @@ jobs:
 
       - name: Test
         run: |
+          # A few live network tests write to loopback sockets without SO_NOSIGPIPE. On a
+          # slow runner the peer can close first, and SIGPIPE then kills the whole test
+          # binary without naming the test. Ignored here (the setting is inherited by the
+          # test processes), such a write returns EPIPE and the test reports its own result.
+          trap '' PIPE
           skip=()
           [ -n "$HARDWARE_TESTS" ] && skip=(--skip "$HARDWARE_TESTS")
           swift test --skip-build "${skip[@]}"
@@ -76,6 +81,11 @@ jobs:
 
       - name: Test under Thread Sanitizer
         run: |
+          # A few live network tests write to loopback sockets without SO_NOSIGPIPE. On a
+          # slow runner the peer can close first, and SIGPIPE then kills the whole test
+          # binary without naming the test. Ignored here (the setting is inherited by the
+          # test processes), such a write returns EPIPE and the test reports its own result.
+          trap '' PIPE
           skip=()
           [ -n "$HARDWARE_TESTS" ] && skip=(--skip "$HARDWARE_TESTS")
           swift test --sanitize=thread --scratch-path .build/tsan "${skip[@]}"
