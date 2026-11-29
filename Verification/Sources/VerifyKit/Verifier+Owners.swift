@@ -1,4 +1,5 @@
 import Foundation
+import SightglassEngine
 
 extension Verifier {
     // MARK: Per process
@@ -90,17 +91,21 @@ extension Verifier {
         let ref = recorder.shares(from: end - window, to: end)
         var owners = j["owners"].array
         if !j["other"].isNull { owners.append(j["other"]) }
-        let sum = owners.compactMap { $0["cpu"].reading }.reduce(0, +)
+        let rows = owners.compactMap { $0["cpu"].reading }.reduce(0, +)
+        // The remainder field carries what no row can: unreadable processes and ones that ended
+        // inside the window. Rows plus remainder are what the output claims as the total.
+        let remainder = j["remainder"]["cpu"].reading ?? 0
+        let sum = rows + remainder
         let busy = ref?.busyCores
 
-        add(Observation("owners: Σ cpu of all rows", reference: "host_processor_info busy cores, same window", unit: .oneCore,
+        add(Observation("owners: Σ cpu of all rows + remainder", reference: "host_processor_info busy cores, same window", unit: .oneCore,
                         sightglass: sum, ref: busy, tolerance: 0.10, toleranceText: "±10 points",
-                        note: "rows cover readable processes only; nothing in the output carries the rest"))
+                        note: String(format: "rows %.2f + remainder %.2f cores", rows, remainder)))
         if let busy, busy > 0.01 {
             add(Observation("owners: attributedCPUFraction", reference: "Σ rows ÷ host busy cores (same window)", unit: .percentPoints,
-                            sightglass: j["attributedCPUFraction"].reading, ref: min(1, sum / busy), tolerance: 0.05))
-            remember("unattributedCores", busy - sum)
-            remember("attributedShare", sum / busy)
+                            sightglass: j["attributedCPUFraction"].reading, ref: min(1, rows / busy), tolerance: 0.05))
+            remember("unattributedCores", busy - rows)
+            remember("attributedShare", rows / busy)
         }
         let hasRemainder = j["unattributed"].isNull == false || j["remainder"].isNull == false
             || owners.contains { ($0["owner"]["name"].string ?? "").lowercased().contains("not readable") }
@@ -115,12 +120,19 @@ extension Verifier {
                             note: "checks the reference, not Sightglass; top also misses processes that exit inside its window").info())
         }
 
-        // The base of the two CPU figures a user sees side by side.
-        if let total = lastVitalsTotal, let maxOwner = owners.compactMap({ $0["cpu"].reading }).max() {
-            add(Observation("presentation: largest owner CPU vs system CPU as printed", reference: "an owner never shows more than the whole Mac",
-                            unit: .percentPoints, sightglass: maxOwner, ref: total, tolerance: 0, toleranceText: "owner ≤ system",
-                            bracket: 0...total, note: "owner rows are % of one core; the system figure is % of all \(ncpu) cores"))
+        // The base of the CPU figures a user sees side by side. The output states it
+        // (`cpuConvention`, `busyCores`, `coreCount`); compared on that base, no owner may exceed
+        // the whole Mac's busy cores over the same window.
+        let convention = j["cpuConvention"].string ?? ""
+        let printedBusy = j["busyCores"].reading
+        if let busy, let maxOwner = owners.compactMap({ $0["cpu"].reading }).max() {
+            add(Observation("presentation: largest owner CPU vs busy cores, same base", reference: "an owner never shows more than the whole Mac",
+                            unit: .oneCore, sightglass: maxOwner, ref: busy, tolerance: 0.10, toleranceText: "owner ≤ busy cores + 10 points",
+                            bracket: 0...(busy + 0.10), note: "convention: \(convention.isEmpty ? "not stated" : convention)"))
         }
+        add(.text("presentation: owner CPU base stated with the busy total", reference: "cpuConvention, busyCores and coreCount in the JSON",
+                  sightglass: (convention.contains("one core") && printedBusy != nil && j["coreCount"].double == Double(ncpu)) ? "stated" : "missing",
+                  ref: "stated"))
 
         // Energy against top's POWER column, grouped by the owner of each pid.
         var power: [String: Double] = [:]
@@ -131,7 +143,8 @@ extension Verifier {
             guard let name = o["owner"]["name"].string, let w = o["energyWatts"].reading else { continue }
             let p = power[name] ?? 0
             if p > 0 || w > 0 { pairs.append((w, p)) }
-            if p >= 5, String(format: "%.1f", w) == "0.0" { zeroShown += 1; zeroShownNames.append("\(name) (top POWER \(String(format: "%.1f", p)), \(String(format: "%.3f", w)) W)") }
+            // As the command prints it (Format.power), not re-rounded here.
+            if p >= 5, Double(Format.power(w).value) == 0 { zeroShown += 1; zeroShownNames.append("\(name) (top POWER \(String(format: "%.1f", p)), \(String(format: "%.3f", w)) W)") }
         }
         add(Observation("owners: energy rank vs top POWER", reference: "top -stats power summed per owner (relative)", unit: .count,
                         sightglass: Self.spearman(pairs), ref: 1, tolerance: 0.3, toleranceText: "Spearman ρ ≥ 0.7"))
@@ -271,11 +284,10 @@ extension Verifier {
         add(.text("machine.osVersion", reference: "sw_vers ProductVersion", sightglass: m["osVersion"].string,
                   ref: SwVers.productVersion(sh("/usr/bin/sw_vers").output)))
         let boot = SysctlText.bootTime(sh("/usr/sbin/sysctl", "kern.boottime").output)
-        let iso = ISO8601DateFormatter()
-        let sgBoot = m["bootTime"].string.flatMap { iso.date(from: $0)?.timeIntervalSince1970 }
+        let sgBoot = m["bootTime"].string.flatMap { JSONOutput.date($0)?.timeIntervalSince1970 }
         add(Observation("machine.bootTime", reference: "sysctl kern.boottime (µs)", unit: .seconds, sightglass: sgBoot, ref: boot,
-                        tolerance: 0.001, toleranceText: "±1 ms", note: "the JSON date has whole seconds"))
-        let stamp = j["timestamp"].string.flatMap { iso.date(from: $0)?.timeIntervalSince1970 }
+                        tolerance: 0.001, toleranceText: "±1 ms"))
+        let stamp = j["timestamp"].string.flatMap { JSONOutput.date($0)?.timeIntervalSince1970 }
         if let stamp, let sgBoot, let boot {
             add(Observation("uptime (timestamp − bootTime)", reference: "now − kern.boottime", unit: .seconds, sightglass: stamp - sgBoot,
                             ref: Clock.wall() - boot, tolerance: 2, toleranceText: "±2 s"))

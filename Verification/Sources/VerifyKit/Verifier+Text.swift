@@ -40,6 +40,15 @@ func bytesFromText(_ s: String?) -> Double? {
     return m[parts[1]].map { v * $0 }
 }
 
+/// Parses "69.4 GB" back into bytes with decimal units, as storage is printed.
+func decimalBytesFromText(_ s: String?) -> Double? {
+    guard let s else { return nil }
+    let parts = s.split(separator: " ")
+    guard parts.count == 2, let v = Double(parts[0]) else { return nil }
+    let m: [Substring: Double] = ["B": 1, "KB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12]
+    return m[parts[1]].map { v * $0 }
+}
+
 extension Verifier {
     /// The text and JSON commands sample the same seconds side by side. Values that do not move
     /// must print identically; moving values must agree to within the window offset.
@@ -63,7 +72,8 @@ extension Verifier {
         exact("battery.cycles", j["battery"]["cycleCount"].reading.map { String(Int($0)) })
         exact("battery.adapter", j["battery"]["adapterWatts"].reading.map(Format.watts))
         let boot = j["disk"]["volumes"].array.first { $0["isBoot"].bool == true }
-        exact("disk.total", boot?["totalBytes"].double.map { Format.bytes(UInt64($0)).text })
+        // Storage is printed in decimal units, as Finder shows it (memory stays binary).
+        exact("disk.total", boot?["totalBytes"].double.map { Format.diskBytes(UInt64($0)).text })
 
         func bytes(_ key: String, _ reading: Double?, tolMiB: Double) {
             add(Observation("text: \(key)", reference: ref, unit: .bytes, sightglass: bytesFromText(t.values[key]), ref: reading,
@@ -71,7 +81,8 @@ extension Verifier {
         }
         bytes("memory.used", j["memory"]["usedBytes"].reading, tolMiB: 160)
         bytes("memory.swap", j["memory"]["swapUsedBytes"].reading, tolMiB: 80)
-        bytes("disk.free", boot?["availableBytes"].double, tolMiB: 160)
+        add(Observation("text: disk.free", reference: ref, unit: .bytes, sightglass: decimalBytesFromText(t.values["disk.free"]),
+                        ref: boot?["availableBytes"].double, tolerance: 160 * 1_048_576, toleranceText: "±160 MiB (rounding + window)"))
     }
 
     /// Checks of the formatting and aggregation code itself, and of units against the system's
