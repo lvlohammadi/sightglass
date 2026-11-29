@@ -19,39 +19,54 @@ struct MemoryPanel: View {
         let m = s?.memory
         PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator) {
             hero(m)
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: range.title) {
-                    HStack(spacing: 10) {
-                        legend(String(localized: "In use"), Tokens.Palette.memory)
-                        legend(String(localized: "Swap"), Tokens.Palette.warn)
+            let sec_graph = Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(title: range.title) {
+                        HStack(spacing: 10) {
+                            legend(String(localized: "In use"), Tokens.Palette.memory)
+                            legend(String(localized: "Swap"), Tokens.Palette.warn)
+                        }
                     }
+                    ZStack {
+                        let total = Double(max(m?.totalBytes ?? 1, 1))
+                        let times = range.isRecorded ? recorded.times : model.history.times
+                        PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
+                                   color: Tokens.Palette.memory, range: range,
+                                   label: String(localized: "Memory in use over \(range.spokenSpan)"), times: times, playhead: graphPlayhead,
+                                   band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total))
+                        SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
+                                   slots: range.slots, ceiling: 1)
+                            .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
+                            .frame(height: 64 * Look.current.graphScale)
+                            .allowsHitTesting(false)
+                        RecordedNote(series: recorded, range: range)
+                    }
+                    if range == .hour, let window = model.ownerWindow {
+                        ActivityStrips(window: window, color: Tokens.Palette.memory, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
+                            .padding(.horizontal, 6)
+                    }
+                    PlayheadBar(playhead: graphPlayhead, model: model)
                 }
-                ZStack {
-                    let total = Double(max(m?.totalBytes ?? 1, 1))
-                    let times = range.isRecorded ? recorded.times : model.history.times
-                    PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
-                               color: Tokens.Palette.memory, range: range,
-                               label: String(localized: "Memory in use over \(range.spokenSpan)"), times: times, playhead: graphPlayhead,
-                               band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total))
-                    SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
-                               slots: range.slots, ceiling: 1)
-                        .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
-                        .frame(height: 64 * Look.current.graphScale)
-                        .allowsHitTesting(false)
-                    RecordedNote(series: recorded, range: range)
-                }
-                if range == .hour, let window = model.ownerWindow {
-                    ActivityStrips(window: window, color: Tokens.Palette.memory, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
-                        .padding(.horizontal, 6)
-                }
-                PlayheadBar(playhead: graphPlayhead, model: model)
             }
-            KeyValueCard {
-                KeyValueRow(key: "Swap used", value: swapText(m))
-                KeyValueRow(key: "Compression", value: compressionText(m))
-                KeyValueRow(key: "Page-ins · page-outs", value: pagingText(m), note: "per second")
+            let sec_facts = Group {
+                KeyValueCard {
+                    KeyValueRow(key: "Swap used", value: swapText(m))
+                    KeyValueRow(key: "Compression", value: compressionText(m))
+                    KeyValueRow(key: "Page-ins · page-outs", value: pagingText(m), note: "per second")
+                }
             }
-            owners
+            let sec_owners = Group {
+                owners
+            }
+            // Optional sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.memory).visible(.memory), id: \.self) { section in
+                switch section {
+                case .graph: sec_graph
+                case .facts: sec_facts
+                case .owners: sec_owners
+                default: EmptyView()
+                }
+            }
         } footer: {
             // Five ranges need the whole row; the panel's own line sits under them.
             VStack(alignment: .leading, spacing: 6) {

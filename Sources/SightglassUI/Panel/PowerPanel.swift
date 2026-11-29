@@ -18,86 +18,101 @@ struct PowerPanel: View {
         let b = s?.battery
         let t = s?.thermal
         PanelFrame(module: .power, subtitle: subtitle(b, t), coordinator: coordinator) {
-            if b?.isPresent ?? false { battery(b!) }
-
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: String(localized: "System power")) {
-                    InlineValue(shown: .watts(b?.systemPowerWatts ?? .unavailable("")), color: Tokens.Palette.power)
-                        .font(Tokens.Typography.h3)
-                }
-                PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
-                           color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
-                           label: String(localized: "System power over \(range.spokenSpan)"), times: range.isRecorded ? recorded.times : model.history.times,
-                           format: { Format.power($0).text }, playhead: graphPlayhead)
-                    .overlay { RecordedNote(series: recorded, range: range) }
-                if range == .hour, let window = model.ownerWindow {
-                    ActivityStrips(window: window, color: Tokens.Palette.power, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
-                        .padding(.horizontal, 6)
-                }
-                PlayheadBar(playhead: graphPlayhead, model: model)
-                KeyValueCard {
-                    KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
-                    KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
-                    KeyValueRow(key: "Memory power", value: .dash("macOS 27 does not report memory power to apps on this chip"))
-                }
+            let sec_battery = Group {
+                if b?.isPresent ?? false { battery(b!) }
             }
-
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: String(localized: "Temperatures")) {
-                    Text(fanText(t)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
-                        .help("Fan speed is read only; Sightglass never changes it.")
-                }
-                let sensors = t?.sensors ?? []
-                if sensors.isEmpty {
-                    QuietNote(text: t?.cpuTemperatureCelsius.reason ?? "Reading the sensors…")
-                } else {
-                    ForEach(sensors) { sensor in
-                        HStack(spacing: 10) {
-                            Text(sensor.name).frame(width: 118, alignment: .leading).lineLimit(1).foregroundStyle(Tokens.Palette.text2)
-                            HeatStrip(celsius: sensor.celsius)
-                            Text((t?.cpuTemperatureCelsius.isEstimated ?? false ? "≈ " : "") + "\(Int(sensor.celsius.rounded())) °C")
-                                .frame(width: 52, alignment: .trailing).monospacedDigit().fontDesign(Look.current.fontDesign)
-                                .foregroundStyle(sensor.celsius >= 60 ? Tokens.Palette.power : Tokens.Palette.text1)
-                        }
-                        .font(.system(size: 12))
-                        .padding(.horizontal, 4)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(sensor.name) \(Int(sensor.celsius.rounded())) degrees")
+            let sec_graph = Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(title: String(localized: "System power")) {
+                        InlineValue(shown: .watts(b?.systemPowerWatts ?? .unavailable("")), color: Tokens.Palette.power)
+                            .font(Tokens.Typography.h3)
+                    }
+                    PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
+                               color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
+                               label: String(localized: "System power over \(range.spokenSpan)"), times: range.isRecorded ? recorded.times : model.history.times,
+                               format: { Format.power($0).text }, playhead: graphPlayhead)
+                        .overlay { RecordedNote(series: recorded, range: range) }
+                    if range == .hour, let window = model.ownerWindow {
+                        ActivityStrips(window: window, color: Tokens.Palette.power, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
+                            .padding(.horizontal, 6)
+                    }
+                    PlayheadBar(playhead: graphPlayhead, model: model)
+                    KeyValueCard {
+                        KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
+                        KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
+                        KeyValueRow(key: "Memory power", value: .dash("macOS 27 does not report memory power to apps on this chip"))
                     }
                 }
             }
-
-            VStack(alignment: .leading, spacing: 2) {
-                SectionTitle(title: String(localized: "Using energy")) {
-                    OwnerListSwitch(mode: $listMode)
-                    Button("All ›") { coordinator.openInWindow(.power) }
-                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                }
-                let rows = Array(model.energyOwners.prefix(Look.current.ownerRows - 1))
-                if listMode == .processes {
-                    ProcessRows(attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power, limit: Look.current.ownerRows - 1)
-                } else if rows.isEmpty {
-                    QuietNote(text: String(localized: "Measuring energy per app…"))
-                } else {
-                    let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
-                    let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
-                    ForEach(rows) { o in
-                        ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power) {
-                            OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
-                                     fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
-                                     trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
-                                .help("CPU energy of this owner's processes")
+            let sec_temperatures = Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(title: String(localized: "Temperatures")) {
+                        Text(fanText(t)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+                            .help("Fan speed is read only; Sightglass never changes it.")
+                    }
+                    let sensors = t?.sensors ?? []
+                    if sensors.isEmpty {
+                        QuietNote(text: t?.cpuTemperatureCelsius.reason ?? "Reading the sensors…")
+                    } else {
+                        ForEach(sensors) { sensor in
+                            HStack(spacing: 10) {
+                                Text(sensor.name).frame(width: 118, alignment: .leading).lineLimit(1).foregroundStyle(Tokens.Palette.text2)
+                                HeatStrip(celsius: sensor.celsius)
+                                Text((t?.cpuTemperatureCelsius.isEstimated ?? false ? "≈ " : "") + "\(Int(sensor.celsius.rounded())) °C")
+                                    .frame(width: 52, alignment: .trailing).monospacedDigit().fontDesign(Look.current.fontDesign)
+                                    .foregroundStyle(sensor.celsius >= 60 ? Tokens.Palette.power : Tokens.Palette.text1)
+                            }
+                            .font(.system(size: 12))
+                            .padding(.horizontal, 4)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("\(sensor.name) \(Int(sensor.celsius.rounded())) degrees")
                         }
                     }
-                    if let r = model.snapshot?.attribution?.remainder {
-                        RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
-                                     share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
-                                     help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
-                    }
-                    BatteryImpactEntry(model: model)
                 }
             }
-            .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+            let sec_owners = Group {
+                VStack(alignment: .leading, spacing: 2) {
+                    SectionTitle(title: String(localized: "Using energy")) {
+                        OwnerListSwitch(mode: $listMode)
+                        Button("All ›") { coordinator.openInWindow(.power) }
+                            .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    }
+                    let rows = Array(model.energyOwners.prefix(Look.current.ownerRows - 1))
+                    if listMode == .processes {
+                        ProcessRows(attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power, limit: Look.current.ownerRows - 1)
+                    } else if rows.isEmpty {
+                        QuietNote(text: String(localized: "Measuring energy per app…"))
+                    } else {
+                        let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
+                        let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
+                        ForEach(rows) { o in
+                            ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power) {
+                                OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
+                                         fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
+                                         trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
+                                    .help("CPU energy of this owner's processes")
+                            }
+                        }
+                        if let r = model.snapshot?.attribution?.remainder {
+                            RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
+                                         share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
+                                         help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
+                        }
+                        BatteryImpactEntry(model: model)
+                    }
+                }
+                .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+            }
+            // Optional sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.power).visible(.power), id: \.self) { section in
+                switch section {
+                case .battery: sec_battery
+                case .graph: sec_graph
+                case .temperatures: sec_temperatures
+                case .owners: sec_owners
+                default: EmptyView()
+                }
+            }
         } footer: {
             // Five ranges need the whole row; the panel's own line sits under them.
             VStack(alignment: .leading, spacing: 6) {

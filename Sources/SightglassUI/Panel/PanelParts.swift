@@ -221,13 +221,14 @@ struct PanelGraph: View {
     var playhead: GraphPlayhead? = nil
     /// "Normal for this Mac" behind the line (DESIGN.md 15.4), placed on this graph's ceiling.
     var band: [BandStep] = []
+    var style: Look.GraphStyle? = nil
 
     var body: some View {
         let shown = range.slice(values)
         ZStack {
             GridLines().stroke(Tokens.Palette.line.opacity(0.6), lineWidth: 1)
             if !band.isEmpty { BaselineBandView(steps: band, color: color).help("Usual for this hour on this Mac") }
-            Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.3)
+            Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.3, style: style)
             GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color,
                           format: format, playhead: playhead)
         }

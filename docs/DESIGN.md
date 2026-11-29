@@ -475,3 +475,21 @@ Every owner list (CPU, Memory, Disk, Power, Overview) has an **Apps | Processes*
 The engine builds the per-process list only while a Processes view or an opened app row is on screen (`Sampler.setProcessListActive`, counted per view), from the same sweep and the same window as the owner rows, so an app's processes add up to the app. It keeps the 200 busiest; the true count travels with the list and the "more" row is drawn from the owners' totals, so a capped list is never shown as the whole. A figure not yet measured for a process (seen once) is a dash, never zero.
 
 Single processes are live only. In a history range (6 h, 24 h, 7 d, 7.1.1) the graphs, hero and Apps rows follow the range; the Processes view keeps showing the current processes, because per-process history is not recorded.
+
+### 16.7 A panel the owner composes
+
+The combined item's panel is a list of blocks the owner edits. The default is the Overview of section 7: four vitals cards in two columns, the essentials line, apps by CPU, and the own-cost line with Rewind and Why.
+
+| Block | Options | Sizes |
+|---|---|---|
+| Module summary (CPU, GPU, Memory, Network, Disk, Power and heat, Developer, AI) | — | small (two share a row), medium, large (taller graph) |
+| Graph | series (any recorded vitals series), style (as in Appearance, area, line, bars, step), range (Live to 7 d) | small (two share a row), medium, large |
+| Owner list | CPU, memory, network or energy; apps or processes; 3 to 10 rows | — |
+| Facts | per module | — |
+| Current finding, internet quality, essentials line, own cost | — | — |
+
+The pencil button in the panel's header opens edit mode. Each row there has a drag handle, a size, options and remove; Add opens a picker grouped by module; Done saves and Cancel discards. Settings › Menu bar › Panel holds the same editor beside a live preview, with Reset to default. The layout is stored with the other style settings, so the settings export carries it; with no saved layout the panel is the default.
+
+Module panels keep their header figure; their other sections (graph, cores, facts, apps and processes, GPU, volumes, activity, battery, temperatures) can be hidden and reordered in Settings › Menu bar › Module panels. A section added in a later version appears, shown, at the end.
+
+Only blocks in the layout exist as views, so a block that is not there reads nothing. A graph block on a recorded range loads its series only while the panel is open. Developer and AI summaries come from the owner rows the engine already has; their facts blocks start their stores only while shown, as the internet block does with the network probe.

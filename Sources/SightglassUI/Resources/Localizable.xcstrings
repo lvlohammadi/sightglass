@@ -7,6 +7,9 @@
     " · %arg" : {
 
     },
+    " · containers" : {
+
+    },
     "%arg" : {
 
     },
@@ -29,6 +32,9 @@
           }
         }
       }
+    },
+    "%arg agents" : {
+
     },
     "%arg apps excluded" : {
 
@@ -56,6 +62,12 @@
     "%arg days" : {
 
     },
+    "%arg facts" : {
+
+    },
+    "%arg free" : {
+
+    },
     "%arg is available" : {
 
     },
@@ -65,6 +77,19 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg led with %2$arg of CPU"
+          }
+        }
+      }
+    },
+    "%arg model servers" : {
+
+    },
+    "%arg of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg of %2$arg"
           }
         }
       }
@@ -106,6 +131,9 @@
 
     },
     "%arg pt" : {
+
+    },
+    "%arg rows" : {
 
     },
     "%arg tokens" : {
@@ -301,6 +329,9 @@
     "Agent session" : {
 
     },
+    "Agents" : {
+
+    },
     "Agents and containers" : {
 
     },
@@ -331,10 +362,16 @@
     "Apps and processes" : {
 
     },
+    "Apps by %arg" : {
+
+    },
     "Apps, containers, ports, worktrees, models, findings" : {
 
     },
     "Area" : {
+
+    },
+    "As in Appearance" : {
 
     },
     "At %arg" : {
@@ -382,6 +419,9 @@
     "But not" : {
 
     },
+    "By" : {
+
+    },
     "CPU" : {
 
     },
@@ -392,6 +432,9 @@
 
     },
     "CPU energy of this owner's processes" : {
+
+    },
+    "CPU now" : {
 
     },
     "CPU of the busiest owners of this kind in the range, from recorded history; ones outside the busiest are not counted." : {
@@ -437,6 +480,9 @@
     "CPU use over %arg, user and system stacked" : {
 
     },
+    "Cached" : {
+
+    },
     "Cancel" : {
 
     },
@@ -476,6 +522,9 @@
     "Coding agent" : {
 
     },
+    "Coding tools" : {
+
+    },
     "Coding-tool limits" : {
 
     },
@@ -488,6 +537,9 @@
     "Compact" : {
 
     },
+    "Compressed" : {
+
+    },
     "Connections" : {
 
     },
@@ -495,6 +547,9 @@
 
     },
     "Container runtime" : {
+
+    },
+    "Container runtimes" : {
 
     },
     "Containers" : {
@@ -525,6 +580,9 @@
 
     },
     "Critical" : {
+
+    },
+    "Current finding" : {
 
     },
     "Custom" : {
@@ -569,6 +627,9 @@
     "Disk" : {
 
     },
+    "Disk reads" : {
+
+    },
     "Disk reads and writes over %arg" : {
 
     },
@@ -576,6 +637,9 @@
 
     },
     "Dismiss" : {
+
+    },
+    "Done" : {
 
     },
     "Dot" : {
@@ -596,7 +660,13 @@
     "Download rate" : {
 
     },
+    "Drag to reorder" : {
+
+    },
     "Duration" : {
+
+    },
+    "Edit this panel" : {
 
     },
     "Editor" : {
@@ -627,6 +697,9 @@
 
     },
     "Export…" : {
+
+    },
+    "Facts" : {
 
     },
     "Fair" : {
@@ -692,6 +765,9 @@
     "Graph" : {
 
     },
+    "Graph: %arg" : {
+
+    },
     "Graphs" : {
 
     },
@@ -749,6 +825,12 @@
     "Install" : {
 
     },
+    "Interface" : {
+
+    },
+    "Internet quality" : {
+
+    },
     "Items" : {
 
     },
@@ -764,10 +846,16 @@
     "Keep every second" : {
 
     },
+    "L" : {
+      "comment" : "Large block size"
+    },
     "Label" : {
 
     },
     "Labels" : {
+
+    },
+    "Large" : {
 
     },
     "Largest file" : {
@@ -857,6 +945,9 @@
     "Lower than usual" : {
 
     },
+    "M" : {
+      "comment" : "Medium block size"
+    },
     "MEM" : {
 
     },
@@ -881,13 +972,13 @@
     "Measuring who is using the CPU…" : {
 
     },
-    "Measuring who is using the Mac…" : {
-
-    },
     "Measuring…" : {
 
     },
     "Memory" : {
+
+    },
+    "Memory in use" : {
 
     },
     "Memory in use over %arg" : {
@@ -936,10 +1027,16 @@
     "Model servers" : {
 
     },
+    "Module panels" : {
+
+    },
     "Mono" : {
 
     },
     "Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look." : {
+
+    },
+    "Move %arg down" : {
 
     },
     "Move %arg left" : {
@@ -948,7 +1045,16 @@
     "Move %arg right" : {
 
     },
+    "Move %arg up" : {
+
+    },
+    "Move down" : {
+
+    },
     "Move settings to another Mac" : {
+
+    },
+    "Move up" : {
 
     },
     "NET" : {
@@ -1065,6 +1171,9 @@
     "Not now" : {
 
     },
+    "Nothing needs a look" : {
+
+    },
     "Nothing recorded" : {
 
     },
@@ -1173,6 +1282,12 @@
     "Open this stretch in the Timeline" : {
 
     },
+    "Options" : {
+
+    },
+    "Options for %arg" : {
+
+    },
     "Overall" : {
 
     },
@@ -1221,6 +1336,12 @@
 
     },
     "Palette" : {
+
+    },
+    "Panel" : {
+
+    },
+    "Panel preview" : {
 
     },
     "Pause sampling" : {
@@ -1315,6 +1436,9 @@
     "Processes" : {
 
     },
+    "Processes by %arg" : {
+
+    },
     "Processes · threads" : {
 
     },
@@ -1352,6 +1476,9 @@
 
     },
     "Range" : {
+
+    },
+    "Read" : {
 
     },
     "Read %arg" : {
@@ -1420,7 +1547,13 @@
     "Report a problem" : {
 
     },
+    "Reset panels to default" : {
+
+    },
     "Reset styles" : {
+
+    },
+    "Reset to default" : {
 
     },
     "Rest of the system" : {
@@ -1453,6 +1586,9 @@
     "Rounded" : {
 
     },
+    "Router" : {
+
+    },
     "Rules" : {
 
     },
@@ -1461,6 +1597,9 @@
     },
     "Running" : {
 
+    },
+    "S" : {
+      "comment" : "Small block size"
     },
     "SSD" : {
 
@@ -1495,6 +1634,9 @@
     "Selected stretch" : {
 
     },
+    "Series" : {
+
+    },
     "Settings" : {
 
     },
@@ -1517,6 +1659,9 @@
 
     },
     "Short" : {
+
+    },
+    "Show" : {
 
     },
     "Show %arg in the menu bar" : {
@@ -1549,6 +1694,9 @@
     "Sightglass is hidden from the menu bar" : {
 
     },
+    "Sightglass itself" : {
+
+    },
     "Sightglass itself uses %arg and %arg of memory" : {
       "localizations" : {
         "en" : {
@@ -1576,6 +1724,12 @@
 
     },
     "Site history" : {
+
+    },
+    "Size" : {
+
+    },
+    "Size: small, medium or large" : {
 
     },
     "Slice" : {
@@ -1620,6 +1774,12 @@
     "Start %arg?" : {
 
     },
+    "Startup disk" : {
+
+    },
+    "Startup disk free" : {
+
+    },
     "Step" : {
 
     },
@@ -1638,10 +1798,16 @@
     "Style" : {
 
     },
+    "Summary card" : {
+
+    },
     "Summing the stretch…" : {
 
     },
     "Swap" : {
+
+    },
+    "Swap used" : {
 
     },
     "Symbols" : {
@@ -1668,6 +1834,9 @@
     "Temperature" : {
 
     },
+    "Temperature, power, battery, disk" : {
+
+    },
     "Temperatures" : {
 
     },
@@ -1681,6 +1850,9 @@
 
     },
     "The digits of every value. All three keep fixed widths." : {
+
+    },
+    "The preview shows the running app's figures" : {
 
     },
     "Theme" : {
@@ -1725,6 +1897,12 @@
     "Toolchains unused for 90 days, not the default" : {
 
     },
+    "Top apps" : {
+
+    },
+    "Top processes" : {
+
+    },
     "Total" : {
 
     },
@@ -1764,6 +1942,9 @@
     "Uptime" : {
 
     },
+    "Use" : {
+
+    },
     "Used %arg" : {
 
     },
@@ -1795,6 +1976,9 @@
 
     },
     "View" : {
+
+    },
+    "Volumes" : {
 
     },
     "Waiting for the first process sweep…" : {
@@ -1855,6 +2039,9 @@
 
     },
     "Worktrees" : {
+
+    },
+    "Write" : {
 
     },
     "Written" : {

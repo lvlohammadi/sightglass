@@ -48,6 +48,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         self.panels = panels
         self.actions = actions
         super.init()
+        PanelPreviewSource.shared.model = model
+        PanelPreviewSource.shared.coordinator = panels
         rebuild()
         observe()
     }

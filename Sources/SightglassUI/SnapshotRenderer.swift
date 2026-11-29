@@ -18,6 +18,8 @@ public enum SnapshotRenderer {
         StyleSettings.register(StyleSettings(defaults: defaults, legacy: settings.combinedValues), for: settings)
         let model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
         let coordinator = PanelCoordinator(model: model)
+        PanelPreviewSource.shared.model = model
+        PanelPreviewSource.shared.coordinator = coordinator
         model.start()
         model.viewerAppeared()
         // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
