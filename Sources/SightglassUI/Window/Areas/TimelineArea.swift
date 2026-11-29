@@ -1,11 +1,22 @@
+import SightglassHistory
 import SwiftUI
 
-/// Timeline: a placeholder until its view is built. Shows only the standard empty state.
+/// Timeline (DESIGN 8.2): stacked lanes on one time axis with a playhead, stretch selection,
+/// markers and gaps; below, who was using the Mac at the playhead and the events in range.
+/// It reads recorded history only while it is open, and only the visible range.
 struct TimelineArea: View {
     var model: AppModel
+    @State private var vm: TimelineViewModel
+
+    init(model: AppModel, source: (@MainActor () -> (any HistoryQuerying)?)? = nil) {
+        self.model = model
+        let store = model.historyStore
+        _vm = State(initialValue: TimelineViewModel(source: source ?? { store.open(); return store.reader }))
+    }
 
     var body: some View {
-        ContentUnavailableView("Timeline", systemImage: "chart.xyaxis.line", description: Text("Recorded history appears here."))
-            .frame(maxWidth: .infinity, minHeight: 420)
+        TimelineContent(vm: vm)
+            .onAppear { vm.activate() }
+            .onDisappear { vm.deactivate() }
     }
 }
