@@ -71,34 +71,40 @@ Rasterised once per change into a bitmap and handed to the status bar button as 
 
 ## Definitions of every number
 
-Defined in code in `FigureDefinition.all` (`Sources/SightglassEngine/Core/Definitions.swift`); a test keeps this table in step with it.
+Defined in code in `FigureDefinition.all` (`Sources/SightglassEngine/Core/Definitions.swift`). The table below is generated from it, and a test fails if the two differ; `SIGHTGLASS_WRITE_DEFINITIONS=1 swift test --filter DefinitionsTests` rewrites it.
 
-- Memory is shown in binary units, as Activity Monitor does (1 GB = 2³⁰ bytes).
-- Disk space is shown in decimal units, as Finder does (1 GB = 10⁹ bytes). Rates (network, disk) are decimal.
-- Rates are a counter's change over the measured elapsed time between two reads, never over the nominal interval.
-- Percentages and every other figure are rounded half up at display only; nothing is accumulated from rounded values.
-- Unavailable is a dash with the reason on hover; estimates carry ≈.
+- Memory is shown in binary units, as Activity Monitor does (1 GB = 2³⁰ bytes). Storage and rates are decimal, as Finder and network tools (1 GB = 10⁹ bytes). One formatter per kind (`Format.bytes`, `Format.diskBytes`, `Format.rate`) serves the text, the panels and the menu bar; the JSON carries raw bytes.
+- Rates are a counter's change over the measured elapsed time between two reads of `CLOCK_UPTIME_RAW`, never over the nominal interval. The first sample of a rate is unavailable.
+- Every figure is rounded half up at display only; nothing is summed from rounded values.
+- A measured non-zero value never prints as zero: below the last digit shown it reads "<1", "<0.1" or "<1 mW".
+- Unavailable is a dash with the reason on hover; estimates carry ≈. A sum with a missing or estimated part is an estimate.
+- The base of a percentage is part of its unit below. In JSON, shares are fractions (1.0 = 100%): `vitals` gives CPU as a share of all cores; `top` gives owners and the remainder as a share of one core and states it (`cpuConvention`, `busyCores`, `coreCount`), so rows plus remainder add up to `busyCores`.
+- JSON dates are ISO 8601 in UTC with microseconds.
 
-| Figure | Unit | Window | Rounding | Source |
-|---|---|---|---|---|
-| CPU total | % of all cores | between two samples (1 s) | whole percent | per-core ticks from host_processor_info: (user + nice + system) / all ticks |
-| CPU per core | % of that core | between two samples (1 s) | whole percent | the same ticks, one core |
-| Busy cores | cores | between two samples | one decimal | CPU total × logical core count |
-| CPU per owner | % of one core (Activity Monitor), or % of all cores by setting | between two process sweeps (2 s with a view open, 5 s otherwise) | one decimal below 10%, whole percent above | proc_pid_rusage user + system time, mach units converted with mach_timebase_info |
-| Load average | runnable threads | 1, 5 and 15 minutes (kernel) | two decimals | getloadavg |
-| Memory used | bytes, binary units (1 GB = 2³⁰ bytes) as Activity Monitor | instant | one decimal below 100 | host_statistics64: (internal − purgeable) + wired + compressor pages × page size |
-| Memory composition | bytes, binary units | instant | one decimal below 100 | app = internal − purgeable; wired; compressed = compressor pages; cached = external + purgeable; free = the rest |
-| Memory pressure | normal, warning, critical | instant | none | kern.memorystatus_vm_pressure_level 1, 2, 4 |
-| Swap used | bytes, binary units | instant | one decimal below 100 | vm.swapusage |
-| Memory per owner | bytes, binary units | instant at the sweep | one decimal below 100 | physical footprint (ri_phys_footprint), as Activity Monitor and top show |
-| Network rate | bytes per second, decimal units (1 MB = 10⁶ bytes) | between two samples (1 s) | one decimal from 1 MB/s, whole KB/s below | 64-bit interface counters from the IFMIB_IFDATA sysctl; physical interfaces only in totals |
-| Disk activity | bytes per second, decimal units | between two samples (1 s) | one decimal from 1 MB/s | IOBlockStorageDriver statistics, per disk, summed over disks present in both samples |
-| Disk space | bytes, decimal units (1 GB = 10⁹ bytes) as Finder | instant (30 s tier) | one decimal below 100 | volume total and available capacity; available includes purgeable, read every 5 minutes and estimated in between |
-| GPU use | % of the GPU | the driver's own short window | whole percent | IOAccelerator PerformanceStatistics, Device Utilization % |
-| System power | watts | the controller's one-second reading | one decimal from 1 W, whole mW below | SMC key PSTR; the battery gauge's SystemLoad (60 s old) only as an estimate when the SMC fails |
-| Energy per owner | watts | between two process sweeps | one decimal from 1 W, whole mW below | ri_energy_nj: energy of the CPU cores that ran the owner's processes; no GPU, display or memory |
-| Temperature | °C | instant (5 s with a view open, 10 s otherwise) | whole degree | SMC: average of every performance-core (Tp*) and efficiency-core (Te*) sensor; estimated on chips not verified |
-| Fan speed | revolutions per minute | instant | whole rpm | SMC F<n>Ac, read only |
-| Battery | % of full charge; health % of design capacity | instant | whole percent | IOPSCopyPowerSourcesInfo; AppleSmartBattery BatteryData AppleRawMaxCapacity / DesignCapacity |
-| Remainder | as the column it sits in | the same sweep window as the rows | as the column | machine total minus the sum of the rows; always an estimate; unavailable when the rows exceed the total |
-| Sightglass itself | % of one core; bytes | sensor tier (5 or 10 s) | one decimal | the app's own rusage CPU time and physical footprint |
+| Figure | Unit and base | Window | Clock | Rounding shown | Source |
+|---|---|---|---|---|---|
+| CPU total | % of all cores (100% = every core busy); JSON 0–1 | between two samples (1 s) | none: a ratio of tick counts | whole percent | per-core ticks from host_processor_info: (user + nice + system) ÷ all ticks; estimated when a core's counter reset |
+| CPU per core | % of that core | between two samples (1 s) | none: a ratio of tick counts | whole percent | the same ticks, one core; P and E averages are the plain mean of the cluster's cores |
+| Busy cores | cores (1.0 = one core busy) | between two samples; in `top`, the process window | none: a ratio of tick counts | one decimal (two in `top`) | CPU total × logical core count |
+| CPU per owner or process | % of one core (100% = one core busy), as Activity Monitor; or % of all cores by setting | between two process sweeps (2 s with a view open, 5 s otherwise; `top`: --interval) | CLOCK_UPTIME_RAW (stops in sleep) | one decimal below 100%, whole from 100% (Format.cpuPercent) | proc_pid_rusage user + system time, mach units converted with mach_timebase_info |
+| Load average | runnable threads | 1, 5 and 15 minutes | the kernel's own | two decimals | getloadavg |
+| Memory used | bytes, binary; % of physical memory | instant | none: one read | one decimal below 100 GB; whole percent | host_statistics64: (internal − purgeable) + wired + compressor pages, × page size |
+| Memory composition | bytes, binary; parts add up to physical memory | instant | none: one read | one decimal below 100 GB | app = internal − purgeable; wired; compressed = compressor pages; cached = external + purgeable; free = free_count (vm_stat free + speculative); other = the rest, estimated |
+| Memory pressure | normal, warning, critical | instant | none: one read | none | kern.memorystatus_vm_pressure_level 1, 2, 4 |
+| Swap used | bytes, binary | instant | none: one read | one decimal below 100 GB | vm.swapusage |
+| Memory per owner | bytes, binary | instant at the sweep | none: one read | one decimal below 100 GB | physical footprint (ri_phys_footprint), as Activity Monitor and footprint(1) |
+| Network rate | bytes per second, decimal | between two samples (1 s) | CLOCK_UPTIME_RAW (stops in sleep) | one decimal from 1 MB/s; whole KB/s from 10 KB/s; one decimal KB/s below | 64-bit counters from the IFMIB_IFDATA sysctl; totals count physical interfaces only (tunnel bytes also cross one) |
+| VPN | on (with the tunnel interface) or off; always an estimate | until the network configuration changes, at most 2 minutes | CLOCK_UPTIME_RAW (stops in sleep) | none | routes of 16 internet destinations, point-to-point interfaces and VPN services in System Settings (SightglassNetwork TunnelDetector); never traffic |
+| Disk activity | bytes per second, decimal | between two samples (1 s) | CLOCK_UPTIME_RAW (stops in sleep) | as network rate | IOBlockStorageDriver statistics, per disk, summed over disks present in both samples |
+| Disk space | bytes, decimal (as Finder) | instant (30 s tier) | none: one read | one decimal below 100 GB; menu bar whole GB | volumeTotalCapacity and volumeAvailableCapacityForImportantUsage (available includes purgeable) |
+| GPU use | % of the GPU | the driver's own short window | the driver's own | whole percent | IOAccelerator PerformanceStatistics, Device Utilization % |
+| System power | watts | the controller's one-second reading | the SMC's own | one decimal from 1 W, whole mW below; menu bar one decimal below 10 W | SMC key PSTR; the battery gauge's SystemLoad (60 s average) only as an estimate when the SMC fails |
+| Energy per owner | watts | between two process sweeps | CLOCK_UPTIME_RAW (stops in sleep) | one decimal from 1 W, whole mW below | ri_energy_nj: energy the kernel charges to the CPU cores that ran the owner's processes; no GPU, display or memory. One busy P core ≈ 4 W, a lightly used E core a few mW |
+| Temperature | °C | instant (5 s with a view open, 10 s otherwise) | none: one read | whole degree | SMC: mean of every performance-core (Tp*) and efficiency-core (Te*) sensor; the hottest is listed separately |
+| Fan speed | revolutions per minute | instant | none: one read | whole rpm | SMC F<n>Ac, read only |
+| Battery charge | % of full charge | instant | none: one read | whole percent | IOPSCopyPowerSourcesInfo current ÷ max capacity |
+| Battery health | % of design capacity, as System Settings shows it | read at most once an hour | CLOCK_UPTIME_RAW (stops in sleep) | whole percent | System Settings' Maximum Capacity via system_profiler SPPowerDataType; estimated as NominalChargeCapacity ÷ DesignCapacity if that fails |
+| Attributed share | % of busy cores | the process window | CLOCK_UPTIME_RAW (stops in sleep) | whole percent | sum of the owner rows' CPU ÷ busy cores over the same window |
+| Remainder | as the column it sits in | the same sweep window as the rows | CLOCK_UPTIME_RAW (stops in sleep) | as the column | machine total minus the sum of the rows (other users, macOS, processes that ended); always an estimate; unavailable when the rows exceed the total |
+| Timestamps | ISO 8601, UTC, microseconds | when the sample was taken | wall clock | none | Date at the sample; boot time from kern.boottime (seconds and microseconds) |
+| Sightglass itself | % of one core; bytes, binary | sensor tier (5 or 10 s) | CLOCK_UPTIME_RAW (stops in sleep) | as CPU per owner | the app's own rusage CPU time and physical footprint |

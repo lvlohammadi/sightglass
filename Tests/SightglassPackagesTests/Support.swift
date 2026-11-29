@@ -54,8 +54,19 @@ final class Fixture: @unchecked Sendable {
             data = Data(random)
         }
         FileManager.default.createFile(atPath: p, contents: data)
+        Self.settle(p)
         if executable { chmod(p, 0o755) }
         return p
+    }
+
+    /// APFS allocates a new file's blocks lazily, so its block count can change between two
+    /// measurements made a moment apart (the test's own and du's). Flushing it to disk fixes
+    /// the allocation before anything measures it.
+    static func settle(_ path: String) {
+        let fd = open(path, O_RDONLY)
+        guard fd >= 0 else { return }
+        fsync(fd)
+        close(fd)
     }
 
     func hardLink(_ existing: String, _ new: String) {
@@ -76,6 +87,7 @@ final class Fixture: @unchecked Sendable {
         lseek(fd, off_t(size - 1), SEEK_SET)
         var byte: UInt8 = 1
         write(fd, &byte, 1)
+        fsync(fd)   // settle the allocation before it is measured (see `settle`)
         close(fd)
     }
 

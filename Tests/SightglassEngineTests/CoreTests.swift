@@ -148,14 +148,30 @@ import Testing
 }
 
 @Suite struct DefinitionsTests {
-    /// docs/ARCHITECTURE.md lists every figure the code defines.
-    @Test func architectureDocumentListsEveryFigure() throws {
+    /// docs/ARCHITECTURE.md carries `FigureDefinition.markdownTable` word for word. To update
+    /// the document after changing a definition: `SIGHTGLASS_WRITE_DEFINITIONS=1 swift test --filter DefinitionsTests`.
+    @Test func architectureDocumentCarriesTheTable() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("docs/ARCHITECTURE.md")
-        let text = try String(contentsOf: url, encoding: .utf8)
-        for figure in FigureDefinition.all {
-            #expect(text.contains("| \(figure.name) |"), "docs/ARCHITECTURE.md is missing \(figure.name)")
+        var text = try String(contentsOf: url, encoding: .utf8)
+        let header = "| Figure | Unit"
+        let start = try #require(text.range(of: header))
+        let end = text.range(of: "\n\n", range: start.lowerBound..<text.endIndex)?.lowerBound ?? text.endIndex
+        let current = String(text[start.lowerBound..<end])
+        if ProcessInfo.processInfo.environment["SIGHTGLASS_WRITE_DEFINITIONS"] != nil, current != FigureDefinition.markdownTable {
+            text.replaceSubrange(start.lowerBound..<end, with: FigureDefinition.markdownTable)
+            try text.write(to: url, atomically: true, encoding: .utf8)
+            return
         }
+        #expect(current == FigureDefinition.markdownTable, "docs/ARCHITECTURE.md is out of step with FigureDefinition.all")
+    }
+
+    /// Every definition states a unit, a window, a clock, a rounding and a source.
+    @Test func everyDefinitionIsComplete() {
+        for f in FigureDefinition.all {
+            #expect(![f.unit, f.window, f.clock, f.rounding, f.source].contains { $0.isEmpty }, "\(f.name) is incomplete")
+        }
+        #expect(Set(FigureDefinition.all.map(\.name)).count == FigureDefinition.all.count)
     }
 
     @Test func diskSpaceUsesDecimalUnitsLikeFinder() {

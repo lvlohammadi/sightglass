@@ -55,7 +55,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SightglassCLITests",
-            dependencies: ["SightglassCLI", "SightglassEngine"],
+            dependencies: ["SightglassCLI", "SightglassEngine", "SightglassDeveloper", "SightglassPackages"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .testTarget(

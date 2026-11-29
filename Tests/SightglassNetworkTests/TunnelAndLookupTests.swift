@@ -203,14 +203,14 @@ final class MockHTTPServer: @unchecked Sendable {
 
     @Test func quietFullTunnelIsActive() throws {
         let inputs = try Self.fixtureInputs()
-        let source = SystemTunnelSource(refreshSeconds: 60, inputs: { inputs })
+        let source = SystemTunnelSource(refreshSeconds: 60, watchChanges: false, inputs: { inputs })
         let status = try #require(source.readTunnel().value)
         #expect(status.active && status.fullTunnel && status.interface == "utun7")
         #expect(source.readTunnel().isEstimated)
     }
 
     @Test func noTunnelRoutesIsInactive() {
-        let source = SystemTunnelSource(refreshSeconds: 60, inputs: {
+        let source = SystemTunnelSource(refreshSeconds: 60, watchChanges: false, inputs: {
             TunnelInputs(routes: [], pointToPointInterfaces: ["utun0", "utun1"], primaryInterface: "en0")
         })
         #expect(source.readTunnel().value?.active == false)
@@ -218,11 +218,23 @@ final class MockHTTPServer: @unchecked Sendable {
 
     @Test func answerIsCachedBetweenRefreshes() throws {
         let calls = Mutex(0)
-        let source = SystemTunnelSource(refreshSeconds: 60, inputs: {
+        let source = SystemTunnelSource(refreshSeconds: 60, watchChanges: false, inputs: {
             calls.withLock { $0 += 1 }
             return TunnelInputs(routes: [], pointToPointInterfaces: [], primaryInterface: nil)
         })
         for _ in 0..<5 { _ = source.readTunnel() }
         #expect(calls.withLock { $0 } == 1)
+        // A network configuration change makes the next read fresh, once.
+        source.invalidate()
+        _ = source.readTunnel(); _ = source.readTunnel()
+        #expect(calls.withLock { $0 } == 2)
+    }
+
+    /// The real source registers for network changes and answers on this Mac.
+    @Test func liveSourceAnswers() {
+        let source = SystemTunnelSource()
+        let reading = source.readTunnel()
+        #expect(reading.isAvailable)
+        #expect(reading.isEstimated)
     }
 }

@@ -49,7 +49,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.title = "Sightglass"
-            window.contentView = NSHostingView(rootView: view)
+            window.contentView = Self.hostingView(view)
             window.minSize = NSSize(width: 980, height: 640)
             window.setFrameAutosaveName("SightglassMain")
             if !window.setFrameUsingName("SightglassMain") { window.center() }
@@ -63,6 +63,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// The window's content. With the default sizing options AppKit asks SwiftUI for the whole
+    /// tree's minimum, ideal and maximum size on every update, which re-measured every table
+    /// and graph once a second (about 40% of the window's CPU in a Time Profiler trace). The
+    /// window's size limits are set on the window instead.
+    static func hostingView<Content: View>(_ view: Content) -> NSHostingView<Content> {
+        let hosting = NSHostingView(rootView: view)
+        hosting.sizingOptions = []
+        return hosting
     }
 
     func openSettings() {

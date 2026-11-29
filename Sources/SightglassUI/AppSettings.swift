@@ -29,6 +29,10 @@ final class AppSettings {
     private static let combinedKey = "combinedValues"
     private static let intervalKey = "vitalsInterval"
     private static let refreshKey = "menuBarRefresh"
+    /// Two seconds: each status item change costs AppKit about 12 ms of main-thread time on
+    /// macOS 27, so 1 s alone is over the menu-bar budget (docs/overhead.md). Panels and the
+    /// window still update every second. The owner may change this default.
+    static let defaultMenuBarRefresh: Double = 2
     private static let glyphKey = "glyphOnly"
     private static let scaleKey = "cpuScale"
 
@@ -59,7 +63,7 @@ final class AppSettings {
         let interval = defaults.double(forKey: Self.intervalKey)
         vitalsInterval = (0.5...5).contains(interval) ? interval : 1
         let refresh = defaults.double(forKey: Self.refreshKey)
-        menuBarRefresh = [1, 2, 5].contains(refresh) ? refresh : 1
+        menuBarRefresh = [1, 2, 5].contains(refresh) ? refresh : Self.defaultMenuBarRefresh
         glyphOnly = defaults.bool(forKey: Self.glyphKey)
         cpuScale = defaults.string(forKey: Self.scaleKey).flatMap(CPUScale.init(rawValue:)) ?? .oneCore
     }

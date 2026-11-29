@@ -16,6 +16,10 @@ public enum DeveloperCLI {
 
     /// Runs `arguments` (command first) and returns the exit status.
     public static func run(_ arguments: [String]) async -> Int32 {
+        if arguments.contains("--help") || arguments.contains("-h") {
+            print(Options.help)
+            return 0
+        }
         do {
             let options = try Options.parse(arguments)
             switch options.command {

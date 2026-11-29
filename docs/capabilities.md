@@ -16,14 +16,14 @@ What each data source does for an unprivileged, unsandboxed process, checked by 
 | Load average, `getloadavg` | Yes | 0.4 µs | |
 | Memory, `host_statistics64(HOST_VM_INFO64)` | Yes | 0.5 µs | Page size 16 KB. Checked against `top` and `vm_stat`; not against the Activity Monitor window (assistive access denied). |
 | Swap, `vm.swapusage` | Yes | 0.6 µs | |
-| Memory pressure, `kern.memorystatus_vm_pressure_level` | Yes | 1.2 µs | 1 normal, 2 warning, 4 critical. Only "normal" was seen. |
+| Memory pressure, `kern.memorystatus_vm_pressure_level` | Yes | 1.2 µs | 1 normal, 2 warning, 4 critical. "normal" and "warning" were seen and matched `sysctl`. |
 | Memory pressure dispatch source | Created, no event seen | n/a | Fires only on a change; no change happened. Not relied on. |
 | Interface bytes, `getifaddrs` / `NET_RT_IFLIST2` | **No (wrong values)** | 769 µs / 82 µs | Byte counters are truncated to 32 bits and rounded down to 1024 for this process. |
 | Interface bytes, sysctl `IFMIB_IFDATA` | **Yes, exact 64-bit** | 0.5 µs per interface | Used by the engine. |
 | Primary interface, `SCDynamicStore` | Yes | 92 µs | Cached for 3 s. |
 | Interface names, `SCNetworkInterfaceCopyAll` | Yes | 2.9 ms | Cached for 60 s. |
 | Battery charge and time, `IOPSCopyPowerSourcesInfo` | Yes | 50 µs | Only tested on AC power with a full battery. |
-| Battery health and cycles, `AppleSmartBattery` | Yes | 3 µs per key | Capacity keys moved under `BatteryData`. |
+| Battery health and cycles, `AppleSmartBattery` | Yes | 3 µs per key | Capacity keys moved under `BatteryData`. None of them gives System Settings' "Maximum Capacity" (raw ÷ design 90.2%, nominal ÷ design 92.6%, System Settings 93%), so health is read from `system_profiler SPPowerDataType -json` (87 ms), at most once an hour. |
 | Battery temperature, `AppleSmartBattery` | **No** | n/a | Key removed. Available from SMC `TB0T` to `TB2T` instead. |
 | System power, `PowerTelemetryData.SystemLoad` | Stale | 12 µs | Refreshes every 60 s. Used only as an estimate when SMC fails. |
 | System power, SMC `PSTR` | Yes | 182 µs wall, 16 µs CPU | Updates every second. Used by the engine. |

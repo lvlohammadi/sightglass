@@ -68,19 +68,18 @@ struct OverviewView: View {
     private func owners(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Using your Mac now").font(Tokens.Typography.h3)
-                    Text("One owner per process, so the rows add up to the total").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                }
+                Text("Using your Mac now").font(Tokens.Typography.h3)
                 Spacer()
                 Segmented(options: [(Slice.owner, "By owner", true), (Slice.worktree, "By worktree", true)], selection: $slice, label: "Slice")
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
             if slice == .owner {
                 OwnersTable(owners: Array(model.cpuOwners.prefix(10)), columns: [.cpu, .memory, .energy, .disk, .network],
-                            cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
+                            cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale,
+                            remainder: s?.attribution?.remainder)
+                    .equatable()
             } else {
-                WorktreeTable(worktrees: s?.attribution?.worktrees ?? [])
+                WorktreeTable(worktrees: s?.attribution?.worktrees ?? []).equatable()
             }
             Hairline()
             HStack(spacing: 6) {
@@ -94,9 +93,9 @@ struct OverviewView: View {
     }
 
     private func coverageText(_ a: Attribution?) -> String {
-        guard let a else { return "Waiting for two process samples." }
-        let share = a.attributedCPUFraction.value.map { "\(Format.percent($0))% of CPU activity is attributed. " } ?? ""
-        return share + "\(a.unreadableProcessCount) of \(a.totalProcessCount) processes belong to macOS or other users and show totals only without the helper."
+        guard let a else { return "Waiting for two process samples" }
+        let busy = a.busyCores.value.map { "\(Format.fixed($0, decimals: 1)) cores busy · " } ?? ""
+        return busy + "\(a.unreadableProcessCount) of \(a.totalProcessCount) processes not readable"
     }
 
     private func cores(_ s: Snapshot?) -> some View {
@@ -124,14 +123,17 @@ struct OverviewView: View {
     }
 }
 
-/// A table of owners with the columns a view asks for.
-struct OwnersTable: View {
+/// A table of owners with the columns a view asks for. Equatable, so the window's once-a-second
+/// update skips it while the rows are the same (they change with the process sweep, every 2 s).
+struct OwnersTable: View, Equatable {
     enum Column: Hashable { case cpu, memory, energy, disk, network, threads, cpuTime, wakeups }
     var owners: [OwnerUsage]
     var columns: [Column]
     var barColor: Color = Tokens.Palette.cpu
     var cores: Int = 1
     var scale: CPUScale = .oneCore
+    /// What no row accounts for, shown last so the CPU column adds up to the busy cores.
+    var remainder: Remainder? = nil
 
     var body: some View {
         let top = max(owners.compactMap(\.cpu.value).max() ?? 1, 0.25)
@@ -157,10 +159,34 @@ struct OwnersTable: View {
                 .accessibilityElement(children: .combine)
                 Divider().gridCellUnsizedAxes(.horizontal)
             }
+            if let r = remainder {
+                GridRow {
+                    HStack(spacing: 9) {
+                        SymbolTile(symbol: "lock.shield")
+                        Text("System (not readable)").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+                    }
+                    ForEach(columns, id: \.self) { remainderCell($0, r, top: top) }
+                }
+                .padding(.vertical, 7)
+                .accessibilityElement(children: .combine)
+            }
         }
         .padding(.horizontal, 16)
         .font(.system(size: 13))
         .monospacedDigit()
+    }
+
+    @ViewBuilder private func remainderCell(_ c: Column, _ r: Remainder, top: Double) -> some View {
+        switch c {
+        case .cpu:
+            HStack(spacing: 8) {
+                InlineValue(shown: CPUFigures.owner(r.cpu, cores: cores, scale: scale)).frame(width: 48, alignment: .trailing)
+                UsageBar(fraction: (r.cpu.value ?? 0) / top, color: barColor.opacity(0.45)).frame(minWidth: 80)
+            }
+        case .memory: InlineValue(shown: .bytes(r.memoryBytes), color: Tokens.Palette.text2)
+        case .energy: InlineValue(shown: .watts(r.energyWatts), color: Tokens.Palette.text2)
+        default: Text("—").foregroundStyle(Tokens.Palette.text3)
+        }
     }
 
     private func header(_ text: String, right: Bool = false) -> some View {
@@ -201,7 +227,7 @@ struct OwnersTable: View {
     }
 }
 
-struct WorktreeTable: View {
+struct WorktreeTable: View, Equatable {
     var worktrees: [WorktreeUsage]
 
     var body: some View {

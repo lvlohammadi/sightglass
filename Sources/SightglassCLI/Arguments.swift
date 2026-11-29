@@ -17,32 +17,55 @@ public struct Arguments: Equatable, Sendable {
     public var worktrees = false
     public var processes = false
 
-    public static let usage = """
-    Usage: sightglass <command> [options]
+    /// Every command the tool answers, in the order the help lists them. The help table is
+    /// built from this list, so the columns always line up and no command is left out.
+    public static let commandTable: [(name: String, summary: String)] = [
+        ("vitals", "CPU, memory, GPU, network, disk, power and temperature right now"),
+        ("top", "Who is using the Mac: one row per owner (app, agent, runtime, model server)"),
+        ("ports", "Listening ports and the owner behind each"),
+        ("net", "Network: speed, quality, and what each app and site used (sightglass net --help)"),
+        ("worktrees", "Git worktrees: branch, changes, ahead/behind, merged, size, what runs there"),
+        ("agents", "Running coding agents with their processes, CPU, memory, energy and state"),
+        ("containers", "Containers per runtime, as docker stats computes them, and the runtime's cost"),
+        ("units", "Builds, tests, installs, pulls and agent sessions seen while watching"),
+        ("deps", "Dependency and build-output folders in your projects (sightglass deps --help)"),
+        ("caches", "Shared package caches and stores, with their clean-up commands (never run)"),
+        ("toolchains", "Installed runtime versions and package managers"),
+    ]
 
-    Commands:
-      vitals    CPU, memory, GPU, network, disk, power and temperature right now
-      top       Who is using the Mac: one row per owner (app, agent, runtime, model server)
-      ports     Listening ports and the owner behind each
-      worktrees   Git worktrees: branch, changes, ahead/behind, merged, size, what runs there
-      agents      Running coding agents with their processes, CPU, memory, energy and state
-      containers  Containers per runtime, as docker stats computes them, and the runtime's own cost
-      units       Builds, tests, installs, pulls and agent sessions seen while watching
-      net       Network: speed, quality, and how much each app and site used (sightglass net --help)
+    /// Options shared by the core commands, as (flag, summary).
+    static let optionTable: [(flag: String, summary: String)] = [
+        ("--json", "Machine-readable output"),
+        ("--interval <s>", "Seconds between the two samples a rate needs (0.2 to 60)"),
+        ("--count <n>", "top: rows to show (default 12)"),
+        ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
+        ("--worktrees", "top: slice by git worktree instead of by owner"),
+        ("--processes", "top: one row per process (with its owner) instead of per owner"),
+        ("-h, --help", "Show this help"),
+        ("--version", "Show the version"),
+    ]
 
-    Options:
-      --json              Machine-readable output
-      --interval <s>      Seconds between the two samples a rate needs (0.2 to 60)
-      --count <n>         top: rows to show (default 12)
-      --by <key>          top: sort by cpu, memory or energy (default cpu)
-      --worktrees         top: slice by git worktree instead of by owner
-      --processes         top: one row per process (with its owner) instead of per owner
-      -h, --help          Show this help
-      --version           Show the version
+    /// Two-column lines with the second column starting at the same place in every row.
+    static func table(_ rows: [(String, String)]) -> String {
+        let width = (rows.map(\.0.count).max() ?? 0) + 2
+        return rows.map { "  " + $0.0.padding(toLength: width, withPad: " ", startingAt: 0) + $0.1 }.joined(separator: "\n")
+    }
 
-    A dash (—) means the reading is unavailable; it is never shown as zero.
-    A leading ≈ marks an estimate.
-    """
+    public static var usage: String {
+        """
+        Usage: sightglass <command> [options]
+
+        Commands:
+        \(table(commandTable.map { ($0.name, $0.summary) }))
+
+        Options:
+        \(table(optionTable.map { ($0.flag, $0.summary) }))
+
+        Each command takes --help for its own options.
+        A dash (—) means the reading is unavailable; it is never shown as zero.
+        A leading ≈ marks an estimate.
+        """
+    }
 
     public static func parse(_ argv: [String]) throws -> Arguments {
         var args = Arguments()

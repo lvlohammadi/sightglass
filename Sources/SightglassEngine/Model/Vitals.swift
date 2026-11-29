@@ -224,7 +224,8 @@ public struct Fan: Sendable, Codable, Equatable, Identifiable {
 }
 
 public struct ThermalVitals: Sendable, Codable, Equatable {
-    /// Hottest CPU die sensor.
+    /// Mean of every plausible CPU core sensor (performance and efficiency); the hottest
+    /// sensor is listed separately in `sensors`.
     public var cpuTemperatureCelsius: Reading<Double>
     public var gpuTemperatureCelsius: Reading<Double>
     public var sensors: [TemperatureSensor]

@@ -1,5 +1,7 @@
 import Testing
+import SightglassDeveloper
 import SightglassEngine
+import SightglassPackages
 @testable import SightglassCLI
 
 @Suite struct ArgumentsTests {
@@ -93,5 +95,26 @@ import SightglassEngine
         let a = try Arguments.parse(["top", "--processes", "--json", "--interval", "5"])
         #expect(a.processes)
         #expect(a.interval == 5)
+    }
+}
+
+/// The help is one table: every command the tool routes is listed, and the summaries line up.
+@Suite struct HelpTableTests {
+    @Test func everyCommandIsListed() {
+        let listed = Set(Arguments.commandTable.map(\.name))
+        let routed = DeveloperCLI.commands.union(PackagesCLI.commands).union(["vitals", "top", "ports", "net"])
+        #expect(listed == routed)
+        for name in routed { #expect(Arguments.usage.contains("\n  \(name) ")) }
+    }
+
+    @Test func columnsLineUp() {
+        let lines = Arguments.usage.split(separator: "\n").map(String.init)
+        let commands = lines.filter { line in Arguments.commandTable.contains { line.hasPrefix("  \($0.name) ") } }
+        #expect(commands.count == Arguments.commandTable.count)
+        let starts = Set(commands.map { line -> Int in
+            let afterName = line.dropFirst(2).drop { $0 != " " }
+            return line.count - afterName.drop { $0 == " " }.count
+        })
+        #expect(starts.count == 1)
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 @testable import SightglassEngine
 @testable import SightglassUI
@@ -143,5 +144,63 @@ import Testing
         #expect(GlyphLevel.wave(cpu: 0.02) == 0)
         #expect(GlyphLevel.wave(cpu: 0.2) == 1)
         #expect(GlyphLevel.wave(cpu: 0.8) == 2)
+    }
+}
+
+/// Audit D4 in the menu bar: tiny readings show as "<1", never as a zero.
+@MainActor
+@Suite struct MenuBarNonZeroTests {
+    static func tiny() -> Snapshot {
+        var s = Fixtures.typical()
+        s.network.downBytesPerSecond = .measured(300)
+        s.battery.systemPowerWatts = .measured(0.03)
+        // The typical fixture has no volume; take the extreme one's and leave it 0.2 GB free.
+        if var boot = Fixtures.extreme().disk.bootVolume {
+            boot.availableBytes = 200_000_000
+            s.disk.volumes = [boot]
+        }
+        return s
+    }
+
+    @Test func smallValuesAreNotZero() {
+        let s = Self.tiny()
+        let cells = StatusContentBuilder.combined(s, values: [.download, .power], health: .calm, isOpen: false).cells
+        #expect(cells.map(\.value) == ["↓ <1", "<0.1"])
+        let disk = StatusContentBuilder.module(.disk, s, isOpen: false).cells.first?.value
+        #expect(disk == "<1 G")
+    }
+
+    @Test func powerHasOneDecimalBelowTenWatts() {
+        #expect(StatusContentBuilder.menuWatts(4.26) == "4.3")
+        #expect(StatusContentBuilder.menuWatts(14.3) == "14")
+        #expect(StatusContentBuilder.menuWatts(9.96) == "10")
+        #expect(StatusContentBuilder.menuWatts(0) == "0.0")
+    }
+
+    /// The worst cases the widths are sized for still cover the new forms.
+    @Test func newFormsFitTheMeasuredColumns() {
+        for value in [CombinedValue.download, .power] {
+            let width = StatusItemMetrics.columnWidth(value)
+            for cell in StatusContentBuilder.combined(Self.tiny(), values: [value], health: .calm, isOpen: false).cells {
+                #expect(StatusItemRenderer.cellWidth(cell) <= width)
+            }
+        }
+    }
+}
+
+@MainActor
+@Suite struct WindowCostTests {
+    /// The main window's hosting view must not ask SwiftUI for the whole tree's size on every
+    /// update: that was most of the window's 12.8% CPU (docs/overhead.md).
+    @Test func mainWindowHostingViewDoesNotResizeToContent() {
+        let hosting = AppDelegate.hostingView(Text("x"))
+        #expect(hosting.sizingOptions.isEmpty)
+    }
+
+    @Test func menuBarRefreshDefaultsToTwoSeconds() {
+        let defaults = UserDefaults(suiteName: "sightglass-tests-\(UUID().uuidString)")!
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.menuBarRefresh == 2)
+        #expect(AppSettings.defaultMenuBarRefresh == 2)
     }
 }
