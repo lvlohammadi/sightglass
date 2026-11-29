@@ -196,6 +196,14 @@ struct MemoryTables: RowSource {
 
     func subject(_ slot: Int64) -> SubjectInfo? { names[slot] }
 
+    func findOwners(_ text: String) -> [Owner] {
+        let needle = text.lowercased()
+        return names.keys.sorted().compactMap { slot in
+            guard let info = names[slot], info.name.lowercased().contains(needle) || info.key.lowercased().contains(needle) else { return nil }
+            return info.owner
+        }
+    }
+
     func hasRows(from: Int64, to: Int64) -> Bool {
         descriptors.values.contains { !seriesRows($0, from: from, to: to, overlapping: true).isEmpty }
     }
@@ -337,6 +345,9 @@ public actor InMemoryHistory: HistoryWriting, HistoryQuerying {
     public func receipt(_ subject: ReceiptSubject, in range: DateInterval) throws -> Receipt {
         try QueryFront.receipt(tables, subject, in: range)
     }
+
+    /// See `HistoryQuerying.findOwners(matching:)`.
+    public func findOwners(matching text: String) async throws -> [Owner] { tables.findOwners(text) }
 
     /// See `HistoryQuerying.processTotals(_:in:limit:)`.
     public func processTotals(_ measure: OwnerMeasure, in range: DateInterval, limit: Int) async throws -> ProcessTotals {

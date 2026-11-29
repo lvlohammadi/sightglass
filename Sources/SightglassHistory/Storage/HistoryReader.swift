@@ -292,6 +292,19 @@ public actor HistoryReader: HistoryQuerying {
         try snapshot { try QueryFront.receipt($0, subject, in: range) }
     }
 
+    /// See `HistoryQuerying.findOwners(matching:)`.
+    public func findOwners(matching text: String) async throws -> [Owner] {
+        try snapshot { source in
+            let s = try source.db.statement("SELECT id FROM owners WHERE (name LIKE ? OR key LIKE ?) ORDER BY last_seen DESC LIMIT 50")
+            let pattern = "%" + text.replacingOccurrences(of: "%", with: "") + "%"
+            s.bind(1, pattern).bind(2, pattern)
+            var slots: [Int64] = []
+            while try s.step() { slots.append(s.int64(0)) }
+            s.reset()
+            return try slots.compactMap { try source.owner($0) }
+        }
+    }
+
     /// See `HistoryQuerying.processTotals(_:in:limit:)`.
     public func processTotals(_ measure: OwnerMeasure, in range: DateInterval, limit: Int) async throws -> ProcessTotals {
         try snapshot { try QueryFront.processTotals($0, measure, in: range, limit: limit) }

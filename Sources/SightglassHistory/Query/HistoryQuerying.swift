@@ -241,6 +241,9 @@ public protocol HistoryQuerying: Sendable {
     func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval,
                           top: Int) async throws -> StackedWorktrees
 
+    /// Owners whose name or key contains `text` (case-insensitive).
+    func findOwners(matching text: String) async throws -> [Owner]
+
     /// Which single processes used CPU time or memory over a stretch (DESIGN 16.6).
     func processTotals(_ measure: OwnerMeasure, in range: DateInterval, limit: Int) async throws -> ProcessTotals
 

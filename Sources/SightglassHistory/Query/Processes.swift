@@ -76,6 +76,11 @@ extension HistoryQuerying {
     }
 }
 
+extension HistoryQuerying {
+    /// Owners whose name or key contains `text` (case-insensitive), for command-line lookups.
+    public func findOwners(matching text: String) async throws -> [Owner] { [] }
+}
+
 extension QueryFront {
     static func recordedProcess(_ source: some RowSource, _ slot: Int64) throws -> RecordedProcess? {
         guard let info = try source.subject(slot), let process = info.process else { return nil }
