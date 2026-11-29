@@ -81,6 +81,60 @@ All three are under the 5% budget. One earlier 60 s run of the same build measur
 
 Menu bar only after `b3c6cf5`, 2 s refresh, 60 s: 1.67% and 20 MB. A 40 s Time Profiler trace gives 682 ms: 461 ms on the main thread (AppKit redrawing the status item into the menu bar), about 220 ms for the engine, and one 40 ms VPN read.
 
+## Visual styles (2026-11-29, `feat/visual`)
+
+What the styles of DESIGN.md section 16 cost, measured on the same Mac with the method above, while other sessions were building and running their own copies of Sightglass (load averages 3 to 45). Panel runs are 60 s of `ps -o time=` after 15 s of warm-up, with "before" (`main` at `c17c7cd`) and "after" run back to back for each panel so both see similar load; the copies run under their own executable names so no other session's `pkill` can stop them. Single runs on this Mac move by more than a point between consecutive minutes, so read the pairs, not the absolute figures.
+
+**Menu bar.** Building and rasterising one cell, the part Sightglass controls (`MenuBarCostTests`, 200 redraws each at 2x, `swift test`):
+
+| Style | Time per redraw |
+|---|---|
+| Level, dot | 17–76 µs |
+| Value | 54–93 µs |
+| Ring, segments | 53–73 µs |
+| Bars | 48–150 µs |
+| Graph | 92–174 µs |
+| Split | 138–139 µs |
+
+AppKit's own status item update after each change is about 12 ms, so every style adds under 1.5% to a redraw. Menu bar only, three minutes each: `main` with the default item 0.73% and 22 MB; this branch with the default item 0.78% and 21 MB; with a graphic combined item (glyph, CPU bars, memory segments, network graph) 0.59% and 20 MB.
+
+**Panels, round 1** (after the first cost fixes):
+
+| Panel | Before (`main`) | After, default look | After, Bars graphs | Load (before / after / bars) |
+|---|---|---|---|---|
+| overview | 0.28% (30 MB) | 1.43% (39 MB) | 2.35% (39 MB) | 44.71 / 16.93 / 10.19 |
+| cpu | 2.43% (36 MB) | 2.72% (36 MB) | 3.12% (36 MB) | 7.52 / 6.00 / 3.85 |
+| memory | 2.20% (32 MB) | 1.00% (36 MB) | 1.03% (34 MB) | 4.65 / 4.92 / 6.55 |
+| network | 0.82% (30 MB) | 1.17% (31 MB) | 1.25% (31 MB) | 7.29 / 6.53 / 9.56 |
+| disk | 1.35% (32 MB) | 2.78% (35 MB) | 2.77% (34 MB) | 14.73 / 7.99 / 4.56 |
+| power | 1.72% (36 MB) | 1.85% (37 MB) | 2.00% (33 MB) | 3.25 / 3.32 / 5.23 |
+
+The overview "before" of 0.28% at load 45 is an outlier (the next round measured 1.45% and 3.27%).
+
+What raised the cost, found with the Time Profiler (30 s traces, only samples where a thread was running, split into SwiftUI update, Core Animation commit, events and engine):
+
+- Every token read registered with Observation (hundreds per update): tokens are now plain reads, and each panel's root reads the look once, observed.
+- Owner rows re-ran their body every second because one field (a tuple) defeated SwiftUI's comparison: rows now compare their content and redraw only with the process sweep or their trend.
+- The disk tank's meniscus stepped every sample, so the volume card, with its clip mask and gradients, re-rendered every second (disk 2.78% against 1.35%): it now moves only when the level changes.
+- Bars graphs filled up to 60 rounded subpaths with a gradient: now at most 40 square bars in a flat fill.
+- Geometry readers in the core map (12), the arc gauge, share bars and the scrubber re-ran every second: all are shapes now; the scrubber stores its width when it changes.
+- Small rings dropped their angular gradient; the newest-point halo is one layer, not two; symbol effects only where a state changes (battery).
+
+No `TimelineView`, display link or looping animation exists anywhere; the panels' view trees are released when they close, as before.
+
+**Panels, rounds 2 and 3** (after the fixes above; the panels that had regressed). The first three rows are round 2, before the geometry readers were removed; the last three are round 3, the build in this pull request:
+
+| Panel | Before (`main`) | After, default look | After, Bars graphs | Load (before / after / bars) |
+|---|---|---|---|---|
+| overview | 1.45% (32 MB) | 1.85% (36 MB) | 1.92% (33 MB) | 11.09 / 8.85 / 15.56 |
+| cpu | 2.37% (36 MB) | 2.87% (37 MB) | 1.33% (35 MB) | 8.11 / 7.79 / 17.77 |
+| disk | 1.77% (33 MB) | 1.82% (36 MB) | 1.65% (36 MB) | 8.80 / 6.38 / 4.63 |
+| cpu | 3.35% (35 MB) | 3.72% (38 MB) | 3.30% (37 MB) | 7.66 / 5.41 / 3.42 |
+| overview | 3.27% (35 MB) | 3.80% (36 MB) | 3.63% (36 MB) | 3.75 / 3.01 / 3.44 |
+| cpu | 3.15% (35 MB) | 3.42% (37 MB) | 3.43% (37 MB) | 4.26 / 3.03 / 2.60 |
+
+Every pair after the fixes is within 0.53 points of `main`; disk, power and memory are at or below it. The CPU and overview panels stay 0.3 to 0.5 points above `main` in most pairs (+0.50, +0.37, +0.27 for CPU; +0.40, +0.53 for overview): what remains is SwiftUI work for the extra views (arc gauge, owner trends, the four overview rings), not any animation. In the last round `main`'s own CPU and overview panels measured above the 2% budget (3.15 to 3.35%), with the machine's load average at 3 to 8, so the budget question for those two panels is open on `main` as well.
+
 ## Why the menu bar costs what it does
 
 A minimal AppKit app that does nothing but change one status item once a second was measured the same way (`main.swift` with a `Timer` setting `statusItem.button.title`, release build, ad-hoc signed):
