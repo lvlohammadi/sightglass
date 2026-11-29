@@ -72,10 +72,10 @@ struct DiskPanel: View {
 /// One volume as a glass tank (DESIGN.md 16.3): used space is the liquid, purgeable space a
 /// lighter band, the free figure beside the name.
 struct VolumeCard: View, Equatable {
-    var volume: VolumeSpace
+    nonisolated let volume: VolumeSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static func == (a: VolumeCard, b: VolumeCard) -> Bool { a.volume == b.volume }
+    nonisolated static func == (a: VolumeCard, b: VolumeCard) -> Bool { a.volume == b.volume }
 
     var body: some View {
         let total = Double(max(volume.totalBytes, 1))
