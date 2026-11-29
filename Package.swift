@@ -31,7 +31,7 @@ let package = Package(
         ),
         .target(
             name: "SightglassCLI",
-            dependencies: ["SightglassEngine"],
+            dependencies: ["SightglassEngine", "SightglassDeveloper"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(
@@ -53,6 +53,21 @@ let package = Package(
             dependencies: ["SightglassUI"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        .testTarget(
+            name: "SightglassCLITests",
+            dependencies: ["SightglassCLI", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassUITests",
+            dependencies: ["SightglassUI", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassEngineTests",
+            dependencies: ["SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         // History store: durable, exact history of vitals and per-owner use (SQLite).
         .target(
             name: "SightglassHistory",
@@ -71,19 +86,16 @@ let package = Package(
             dependencies: ["SightglassHistory", "SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
-        .testTarget(
-            name: "SightglassCLITests",
-            dependencies: ["SightglassCLI", "SightglassEngine"],
-            swiftSettings: [.swiftLanguageMode(.v6)]
-        ),
-        .testTarget(
-            name: "SightglassUITests",
-            dependencies: ["SightglassUI", "SightglassEngine"],
-            swiftSettings: [.swiftLanguageMode(.v6)]
-        ),
-        .testTarget(
-            name: "SightglassEngineTests",
+        // Developer runtime: git worktrees, coding-agent sessions and container runtimes.
+        .target(
+            name: "SightglassDeveloper",
             dependencies: ["SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassDeveloperTests",
+            dependencies: ["SightglassDeveloper", "SightglassEngine"],
+            resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]

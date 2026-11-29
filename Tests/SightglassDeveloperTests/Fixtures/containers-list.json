@@ -1,0 +1,17 @@
+[
+  {"Id": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90", "Names": ["/shop-redis-1"], "Image": "redis:7-alpine", "ImageID": "sha256:1111", "Command": "docker-entrypoint.sh redis-server", "Created": 1795500000,
+   "Ports": [{"IP": "0.0.0.0", "PrivatePort": 6379, "PublicPort": 6390, "Type": "tcp"}, {"IP": "::", "PrivatePort": 6379, "PublicPort": 6390, "Type": "tcp"}],
+   "Labels": {"com.docker.compose.project": "shop", "com.docker.compose.service": "redis", "com.docker.compose.project.working_dir": "/Users/dev/projects/shop", "com.docker.compose.project.config_files": "/Users/dev/projects/shop/compose.yml,/Users/dev/projects/shop/compose.dev.yml"},
+   "State": "running", "Status": "Up 4 hours (healthy)", "HostConfig": {"NetworkMode": "shop_default"},
+   "Mounts": [{"Type": "volume", "Name": "shop_redis", "Source": "", "Destination": "/data"}]},
+  {"Id": "b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1", "Names": ["/shop-web-1"], "Image": "shop-web:dev", "Created": 1795500100,
+   "Ports": [{"IP": "", "PrivatePort": 2019, "Type": "tcp"}, {"IP": "127.0.0.1", "PrivatePort": 8100, "PublicPort": 8100, "Type": "tcp"}, {"IP": "0.0.0.0", "PrivatePort": 443, "PublicPort": 443, "Type": "udp"}],
+   "Labels": {},
+   "State": "exited", "Status": "Exited (0) 2 days ago",
+   "Mounts": [{"Type": "bind", "Source": "/host_mnt/Users/dev/projects/shop/web", "Destination": "/app"}]},
+  {"Id": "c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2", "Names": ["/paused-worker"], "Image": "busybox", "Created": 1795500200,
+   "Ports": [], "Labels": null, "State": "paused", "Status": "Up 3 minutes (Paused)"},
+  {"Id": "d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3", "Names": ["/flaky-app-1"], "Image": "flaky:latest", "Created": 1795500300,
+   "State": "restarting", "Status": "Restarting (1) 28 seconds ago"},
+  {"Id": "e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4", "Image": "alpine", "State": "created", "Status": "Created"}
+]

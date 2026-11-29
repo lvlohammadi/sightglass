@@ -1,0 +1,471 @@
+# recorded with ps -axo pid,ppid,command every 20 ms on macOS 27.2.1, Xcode 27.2; paths replaced
+root 17122
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Package.swift -target arm64-apple-macos14.0 -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Applications/Xcode.app/Contents/Shar
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17173 17169 (swift-frontend)
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17169 17122 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -vfsoverlay /var/folders/x -L /Applications/Xcode.app/Contents/SharedFrameworks/SwiftPM.framework/SharedSupport/ManifestAPI -lPackageDescrip
+17364 17169 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang /var/folders/x --sysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk --target=arm64-apple-macos14.0 -L /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/macosx -L /Applications/Xcode.app/Contents/Developer/Pla
+17365 17364 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -demangle -lto_library /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/libLTO.dylib -dynamic -arch arm64 -platform_version macos 14.0.0 14.0.0 -syslibroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -mllvm -enable-li
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17372 17122 (git)
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17375 17122 /var/folders/x -fileno 27 -context {}
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17444 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --version
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17444 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend --version
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17454 17418 (ld)
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -o /Users/dev/proj/dd/SDKStatCaches.noindex/macosx27.2-26B118-a7ff82d74745d5ef33555b35c4238456.sdkstatcache
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17462 17418 (clang-stat-cache)
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17556 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name _SwiftConcurrencyShims -o /Users/dev/proj/dd/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-4LPDC0EOEYA02IGIU3YOLS3O0.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/swi
+17557 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -emit-pcm -module-name SwiftShims -o /Users/dev/proj/dd/SDKExplicitPrecompiledModules/SwiftShims-BOQPK2J2ZR6THI2C278X7W4GV.pcm -direct-clang-cc1-module-build /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/lib/swift/shims/module.modulema
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17560 17418 (swift-frontend)
+17561 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Sources/Hello/main.swift -emit-dependencies-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/Hello-p.build/Objects-normal/arm64/main.d -emit-const-values-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/H
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17561 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Sources/Hello/main.swift -emit-dependencies-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/Hello-p.build/Objects-normal/arm64/main.d -emit-const-values-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/H
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17561 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Sources/Hello/main.swift -emit-dependencies-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/Hello-p.build/Objects-normal/arm64/main.d -emit-const-values-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/H
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17561 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c -primary-file /Users/dev/proj/swiftpkg/Sources/Hello/main.swift -emit-dependencies-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/Hello-p.build/Objects-normal/arm64/main.d -emit-const-values-path /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/H
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17577 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver --driver-mode=swiftc -Xfrontend -new-driver-path -Xfrontend /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-driver -Xlinker -reproducible -target arm64-apple-macos12.0 -emit-executable -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platf
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17577 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/Hello-p.build/Objects-normal/arm64/main.o -F /Users/dev/proj/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -F /Users/dev/proj/dd/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Li
+---
+17122 17121 /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -scheme Hello -destination platform=macOS -derivedDataPath /Users/dev/proj/dd build
+17418 17122 /Applications/Xcode.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/MacOS/SWBBuildService
+17577 17418 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang /Users/dev/proj/dd/Build/Intermediates.noindex/Hello.build/Debug/Hello-p.build/Objects-normal/arm64/main.o -F /Users/dev/proj/dd/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -F /Users/dev/proj/dd/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Li
+17604 17577 /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -demangle -export_dynamic -lto_library /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/libLTO.dylib -dynamic -arch arm64 -force_load /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/macosx/libswiftCompatibility56.a -platform_ve
+---
+17122 17121 (xcodebuild)
+17418 17122 (SWBBuildService)
+---

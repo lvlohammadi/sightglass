@@ -24,6 +24,10 @@ public struct Arguments: Equatable, Sendable {
       vitals    CPU, memory, GPU, network, disk, power and temperature right now
       top       Who is using the Mac: one row per owner (app, agent, runtime, model server)
       ports     Listening ports and the owner behind each
+      worktrees   Git worktrees: branch, changes, ahead/behind, merged, size, what runs there
+      agents      Running coding agents with their processes, CPU, memory, energy and state
+      containers  Containers per runtime, as docker stats computes them, and the runtime's own cost
+      units       Builds, tests, installs, pulls and agent sessions seen while watching
 
     Options:
       --json              Machine-readable output
