@@ -14,7 +14,9 @@ public enum SightglassCommand {
         if argv.first == "net" { exit(await NetworkCLI.run(Array(argv.dropFirst()))) }
         if argv.first == AICLI.command { exit(await AICLI.run(Array(argv.dropFirst()))) }
         if let first = argv.first, PackagesCLI.commands.contains(first) { exit(await PackagesCLI.run(argv)) }
-        if let first = argv.first, InsightsCLI.commands.contains(first) { exit(await InsightsCLI.run(argv)) }
+        if let first = argv.first, InsightsCLI.commands.contains(first) {
+            exit(await InsightsCLI.run(argv, diskHoldings: { await InsightsDiskHoldings.measure(folders: $0) }))
+        }
         if let first = argv.first, HistoryCLI.commands.contains(first) { exit(await HistoryCLI.run(argv)) }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))

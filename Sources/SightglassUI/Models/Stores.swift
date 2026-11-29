@@ -166,11 +166,12 @@ final class RecordedHistoryStore {
 final class InsightsStore {
     let findings: ModuleStore<InsightsReport>
 
-    init(history: RecordedHistoryStore) {
+    /// `holdings` gives the disk sizes the modules last measured, for the idle-cost rule.
+    init(history: RecordedHistoryStore, holdings: @escaping @MainActor () -> [DiskHolding] = { [] }) {
         findings = ModuleStore(interval: .seconds(300)) { @MainActor in
             history.open()
             guard let reader = history.reader else { throw StoreError.unavailable("No recorded history yet") }
-            return try await InsightsEngine(history: reader).evaluate(.allFindings, at: Date())
+            return try await InsightsEngine(history: reader, diskHoldings: holdings()).evaluate(.allFindings, at: Date())
         }
     }
 
@@ -201,8 +202,13 @@ final class ModuleStores {
         // creates these stores at launch, and the network monitor opens the per-connection
         // statistics feed as soon as it exists (it ran in every state, costing more the
         // busier the network was).
-        let developerMonitor = LazyBox { DeveloperMonitor() }
-        developer = ModuleStore(interval: .seconds(2)) { await developerMonitor.value.poll() }
+        let developerMonitor = LazyBox { DeveloperMonitor(configuration: DeveloperConfiguration(folders: ScanFolders.paths())) }
+        developer = ModuleStore(interval: .seconds(2)) {
+            // The scan folders are read on every poll, so a change in Settings applies at once.
+            let monitor = developerMonitor.value
+            await monitor.setFolders(ScanFolders.paths())
+            return await monitor.poll()
+        }
         let scanner = LazyBox { PackagesScanner() }
         packages = ModuleStore(interval: .seconds(600)) {
             let scanner = scanner.value
@@ -215,7 +221,8 @@ final class ModuleStores {
         network = ModuleStore(interval: .seconds(1)) { await networkMonitor.value.sample() }
         let aiMonitor = LazyBox { AIMonitor() }
         ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.value.poll() }
-        insights = InsightsStore(history: historyStore)
+        let developerStore = developer
+        insights = InsightsStore(history: historyStore) { DiskHoldingsFeed.holdings(developerStore.value) }
     }
 }
 

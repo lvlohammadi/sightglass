@@ -93,7 +93,7 @@ final class LiveDeveloperFeed: DeveloperFeed {
     let monitor: DeveloperMonitor
     private let ports: any PortSource
 
-    init(monitor: DeveloperMonitor = DeveloperMonitor(configuration: DeveloperConfiguration(folders: [NSHomeDirectory() + "/Developer"])),
+    init(monitor: DeveloperMonitor = DeveloperMonitor(configuration: DeveloperConfiguration(folders: ScanFolders.paths())),
          ports: any PortSource = SystemPortSource()) {
         self.monitor = monitor; self.ports = ports
     }

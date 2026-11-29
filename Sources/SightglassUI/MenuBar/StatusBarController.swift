@@ -68,6 +68,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.settings.appearance.look
             _ = model.settings.appearance.layout
             _ = panels.openModules
+            if showsAgents { _ = model.developer.value }
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -93,6 +94,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         settingsKey = currentKey()
         specs = currentSpecs()
         order = model.settings.appearance.layout.grouped ? Array(specs.keys) : model.settings.enabledModules
+        updateAgentsViewer()
         for module in order.reversed() {
             guard let spec = specs[module] else { continue }
             let item = NSStatusBar.system.statusItem(withLength: spec.width)
@@ -124,8 +126,20 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// Whether an agents cell is in the menu bar: the developer store is read only then.
+    private var showsAgents = false
+
+    /// Keeps the developer store active exactly while a cell shows the agent figure.
+    private func updateAgentsViewer() {
+        let shows = specs.values.contains { $0.cells.contains { $0.metric == .agents } }
+        guard shows != showsAgents else { return }
+        showsAgents = shows
+        if shows { model.developer.activate() } else { model.developer.deactivate() }
+    }
+
     private func refresh() {
         let s = model.snapshot
+        AgentFigureFeed.current = showsAgents ? model.developer.value.map { AgentFigure($0.agents) } : nil
         history.record(s)
         OwnerTrends.shared.record(s)
         ProcessTrends.shared.record(s)

@@ -140,8 +140,10 @@ public actor DeveloperMonitor {
     /// The most recent snapshot, if any poll has run.
     public var current: DeveloperSnapshot? { latest }
 
-    /// Replaces the user's folders; they are scanned on the next poll.
+    /// Replaces the user's folders; they are scanned on the next poll. The same list again
+    /// changes nothing, so a caller may pass the current setting before every poll.
     public func setFolders(_ folders: [String]) {
+        guard folders != configuration.folders else { return }
         configuration.folders = folders
         lastFolderScan = nil
         lastGit = nil

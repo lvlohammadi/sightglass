@@ -93,6 +93,10 @@ enum Gallery {
     /// Whole items as the user configures them: the default combined item, glyph only, each module's default, and
     /// a four-cell combined item of graphic styles.
     static func itemRows(snapshot: Snapshot?, health: Health, history: MenuBarHistory, appearance: NSAppearance) -> [Row] {
+        // The Developer item's figure comes from the developer store: a sample with one session waiting.
+        let previousAgents = AgentFigureFeed.current
+        AgentFigureFeed.current = AgentFigure(running: 3, waiting: 1)
+        defer { AgentFigureFeed.current = previousAgents }
         func whole(_ module: Module, _ cells: [CellSpec], open: Bool = false) -> (image: NSImage, width: CGFloat) {
             let spec = StatusItemSpec.make(module, cells: cells)
             let content = StatusContentBuilder.item(module, snapshot, cells: cells, health: health, isOpen: open, history: history)
