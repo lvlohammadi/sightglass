@@ -5,38 +5,34 @@ import SwiftUI
 struct OverviewPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
-    @State private var listMode: OwnerListMode = .apps
-    @State private var expanded: Set<OwnerID> = []
+    /// Starts in edit mode (the screenshot tool).
+    var startEditing = false
+    /// A layout to show instead of the saved one (the screenshot tool).
+    var layoutOverride: PanelLayout? = nil
+    /// The layout being edited; nil while the panel shows the saved one. Done saves it.
+    @State private var draft: PanelLayout?
 
     var body: some View {
-        let s = model.snapshot
+        let styles = model.settings.appearance
         VStack(alignment: .leading, spacing: Look.current.sectionGap) {
             header
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                VitalCard(module: .cpu, title: String(localized: "CPU"), note: s.map { "\($0.machine.performanceCores)P + \($0.machine.efficiencyCores)E" } ?? "",
-                          shown: .percent(s?.cpu.total ?? .unavailable("Starting")), level: s?.cpu.total.value,
-                          sub: s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) },
-                          values: model.history.cpuTotal, color: Tokens.Palette.cpu, coordinator: coordinator)
-                VitalCard(module: .memory, title: String(localized: "Memory"), chip: pressureChip(s?.memory.pressure),
-                          shown: .percent(s?.memory.usedFraction ?? .unavailable("Starting")), level: s?.memory.usedFraction.value,
-                          sub: s.flatMap { snap in snap.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(snap.memory.totalBytes).text)" } },
-                          values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, coordinator: coordinator)
-                VitalCard(module: .cpu, title: String(localized: "GPU"), note: s.flatMap { $0.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } } ?? "",
-                          shown: .percent(s?.gpu.utilization ?? .unavailable("Starting")), level: s?.gpu.utilization.value, sub: nil,
-                          values: model.history.gpu, color: Tokens.Palette.gpu, coordinator: coordinator)
-                VitalCard(module: .network, title: String(localized: "Network"), note: s?.network.primaryDisplayName ?? "",
-                          shown: .rate(s?.network.downBytesPerSecond ?? .unavailable("Starting")),
-                          level: s?.network.downBytesPerSecond.value.map(StatusContentBuilder.rateLevel),
-                          sub: s.map { "↑ \(Shown.rate($0.network.upBytesPerSecond).inline)" },
-                          values: model.history.networkDown, ceiling: nil, color: Tokens.Palette.network, prefix: "↓ ", coordinator: coordinator)
+            if let draft {
+                PanelLayoutEditor(layout: Binding(get: { draft }, set: { self.draft = $0 }))
+                HStack {
+                    Button("Reset to default") { self.draft = .standard }
+                    Spacer()
+                    Button("Cancel") { self.draft = nil }
+                        .keyboardShortcut(.cancelAction)
+                }
+                .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                .padding(.horizontal, 4)
+            } else {
+                PanelLayoutContent(layout: layoutOverride ?? styles.panelLayout, model: model, coordinator: coordinator)
             }
-            secondary(s)
-            Hairline()
-            owners
-            footer(s)
         }
         .padding(Look.current.panelPadding)
         .frame(width: coordinator.panelWidth(.overview), alignment: .topLeading)
+        .onAppear { if startEditing { draft = layoutOverride ?? styles.panelLayout } }
     }
 
     private var header: some View {
@@ -60,89 +56,24 @@ struct OverviewPanel: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            IconButton(symbol: "macwindow", label: String(localized: "Open the main window")) { coordinator.openInWindow(.overview) }
-            IconButton(symbol: "gearshape", label: String(localized: "Settings")) {
-                coordinator.closeAll()
-                coordinator.actions?.openSettings()
-            }
-        }
-    }
-
-    private func pressureChip(_ p: Reading<MemoryPressure>?) -> Chip? {
-        switch p?.value {
-        case .normal: Chip(text: String(localized: "Normal"), style: .ok, height: 17)
-        case .warning: Chip(text: String(localized: "Pressure"), style: .warn, height: 17)
-        case .critical: Chip(text: String(localized: "Critical"), style: .crit, height: 17)
-        case nil: nil
-        }
-    }
-
-    private func secondary(_ s: Snapshot?) -> some View {
-        HStack {
-            item("thermometer.medium", Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, "CPU temperature")
-            Spacer()
-            item("bolt", Shown.watts(s?.battery.systemPowerWatts ?? .unavailable("")).inline, "System power")
-            Spacer()
-            if let b = s?.battery, b.isPresent {
-                item(b.isCharging.value == true ? "battery.100percent.bolt" : "battery.100percent", level: b.chargeFraction.value,
-                     Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + (b.timeRemainingSeconds.isEstimated ? "≈" : "") + Format.duration(seconds: $0) } ?? ""), "Battery")
-                Spacer()
-            }
-            item("internaldrive", s?.disk.bootVolume.map { "\(Format.diskBytes($0.availableBytes).text) free" } ?? "—", "Startup disk")
-        }
-        .font(Tokens.Typography.small)
-        .foregroundStyle(Tokens.Palette.text1)
-        .padding(.horizontal, 4)
-    }
-
-    private func item(_ symbol: String, level: Double? = nil, _ text: String, _ spoken: String) -> some View {
-        HStack(spacing: 5) {
-            LevelSymbol(name: symbol, value: level, state: symbol, color: Tokens.Palette.text3, size: 11, bounces: symbol.hasPrefix("battery"))
-            Text(text).monospacedDigit().fontDesign(Look.current.fontDesign)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(spoken): \(text)")
-    }
-
-    private var owners: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            SectionTitle(title: String(localized: "Using your Mac now")) {
-                OwnerListSwitch(mode: $listMode)
-                Button("All ›") { coordinator.openInWindow(.overview) }
-                    .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-            }
-            let rows = Array(model.cpuOwners.prefix(3))
-            let measure = ProcessMeasure.cpu(cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
-            if listMode == .processes {
-                ProcessRows(attribution: model.snapshot?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: 3)
-            } else if rows.isEmpty {
-                QuietNote(text: String(localized: "Measuring who is using the Mac…"))
+            if let draft {
+                Button("Done") {
+                    model.settings.appearance.panelLayout = draft
+                    self.draft = nil
+                }
+                .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
+                .keyboardShortcut(.defaultAction)
             } else {
-                let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
-                ForEach(rows) { o in
-                    let cpu = CPUFigures.owner(o.cpu, cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
-                    let text = "\(cpu.inline) · \(Format.bytes(o.memoryBytes).text) · \(Shown.watts(o.energyWatts).inline)"
-                    ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: measure, color: Tokens.Palette.cpu) {
-                        OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
-                                 fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu, trend: .cpu)
-                    }
+                IconButton(symbol: "slider.horizontal.below.rectangle", label: String(localized: "Edit this panel")) {
+                    draft = model.settings.appearance.panelLayout
+                }
+                IconButton(symbol: "macwindow", label: String(localized: "Open the main window")) { coordinator.openInWindow(.overview) }
+                IconButton(symbol: "gearshape", label: String(localized: "Settings")) {
+                    coordinator.closeAll()
+                    coordinator.actions?.openSettings()
                 }
             }
         }
-        .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
-    }
-
-    private func footer(_ s: Snapshot?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            RewindEntry(model: model)
-            HStack {
-                SelfCostLine(cost: s?.selfCost)
-                Spacer()
-                WhyEntry(model: model)
-                if model.isPaused { Chip(text: String(localized: "Paused"), style: .plain) }
-            }
-        }
-        .padding(.horizontal, 4)
     }
 }
 
@@ -163,9 +94,11 @@ struct VitalCard: View {
     var color: Color
     var prefix: String = ""
     var coordinator: PanelCoordinator
+    /// The graph's height; nil is the card's own (34 compact, 44 regular density).
+    var graphHeight: CGFloat? = nil
 
     var body: some View {
-        let graphHeight: CGFloat = Look.current.isCompact ? 34 : 44
+        let graphHeight: CGFloat = self.graphHeight ?? (Look.current.isCompact ? 34 : 44)
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .leading, spacing: 3) {

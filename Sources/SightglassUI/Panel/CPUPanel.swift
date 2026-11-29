@@ -22,27 +22,17 @@ struct CPUPanel: View {
         PanelFrame(module: .cpu, subtitle: machine.map { "\($0.shortChip) · \($0.performanceCores) performance + \($0.efficiencyCores) efficiency" } ?? "",
                    coordinator: coordinator) {
             headline(s)
-            if range.isRecorded {
-                let cores = Double(max(s?.machine.coreCount ?? 1, 1))
-                PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
-                           label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times, playhead: graphPlayhead,
-                           band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores))
-                    .overlay { RecordedNote(series: recorded, range: range) }
-                PlayheadBar(playhead: graphPlayhead, model: model)
-            } else if range == .live || model.ownerWindow == nil {
-                let cores = Double(max(s?.machine.coreCount ?? 1, 1))
-                PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
-                           label: String(localized: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())"),
-                           times: model.history.times, playhead: graphPlayhead,
-                           band: baseline.steps(times: range.sliceTimes(model.history.times), ceiling: 1, scale: 1 / cores))
-                PlayheadBar(playhead: graphPlayhead, model: model)
-            } else if let window = model.ownerWindow {
-                history(window, cores: s?.machine.coreCount ?? 1)
+            // Optional sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.cpu).visible(.cpu), id: \.self) { section in
+                switch section {
+                case .graph: graphSection(s)
+                case .cores: cores(s)
+                case .facts: facts(s)
+                case .owners: owners(s)
+                case .gpu: gpu(s)
+                default: EmptyView()
+                }
             }
-            cores(s)
-            facts(s)
-            owners(s)
-            gpu(s)
         } footer: {
             // Five ranges need the whole row; the panel's own line sits under them.
             VStack(alignment: .leading, spacing: 6) {
@@ -66,6 +56,26 @@ struct CPUPanel: View {
         }
         .onDisappear { model.requestOwnerWindow(nil); recorded.clear(); graphPlayhead.reset() }
         .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+    }
+
+    @ViewBuilder private func graphSection(_ s: Snapshot?) -> some View {
+        if range.isRecorded {
+            let cores = Double(max(s?.machine.coreCount ?? 1, 1))
+            PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
+                       label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times, playhead: graphPlayhead,
+                       band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores))
+                .overlay { RecordedNote(series: recorded, range: range) }
+            PlayheadBar(playhead: graphPlayhead, model: model)
+        } else if range == .live || model.ownerWindow == nil {
+            let cores = Double(max(s?.machine.coreCount ?? 1, 1))
+            PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
+                       label: String(localized: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())"),
+                       times: model.history.times, playhead: graphPlayhead,
+                       band: baseline.steps(times: range.sliceTimes(model.history.times), ceiling: 1, scale: 1 / cores))
+            PlayheadBar(playhead: graphPlayhead, model: model)
+        } else if let window = model.ownerWindow {
+            history(window, cores: s?.machine.coreCount ?? 1)
+        }
     }
 
     /// The past stretch the process list shows: the 1 h graph's pinned bucket, the other

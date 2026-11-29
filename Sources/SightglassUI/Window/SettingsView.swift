@@ -48,6 +48,108 @@ struct MenuBarSettings: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
+            SettingsGroup(title: String(localized: "Panel")) {
+                PanelLayoutSettings(styles: styles)
+                    .padding(12)
+            }
+            SettingsGroup(title: String(localized: "Module panels")) {
+                ModuleSectionsSettings(styles: styles)
+                    .padding(12)
+            }
+        }
+    }
+}
+
+/// The combined panel's layout: the editor beside a live preview drawn by the panel's own views.
+struct PanelLayoutSettings: View {
+    var styles: StyleSettings
+
+    var body: some View {
+        let layout = Binding(get: { styles.panelLayout }, set: { styles.panelLayout = $0 })
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 14) {
+                editor(layout).frame(width: 280)
+                PanelLayoutPreview(layout: styles.panelLayout)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                editor(layout)
+                PanelLayoutPreview(layout: styles.panelLayout)
+            }
+        }
+    }
+
+    private func editor(_ layout: Binding<PanelLayout>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PanelLayoutEditor(layout: layout)
+            Button("Reset to default") { styles.panelLayout = .standard }
+                .controlSize(.small)
+        }
+    }
+}
+
+/// The panel at three quarters of its size, from the running app's model.
+struct PanelLayoutPreview: View {
+    var layout: PanelLayout
+    static let scale: CGFloat = 0.72
+    /// The panel's own height, so the scaled preview takes only its scaled height.
+    @State private var height: CGFloat = 400
+
+    var body: some View {
+        if let model = PanelPreviewSource.shared.model, let coordinator = PanelPreviewSource.shared.coordinator {
+            VStack(alignment: .leading, spacing: Look.current.sectionGap) {
+                PanelLayoutContent(layout: layout, model: model, coordinator: coordinator)
+            }
+            .padding(Look.current.panelPadding)
+            .frame(width: 400, alignment: .topLeading)
+            .allowsHitTesting(false)
+            .card(radius: Tokens.Radius.panel)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .scaleEffect(Self.scale, anchor: .topLeading)
+            .frame(width: 400 * Self.scale, height: height * Self.scale, alignment: .topLeading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Panel preview")
+        } else {
+            QuietNote(text: String(localized: "The preview shows the running app's figures"))
+                .frame(width: 400 * Self.scale)
+        }
+    }
+}
+
+/// Each module panel's optional sections: shown or hidden, and their order.
+struct ModuleSectionsSettings: View {
+    var styles: StyleSettings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach([Module.cpu, .memory, .disk, .power], id: \.self) { module in
+                let sections = styles.sections(module)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(module.title).capStyle()
+                    ForEach(Array(sections.entries.enumerated()), id: \.element.section) { index, entry in
+                        HStack(spacing: 8) {
+                            Toggle(entry.section.title, isOn: Binding(get: { entry.shown }, set: { shown in
+                                var s = styles.sections(module); s.setShown(entry.section, shown); styles.sections[module] = s
+                            }))
+                            .toggleStyle(.checkbox)
+                            Spacer()
+                            Button { var s = styles.sections(module); s.move(entry.section, by: -1); styles.sections[module] = s } label: {
+                                Image(systemName: "chevron.up")
+                            }
+                            .disabled(index == 0)
+                            .accessibilityLabel(String(localized: "Move \(entry.section.title) up"))
+                            Button { var s = styles.sections(module); s.move(entry.section, by: 1); styles.sections[module] = s } label: {
+                                Image(systemName: "chevron.down")
+                            }
+                            .disabled(index == sections.entries.count - 1)
+                            .accessibilityLabel(String(localized: "Move \(entry.section.title) down"))
+                        }
+                        .buttonStyle(.plain).controlSize(.small).font(Tokens.Typography.small)
+                    }
+                }
+            }
+            Button("Reset panels to default") { styles.resetPanelLayout() }
+                .controlSize(.small)
         }
     }
 }

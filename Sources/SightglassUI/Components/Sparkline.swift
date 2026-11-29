@@ -156,9 +156,11 @@ struct Sparkline: View {
     var lineWidth: CGFloat = 1.6
     var fillOpacity: Double = 0.3
     var showsNewest = true
+    /// A graph's own style (a panel block's); nil follows Settings › Appearance.
+    var style: Look.GraphStyle? = nil
 
     var body: some View {
-        let style = Look.current.graph
+        let style = self.style ?? Look.current.graph
         // A flat fill: a gradient under a graph that changes every second costs a render pass
         // of its own each time (docs/overhead.md, core panels).
         let fill = color.opacity(max(fillOpacity, 0.22) * 0.55)

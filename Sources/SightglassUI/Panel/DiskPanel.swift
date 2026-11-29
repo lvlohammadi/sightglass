@@ -16,54 +16,67 @@ struct DiskPanel: View {
         let s = model.snapshot
         let d = s?.disk
         PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator) {
-            ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
-            if d?.volumes.isEmpty ?? true { QuietNote(text: String(localized: "Reading volume space…")) }
-            PanelFindings(model: model, rules: PanelFindings.disk)
-
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: String(localized: "Activity")) {
-                    HStack(spacing: 4) {
-                        Text("Read \(Shown.rate(d?.readBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.disk)
-                        Text("· Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
-                    }
-                    .font(Tokens.Typography.small).monospacedDigit()
-                }
-                let recordedRange = range.isRecorded
-                MirroredGraph(down: range.slice(recordedRange ? recorded.values(.diskRead) : model.history.diskRead),
-                              up: range.slice(recordedRange ? recorded.values(.diskWrite) : model.history.diskWrite), slots: range.slots,
-                              times: range.sliceTimes(recordedRange ? recorded.times : model.history.times), downColor: Tokens.Palette.disk, floor: 100_000,
-                              playhead: graphPlayhead)
-                    .frame(height: 64 * Look.current.graphScale)
-                    .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .accessibilityElement()
-                    .accessibilityLabel("Disk reads and writes over \(range.spokenSpan)")
-                    .overlay { RecordedNote(series: recorded, range: range) }
-                PlayheadBar(playhead: graphPlayhead, model: model)
+            let sec_volumes = Group {
+                ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
+                if d?.volumes.isEmpty ?? true { QuietNote(text: String(localized: "Reading volume space…")) }
+                PanelFindings(model: model, rules: PanelFindings.disk)
             }
-
-            VStack(alignment: .leading, spacing: 2) {
-                SectionTitle(title: String(localized: "Reading and writing")) {
-                    OwnerListSwitch(mode: $listMode)
-                    Button("All ›") { coordinator.openInWindow(.disk) }
-                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            let sec_activity = Group {
+                VStack(alignment: .leading, spacing: 6) {
+                    SectionTitle(title: String(localized: "Activity")) {
+                        HStack(spacing: 4) {
+                            Text("Read \(Shown.rate(d?.readBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.disk)
+                            Text("· Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
+                        }
+                        .font(Tokens.Typography.small).monospacedDigit()
+                    }
+                    let recordedRange = range.isRecorded
+                    MirroredGraph(down: range.slice(recordedRange ? recorded.values(.diskRead) : model.history.diskRead),
+                                  up: range.slice(recordedRange ? recorded.values(.diskWrite) : model.history.diskWrite), slots: range.slots,
+                                  times: range.sliceTimes(recordedRange ? recorded.times : model.history.times), downColor: Tokens.Palette.disk, floor: 100_000,
+                                  playhead: graphPlayhead)
+                        .frame(height: 64 * Look.current.graphScale)
+                        .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .accessibilityElement()
+                        .accessibilityLabel("Disk reads and writes over \(range.spokenSpan)")
+                        .overlay { RecordedNote(series: recorded, range: range) }
+                    PlayheadBar(playhead: graphPlayhead, model: model)
                 }
-                let rows = model.diskOwners.filter { total($0) > 0 }.prefix(Look.current.ownerRows - 1)
-                if listMode == .processes {
-                    ProcessRows(attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk, limit: Look.current.ownerRows - 1)
-                } else if rows.isEmpty, model.diskOwners.isEmpty {
-                    QuietNote(text: String(localized: "Measuring…"))
-                } else if !rows.isEmpty {
-                    let top = max(rows.map(total).max() ?? 1, 1)
-                    ForEach(Array(rows)) { o in
-                        ExpandableOwner(id: o.id, expanded: $expanded, attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk) {
-                            OwnerRow(owner: o, value: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), detail: ownerDetail(o),
-                                     fraction: total(o) / top, color: Tokens.Palette.disk, trend: .disk)
+            }
+            let sec_owners = Group {
+                VStack(alignment: .leading, spacing: 2) {
+                    SectionTitle(title: String(localized: "Reading and writing")) {
+                        OwnerListSwitch(mode: $listMode)
+                        Button("All ›") { coordinator.openInWindow(.disk) }
+                            .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    }
+                    let rows = model.diskOwners.filter { total($0) > 0 }.prefix(Look.current.ownerRows - 1)
+                    if listMode == .processes {
+                        ProcessRows(attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk, limit: Look.current.ownerRows - 1)
+                    } else if rows.isEmpty, model.diskOwners.isEmpty {
+                        QuietNote(text: String(localized: "Measuring…"))
+                    } else if !rows.isEmpty {
+                        let top = max(rows.map(total).max() ?? 1, 1)
+                        ForEach(Array(rows)) { o in
+                            ExpandableOwner(id: o.id, expanded: $expanded, attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk) {
+                                OwnerRow(owner: o, value: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), detail: ownerDetail(o),
+                                         fraction: total(o) / top, color: Tokens.Palette.disk, trend: .disk)
+                            }
                         }
                     }
                 }
+                .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
             }
-            .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+            // Optional sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.disk).visible(.disk), id: \.self) { section in
+                switch section {
+                case .volumes: sec_volumes
+                case .activity: sec_activity
+                case .owners: sec_owners
+                default: EmptyView()
+                }
+            }
         } footer: {
             // Five ranges need the whole row; the panel's own line sits under them.
             VStack(alignment: .leading, spacing: 6) {

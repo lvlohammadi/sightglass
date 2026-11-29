@@ -15,6 +15,10 @@ final class StyleSettings {
     var modules: [Module: CellSpec] { didSet { save() } }
     /// Grouping, spacing, widths and labels of the menu bar items.
     var layout: MenuBarLayout { didSet { if layout != layout.clamped { layout = layout.clamped } else { save() } } }
+    /// The combined item's panel, block by block (DESIGN.md 16.7).
+    var panelLayout: PanelLayout { didSet { save() } }
+    /// Each module panel's optional sections, in order, shown or hidden.
+    var sections: [Module: PanelSections] { didSet { save() } }
 
     static let maxCells = 4
     /// The combined item (DESIGN.md 16.2): the glyph, CPU core bars, memory composition and a
@@ -31,6 +35,8 @@ final class StyleSettings {
     private static let combinedKey = "menuBar.combined.v1"
     private static let modulesKey = "menuBar.modules.v1"
     private static let layoutKey = "menuBar.layout.v1"
+    private static let panelLayoutKey = "panel.layout.v1"
+    private static let sectionsKey = "panel.sections.v1"
 
     /// `legacy` seeds the combined item from the older three-column setting the first time.
     init(defaults: UserDefaults, legacy: [CombinedValue]? = nil) {
@@ -57,6 +63,13 @@ final class StyleSettings {
         }
         self.modules = modules
         layout = (defaults.data(forKey: Self.layoutKey).flatMap { try? decoder.decode(MenuBarLayout.self, from: $0) } ?? .standard).clamped
+        // No saved layout (or one this version cannot read): today's Overview panel.
+        panelLayout = (defaults.data(forKey: Self.panelLayoutKey).flatMap { try? decoder.decode(PanelLayout.self, from: $0) } ?? .standard).valid
+        var sections: [Module: PanelSections] = [:]
+        if let data = defaults.data(forKey: Self.sectionsKey), let stored = try? decoder.decode([String: PanelSections].self, from: data) {
+            for (raw, value) in stored { if let module = Module(rawValue: raw) { sections[module] = value.merged(module) } }
+        }
+        self.sections = sections
         Look.current = look
     }
 
@@ -92,6 +105,14 @@ final class StyleSettings {
         combined.remove(at: index)
     }
 
+    /// A module panel's sections, or its default.
+    func sections(_ module: Module) -> PanelSections { (sections[module] ?? .standard(module)).merged(module) }
+
+    func resetPanelLayout() {
+        panelLayout = .standard
+        sections = [:]
+    }
+
     func resetMenuBar() {
         combined = Self.defaultCombined
         modules = [:]
@@ -108,6 +129,9 @@ final class StyleSettings {
         let byName = Dictionary(uniqueKeysWithValues: modules.map { ($0.key.rawValue, $0.value) })
         if let data = try? encoder.encode(byName) { defaults.set(data, forKey: Self.modulesKey) }
         if let data = try? encoder.encode(layout) { defaults.set(data, forKey: Self.layoutKey) }
+        if let data = try? encoder.encode(panelLayout) { defaults.set(data, forKey: Self.panelLayoutKey) }
+        let sectionsByName = Dictionary(uniqueKeysWithValues: sections.map { ($0.key.rawValue, $0.value) })
+        if let data = try? encoder.encode(sectionsByName) { defaults.set(data, forKey: Self.sectionsKey) }
     }
 
     // MARK: The active instance
