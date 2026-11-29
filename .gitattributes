@@ -1,0 +1,2 @@
+# Fill in the commit in scripts/version.sh when a source archive is made (git archive, GitHub downloads).
+scripts/version.sh export-subst
