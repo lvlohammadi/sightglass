@@ -467,3 +467,11 @@ macOS puts its own gap between separate status items, and it is wide. In **group
 | Labels | Off, short ("CPU"), or the metric's SF Symbol | Short |
 
 Fit is the tightest: digits are tabular, so a one-digit change moves the cells to its right by at most one digit's width; fixed never moves and is wider most of the time. The trade-off is in the Width control's tooltip. The item's length is set only when its width changes. The Settings preview draws the items from the same layout code as the status bar, fitted to the same snapshot, with the system's gap between separate items. Tests cover every combination of mode, gap, padding, width and labels with worst-case values in all three value states.
+
+### 16.6 Apps and processes
+
+Every owner list (CPU, Memory, Disk, Power, Overview) has an **Apps | Processes** switch in its title. Apps is the owner list of section 7. Processes shows one row per process: the owning app's icon (a terminal symbol for a process with no app), the process name and pid, its figure, a one-minute trend and a share bar, busiest first. A last row, "N more processes", carries what the listed rows leave out, so the rows add up to the owners' total; in CPU and Memory the unreadable-system remainder row stays under it. Tapping an app row opens it in place to its busiest processes; tapping again closes it.
+
+The engine builds the per-process list only while a Processes view or an opened app row is on screen (`Sampler.setProcessListActive`, counted per view), from the same sweep and the same window as the owner rows, so an app's processes add up to the app. It keeps the 200 busiest; the true count travels with the list and the "more" row is drawn from the owners' totals, so a capped list is never shown as the whole. A figure not yet measured for a process (seen once) is a dash, never zero.
+
+Single processes are live only. In a history range (6 h, 24 h, 7 d, 7.1.1) the graphs, hero and Apps rows follow the range; the Processes view keeps showing the current processes, because per-process history is not recorded.

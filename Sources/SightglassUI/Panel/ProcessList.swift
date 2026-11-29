@@ -63,25 +63,39 @@ struct ProcessRows: View {
     var owner: OwnerID? = nil
     var trend: Bool = true
 
+    /// The rows to draw, how many processes they leave out, and what those add up to.
+    struct Layout {
+        var rows: [ProcessUsage]
+        var hidden: Int
+        var rest: Double
+        var top: Double
+    }
+
+    static func layout(_ attribution: Attribution, _ all: [ProcessUsage], measure: ProcessMeasure, limit: Int, owner: OwnerID?) -> Layout {
+        let owners = Dictionary(attribution.owners.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let mine = owner.map { id in all.filter { $0.ownerID == id } } ?? all
+        let rows = Array(mine.sorted { (measure.value($0) ?? -1) > (measure.value($1) ?? -1) }.prefix(limit))
+        // The owners' total, not the listed processes': the engine's list may be capped.
+        let total = owner.map { owners[$0].flatMap(measure.ownerValue) ?? 0 }
+            ?? attribution.owners.compactMap(measure.ownerValue).reduce(0, +)
+        let count = owner.map { owners[$0]?.processCount ?? mine.count } ?? attribution.owners.map(\.processCount).reduce(0, +)
+        let listed = rows.compactMap(measure.value).reduce(0, +)
+        return Layout(rows: rows, hidden: max(count - rows.count, 0), rest: max(total - listed, 0),
+                      top: max(rows.compactMap(measure.value).max() ?? 0, .leastNonzeroMagnitude))
+    }
+
     var body: some View {
         if let attribution, let all = attribution.processes {
-            let owners = Dictionary(attribution.owners.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-            let mine = owner.map { id in all.filter { $0.ownerID == id } } ?? all
-            let ranked = mine.sorted { (measure.value($0) ?? -1) > (measure.value($1) ?? -1) }
-            let rows = Array(ranked.prefix(limit))
-            let ownersTotal = owner.map { owners[$0].flatMap(measure.ownerValue) ?? 0 }
-                ?? attribution.owners.compactMap(measure.ownerValue).reduce(0, +)
-            let listed = rows.compactMap(measure.value).reduce(0, +)
-            let top = max(rows.compactMap(measure.value).max() ?? 0, .leastNonzeroMagnitude)
-            let hidden = (owner.map { id in owners[id]?.processCount ?? mine.count } ?? attribution.owners.map(\.processCount).reduce(0, +)) - rows.count
+            let owners = Dictionary(attribution.owners.map { ($0.id, $0.owner) }, uniquingKeysWith: { a, _ in a })
+            let layout = Self.layout(attribution, all, measure: measure, limit: limit, owner: owner)
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(rows) { p in
-                    ProcessRow(process: p, owner: owners[p.ownerID]?.owner, value: measure.shown(p),
-                               fraction: (measure.value(p) ?? 0) / top, color: color,
+                ForEach(layout.rows) { p in
+                    ProcessRow(process: p, owner: owners[p.ownerID], value: measure.shown(p),
+                               fraction: (measure.value(p) ?? 0) / layout.top, color: color,
                                trend: trend ? ProcessTrends.shared.trend(measure.resource, p.pid) : nil)
                 }
-                if hidden > 0 {
-                    OtherProcessesRow(count: hidden, value: max(ownersTotal - listed, 0), fraction: min(max(ownersTotal - listed, 0) / top, 1),
+                if layout.hidden > 0 {
+                    OtherProcessesRow(count: layout.hidden, value: layout.rest, fraction: min(layout.rest / layout.top, 1),
                                       color: color, shown: measure.shown)
                 }
             }
