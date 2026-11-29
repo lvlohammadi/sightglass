@@ -64,3 +64,27 @@ import Testing
         await store.close()
     }
 }
+
+@MainActor @Suite struct NetworkRecordedRangeTests {
+    @Test func longRangesComeFromRecordedHistory() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sightglass-\(UUID().uuidString)-range.sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let configuration = HistoryConfiguration(fileURL: url)
+        let store = try HistoryStore(configuration: configuration)
+        let now = Date()
+        for minutes in stride(from: 200, through: 10, by: -10) {
+            await store.record(VitalsSample(time: now.addingTimeInterval(-Double(minutes) * 60), durationNanoseconds: 1_000_000_000,
+                                            values: [SeriesValue(.networkIn, 50_000, estimated: false), SeriesValue(.networkOut, 5_000, estimated: false)]))
+        }
+        await store.flush()
+        await store.close()
+        let history = RecordedHistoryStore()
+        history.open(configuration: configuration)
+        let recorded = RecordedSeries()
+        recorded.load([.networkIn, .networkOut], range: .sixHours, store: history, now: now)
+        for _ in 0..<300 where recorded.state == .loading { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(recorded.state == .ready)
+        #expect(recorded.values(.networkIn).compactMap { $0 }.contains { $0 > 0 })
+        #expect(recorded.values(.networkOut).compactMap { $0 }.contains { $0 > 0 })
+    }
+}
