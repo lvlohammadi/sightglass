@@ -152,11 +152,12 @@ final class RecordedHistoryStore {
 final class InsightsStore {
     let findings: ModuleStore<InsightsReport>
 
-    init(history: RecordedHistoryStore) {
+    /// `holdings` gives the disk sizes the modules last measured, for the idle-cost rule.
+    init(history: RecordedHistoryStore, holdings: @escaping @MainActor () -> [DiskHolding] = { [] }) {
         findings = ModuleStore(interval: .seconds(300)) { @MainActor in
             history.open()
             guard let reader = history.reader else { throw StoreError.unavailable("No recorded history yet") }
-            return try await InsightsEngine(history: reader).evaluate(.allFindings, at: Date())
+            return try await InsightsEngine(history: reader, diskHoldings: holdings()).evaluate(.allFindings, at: Date())
         }
     }
 
@@ -206,7 +207,8 @@ final class ModuleStores {
         network = ModuleStore(interval: .seconds(1)) { await networkMonitor.value.sample() }
         let aiMonitor = LazyBox { AIMonitor() }
         ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.value.poll() }
-        insights = InsightsStore(history: historyStore)
+        let developerStore = developer
+        insights = InsightsStore(history: historyStore) { DiskHoldingsFeed.holdings(developerStore.value) }
     }
 }
 

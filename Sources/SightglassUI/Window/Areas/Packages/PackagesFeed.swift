@@ -116,7 +116,12 @@ final class PackagesViewModel {
 
     func refresh() { update = nil; phase = .loading; task = nil; activate() }
 
-    func receive(_ update: PackagesUpdate) { self.update = update; phase = .ready }
+    func receive(_ update: PackagesUpdate) {
+        self.update = update
+        phase = .ready
+        // Only measured folders feed the insights; preview data never does.
+        if feed is LivePackagesFeed { DiskHoldingsFeed.record(update.folders) }
+    }
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
 
