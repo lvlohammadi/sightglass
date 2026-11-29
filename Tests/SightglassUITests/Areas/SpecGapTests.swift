@@ -98,3 +98,23 @@ import SightglassInsights
         #expect(TimelineExport.csv(data, range: TimeRange(start: areaAt(0), end: areaAt(1))).contains(",1,,,"))
     }
 }
+
+@MainActor @Suite struct ShareStretchTests {
+    @Test func sharesTheSelectionElseTheVisibleRange() {
+        let sel = TimeRange(start: areaAt(10), end: areaAt(25))
+        let visible = DateInterval(start: areaAt(0), end: areaAt(60))
+        #expect(TimelineArea.shareRange(selection: sel, visible: visible) == DateInterval(start: areaAt(10), end: areaAt(25)))
+        #expect(TimelineArea.shareRange(selection: nil, visible: visible) == visible)
+        #expect(TimelineArea.shareRange(selection: nil, visible: nil, now: areaAt(60)) == DateInterval(start: areaAt(0), end: areaAt(60)))
+    }
+
+    @Test func shareModelCoversExactlyTheStretch() async throws {
+        let h = await areaHistory()
+        let range = DateInterval(start: areaAt(10), end: areaAt(25))
+        let model = ShareMomentModel(range: range, source: HistoryShareSource(reader: h, cores: 11))
+        await model.load()
+        let moment = try #require(model.moment)
+        #expect(moment.start == areaAt(10) && moment.end == areaAt(25))
+        #expect(try model.data(.json).count > 0)
+    }
+}

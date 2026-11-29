@@ -1,4 +1,5 @@
 import SightglassHistory
+import SightglassInsights
 import SwiftUI
 
 /// Timeline (DESIGN 8.2): stacked lanes on one time axis with a playhead, stretch selection,
@@ -19,7 +20,8 @@ struct TimelineArea: View {
             HStack(alignment: .top) {
                 RewindEntry(model: model)
                 Spacer()
-                ShareEntry(model: model)
+                let range = TimelineArea.shareRange(selection: vm.selection, visible: vm.data?.range)
+                ShareEntry(model: model, range: range).id(range)
             }
             TimelineContent(vm: vm)
         }
@@ -29,5 +31,12 @@ struct TimelineArea: View {
             }
             .onChange(of: TimelineFocus.shared.pending) { if let focus = TimelineFocus.shared.take() { vm.focus(focus) } }
             .onDisappear { vm.deactivate() }
+    }
+
+    /// What Share shares: the selected stretch, else the visible range, else the last hour.
+    static func shareRange(selection: TimeRange?, visible: DateInterval?, now: Date = Date()) -> DateInterval {
+        if let selection { return selection.interval }
+        if let visible { return visible }
+        return DateInterval(start: now.addingTimeInterval(-3_600), end: now)
     }
 }

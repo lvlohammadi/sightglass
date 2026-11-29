@@ -43,6 +43,7 @@ struct ReceiptView: View {
             }
             Spacer(minLength: 6)
             Chip(text: unit.scope.title, style: .outline)
+            ReceiptShareButton(receipt: model)
         }
     }
 
