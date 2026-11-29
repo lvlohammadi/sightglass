@@ -335,7 +335,11 @@ public actor Sampler: HistoryReading {
         // Thread counts cost a call per process; while a view shows them they are refreshed
         // every third sweep (6 s), which is fresh enough for a count.
         processSweeps += 1
+        // Thread counts are refreshed every third sweep while a view lists them. When threads
+        // stop being wanted the counts go stale, so the first sweep after they are wanted
+        // again reads every process (otherwise a panel showed a total of a few threads).
         let threads = plan.includeThreads || processViewActive
+        if !threads { threadsRead = false }
         let sweep = source.sweep(includeThreads: threads && (processSweeps % 3 == 1 || !threadsRead))
         if threads { threadsRead = true }
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)

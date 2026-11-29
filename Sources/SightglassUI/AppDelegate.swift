@@ -22,6 +22,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
+        // History on disk: the recorder writes what the sampler publishes, in its own task.
+        if !arguments(contains: "--no-history") { model.historyStore.startRecording(from: model.sampler) }
 
         let arguments = ProcessInfo.processInfo.arguments
         if let i = arguments.firstIndex(of: "--open"), i + 1 < arguments.count, let module = Module(rawValue: arguments[i + 1]) {
@@ -33,6 +35,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
         }
         if arguments.contains("--window") { openWindow(.overview) }
+    }
+
+    private func arguments(contains flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        // Flush what the recorder holds; the main thread waits, so the flush must not need it.
+        guard let recorder = model.historyStore.activeRecorder else { return }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached { await recorder.stop(); done.signal() }
+        _ = done.wait(timeout: .now() + 2)
     }
 
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

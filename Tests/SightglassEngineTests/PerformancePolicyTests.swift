@@ -243,3 +243,35 @@ final class CountingSources: Sendable {
         #expect(seconds <= Self.budgets[mode]!, "\(mode): \(Int(seconds * 1000)) ms of engine CPU per minute")
     }
 }
+
+/// The CPU panel showed "777 · 6" threads: counts read long ago, or never, were summed. The
+/// first sweep after threads are wanted again reads every process.
+@Suite struct ThreadCountTests {
+    final class RecordingProcesses: ProcessSource, @unchecked Sendable {
+        let calls = Mutex<[Bool]>([])
+        func sweep(includeThreads: Bool) -> ProcessSweep {
+            calls.withLock { $0.append(includeThreads) }
+            return ProcessSweep(processes: [], totalCount: 0, unreadableCount: 0, takenAtMicroseconds: 0)
+        }
+        func counters(for pid: Int32) -> ProcessCounters? { nil }
+    }
+
+    @Test func threadsAreReadOnTheFirstSweepAfterTheyAreWantedAgain() async {
+        let source = RecordingProcesses()
+        var sources = EngineSources(machine: testMachine)
+        sources.processes = source
+        let withThreads = SamplingPlan(intervals: [.processes: 2], includeThreads: true)
+        let without = SamplingPlan(intervals: [.processes: 30], includeThreads: false)
+        let sampler = Sampler(sources: sources, clock: ManualClock(), plan: withThreads)
+        for _ in 0..<4 { await sampler.sampleOnce(feeds: [.processes]) }   // reads on sweeps 1 and 4
+        await sampler.setPlan(without)
+        for _ in 0..<3 { await sampler.sampleOnce(feeds: [.processes]) }  // sweeps 5 to 7
+        await sampler.setPlan(withThreads)
+        await sampler.sampleOnce(feeds: [.processes])                     // sweep 8: not a third sweep, must still read
+        #expect(source.calls.withLock { $0 } == [true, false, false, true, false, false, false, true])
+    }
+
+    @Test func oneShotSamplingReadsThreadsByDefault() {
+        #expect(SamplingPlan.default.includeThreads)
+    }
+}
