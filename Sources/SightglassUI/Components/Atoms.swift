@@ -102,6 +102,7 @@ struct ValueText: View {
         }
         .lineLimit(1)
         .fixedSize()
+        .fontDesign(Look.current.fontDesign)
         .help(reason ?? "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(shown.spoken())
@@ -135,6 +136,7 @@ struct InlineValue: View {
         }()
         Text(shown.inline)
             .monospacedDigit()
+            .fontDesign(Look.current.fontDesign)
             .foregroundStyle(tint)
             .contentTransition(.opacity)
             .help({ if case .unavailable(let r) = shown.state { return r } else { return "" } }())
@@ -200,7 +202,7 @@ struct UsageBar: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(Tokens.Palette.card2)
-                Capsule().fill(color)
+                Capsule().fill(LinearGradient(colors: [color.opacity(0.55), color], startPoint: .leading, endPoint: .trailing))
                     .frame(width: max(0, min(1, fraction.isFinite ? fraction : 0)) * proxy.size.width)
             }
         }

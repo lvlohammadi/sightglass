@@ -8,22 +8,23 @@ struct OverviewPanel: View {
 
     var body: some View {
         let s = model.snapshot
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Look.current.sectionGap) {
             header
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 VitalCard(module: .cpu, title: "CPU", note: s.map { "\($0.machine.performanceCores)P + \($0.machine.efficiencyCores)E" } ?? "",
-                          shown: .percent(s?.cpu.total ?? .unavailable("Starting")),
+                          shown: .percent(s?.cpu.total ?? .unavailable("Starting")), level: s?.cpu.total.value,
                           sub: s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) },
                           values: model.history.cpuTotal, color: Tokens.Palette.cpu, coordinator: coordinator)
                 VitalCard(module: .memory, title: "Memory", chip: pressureChip(s?.memory.pressure),
-                          shown: .percent(s?.memory.usedFraction ?? .unavailable("Starting")),
+                          shown: .percent(s?.memory.usedFraction ?? .unavailable("Starting")), level: s?.memory.usedFraction.value,
                           sub: s.flatMap { snap in snap.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(snap.memory.totalBytes).text)" } },
                           values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, coordinator: coordinator)
                 VitalCard(module: .cpu, title: "GPU", note: s.flatMap { $0.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } } ?? "",
-                          shown: .percent(s?.gpu.utilization ?? .unavailable("Starting")), sub: nil,
+                          shown: .percent(s?.gpu.utilization ?? .unavailable("Starting")), level: s?.gpu.utilization.value, sub: nil,
                           values: model.history.gpu, color: Tokens.Palette.gpu, coordinator: coordinator)
                 VitalCard(module: .network, title: "Network", note: s?.network.primaryDisplayName ?? "",
                           shown: .rate(s?.network.downBytesPerSecond ?? .unavailable("Starting")),
+                          level: s?.network.downBytesPerSecond.value.map(StatusContentBuilder.rateLevel),
                           sub: s.map { "↑ \(Shown.rate($0.network.upBytesPerSecond).inline)" },
                           values: model.history.networkDown, ceiling: nil, color: Tokens.Palette.network, prefix: "↓ ", coordinator: coordinator)
             }
@@ -32,7 +33,7 @@ struct OverviewPanel: View {
             owners
             footer(s)
         }
-        .padding(14)
+        .padding(Look.current.panelPadding)
         .frame(width: coordinator.panelWidth(.overview), alignment: .topLeading)
     }
 
@@ -81,7 +82,7 @@ struct OverviewPanel: View {
             item("bolt", Shown.watts(s?.battery.systemPowerWatts ?? .unavailable("")).inline, "System power")
             Spacer()
             if let b = s?.battery, b.isPresent {
-                item(b.isCharging.value == true ? "battery.100percent.bolt" : "battery.75percent",
+                item(b.isCharging.value == true ? "battery.100percent.bolt" : "battery.100percent", level: b.chargeFraction.value,
                      Shown.percent(b.chargeFraction).inline + (b.timeRemainingSeconds.value.map { " · " + (b.timeRemainingSeconds.isEstimated ? "≈" : "") + Format.duration(seconds: $0) } ?? ""), "Battery")
                 Spacer()
             }
@@ -92,10 +93,10 @@ struct OverviewPanel: View {
         .padding(.horizontal, 4)
     }
 
-    private func item(_ symbol: String, _ text: String, _ spoken: String) -> some View {
+    private func item(_ symbol: String, level: Double? = nil, _ text: String, _ spoken: String) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: symbol).foregroundStyle(Tokens.Palette.text3).font(.system(size: 11))
-            Text(text).monospacedDigit()
+            LevelSymbol(name: symbol, value: level, state: symbol, color: Tokens.Palette.text3, size: 11)
+            Text(text).monospacedDigit().fontDesign(Look.current.fontDesign)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(spoken): \(text)")
@@ -116,7 +117,7 @@ struct OverviewPanel: View {
                     let cpu = CPUFigures.owner(o.cpu, cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
                     let text = "\(cpu.inline) · \(Format.bytes(o.memoryBytes).text) · \(Shown.watts(o.energyWatts).inline)"
                     OwnerRow(owner: o, value: Shown(text: text, state: cpu.state), detail: ownerDetail(o),
-                             fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)
+                             fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu, trend: .cpu)
                 }
             }
         }
@@ -132,13 +133,17 @@ struct OverviewPanel: View {
     }
 }
 
-/// One of the four vitals cards in the overview panel, with its own sparkline. Opens that module's panel.
+/// One of the four vitals cards in the overview panel (DESIGN.md 16.3): title and note, the
+/// value, a small ring at the top right, and the last minute as a graph across the lower half,
+/// flush with the card's edges. Opens that module's panel.
 struct VitalCard: View {
     var module: Module
     var title: String
     var note: String = ""
     var chip: Chip? = nil
     var shown: Shown
+    /// The 0...1 level the ring shows; nil leaves the ring empty.
+    var level: Double? = nil
     var sub: String?
     var values: [Double?]
     var ceiling: Double? = 1
@@ -147,23 +152,34 @@ struct VitalCard: View {
     var coordinator: PanelCoordinator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(title).capStyle().lineLimit(1).fixedSize()
-                Spacer(minLength: 4)
-                if let chip { chip.help("Memory pressure") } else { Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1) }
+        let graphHeight: CGFloat = Look.current.isCompact ? 34 : 44
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(title).capStyle().lineLimit(1).fixedSize()
+                        if let chip { chip.help("Memory pressure") } else {
+                            Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
+                        }
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        if !prefix.isEmpty { Text(prefix.trimmingCharacters(in: .whitespaces)).font(Tokens.Typography.mid).accessibilityHidden(true) }
+                        ValueText(shown: shown, font: prefix.isEmpty ? Tokens.Typography.big : Tokens.Typography.mid,
+                                  size: prefix.isEmpty ? 30 : 20, tracking: prefix.isEmpty ? Tokens.Typography.bigTracking : Tokens.Typography.midTracking)
+                    }
+                    .frame(height: 34, alignment: .bottomLeading)
+                }
+                Spacer(minLength: 0)
+                RingGauge(value: level, color: color, lineWidth: 3.5, estimated: shown.state == .estimated)
+                    .frame(width: 24, height: 24)
+                    .padding(.top, 1)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if !prefix.isEmpty { Text(prefix.trimmingCharacters(in: .whitespaces)).font(Tokens.Typography.mid).accessibilityHidden(true) }
-                ValueText(shown: shown, font: prefix.isEmpty ? Tokens.Typography.big : Tokens.Typography.mid,
-                          size: prefix.isEmpty ? 30 : 20, tracking: prefix.isEmpty ? Tokens.Typography.bigTracking : Tokens.Typography.midTracking)
-                if let sub { Text(sub).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1) }
-            }
-            .frame(height: 36, alignment: .bottomLeading)
-            Sparkline(values: Array(values.suffix(60)), color: color, ceiling: ceiling, slots: 60)
-                .frame(height: 38)
+            Text(sub ?? " ").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
+                .monospacedDigit().fontDesign(Look.current.fontDesign)
+            Sparkline(values: Array(values.suffix(60)), color: color, ceiling: ceiling, slots: 60, fillOpacity: 0.34)
+                .frame(height: graphHeight)
                 .padding(.horizontal, -12)
-                .padding(.top, 2)
+                .padding(.top, 4)
         }
         .padding(.top, 10)
         .padding(.horizontal, 12)

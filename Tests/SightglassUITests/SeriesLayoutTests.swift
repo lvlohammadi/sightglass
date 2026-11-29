@@ -53,7 +53,7 @@ import Testing
     }
 }
 
-@Suite struct PlayheadTests {
+@MainActor @Suite struct PlayheadTests {
     @Test func pointerMapsToTheNearestBucket() {
         #expect(HistoryGraph.bucket(x: 0, width: 100, buckets: 11) == 0)
         #expect(HistoryGraph.bucket(x: 100, width: 100, buckets: 11) == 10)

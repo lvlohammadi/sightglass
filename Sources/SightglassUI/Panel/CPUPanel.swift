@@ -17,7 +17,8 @@ struct CPUPanel: View {
             headline(s)
             if range == .live || model.ownerWindow == nil {
                 PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
-                           label: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())")
+                           label: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())",
+                           times: model.history.times)
             } else if let window = model.ownerWindow {
                 history(window, cores: s?.machine.coreCount ?? 1)
             }
@@ -43,7 +44,7 @@ struct CPUPanel: View {
     private func history(_ window: HistoryWindow, cores: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HistoryGraph(window: window, color: Tokens.Palette.cpu, ceiling: Double(max(cores, 1)), playhead: $playhead, pinned: $pinned)
-                .frame(height: 72)
+                .frame(height: 72 * Look.current.graphScale)
                 .padding(6)
                 .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             ActivityStrips(window: window, color: Tokens.Palette.cpu, playhead: playhead)
@@ -70,30 +71,47 @@ struct CPUPanel: View {
         return values.isEmpty ? .unavailable("Nothing recorded in this range yet") : .measured(values.reduce(0, +) / Double(values.count) / cores)
     }
 
+    /// The highest CPU total of the last hour in the history copy, for the gauge's peak tick.
+    private var hourPeak: Double? { model.history.cpuTotal.compactMap { $0 }.max() }
+
     private func headline(_ s: Snapshot?) -> some View {
-        HStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 0) {
-                ValueText(shown: .percent(heroFigure(s)), font: .system(size: 38, weight: .semibold), size: 38, tracking: -0.9, color: Tokens.Palette.cpu)
-                if let s, let busy = CPUFigures.busyCores(s.cpu.total, cores: s.machine.coreCount) {
-                    Text(busy).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
-                        .help(CPUFigures.scaleHelp(model.settings.cpuScale, cores: s.machine.coreCount))
+        let hero = heroFigure(s)
+        let size: CGFloat = Look.current.isCompact ? 92 : 108
+        return HStack(alignment: .center, spacing: 16) {
+            ArcGauge(value: hero.value, peak: hourPeak, color: Tokens.Palette.cpu, lineWidth: Look.current.isCompact ? 7 : 8,
+                     estimated: hero.isEstimated) {
+                VStack(spacing: 0) {
+                    ValueText(shown: .percent(hero), font: Tokens.Typography.figure(Look.current.isCompact ? 26 : 30), size: 30,
+                              tracking: -0.6, color: Tokens.Palette.cpu)
+                    if let s, let busy = CPUFigures.busyCores(s.cpu.total, cores: s.machine.coreCount) {
+                        Text(busy.replacingOccurrences(of: " cores", with: ""))
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(Tokens.Palette.text3).monospacedDigit()
+                            .help(CPUFigures.scaleHelp(model.settings.cpuScale, cores: s.machine.coreCount))
+                    }
                 }
+                .offset(y: 3)
             }
-            Spacer()
-            HStack(spacing: 16) {
-                stat("User", s?.cpu.user)
-                stat("System", s?.cpu.system)
-                stat("Idle", s?.cpu.idle, quiet: true)
+            .frame(width: size, height: size)
+            .help(hourPeak.map { "Peak in the last hour: \(Format.percent($0))%" } ?? "")
+            VStack(alignment: .leading, spacing: 9) {
+                statBar("User", s?.cpu.user, color: Tokens.Palette.cpu)
+                statBar("System", s?.cpu.system, color: Tokens.Palette.cpu.opacity(0.6))
+                statBar("Idle", s?.cpu.idle, color: Tokens.Palette.text3, quiet: true)
             }
         }
         .padding(.horizontal, 4)
     }
 
-    private func stat(_ title: String, _ reading: Reading<Double>?, quiet: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).capStyle()
-            InlineValue(shown: .percent(reading ?? .unavailable("")), color: quiet ? Tokens.Palette.text2 : Tokens.Palette.text1)
-                .font(Tokens.Typography.h3)
+    /// A label, its figure, and a bar of the same share.
+    private func statBar(_ title: String, _ reading: Reading<Double>?, color: Color, quiet: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).capStyle()
+                Spacer()
+                InlineValue(shown: .percent(reading ?? .unavailable("")), color: quiet ? Tokens.Palette.text2 : Tokens.Palette.text1)
+                    .font(Tokens.Typography.h3)
+            }
+            ShareBar(fraction: reading?.value ?? 0, color: color, height: 5)
         }
         .accessibilityElement(children: .combine)
     }
@@ -102,10 +120,11 @@ struct CPUPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: "Cores") {
                 Text("P \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline) · E \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)")
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                    .help("Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open.")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+                    .fontDesign(Look.current.fontDesign)
             }
-            CoreBars(cores: s?.cpu.cores ?? [], height: 54)
+            CoreMap(cores: s?.cpu.cores ?? [], performanceFrequency: s?.cpu.performanceFrequencyHz ?? .unavailable(""),
+                    efficiencyFrequency: s?.cpu.efficiencyFrequencyHz ?? .unavailable(""))
         }
     }
 
@@ -141,7 +160,8 @@ struct CPUPanel: View {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
                     OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
-                             detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu)
+                             detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
+                             trend: range == .live ? .cpu : nil)
                 }
                 if range == .live { remainder(s, top: top) }
             }
@@ -150,10 +170,10 @@ struct CPUPanel: View {
 
     /// Owners now, over the range by average, or at the playhead's moment.
     private func rowsForRange() -> [OwnerUsage] {
-        guard range != .live, let window = model.ownerWindow else { return Array(model.cpuOwners.prefix(5)) }
+        guard range != .live, let window = model.ownerWindow else { return Array(model.cpuOwners.prefix(Look.current.ownerRows)) }
         let ranked: [(owner: Owner, value: Double)] = playhead.map { window.ranking(at: $0) }
             ?? window.layers.map { ($0.owner, $0.average) }
-        return ranked.prefix(5).map { item in
+        return ranked.prefix(Look.current.ownerRows).map { item in
             var u = OwnerUsage.empty(owner: item.owner)
             u.cpu = .measured(item.value)
             return u
@@ -169,19 +189,25 @@ struct CPUPanel: View {
     }
 
     private func gpu(_ s: Snapshot?) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("GPU", systemImage: "rectangle.3.group").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
-                    .labelStyle(TintedIconLabel(color: Tokens.Palette.gpu))
-                    .help("macOS reports GPU use for the whole machine, not per app.")
-                Spacer()
-                InlineValue(shown: .percent(s?.gpu.utilization ?? .unavailable(""))).font(Tokens.Typography.h3)
-                Text("· \(Shown.bytes(s?.gpu.memoryInUseBytes ?? .unavailable("")).inline) in use")
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+        let use = s?.gpu.utilization ?? .unavailable("")
+        return HStack(spacing: 12) {
+            ArcGauge(value: use.value, peak: model.history.gpu.compactMap { $0 }.max(), color: Tokens.Palette.gpu, lineWidth: 4.5) {
+                LevelSymbol(name: "rectangle.3.group", value: nil, state: 0, color: Tokens.Palette.gpu, size: 11)
             }
-            Sparkline(values: range.slice(model.history.gpu), color: Tokens.Palette.gpu, slots: range.slots, lineWidth: 1.4, fillOpacity: 0.18)
-                .frame(height: 30)
-                .accessibilityLabel("GPU use over \(range.spokenSpan)")
+            .frame(width: 44, height: 44)
+            .help("macOS reports GPU use for the whole machine, not per app.")
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("GPU").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+                    Spacer()
+                    InlineValue(shown: .percent(use)).font(Tokens.Typography.h3)
+                    Text("· \(Shown.bytes(s?.gpu.memoryInUseBytes ?? .unavailable("")).inline)")
+                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+                }
+                Sparkline(values: range.slice(model.history.gpu), color: Tokens.Palette.gpu, slots: range.slots, lineWidth: 1.4, fillOpacity: 0.3)
+                    .frame(height: 26 * Look.current.graphScale)
+                    .accessibilityLabel("GPU use over \(range.spokenSpan)")
+            }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
         .card(radius: 12)

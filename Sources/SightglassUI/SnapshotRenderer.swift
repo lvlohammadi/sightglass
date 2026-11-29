@@ -9,16 +9,31 @@ import SwiftUI
 public enum SnapshotRenderer {
     public static func run(directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let model = AppModel(settings: AppSettings(defaults: UserDefaults(suiteName: "sightglass.render") ?? .standard),
-                             sampler: Sampler(sources: .withNetwork()))
+        let defaults = UserDefaults(suiteName: "sightglass.render") ?? .standard
+        let settings = AppSettings(defaults: defaults)
+        // The screenshots draw the default styles, not whatever this Mac's user picked.
+        defaults.removeObject(forKey: "appearance.look.v1")
+        defaults.removeObject(forKey: "menuBar.combined.v1")
+        defaults.removeObject(forKey: "menuBar.modules.v1")
+        StyleSettings.register(StyleSettings(defaults: defaults, legacy: settings.combinedValues), for: settings)
+        let model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
         let coordinator = PanelCoordinator(model: model)
         model.start()
         model.viewerAppeared()
+        // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
+        Task { @MainActor in
+            while true {
+                OwnerTrends.shared.record(model.snapshot)
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task { @MainActor in
-            // Two process sweeps two seconds apart, plus some history for the graphs.
-            try? await Task.sleep(for: .seconds(14))
+            // Two process sweeps two seconds apart, plus some history for the graphs. The gallery
+            // waits a minute so the menu bar graphs and owner trends are full.
+            let gallery = ProcessInfo.processInfo.arguments.contains("--gallery")
+            try? await Task.sleep(for: .seconds(gallery ? 64 : 14))
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
                 for module in Module.allCases {
@@ -28,17 +43,53 @@ public enum SnapshotRenderer {
                 }
             }
             writeStatusItems(model: model, to: directory)
+            if gallery {
+                Gallery.writeMenuBar(model: model, to: directory)
+                writePanelGallery(model: model, coordinator: coordinator, to: directory)
+                MenuBarPreviewFeed.shared.update(model.snapshot, health: model.health, history: Gallery.history(from: model.history))
+                for dark in [true, false] {
+                    writeWindow(SettingsView(settings: model.settings, expanded: [.overview]), size: NSSize(width: 520, height: 900), dark: dark,
+                                to: directory.appendingPathComponent("settings-\(dark ? "dark" : "light").png"))
+                }
+                write(SymbolSheet(model: model), scheme: .dark, appearance: .darkAqua, to: directory.appendingPathComponent("symbols-dark.png"))
+                write(SymbolSheet(model: model), scheme: .light, appearance: .aqua, to: directory.appendingPathComponent("symbols-light.png"))
+            }
             print("Rendered panels to \(directory.path)")
             exit(0)
         }
         app.run()
     }
 
+    /// Every panel in each look that changes it (DESIGN.md 16.4), one setting changed at a time.
+    private static func writePanelGallery(model: AppModel, coordinator: PanelCoordinator, to directory: URL) {
+        let saved = Look.current
+        var variants: [(name: String, look: Look, light: Bool)] = []
+        variants.append(("solid", Look(theme: .solid), true))
+        for palette in Look.PaletteStyle.allCases where palette != .spectrum { variants.append((palette.rawValue, Look(palette: palette), true)) }
+        for graph in Look.GraphStyle.allCases where graph != .area { variants.append(("graph-\(graph.rawValue)", Look(graph: graph), false)) }
+        variants.append(("compact", Look(density: .compact), true))
+        for figures in Look.Figures.allCases where figures != .standard { variants.append(("figures-\(figures.rawValue)", Look(figures: figures), false)) }
+        for variant in variants {
+            Look.current = variant.look
+            for appearance in variant.light ? [NSAppearance.Name.darkAqua, .aqua] : [.darkAqua] {
+                let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
+                for module in Module.allCases {
+                    let view = PanelRoot(module: module, model: model, coordinator: coordinator) { _ in }
+                    write(view, scheme: scheme, appearance: appearance,
+                          to: directory.appendingPathComponent("look-\(variant.name)-\(module.rawValue)-\(scheme == .dark ? "dark" : "light").png"))
+                }
+            }
+        }
+        Look.current = saved
+    }
+
     private static func write<V: View>(_ view: V, scheme: ColorScheme, appearance: NSAppearance.Name, to url: URL) {
+        let solid = Look.current.theme == .solid
         let framed = view
             .background {
                 RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
-                    .fill(scheme == .dark ? Color(red: 30 / 255, green: 32 / 255, blue: 38 / 255).opacity(0.92)
+                    .fill(solid ? (scheme == .dark ? Color(red: 27 / 255, green: 29 / 255, blue: 34 / 255) : .white)
+                          : scheme == .dark ? Color(red: 30 / 255, green: 32 / 255, blue: 38 / 255).opacity(0.92)
                                           : Color(red: 250 / 255, green: 251 / 255, blue: 254 / 255).opacity(0.94))
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
                         .strokeBorder(scheme == .dark ? Color.white.opacity(0.17) : Color.black.opacity(0.12), lineWidth: 1))
@@ -73,18 +124,11 @@ public enum SnapshotRenderer {
         for dark in [true, false] {
             guard let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) else { continue }
             var parts: [(image: NSImage, width: CGFloat)] = []
-            let values = model.settings.combinedValues
-            let combined = StatusContentBuilder.combined(snapshot, values: values, health: model.health, isOpen: false)
-            let spec = StatusItemSpec.make(.overview, values: values, glyphOnly: false)
-            parts.append((StatusItemRenderer.image(combined, layout: spec.layout, width: spec.width, appearance: appearance, scale: 2), spec.width))
-            let glyph = StatusItemSpec.make(.overview, values: values, glyphOnly: true)
-            let glyphContent = StatusContentBuilder.combined(snapshot, values: values, health: model.health, isOpen: false, glyphOnly: true)
-            parts.append((StatusItemRenderer.image(glyphContent, layout: glyph.layout, width: glyph.width, appearance: appearance, scale: 2), glyph.width))
-            for module in Module.allCases where module != .overview {
-                let moduleSpec = StatusItemSpec.make(module, values: values, glyphOnly: false)
-                let content = StatusContentBuilder.module(module, snapshot, isOpen: module == .cpu)
-                parts.append((StatusItemRenderer.image(content, layout: moduleSpec.layout, width: moduleSpec.width, appearance: appearance, scale: 2),
-                              moduleSpec.width))
+            let styles = model.settings.appearance
+            for module in [Module.overview] + Module.allCases.filter({ $0 != .overview }) {
+                let spec = StatusItemSpec.make(module, cells: styles.cells(for: module, glyphOnly: false))
+                let content = StatusContentBuilder.item(module, snapshot, cells: spec.cells, health: model.health, isOpen: module == .cpu)
+                parts.append((StatusItemRenderer.image(content, spec: spec, appearance: appearance, scale: 2), spec.width))
             }
             let gap: CGFloat = 10, pad: CGFloat = 16, barHeight: CGFloat = 30, scale: CGFloat = 3
             let total = parts.reduce(pad * 2) { $0 + $1.width } + gap * CGFloat(parts.count - 1)
@@ -122,6 +166,36 @@ public enum SnapshotRenderer {
             try? rep.representation(using: .png, properties: [:])?
                 .write(to: directory.appendingPathComponent("menubar-\(dark ? "dark" : "light").png"))
         }
+    }
+
+    /// A view hosted in a real window and drawn by AppKit, for views (forms, lists) that the
+    /// SwiftUI image renderer cannot draw.
+    private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, to url: URL) {
+        NSApp.setActivationPolicy(.accessory)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = "Sightglass Settings"
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let hosting = NSHostingView(rootView: view.frame(height: size.height))
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.setContentSize(size)
+        window.setFrameTopLeftPoint(NSPoint(x: 40, y: (NSScreen.main?.visibleFrame.maxY ?? 900) - 40))
+        window.orderFrontRegardless()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        // screencapture draws exactly what the window server shows; it needs Screen Recording
+        // permission for the terminal. Without it, AppKit's own cache drawing is the fallback.
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
+        try? capture.run()
+        capture.waitUntilExit()
+        if capture.terminationStatus != 0 || !FileManager.default.fileExists(atPath: url.path),
+           let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) {
+            hosting.cacheDisplay(in: hosting.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        }
+        window.orderOut(nil)
+        NSApp.setActivationPolicy(.prohibited)
     }
 
     /// The design's `--wall` gradient.

@@ -32,7 +32,16 @@ enum Fixtures {
         s.battery.systemPowerWatts = estimated ? .estimated(998.7) : .measured(998.7)
         s.disk.volumes = [VolumeSpace(name: "Macintosh HD", mountPoint: "/", totalBytes: 9_900_000_000_000,
                                       availableBytes: 999 * 1_073_741_824, purgeableBytes: .measured(0), isBoot: true)]
+        s.cpu.cores = cores(load: 1)
+        s.battery.isPresent = true
+        s.battery.chargeFraction = estimated ? .estimated(1) : .measured(1)
+        s.battery.isCharging = .measured(true)
         return s
+    }
+
+    /// Five performance cores then six efficiency cores, as on the M3 Pro.
+    static func cores(load: Double) -> [CoreUsage] {
+        (0..<11).map { i in CoreUsage(index: i, kind: i < 6 ? .efficiency : .performance, usage: .measured(load)) }
     }
 
     static func typical() -> Snapshot {
@@ -49,6 +58,17 @@ enum Fixtures {
         s.thermal.pressure = .measured(.nominal)
         s.battery.systemPowerWatts = .measured(14.2)
         s.gpu.utilization = .measured(0.08)
+        s.cpu.cores = cores(load: 0.3)
+        s.memory.appBytes = .measured(6 << 30)
+        s.memory.wiredBytes = .measured(2 << 30)
+        s.memory.compressedBytes = .measured(3 << 30)
+        s.memory.cachedBytes = .measured(4 << 30)
+        s.memory.freeBytes = .measured(3 << 30)
+        s.battery.isPresent = true
+        s.battery.chargeFraction = .measured(0.64)
+        s.battery.isCharging = .measured(false)
+        s.disk.volumes = [VolumeSpace(name: "Macintosh HD", mountPoint: "/", totalBytes: 494_000_000_000,
+                                      availableBytes: 68_000_000_000, purgeableBytes: .measured(8_000_000_000), isBoot: true)]
         return s
     }
 }

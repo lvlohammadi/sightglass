@@ -14,12 +14,29 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// Diagnostics: `--freeze-menu-bar` draws the items once, to measure the engine alone.
     private static let frozen = ProcessInfo.processInfo.arguments.contains("--freeze-menu-bar")
     private var order: [Module] = []
-    private var glyphOnly = false
-    private var combinedValues: [CombinedValue] = []
+    private var specs: [Module: StatusItemSpec] = [:]
+    private var settingsKey: SettingsKey?
+
+    /// Everything an item's layout depends on.
+    private struct SettingsKey: Equatable {
+        var order: [Module]
+        var glyphOnly: Bool
+        var combined: [CellSpec]
+        var modules: [Module: CellSpec]
+        var look: Look
+    }
+
+    private func currentKey() -> SettingsKey {
+        let styles = model.settings.appearance
+        return SettingsKey(order: model.settings.enabledModules, glyphOnly: model.settings.glyphOnly,
+                           combined: styles.combined, modules: styles.modules, look: styles.look)
+    }
     private var drawnAt: [Module: Date] = [:]
     /// The VoiceOver label last set on each item: setting it again, even unchanged, sends the
     /// item through AppKit's status item update.
     private var spokenLabels: [Module: String] = [:]
+    /// The last minute of each metric, for graph cells (DESIGN.md 16.2).
+    private let history = MenuBarHistory()
 
     init(model: AppModel, panels: PanelCoordinator, actions: AppActions) {
         self.model = model
@@ -36,15 +53,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.snapshot
             _ = model.isPaused
             _ = model.settings.items
-            _ = model.settings.combinedValues
             _ = model.settings.glyphOnly
+            _ = model.settings.appearance.combined
+            _ = model.settings.appearance.modules
+            _ = model.settings.appearance.look
             _ = panels.openModules
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                let settings = self.model.settings
-                if self.order != settings.enabledModules || self.glyphOnly != settings.glyphOnly
-                    || self.combinedValues != settings.combinedValues { self.rebuild() }
+                // Layouts are recomputed only when a setting changed, not on every sample.
+                if self.settingsKey != self.currentKey() { self.rebuild() }
                 self.refresh()
                 self.observe()
             }
@@ -54,14 +72,23 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     /// Creates the items in settings order. New status items appear to the left of
     /// existing ones, so they are created from the rightmost to the leftmost.
+    /// Each enabled item's layout from the current settings.
+    private func currentSpecs() -> [Module: StatusItemSpec] {
+        let styles = model.settings.appearance
+        let glyphOnly = model.settings.glyphOnly
+        return Dictionary(uniqueKeysWithValues: model.settings.enabledModules.map { module in
+            (module, StatusItemSpec.make(module, cells: styles.cells(for: module, glyphOnly: glyphOnly)))
+        })
+    }
+
     private func rebuild() {
         for (_, entry) in items { NSStatusBar.system.removeStatusItem(entry.item) }
         items.removeAll()
         order = model.settings.enabledModules
-        glyphOnly = model.settings.glyphOnly
-        combinedValues = model.settings.combinedValues
+        settingsKey = currentKey()
+        specs = currentSpecs()
         for module in order.reversed() {
-            let spec = StatusItemSpec.make(module, values: combinedValues, glyphOnly: glyphOnly)
+            guard let spec = specs[module] else { continue }
             let item = NSStatusBar.system.statusItem(withLength: spec.width)
             item.autosaveName = "sightglass.\(module.rawValue)"
             guard let button = item.button else { continue }
@@ -92,11 +119,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     private func refresh() {
         let s = model.snapshot
+        history.record(s)
+        OwnerTrends.shared.record(s)
+        MenuBarPreviewFeed.shared.update(s, health: model.health, history: history)
         for (module, entry) in items {
             let open = panels.openModules.contains(module)
-            let content = module == .overview
-                ? StatusContentBuilder.combined(s, values: model.settings.combinedValues, health: model.health, isOpen: open, glyphOnly: glyphOnly)
-                : StatusContentBuilder.module(module, s, isOpen: open)
+            let content = StatusContentBuilder.item(module, s, cells: entry.spec.cells, health: model.health, isOpen: open, history: history)
             guard let button = entry.item.button else { continue }
             // Redrawn only when what it shows changes, or when the menu bar's appearance does.
             let appearance = button.effectiveAppearance
@@ -104,16 +132,16 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             // Values redraw at most once per refresh interval; opening, closing and attention
             // changes redraw at once.
             let urgent = drawn[module].map { $0.isOpen != content.isOpen || $0.health != content.health
-                || $0.cells.map(\.tone) != content.cells.map(\.tone) } ?? true
+                || $0.cells.map(\.tone) != content.cells.map(\.tone) || $0.cells.map(\.charging) != content.cells.map(\.charging) } ?? true
             let due = drawnAt[module].map { Date().timeIntervalSince($0) >= model.settings.menuBarRefresh - 0.15 } ?? true
             if (drawn[module] != content || drawnDark[module] != key) && (urgent || due) && !(Self.frozen && drawn[module] != nil) {
                 drawn[module] = content
                 drawnDark[module] = key
                 drawnAt[module] = Date()
                 let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-                button.image = StatusItemRenderer.image(content, layout: entry.spec.layout, width: entry.spec.width, appearance: appearance, scale: scale)
+                button.image = StatusItemRenderer.image(content, spec: entry.spec, appearance: appearance, scale: scale)
                 // Updated with the image, not on every snapshot: VoiceOver reads the item as drawn.
-                let spoken = StatusContentBuilder.spoken(module, s, values: model.settings.combinedValues)
+                let spoken = StatusContentBuilder.spoken(module, s, cells: entry.spec.cells)
                 if spokenLabels[module] != spoken {
                     spokenLabels[module] = spoken
                     button.setAccessibilityLabel(spoken)

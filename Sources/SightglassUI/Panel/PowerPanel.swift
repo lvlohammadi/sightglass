@@ -6,6 +6,7 @@ struct PowerPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let s = model.snapshot
@@ -20,7 +21,8 @@ struct PowerPanel: View {
                         .font(Tokens.Typography.h3)
                 }
                 PanelGraph(values: model.history.systemPowerWatts, color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
-                           label: "System power over \(range.spokenSpan)")
+                           label: "System power over \(range.spokenSpan)", times: model.history.times,
+                           format: { Format.power($0).text })
                 KeyValueCard {
                     KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
                     KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
@@ -39,11 +41,11 @@ struct PowerPanel: View {
                 } else {
                     ForEach(sensors) { sensor in
                         HStack(spacing: 10) {
-                            Text(sensor.name).frame(width: 130, alignment: .leading).lineLimit(1)
-                            // DESIGN.md 7.7: at or above 60 °C a reading takes the power hue.
-                            UsageBar(fraction: (sensor.celsius - 20) / 80, color: sensor.celsius >= 60 ? Tokens.Palette.power : Tokens.Palette.temperature)
+                            Text(sensor.name).frame(width: 118, alignment: .leading).lineLimit(1).foregroundStyle(Tokens.Palette.text2)
+                            HeatStrip(celsius: sensor.celsius)
                             Text((t?.cpuTemperatureCelsius.isEstimated ?? false ? "≈ " : "") + "\(Int(sensor.celsius.rounded())) °C")
-                                .frame(width: 52, alignment: .trailing).monospacedDigit()
+                                .frame(width: 52, alignment: .trailing).monospacedDigit().fontDesign(Look.current.fontDesign)
+                                .foregroundStyle(sensor.celsius >= 60 ? Tokens.Palette.power : Tokens.Palette.text1)
                         }
                         .font(.system(size: 12))
                         .padding(.horizontal, 4)
@@ -58,7 +60,7 @@ struct PowerPanel: View {
                     Button("All ›") { coordinator.openInWindow(.power) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
-                let rows = Array(model.energyOwners.prefix(4))
+                let rows = Array(model.energyOwners.prefix(Look.current.ownerRows - 1))
                 if rows.isEmpty {
                     QuietNote(text: "Measuring energy per app…")
                 } else {
@@ -67,7 +69,7 @@ struct PowerPanel: View {
                     ForEach(rows) { o in
                         OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
                                  fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
-                                 trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum))
+                                 trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
                             .help("CPU energy of this owner's processes")
                     }
                     if let r = model.snapshot?.attribution?.remainder {
@@ -117,29 +119,34 @@ struct PowerPanel: View {
 
     private func battery(_ b: BatteryVitals) -> some View {
         let charge = b.chargeFraction.value
+        let charging = b.isCharging.value == true
+        // While charging, a brighter band steps around the ring once per sample; none under Reduce Motion.
+        let band: Double? = charging && !reduceMotion ? Double((model.snapshot?.sequence ?? 0) % 10) / 10 + 0.1 : nil
+        let color = (charge ?? 1) < 0.2 && !charging ? Tokens.Palette.warn : Tokens.Palette.ok
         return HStack(spacing: 14) {
-            ZStack {
-                Circle().stroke(Tokens.Palette.card2, lineWidth: 6)
-                if let charge {
-                    Circle().trim(from: 0, to: charge)
-                        .stroke(charge < 0.2 ? Tokens.Palette.warn : Tokens.Palette.ok, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+            RingGauge(value: charge, color: color, lineWidth: 6, estimated: b.chargeFraction.isEstimated, band: band) {
+                VStack(spacing: 0) {
+                    if charging {
+                        Image(systemName: "bolt.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(color)
+                    }
+                    Text(Shown.percent(b.chargeFraction).inline).font(Tokens.Typography.figure(14, .bold)).monospacedDigit()
                 }
-                Text(Shown.percent(b.chargeFraction).inline).font(.system(size: 14, weight: .bold)).monospacedDigit()
             }
-            .frame(width: 58, height: 58)
+            .frame(width: 62, height: 62)
             .accessibilityElement()
-            .accessibilityLabel("Battery \(Shown.percent(b.chargeFraction).spoken())")
+            .accessibilityLabel("Battery \(Shown.percent(b.chargeFraction).spoken())" + (charging ? ", charging" : ""))
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    LevelSymbol(name: charging ? "battery.100percent.bolt" : "battery.100percent", value: charge, state: charging,
+                                color: Tokens.Palette.text2, size: 13)
                     if let left = b.timeRemainingSeconds.value {
                         Text("≈ " + Format.duration(seconds: left)).font(Tokens.Typography.mid)
-                        Text("remaining at this rate").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                        Text("left").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                     } else if let full = b.timeToFullSeconds.value {
                         Text("≈ " + Format.duration(seconds: full)).font(Tokens.Typography.mid)
-                        Text("until full").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                        Text("to full").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                     } else {
-                        Text(b.isCharging.value == true ? "Charging" : (b.isOnACPower.value == true ? "Charged · on AC" : "On battery"))
+                        Text(charging ? "Charging" : (b.isOnACPower.value == true ? "Charged" : "On battery"))
                             .font(Tokens.Typography.h3)
                     }
                 }

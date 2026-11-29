@@ -1,82 +1,279 @@
+import AppKit
+import SightglassEngine
 import SwiftUI
 
-/// Which menu bar items show, their order, and what the combined item shows.
+/// Settings: the menu bar items with a live preview drawn by the real renderer, how each item
+/// draws, the app's look (DESIGN.md 16), and the few behaviour choices. Labels, not prose;
+/// explanations are in tooltips.
 struct SettingsView: View {
     @Bindable var settings: AppSettings
+    /// Items whose style editor starts open (the screenshot tool opens some).
+    var expanded: Set<Module> = []
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Menu bar").font(Tokens.Typography.h2)
-                Text("Every module can have its own item and full panel. Items appear left to right in this order. Hold ⌘ and drag an item in the menu bar to move it there too.")
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            VStack(spacing: 0) {
-                ForEach(Array(settings.items.enumerated()), id: \.element.id) { index, item in
-                    HStack(spacing: 10) {
-                        Image(systemName: item.module.symbol).foregroundStyle(item.module.color).frame(width: 20)
-                        Text(item.module.settingsTitle)
+        let styles = settings.appearance
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 18) {
+                SettingsGroup(title: "Menu bar") {
+                    MenuBarPreview(settings: settings)
+                        .padding(10)
+                    ForEach(Array(settings.items.enumerated()), id: \.element.id) { index, item in
+                        Hairline()
+                        ItemRow(settings: settings, styles: styles, item: item, index: index, expanded: expanded.contains(item.module))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                    }
+                    Hairline()
+                    HStack {
+                        Toggle("Glyph only", isOn: $settings.glyphOnly)
+                            .toggleStyle(.switch).controlSize(.small)
+                            .help("The combined item shows only the Sightglass glyph, for a crowded menu bar.")
                         Spacer()
-                        Button { settings.move(item.module, by: -1) } label: { Image(systemName: "chevron.up") }
-                            .buttonStyle(.borderless).disabled(index == 0)
-                            .accessibilityLabel("Move \(item.module.settingsTitle) left")
-                        Button { settings.move(item.module, by: 1) } label: { Image(systemName: "chevron.down") }
-                            .buttonStyle(.borderless).disabled(index == settings.items.count - 1)
-                            .accessibilityLabel("Move \(item.module.settingsTitle) right")
-                        Toggle("", isOn: Binding(get: { item.enabled }, set: { settings.setEnabled(item.module, $0) }))
-                            .toggleStyle(.switch).labelsHidden()
-                            .accessibilityLabel("Show \(item.module.settingsTitle) in the menu bar")
+                        Button("Reset styles") { styles.resetMenuBar() }.controlSize(.small)
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    if index < settings.items.count - 1 { Hairline() }
                 }
-            }
-            .card()
 
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Combined item").font(Tokens.Typography.h3)
-                Toggle("Glyph only, for a crowded menu bar", isOn: $settings.glyphOnly)
-                HStack {
-                    ForEach(0..<3, id: \.self) { column in
-                        Picker("Column \(column + 1)", selection: Binding(
-                            get: { settings.combinedValues[column] },
-                            set: { settings.combinedValues[column] = $0 })) {
-                            ForEach(CombinedValue.allCases, id: \.self) { Text($0.title).tag($0) }
+                SettingsGroup(title: "Appearance") {
+                    LookRow(title: "Theme", selection: lookBinding(\.theme), options: Look.Theme.allCases, label: \.title)
+                        .help("Glass panels, or the opaque surface. Reduce Transparency always uses the surface.")
+                    Hairline()
+                    LookRow(title: "Palette", selection: lookBinding(\.palette), options: Look.PaletteStyle.allCases, label: \.title)
+                        .help("Spectrum: one hue per resource. Mono: one blue, resources differ in lightness. Accent: the same from your accent colour.")
+                    Hairline()
+                    LookRow(title: "Graphs", selection: lookBinding(\.graph), options: Look.GraphStyle.allCases, label: \.title)
+                    Hairline()
+                    LookRow(title: "Density", selection: lookBinding(\.density), options: Look.Density.allCases, label: \.title)
+                    Hairline()
+                    LookRow(title: "Figures", selection: lookBinding(\.figures), options: Look.Figures.allCases, label: \.title)
+                        .help("The digits of every value. All three keep fixed widths.")
+                }
+
+                SettingsGroup(title: "Behaviour") {
+                    HStack {
+                        Text("CPU per app")
+                        Spacer()
+                        Picker("CPU per app", selection: $settings.cpuScale) {
+                            ForEach(CPUScale.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
-                        .labelsHidden()
+                        .labelsHidden().fixedSize()
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    Hairline()
+                    HStack {
+                        Text("Menu bar refresh")
+                        Spacer()
+                        Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
+                            Text("1 s").tag(1.0)
+                            Text("2 s").tag(2.0)
+                            Text("5 s").tag(5.0)
+                        }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .help("macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected.")
+                }
+
+                Label("No network connections. Nothing leaves this Mac.", systemImage: "lock.shield")
+                    .font(Tokens.Typography.small)
+                    .foregroundStyle(Tokens.Palette.text2)
+                    .padding(.horizontal, 4)
+            }
+            .padding(20)
+        }
+        .frame(width: 540)
+        .frame(minHeight: 520, idealHeight: 720, maxHeight: .infinity)
+        .background(Tokens.Palette.window)
+    }
+
+    private func lookBinding<V>(_ key: WritableKeyPath<Look, V>) -> Binding<V> {
+        let styles = settings.appearance
+        return Binding(get: { styles.look[keyPath: key] }, set: { styles.look[keyPath: key] = $0 })
+    }
+}
+
+/// A titled group of rows on a card, as the system's grouped settings look.
+private struct SettingsGroup<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(Tokens.Typography.h3).padding(.horizontal, 4)
+            VStack(alignment: .leading, spacing: 0) { content }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Tokens.Palette.surface.opacity(0.7), in: RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+        }
+    }
+}
+
+/// A label and a segmented picker for one appearance setting.
+private struct LookRow<V: Hashable>: View {
+    var title: String
+    @Binding var selection: V
+    var options: [V]
+    var label: KeyPath<V, String>
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Picker(title, selection: $selection) {
+                ForEach(options, id: \.self) { Text($0[keyPath: label]).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+}
+
+/// One menu bar item: on or off, its place, and how it draws.
+private struct ItemRow: View {
+    var settings: AppSettings
+    var styles: StyleSettings
+    var item: AppSettings.Item
+    var index: Int
+    @State var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Button { expanded.toggle() } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: 14, height: 14)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Tokens.Palette.text3)
+                .accessibilityLabel(expanded ? "Hide style" : "Show style")
+                Image(systemName: item.module.symbol).symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(item.module.color).frame(width: 20)
+                Text(item.module == .overview ? "Combined" : item.module.title)
+                Spacer()
+                Button { settings.move(item.module, by: -1) } label: { Image(systemName: "chevron.left") }
+                    .buttonStyle(.borderless).disabled(index == 0)
+                    .accessibilityLabel("Move \(item.module.settingsTitle) left")
+                Button { settings.move(item.module, by: 1) } label: { Image(systemName: "chevron.right") }
+                    .buttonStyle(.borderless).disabled(index == settings.items.count - 1)
+                    .accessibilityLabel("Move \(item.module.settingsTitle) right")
+                Toggle("", isOn: Binding(get: { item.enabled }, set: { settings.setEnabled(item.module, $0) }))
+                    .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                    .accessibilityLabel("Show \(item.module.settingsTitle) in the menu bar")
+            }
+            if expanded {
+                VStack(alignment: .leading, spacing: 10) {
+                    if item.module == .overview {
+                        ForEach(Array(styles.combined.enumerated()), id: \.offset) { cellIndex, spec in
+                            CellEditor(spec: Binding(get: { styles.combined.indices.contains(cellIndex) ? styles.combined[cellIndex] : spec },
+                                                     set: { styles.setCell(cellIndex, $0) }),
+                                       metrics: ItemMetric.allCases,
+                                       title: "\(cellIndex + 1)",
+                                       onRemove: styles.combined.count > 1 ? { styles.removeCell(cellIndex) } : nil)
+                        }
+                        if styles.combined.count < StyleSettings.maxCells {
+                            Button { styles.addCell() } label: { Label("Add cell", systemImage: "plus.circle") }
+                                .buttonStyle(.borderless).controlSize(.small)
+                        }
+                    } else {
+                        CellEditor(spec: Binding(get: { styles.item(item.module) }, set: { styles.setItem(item.module, $0) }),
+                                   metrics: item.module.itemMetrics, title: nil, onRemove: nil)
                     }
                 }
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("CPU per app").font(Tokens.Typography.h3)
-                Picker("CPU per app", selection: $settings.cpuScale) {
-                    ForEach(CPUScale.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-            }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Menu bar refresh").font(Tokens.Typography.h3)
-                Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
-                    Text("Every second").tag(1.0)
-                    Text("Every 2 seconds").tag(2.0)
-                    Text("Every 5 seconds").tag(5.0)
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                Text("macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected.")
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Privacy").font(Tokens.Typography.h3)
-                Text("Sightglass makes no network connections. Nothing leaves this Mac.")
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                .padding(.leading, 24)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+    }
+}
+
+/// Metric, style and options for one cell.
+private struct CellEditor: View {
+    @Binding var spec: CellSpec
+    var metrics: [ItemMetric]
+    var title: String?
+    var onRemove: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                if let title { Text(title).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text3).frame(width: 12) }
+                if metrics.count > 1 {
+                    Picker("Shows", selection: Binding(get: { spec.metric }, set: { spec = CellSpec($0, spec.style, options: spec.options) })) {
+                        ForEach(metrics, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+                Picker("Style", selection: Binding(get: { spec.style }, set: { spec = CellSpec(spec.metric, $0, options: spec.options) })) {
+                    ForEach(spec.metric.styles, id: \.self) { Text($0.title).tag($0) }
+                }
+                .labelsHidden().fixedSize()
+                Spacer()
+                if let onRemove {
+                    Button(action: onRemove) { Image(systemName: "minus.circle") }
+                        .buttonStyle(.borderless).accessibilityLabel("Remove \(title ?? "cell")")
+                }
+            }
+            HStack(spacing: 12) {
+                if spec.metric != .pressure {
+                    Toggle("Label", isOn: $spec.options.showLabel)
+                    Toggle("Unit", isOn: $spec.options.showUnit)
+                    if spec.style.numberIsOptional { Toggle("Number", isOn: $spec.options.showValue) }
+                }
+                Toggle("Compact", isOn: $spec.options.compact)
+                Spacer()
+                Picker("Colour", selection: $spec.options.colour) {
+                    ForEach(ItemColour.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .help("Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look.")
+            }
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+            .padding(.leading, title == nil ? 0 : 20)
+        }
+        .controlSize(.small)
+    }
+}
+
+/// The enabled items exactly as the menu bar draws them: the same renderer, widths, data and
+/// colour rules, on a strip in the menu bar's current appearance.
+struct MenuBarPreview: View {
+    var settings: AppSettings
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let feed = MenuBarPreviewFeed.shared
+        let dark = scheme == .dark
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) ?? NSAppearance.currentDrawing()
+        let styles = settings.appearance
+        let images: [(id: Module, image: NSImage, width: CGFloat)] = settings.enabledModules.map { module in
+            let spec = StatusItemSpec.make(module, cells: styles.cells(for: module, glyphOnly: settings.glyphOnly))
+            let content = StatusContentBuilder.item(module, feed.snapshot, cells: spec.cells, health: feed.health, isOpen: false, history: feed.history)
+            return (module, StatusItemRenderer.image(content, spec: spec, appearance: appearance, scale: 2), spec.width)
+        }
+        let _ = styles.look
+        HStack(spacing: 4) {
+            Spacer(minLength: 0)
+            ForEach(images, id: \.id) { entry in
+                Group {
+                    if entry.image.isTemplate {
+                        Image(nsImage: entry.image).renderingMode(.template).foregroundStyle(dark ? Color.white : Color.black)
+                    } else {
+                        Image(nsImage: entry.image)
+                    }
+                }
+                .frame(width: entry.width, height: Tokens.MenuBar.height)
+                .help("\(entry.width.formatted()) pt")
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .frame(height: 30)
+        .clipped()
+        .background(dark ? Color.black.opacity(0.55) : Color.white.opacity(0.7), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+        .accessibilityElement()
+        .accessibilityLabel("Menu bar preview")
     }
 }

@@ -11,8 +11,7 @@ struct MemoryPanel: View {
         let s = model.snapshot
         let m = s?.memory
         PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator) {
-            headline(m)
-            composition(m)
+            hero(m)
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle(title: range == .live ? "Last two minutes" : "Last hour") {
                     HStack(spacing: 10) {
@@ -22,9 +21,11 @@ struct MemoryPanel: View {
                 }
                 ZStack {
                     PanelGraph(values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, range: range,
-                               label: "Memory in use over \(range.spokenSpan)")
-                    Sparkline(values: range.slice(swapFractions(m)), color: Tokens.Palette.warn, slots: range.slots, lineWidth: 1.2, fillOpacity: 0)
-                        .frame(height: 64)
+                               label: "Memory in use over \(range.spokenSpan)", times: model.history.times)
+                    SeriesLine(values: range.slice(swapFractions(m)), slots: range.slots, ceiling: 1)
+                        .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
+                        .frame(height: 64 * Look.current.graphScale)
+                        .allowsHitTesting(false)
                 }
             }
             KeyValueCard {
@@ -50,75 +51,85 @@ struct MemoryPanel: View {
         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
     }
 
-    private func headline(_ m: MemoryVitals?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            if let used = m?.usedBytes.value, let total = m?.totalBytes {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(Format.bytes(used).value).font(Tokens.Typography.big).tracking(Tokens.Typography.bigTracking)
-                        .foregroundStyle(Tokens.Palette.memory).monospacedDigit().contentTransition(.opacity)
-                    Text("of \(Format.bytes(total).text)").font(.system(size: 17, weight: .semibold)).foregroundStyle(Tokens.Palette.text2)
+    /// The composition as parts of a ring, in the order the legend lists them.
+    private func parts(_ m: MemoryVitals?) -> [(name: String, reading: Reading<UInt64>, color: Color)] {
+        [("App", m?.appBytes ?? .unavailable(""), Tokens.Palette.memory),
+         ("Wired", m?.wiredBytes ?? .unavailable(""), Tokens.Palette.cpu),
+         ("Compressed", m?.compressedBytes ?? .unavailable(""), Tokens.Palette.gpu),
+         ("Cached", m?.cachedBytes ?? .unavailable(""), Tokens.Palette.memory.opacity(0.32)),
+         ("Free", m?.freeBytes ?? .unavailable(""), Tokens.Palette.card2)]
+    }
+
+    /// The memory ring (DESIGN.md 16.3): composition as segments, the used figure inside,
+    /// pressure as an outer arc in three zones, swap as a thin inner arc; the legend beside it.
+    private func hero(_ m: MemoryVitals?) -> some View {
+        let total = Double(max(m?.totalBytes ?? 1, 1))
+        let list = parts(m)
+        // Free is the track: only the first four parts are drawn as segments.
+        let ring = list.prefix(4).map { RingPart(name: $0.name, fraction: Double($0.reading.value ?? 0) / total, color: $0.color) }
+        let size: CGFloat = Look.current.isCompact ? 104 : 118
+        let spoken = list.map { "\($0.name.lowercased()) \(Shown.bytes($0.reading).inline)" }.joined(separator: ", ")
+        return HStack(alignment: .center, spacing: 16) {
+            ZStack {
+                PressureArc(pressure: m?.pressure.value)
+                SegmentedRing(parts: ring, lineWidth: Look.current.isCompact ? 10 : 12) {
+                    centre(m)
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(Format.bytes(used).text) of \(Format.bytes(total).text) used")
-            } else {
-                ValueText(shown: .dash(m?.usedBytes.reason ?? "Starting"))
+                .padding(9)
+                SwapArc(fraction: swapFraction(m))
+                    .padding(9 + (Look.current.isCompact ? 13 : 15))
             }
-            Spacer()
-            pressureChip(m?.pressure)
+            .frame(width: size, height: size)
+            .accessibilityElement()
+            .accessibilityLabel("Memory: \(Shown.bytes(m?.usedBytes ?? .unavailable("")).spoken()) used. \(spoken)")
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    pressureChip(m?.pressure)
+                    Spacer()
+                }
+                ForEach(list.indices, id: \.self) { i in
+                    HStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 2).fill(list[i].color).frame(width: 8, height: 8)
+                            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Tokens.Palette.line, lineWidth: i == 4 ? 1 : 0))
+                        Text(list[i].name).foregroundStyle(Tokens.Palette.text2)
+                        Spacer(minLength: 4)
+                        InlineValue(shown: .bytes(list[i].reading))
+                    }
+                    .font(.system(size: 12))
+                }
+            }
+            .accessibilityHidden(true)
         }
         .padding(.horizontal, 4)
+    }
+
+    private func centre(_ m: MemoryVitals?) -> some View {
+        VStack(spacing: -1) {
+            if let used = m?.usedBytes.value, let total = m?.totalBytes {
+                Text(Format.bytes(used).value)
+                    .font(Tokens.Typography.figure(Look.current.isCompact ? 22 : 25)).monospacedDigit()
+                    .foregroundStyle(Tokens.Palette.memory).contentTransition(.opacity)
+                Text("of \(Format.bytes(total).text)")
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(Tokens.Palette.text3)
+            } else {
+                ValueText(shown: .dash(m?.usedBytes.reason ?? "Starting"), font: Tokens.Typography.mid, size: 20)
+            }
+        }
+    }
+
+    private func swapFraction(_ m: MemoryVitals?) -> Double? {
+        guard let m, let used = m.swapUsedBytes.value else { return nil }
+        let total = Double(m.swapTotalBytes.value ?? 0)
+        return total > 0 ? Double(used) / total : (used == 0 ? 0 : nil)
     }
 
     private func pressureChip(_ p: Reading<MemoryPressure>?) -> some View {
         switch p?.value {
-        case .normal: Chip(text: "Pressure normal", style: .ok)
-        case .warning: Chip(text: "Pressure: warning", style: .warn)
-        case .critical: Chip(text: "Pressure: critical", style: .crit)
+        case .normal: Chip(text: "Normal", style: .ok)
+        case .warning: Chip(text: "Pressure", style: .warn)
+        case .critical: Chip(text: "Critical", style: .crit)
         case nil: Chip(text: "Pressure —", style: .plain)
         }
-    }
-
-    private func composition(_ m: MemoryVitals?) -> some View {
-        let parts: [(String, Reading<UInt64>, Color, Bool)] = [
-            ("App", m?.appBytes ?? .unavailable(""), Tokens.Palette.memory, false),
-            ("Wired", m?.wiredBytes ?? .unavailable(""), Tokens.Palette.cpu, false),
-            ("Compressed", m?.compressedBytes ?? .unavailable(""), Tokens.Palette.gpu, false),
-            ("Cached", m?.cachedBytes ?? .unavailable(""), Tokens.Palette.text3, true),
-            ("Free", m?.freeBytes ?? .unavailable(""), Tokens.Palette.card2, true),
-            ("Other", m?.otherBytes ?? .unavailable(""), Tokens.Palette.line, true),
-        ]
-        let total = Double(max(m?.totalBytes ?? 1, 1))
-        let spoken = parts.map { "\($0.0.lowercased()) \(Shown.bytes($0.1).inline)" }.joined(separator: ", ")
-        return VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { proxy in
-                HStack(spacing: 2) {
-                    ForEach(parts.indices, id: \.self) { i in
-                        let width = CGFloat(Double(parts[i].1.value ?? 0) / total) * (proxy.size.width - 8)
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(parts[i].2.opacity(parts[i].3 ? 0.45 : 1))
-                            .frame(width: max(0, width))
-                    }
-                }
-            }
-            .frame(height: 10)
-            .accessibilityElement()
-            .accessibilityLabel("Memory composition: \(spoken)")
-            // A grid that wraps to two rows: a legend is never truncated.
-            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading),
-                                GridItem(.flexible(), alignment: .leading)], alignment: .leading, spacing: 5) {
-                ForEach(parts.indices, id: \.self) { i in
-                    HStack(spacing: 5) {
-                        Circle().fill(parts[i].2.opacity(parts[i].3 ? 0.6 : 1)).frame(width: 7, height: 7)
-                        Text(parts[i].0).foregroundStyle(Tokens.Palette.text1)
-                        Text(Shown.bytes(parts[i].1).inline).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
-                    }
-                    .fixedSize()
-                }
-            }
-            .font(.system(size: 11))
-            .accessibilityHidden(true)
-        }
-        .padding(.horizontal, 4)
     }
 
     /// Swap drawn on the same 0...1 scale as memory: used swap over physical memory.
@@ -155,7 +166,7 @@ struct MemoryPanel: View {
                 Button("All ›") { coordinator.openInWindow(.memory) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
-            let rows = Array(model.memoryOwners.prefix(5))
+            let rows = Array(model.memoryOwners.prefix(Look.current.ownerRows))
             if rows.isEmpty {
                 QuietNote(text: "Measuring who is holding memory…")
             } else {
@@ -163,7 +174,7 @@ struct MemoryPanel: View {
                 ForEach(rows) { o in
                     OwnerRow(owner: o, value: .bytes(.measured(o.memoryBytes)), detail: ownerDetail(o),
                              fraction: Double(o.memoryBytes) / top, color: Tokens.Palette.memory,
-                             trailingNote: growthNote(o))
+                             trailingNote: growthNote(o), trend: .memory)
                         .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
                 }
                 if let s = model.snapshot, let r = s.attribution?.remainder {
@@ -179,5 +190,66 @@ struct MemoryPanel: View {
         guard let delta = model.memoryGrowth[o.id], abs(delta) >= 100 * 1_048_576 else { return nil }
         let text = Format.bytes(UInt64(abs(delta))).text
         return delta > 0 ? ("+\(text)", .warn) : ("−\(text)", .plain)
+    }
+}
+
+/// Memory pressure as a thin outer arc in three zones (normal, warning, critical) with a
+/// marker in the current zone. Pressure is a state, not a number, so the marker sits mid-zone.
+private struct PressureArc: View {
+    var pressure: MemoryPressure?
+
+    var body: some View {
+        let start = ArcGauge<EmptyView>.startTurn, sweep = ArcGauge<EmptyView>.sweep
+        let zones: [(Double, Double, Color)] = [(0, 0.55, Tokens.Palette.ok), (0.57, 0.82, Tokens.Palette.warn), (0.84, 1, Tokens.Palette.crit)]
+        GeometryReader { proxy in
+            let size = min(proxy.size.width, proxy.size.height)
+            let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            ZStack {
+                ForEach(zones.indices, id: \.self) { i in
+                    ArcShape(start: start + sweep * zones[i].0, end: start + sweep * zones[i].1, inset: 1.5)
+                        .stroke(zones[i].2.opacity(active(i) ? 0.9 : 0.22), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                }
+                if let at = marker {
+                    Circle().fill(Tokens.Palette.text1)
+                        .frame(width: 7, height: 7)
+                        .position(pointOnCircle(start + sweep * at, center: center, radius: size / 2 - 1.5))
+                }
+            }
+        }
+        .help("Memory pressure: \(pressure?.rawValue ?? "not reported")")
+    }
+
+    private func active(_ zone: Int) -> Bool {
+        switch pressure {
+        case .normal: zone == 0
+        case .warning: zone == 1
+        case .critical: zone == 2
+        case nil: false
+        }
+    }
+
+    private var marker: Double? {
+        switch pressure {
+        case .normal: 0.275
+        case .warning: 0.695
+        case .critical: 0.92
+        case nil: nil
+        }
+    }
+}
+
+/// Swap in use as a thin arc inside the ring.
+private struct SwapArc: View {
+    var fraction: Double?
+
+    var body: some View {
+        ZStack {
+            Circle().inset(by: 1).stroke(Tokens.Palette.card2, lineWidth: 2)
+            if let fraction, fraction > 0 {
+                ArcShape(start: 0, end: min(max(fraction, 0.01), 1), inset: 1)
+                    .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            }
+        }
+        .help(fraction.map { "Swap: \(Format.percent($0))% of the swap files in use" } ?? "Swap not reported")
     }
 }

@@ -128,11 +128,17 @@ final class PanelCoordinator {
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
 
-        if ProcessInfo.processInfo.environment["SIGHTGLASS_PLAIN_PANEL"] != nil {
+        if ProcessInfo.processInfo.environment["SIGHTGLASS_PLAIN_PANEL"] != nil || Look.current.theme == .solid {
+            // The Solid theme (DESIGN.md 16.1), and a diagnostic: the same content on the opaque surface.
             // Diagnostics only: the same content without the glass material.
             hosting.wantsLayer = true
-            hosting.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+            NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+                hosting.layer?.backgroundColor = Tokens.NSPalette.surface.cgColor
+                hosting.layer?.borderColor = Tokens.NSPalette.line2.cgColor
+            }
             hosting.layer?.cornerRadius = Tokens.Radius.panel
+            hosting.layer?.cornerCurve = .continuous
+            hosting.layer?.borderWidth = 1
             panel.contentView = hosting
             return panel
         }
