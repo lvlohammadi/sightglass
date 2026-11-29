@@ -95,7 +95,7 @@ struct OverviewPanel: View {
 
     private func item(_ symbol: String, level: Double? = nil, _ text: String, _ spoken: String) -> some View {
         HStack(spacing: 5) {
-            LevelSymbol(name: symbol, value: level, state: symbol, color: Tokens.Palette.text3, size: 11)
+            LevelSymbol(name: symbol, value: level, state: symbol, color: Tokens.Palette.text3, size: 11, bounces: symbol.hasPrefix("battery"))
             Text(text).monospacedDigit().fontDesign(Look.current.fontDesign)
         }
         .accessibilityElement(children: .ignore)

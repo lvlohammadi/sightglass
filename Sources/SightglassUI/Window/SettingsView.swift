@@ -252,7 +252,7 @@ struct MenuBarPreview: View {
             let content = StatusContentBuilder.item(module, feed.snapshot, cells: spec.cells, health: feed.health, isOpen: false, history: feed.history)
             return (module, StatusItemRenderer.image(content, spec: spec, appearance: appearance, scale: 2), spec.width)
         }
-        let _ = styles.look
+        let _ = Look.observed
         HStack(spacing: 4) {
             Spacer(minLength: 0)
             ForEach(images, id: \.id) { entry in

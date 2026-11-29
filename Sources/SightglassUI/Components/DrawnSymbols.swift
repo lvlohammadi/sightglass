@@ -82,14 +82,21 @@ struct LevelSymbol<State: Equatable>: View {
     var state: State
     var color: Color = Tokens.Palette.text2
     var size: CGFloat = 12
+    /// Whether a change of `state` bounces the symbol. Off where the state never changes:
+    /// an effect keeps the symbol on its own layer, which every update then commits.
+    var bounces = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Image(systemName: name, variableValue: value.map { min(max($0, 0), 1) })
+        let image = Image(systemName: name, variableValue: value.map { min(max($0, 0), 1) })
             .symbolRenderingMode(.hierarchical)
             .font(.system(size: size, weight: .medium))
             .foregroundStyle(color)
-            .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? nil : state)
             .accessibilityHidden(true)
+        if bounces, !reduceMotion {
+            image.symbolEffect(.bounce, options: .nonRepeating, value: state)
+        } else {
+            image
+        }
     }
 }

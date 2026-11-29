@@ -310,6 +310,30 @@ struct OwnerRow: View {
     /// Which of the owner's figures the trend shows; nil hides it (history ranges).
     var trend: OwnerTrends.Resource? = nil
 
+    /// The panel's body runs every second; a row's content changes only with the process
+    /// sweep (2 s) or its trend. Comparing the row skips the rest (docs/overhead.md).
+    var body: some View {
+        OwnerRowContent(owner: owner, value: value, detail: detail, fraction: fraction, color: color,
+                        note: trailingNote.map { NoteKey(text: $0.text, warn: $0.style == .warn) }, trend: trend)
+            .equatable()
+    }
+}
+
+/// A row's trailing note, comparable.
+struct NoteKey: Equatable {
+    var text: String
+    var warn: Bool
+}
+
+private struct OwnerRowContent: View, Equatable {
+    var owner: OwnerUsage
+    var value: Shown
+    var detail: String?
+    var fraction: Double
+    var color: Color
+    var note: NoteKey?
+    var trend: OwnerTrends.Resource?
+
     var body: some View {
         HStack(spacing: 9) {
             OwnerIcon(owner: owner.owner)
@@ -320,8 +344,8 @@ struct OwnerRow: View {
                     Text("\(name)\(qualifier)")
                         .lineLimit(1).truncationMode(.tail)
                     Spacer(minLength: 6)
-                    if let note = trailingNote {
-                        Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.style == .warn ? Tokens.Palette.warn : Tokens.Palette.text3)
+                    if let note {
+                        Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.warn ? Tokens.Palette.warn : Tokens.Palette.text3)
                     }
                     if let trend {
                         MiniTrend(points: OwnerTrends.shared.trend(trend, owner.id), color: color)

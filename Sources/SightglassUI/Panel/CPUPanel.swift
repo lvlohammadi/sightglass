@@ -122,6 +122,7 @@ struct CPUPanel: View {
                 Text("P \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline) · E \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
+                    .help("Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open.")
             }
             CoreMap(cores: s?.cpu.cores ?? [], performanceFrequency: s?.cpu.performanceFrequencyHz ?? .unavailable(""),
                     efficiencyFrequency: s?.cpu.efficiencyFrequencyHz ?? .unavailable(""))
@@ -192,7 +193,7 @@ struct CPUPanel: View {
         let use = s?.gpu.utilization ?? .unavailable("")
         return HStack(spacing: 12) {
             ArcGauge(value: use.value, peak: model.history.gpu.compactMap { $0 }.max(), color: Tokens.Palette.gpu, lineWidth: 4.5) {
-                LevelSymbol(name: "rectangle.3.group", value: nil, state: 0, color: Tokens.Palette.gpu, size: 11)
+                LevelSymbol(name: "rectangle.3.group", value: nil, state: 0, color: Tokens.Palette.gpu, size: 11, bounces: false)
             }
             .frame(width: 44, height: 44)
             .help("macOS reports GPU use for the whole machine, not per app.")

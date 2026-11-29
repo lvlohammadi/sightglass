@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The whole app's appearance (DESIGN.md 16.1). A value type: views read it through
 /// `Look.current`, which `Tokens` uses, so no view chooses a colour or a curve itself.
-struct Look: Equatable, Codable, Sendable {
+struct Look: Hashable, Codable, Sendable {
     enum Theme: String, CaseIterable, Codable, Sendable { case glass, solid }
     enum PaletteStyle: String, CaseIterable, Codable, Sendable { case spectrum, mono, system }
     enum GraphStyle: String, CaseIterable, Codable, Sendable { case area, line, bars, step }
@@ -20,12 +20,17 @@ struct Look: Equatable, Codable, Sendable {
 
     static let standard = Look()
 
-    /// The look every view draws with right now. Reading it inside a view body registers
-    /// an observation, so a change in Settings redraws every open view.
+    /// The look every view draws with right now. A plain read: tokens read it hundreds of
+    /// times per update, and registering each read with Observation doubled the CPU panel's
+    /// SwiftUI time (docs/overhead.md). Views follow a change through `observed`, which
+    /// `PanelRoot` and Settings read once and which rebuilds their content.
     static var current: Look {
-        get { LookStore.shared.look }
+        get { LookStore.shared.current }
         set { LookStore.shared.look = newValue }
     }
+
+    /// The current look, registered with Observation: read once at the root of a view tree.
+    static var observed: Look { LookStore.shared.look }
 
     // MARK: Derived measures
 
@@ -99,6 +104,9 @@ final class LookStore: Observable, Sendable {
     static let shared = LookStore()
     private let storage = Mutex(Look.standard)
     private let registrar = ObservationRegistrar()
+
+    /// The look without registering an observation.
+    var current: Look { storage.withLock { $0 } }
 
     var look: Look {
         get {

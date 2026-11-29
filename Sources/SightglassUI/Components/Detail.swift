@@ -15,55 +15,46 @@ struct CoreMap: View {
     static let cellGap: CGFloat = 3
     static let clusterGap: CGFloat = 12
 
+    /// One row of equal flexible cells and a wider gap between the clusters. No geometry
+    /// readers and no per-cell extras: this redraws every second. Each cluster's frequency is
+    /// a thin line under it only when the chip reports one (the engine does not read it yet).
     var body: some View {
         let p = cores.filter { $0.kind == .performance }, e = cores.filter { $0.kind == .efficiency }
         let h = height * Look.current.graphScale
-        GeometryReader { proxy in
-            // Every cell has the same width, whichever cluster it is in.
-            let count = CGFloat(max(cores.count, 1))
-            let gaps = CGFloat(max(cores.count - 2, 0)) * Self.cellGap + (p.isEmpty || e.isEmpty ? Self.cellGap : Self.clusterGap)
-            let cell = max((proxy.size.width - gaps) / count, 4)
-            HStack(alignment: .top, spacing: Self.clusterGap) {
-                if !p.isEmpty { cluster("P", p, color: Tokens.Palette.cpu, frequency: performanceFrequency, cell: cell, height: h) }
-                if !e.isEmpty { cluster("E", e, color: Tokens.Palette.memory, frequency: efficiencyFrequency, cell: cell, height: h) }
-            }
+        HStack(spacing: Self.cellGap) {
+            ForEach(p) { core in cell(core, color: Tokens.Palette.cpu, height: h).frame(maxWidth: .infinity) }
+            if !p.isEmpty, !e.isEmpty { Color.clear.frame(width: Self.clusterGap - 2 * Self.cellGap) }
+            ForEach(e) { core in cell(core, color: Tokens.Palette.memory, height: h).frame(maxWidth: .infinity) }
         }
-        .frame(height: h + 7)
-    }
-
-    private func cluster(_ name: String, _ members: [CoreUsage], color: Color, frequency: Reading<Double>, cell width: CGFloat, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: Self.cellGap) {
-                ForEach(members) { core in cell(core, color: color).frame(width: width, height: height) }
-            }
-            FrequencyLine(frequency: frequency, color: color)
-                .frame(height: 2)
-                .help(frequency.value.map { String(format: "%@ cluster %.2f GHz", name == "P" ? "Performance" : "Efficiency", $0 / 1e9) }
-                      ?? "Cluster frequency: \(frequency.reason ?? "not reported")")
-        }
-        .fixedSize()
-    }
-
-    /// One cell: a track and a fill whose height and opacity follow the load. Two flat layers,
-    /// no gradient or border: eleven cells redraw every second (docs/overhead.md).
-    private func cell(_ core: CoreUsage, color: Color) -> some View {
-        let load = core.usage.value.map { min(max($0, 0), 1) }
-        return RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(Tokens.Palette.card2)
-            .overlay(alignment: .bottom) {
-                if let load {
-                    GeometryReader { proxy in
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(color.opacity(0.45 + 0.55 * load))
-                            .frame(height: max(3, proxy.size.height * load))
-                            .frame(maxHeight: .infinity, alignment: .bottom)
-                    }
+        .frame(height: h)
+        .overlay(alignment: .bottom) {
+            if performanceFrequency.isAvailable || efficiencyFrequency.isAvailable {
+                HStack(spacing: Self.clusterGap) {
+                    if !p.isEmpty { FrequencyLine(frequency: performanceFrequency, color: Tokens.Palette.cpu).frame(height: 2) }
+                    if !e.isEmpty { FrequencyLine(frequency: efficiencyFrequency, color: Tokens.Palette.memory).frame(height: 2) }
                 }
+                .offset(y: 6)
             }
-            .help("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores)): \(Shown.percent(core.usage).inline)")
-            .accessibilityElement()
-            .accessibilityLabel("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores))")
-            .accessibilityValue(Shown.percent(core.usage).spoken())
+        }
+        .padding(.bottom, performanceFrequency.isAvailable || efficiencyFrequency.isAvailable ? 7 : 0)
+    }
+
+    /// A track and a fill whose height and opacity follow the load: two flat layers.
+    private func cell(_ core: CoreUsage, color: Color, height: CGFloat) -> some View {
+        let load = core.usage.value.map { min(max($0, 0), 1) }
+        return ZStack(alignment: .bottom) {
+            RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Tokens.Palette.card2)
+            if let load {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(color.opacity(0.45 + 0.55 * load))
+                    .frame(height: max(3, height * load))
+            }
+        }
+        .frame(height: height)
+        .help("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores)): \(Shown.percent(core.usage).inline)")
+        .accessibilityElement()
+        .accessibilityLabel("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores))")
+        .accessibilityValue(Shown.percent(core.usage).spoken())
     }
 }
 
@@ -76,11 +67,16 @@ private struct FrequencyLine: View {
         if frequency.isAvailable {
             Capsule().fill(color.opacity(0.8))
         } else {
-            GeometryReader { proxy in
-                Path { p in p.move(to: CGPoint(x: 1, y: 1)); p.addLine(to: CGPoint(x: proxy.size.width - 1, y: 1)) }
-                    .stroke(Tokens.Palette.text3.opacity(0.6), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [2, 3]))
-            }
+            HorizontalLine().stroke(Tokens.Palette.text3.opacity(0.6), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [2, 3]))
         }
+    }
+}
+
+private struct HorizontalLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + 1, y: rect.midY)); p.addLine(to: CGPoint(x: rect.maxX - 1, y: rect.midY))
+        return p
     }
 }
 
