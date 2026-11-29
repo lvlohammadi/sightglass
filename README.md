@@ -1,193 +1,160 @@
 # Sightglass
 
 A macOS menu bar monitor that answers one question: **what is using this Mac, and why.**
-It shows CPU, GPU, memory, disk, network, power and temperatures, and attributes them to
-apps, container runtimes, coding-agent sessions, local model servers and git worktrees.
 
-<p>
-  <img src="docs/screenshots/overview-dark.png" width="400" alt="The overview panel in dark mode: CPU, memory, GPU and network tiles, then the owners using the Mac now">
-  <img src="docs/screenshots/memory-light.png" width="400" alt="The memory panel in light mode: used memory, its composition, swap and compression">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.png">
+    <img src="docs/screenshots/hero-light.png" width="720" alt="Sightglass in the menu bar with its overview panel open: CPU, memory, GPU and network, then the apps, agents and runtimes using the Mac now">
+  </picture>
 </p>
-<img src="docs/screenshots/menubar.png" width="400" alt="The combined menu bar item: the Sightglass glyph, CPU 17%, memory 76%, download 32 KB/s">
 
-> **Status: pre-release 0.1.0-beta.2** (signed ad hoc, not by Apple; see Install).
-> Everything below works on the owner's M3 Pro with macOS 27.2. [What works on which
-> hardware](docs/capabilities.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
+Sightglass shows CPU, GPU, memory, disk, network, power and temperatures in the menu bar,
+and attributes them to apps, container runtimes, coding-agent sessions, local model servers
+and git worktrees. A reading it cannot trust is a dash with the reason, never a zero.
 
-## What it does today
-
-- **Menu bar first.** One combined item by default (the glyph and three values you
-  choose). Each module can also have its own item with a full panel: CPU and GPU, Memory,
-  Network, Disk, Power and heat. Right-click any item for **Show in menu bar**. A panel can
-  be pinned as a small floating window. The main window is optional.
-- **One owner per process.** An app with its helpers, a container runtime, a coding-agent
-  session or a model server. A remainder row makes the rows add up to the machine's total.
-- **Honest figures.** A reading that cannot be trusted is a dash with the reason on hover,
-  never a zero. Estimates carry ≈. Rates use measured elapsed time. Per-app CPU is a share
-  of one core, as in Activity Monitor. Every figure is defined in
-  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- **History.** An hour in memory, and everything recorded to a local SQLite file while the
-  app runs (how finely depends on the performance mode). The window's Timeline, Apps and
-  Insights areas read it; Rewind replays the last hour, Receipts sum up finished builds and
-  agent sessions, Battery impact estimates what each app costs in battery time, and Share a
-  moment saves a PNG or JSON of a stretch. Every panel's graphs take a playhead and a
-  stretch selection, and show the processes recorded at a past moment. `sightglass insights` and `sightglass why` read
-  the same file.
-- **Performance modes.** Efficient (the default) reads what the menu bar shows and little
-  else until a panel opens; Balanced and Detailed read more. Measured costs are in
-  [docs/overhead.md](docs/overhead.md).
-- **Alerts.** Rules you set in the Alerts area are checked once a minute against recorded
-  history and arrive as notifications.
-- **Developer, Packages, AI and Network** areas in the window and panels: worktrees,
-  agents, containers and builds; package caches and toolchains; local model servers and
-  coding-tool usage; per-app and per-site traffic and connection quality.
-- **Behaves like a Mac app.** One screen on first run, then nothing. Lens (⌃⌥⌘L) shows a
-  card for the app in front: its CPU, memory, energy and network, its last hour, and
-  whether now is usual for it. Search (⌃⌥⌘K, or ⌘K in the window) finds apps, processes,
-  containers, ports, worktrees, models, findings and actions, keyboard only. Both
-  shortcuts can be changed and need no Accessibility permission. Pinned panels float and
-  come back where you left them. Start at login, quit and restart are in the item's menu;
-  a second launch brings the running copy forward.
-- **A command-line tool** for everything above and for modules that are not in the app
-  yet: worktrees, coding agents, containers, package caches, toolchains, network quality,
-  local models and coding-tool usage.
-
-Everything above is on `main` and covered by tests; how much of it was checked by hand in
-the running app is listed in the [roadmap](docs/ROADMAP.md). Not built yet: a
-published Homebrew tap.
+**Pre-release 0.1.0-beta.2.** Apple silicon, macOS 27 or later. Signed ad hoc, not by Apple.
 
 ## Install
 
-Requires an Apple silicon Mac with macOS 27 or later.
+### Download (fastest)
 
-**Build from source** (recommended; a copy built on your own Mac opens without any
-prompt). You need the Swift 6.4 toolchain: the Xcode Command Line Tools are enough, and
-Xcode 27.2 adds the layered app icon.
+In Terminal:
 
 ```bash
-git clone https://github.com/lvlohammadi/sightglass.git
-cd sightglass
-make app                       # build/Sightglass.app, signed and checked
+curl -fLO https://github.com/lvlohammadi/sightglass/releases/download/v0.1.0-beta.2/Sightglass-0.1.0-beta.2.zip
+ditto -x -k Sightglass-0.1.0-beta.2.zip /Applications
+open /Applications/Sightglass.app
+```
+
+A copy downloaded with `curl` carries no quarantine flag, so macOS opens it without asking.
+
+From a browser instead: download `Sightglass-0.1.0-beta.2.zip` from the
+[release page](https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2),
+open it and move **Sightglass** to Applications. The first time you open it:
+
+1. macOS says it could not verify the app. Click **Done**.
+2. Open **System Settings › Privacy & Security**, scroll to the message about Sightglass,
+   click **Open Anyway** and confirm.
+
+That is needed once per downloaded version, because Sightglass has no Apple Developer ID.
+The release page lists SHA-256 checksums (`SHA256SUMS.txt`).
+
+### Build from source
+
+With the Swift 6.4 toolchain (the Xcode Command Line Tools are enough):
+
+```bash
+git clone https://github.com/lvlohammadi/sightglass.git && cd sightglass
+make app
 cp -R build/Sightglass.app /Applications/
 ```
 
-**Homebrew** builds the same way, from the owner's tap once it is published with the
-first release:
+A copy built on your own Mac opens without any prompt.
 
-```bash
-brew install lvlohammadi/tap/sightglass
-```
+Every route, updating and uninstalling: [Installation](https://github.com/lvlohammadi/sightglass/wiki/Installation).
 
-**Download** a build from the [releases page](https://github.com/lvlohammadi/sightglass/releases)
-(none yet). Sightglass is signed ad hoc and not notarised: it has no Apple Developer ID, by
-choice. The first time you open a downloaded copy:
+## What it does
 
-1. Open Sightglass. macOS says it could not verify the app. Click **Done**.
-2. Open **System Settings › Privacy & Security**, scroll down to the message about
-   Sightglass, click **Open Anyway** and confirm with your password or Touch ID.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/modules-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/modules-light.png">
+    <img src="docs/screenshots/modules-light.png" width="720" alt="The module panels side by side: CPU and GPU, Memory, Network, Disk, Power and heat">
+  </picture>
+</p>
 
-This is needed once per downloaded version. If you prefer the terminal, removing the
-quarantine attribute does the same: `xattr -dr com.apple.quarantine /Applications/Sightglass.app`.
-Because each build has its own ad-hoc identity, macOS may ask again for permissions such
-as Location after an update.
+**Menu bar.** One combined item by default, or one item per module: CPU and GPU, Memory,
+Network, Disk, Power and heat, Developer, AI. Each opens a full panel that can be pinned as
+a floating window.
 
-If your menu bar is full, macOS may hide new items behind the notch. Hold ⌘ and drag
-other items aside, or launch with a panel open: `open /Applications/Sightglass.app --args --open cpu`.
+**Panels.** The main figure, a live graph with history, the breakdown, and who is using
+it: one owner per process, with a remainder row so the rows add up to the machine's total.
 
-## Command-line tool
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/window-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/window-light.png">
+    <img src="docs/screenshots/window-light.png" width="720" alt="The main window: the Overview area with history graphs and the owners using the Mac">
+  </picture>
+</p>
 
-`make app` puts the tool inside the bundle at `Sightglass.app/Contents/Helpers/sightglass`;
-`swift build -c release` builds it at `.build/release/sightglass`. Homebrew links it into
-your path. Real output on the owner's Mac:
+**History.** Recorded to a local SQLite file while the app runs. A playhead and a stretch
+selection on every graph, Rewind for the last hour, the usual range for this Mac, Receipts
+for builds and agent sessions, export as JSON or CSV.
 
-```text
-$ sightglass vitals
-Sightglass 0.1.0-beta.2 · MacBook Pro · M3 Pro · 18 GB · macOS 27.2.1 · up 1 d 0 h
+**Insights and alerts.** Findings from recorded history, a "Why" chain of measured facts
+for a slow, hot or draining Mac, and alert rules that arrive as notifications.
 
-CPU       20%   user 11%  system 9%   load 3.07 5.38 7.51
-          performance 12%  efficiency 27%   5 performance + 6 efficiency cores
-Memory    82%   14.7 GB of 18 GB   pressure normal   swap 3.7 GB
-          app 6.2 GB  wired 3.9 GB  compressed 4.6 GB  cached 2.6 GB
-GPU       57%   1.4 GB in use
-Network   ↓ 4.2 KB/s  ↑ 2.7 KB/s   Wi-Fi (en0)
-Disk      58.7 GB free of 494 GB   read 1 MB/s  write 1.9 MB/s
-Power     16.5 W   battery 88% · ≈2 h 40 m left   adapter —   health 93% · 212 cycles
-Thermal   67 °C   fans 2,320 · 2,495 rpm   state nominal
-Itself    7 MB (this command, not the app)
+**Developer.** Git worktrees, coding-agent sessions, containers per runtime, listening
+ports, builds and tests as units of work, package caches and toolchains with each tool's
+own clean-up command, shown and confirmed before it runs.
 
-Rates measured over 1.00 s. — unavailable, never shown as zero. ≈ estimated.
-```
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/developer-ai-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/developer-ai-light.png">
+    <img src="docs/screenshots/developer-ai-light.png" width="720" alt="The Developer and AI panels: worktrees, agents and containers; local models and coding-tool usage">
+  </picture>
+</p>
 
-```text
-$ sightglass top --count 6
-OWNER                  KIND                 CPU     MEM   ENERGY     DISK R    DISK W  PROCS  TOP PROCESS
-Claude Code            agent ×7           59.4%  2.5 GB    1.6 W  12.4 MB/s  250 KB/s     42  swift-package
-Docker                 container runtime  22.2%  4.6 GB   390 mW   7.4 KB/s   44 KB/s     11  com.apple.Virtualizatio…
-Claude                 app                 6.5%  2.4 GB    43 mW     0 KB/s    0 KB/s     36  Claude Helper
-ControlCenter          app                 5.5%   58 MB    15 mW     0 KB/s    0 KB/s      1  ControlCenter
-macOS                  macOS               2.4%  2.4 GB     5 mW   200 KB/s    0 KB/s    240  mdworker_shared
-Spotify                app                 2.4%    1 GB     3 mW     0 KB/s    0 KB/s      9  Spotify Helper (Rendere…
-Other                  other               6.1%  7.8 GB    18 mW   3.8 MB/s  1.9 KB/s    138
-System (not readable)  remainder          ≈145%       —  ≈14.5 W          —         —    195
+**AI.** Local model servers and their models, coding-tool usage read from each tool's own
+files, provider status pages (off by default).
 
-busy 249% (2.49 cores) · 42% of CPU activity attributed · 672 processes, 195 not readable without elevated access · window 2.21 s
-CPU is a share of one core (100% = one core busy). Rows plus the remainder add up to the machine's total.
-Energy per row is CPU energy; the remainder's power includes display, GPU and memory.
-```
+**Network.** Traffic per app and per site, router and internet quality, a speed test when
+you ask for one.
 
-Other commands: `ports`, `net`, `worktrees`, `agents`, `containers`, `units`, `deps`,
-`caches`, `toolchains` and `ai`. Every command takes `--json` and `--help`.
+**Mac app.** Lens (⌃⌥⌘L) for the app in front, Search (⌃⌥⌘K), start at login, light and
+dark, Reduce Transparency, Increase Contrast and Reduce Motion honoured.
+
+<p align="center">
+  <img src="docs/screenshots/styles.png" width="720" alt="The same panel in the available styles: glass and solid themes, palettes and graph styles">
+</p>
+
+**Command line.** `sightglass vitals`, `top`, `ports`, `history`, `why` and more, each with
+`--json`: [Command-line tool](https://github.com/lvlohammadi/sightglass/wiki/Command-line-tool).
 
 ## Privacy
 
-- No telemetry, analytics or crash upload, and no server run by the project.
-- History stays in memory on this Mac. Site names from network traffic never leave it.
-- One connection is on by default: once a day Sightglass asks `api.github.com` whether a
-  newer release exists. It downloads and installs nothing; it shows what is new and opens
-  the release page. The first-run screen and Settings have its switch.
-- Every other connection happens only for a feature you turn on: the public address lookup
-  (to a service you choose), provider status pages, and coding-tool limits after a
-  per-tool opt-in. The speed test runs only when you start it.
-- Local model servers are found on this Mac only. Credentials of other tools are read
-  only after opt-in and are never stored.
-- Permissions are asked when a feature first needs them, each with its reason and a "Not
-  now": Location only to show the Wi-Fi network's name, Notifications for alerts, and
-  Local Network to measure how quickly the router answers.
-- Nothing is written to hardware: temperatures and fans are read only.
-- The optional privileged helper (Settings › Privacy) runs as root only after you install it
-  with an administrator password. It answers one read-only question, only to your copy of
-  Sightglass, and is removed from the same place.
+- No telemetry, no analytics, no crash upload, no server run by the project.
+- One connection is on by default: a daily check of GitHub releases for a newer version.
+  It downloads nothing.
+- Everything else that leaves the Mac is off until you turn it on: the public address
+  lookup, provider status pages and coding-tool live limits. Details:
+  [Privacy and permissions](https://github.com/lvlohammadi/sightglass/wiki/Privacy-and-permissions).
 
-## What it costs
+## Own cost and accuracy
 
-Measured on the owner's M3 Pro with `scripts/measure-overhead.sh`; method and every run
-are in [docs/overhead.md](docs/overhead.md).
+Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes each, at `0b35681`
+(0.1.0-beta.2):
 
-| Configuration (2026-11-29) | CPU, share of one core | Memory footprint |
-|---|---|---|
-| Menu bar only, 2 s refresh | 1.67% | 20 MB |
-| CPU panel open and pinned | 2.81% | 34 MB |
-| Main window open | 3.6 to 4.1% | 50 to 56 MB |
+| Configuration | CPU, share of one core | Memory | Budget |
+|---|---|---|---|
+| Menu bar only, Efficient (default) | 0.21% | 21 MB | 0.5% |
+| Menu bar only, Balanced | 0.75% | 21 MB | |
+| CPU panel pinned | 3.45% | 44 MB | 2%: **over** |
+| Main window | 4.79% | 62 MB | 5% |
 
-On macOS 27.2 AppKit spends about 12 ms redrawing a menu bar item each time it changes,
-so any item that shows a value every second costs about 1% of a core before sampling
-anything. Settings offers a 5 s refresh and a glyph-only item (0.38%).
+After the release, `main` measured the CPU panel at 3.42%, still over its budget. Method and
+every run: [docs/overhead.md](docs/overhead.md).
 
-## Build and develop
+Accuracy: the independent verifier (`sightglass-verify`) compares the figures with the
+system's own tools. At `6ab6552` it passed 240 of 243 checks; the three failures are under
+heavy load (loopback rates at about 48 MB/s, and GPU utilisation).
+[docs/accuracy-audit.md](docs/accuracy-audit.md) has every check.
 
-```bash
-swift build                    # debug build of everything
-./scripts/test.sh              # unit tests (Swift Testing)
-make app                       # build/Sightglass.app
-make run                       # build and launch it
-make render                    # every panel as PNG, light and dark, to build/screenshots
-```
+## Documentation
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute;
-[AGENTS.md](AGENTS.md) has the rules every change keeps and how to add a metric, an
-integration or a panel. Requirements are in [docs/PRD.md](docs/PRD.md) and the design in
-[docs/DESIGN.md](docs/DESIGN.md). Report security problems as described in
-[SECURITY.md](SECURITY.md).
+The [wiki](https://github.com/lvlohammadi/sightglass/wiki) covers every panel, setting and
+command: [Quick start](https://github.com/lvlohammadi/sightglass/wiki/Quick-start) ·
+[Menu bar](https://github.com/lvlohammadi/sightglass/wiki/Menu-bar) ·
+[Settings reference](https://github.com/lvlohammadi/sightglass/wiki/Settings-reference) ·
+[Accuracy](https://github.com/lvlohammadi/sightglass/wiki/Accuracy) ·
+[Troubleshooting and FAQ](https://github.com/lvlohammadi/sightglass/wiki/Troubleshooting-and-FAQ) ·
+[Building from source and contributing](https://github.com/lvlohammadi/sightglass/wiki/Building-from-source-and-contributing).
+
+Release notes: [CHANGELOG.md](CHANGELOG.md). Security reports: [SECURITY.md](SECURITY.md).
 
 ## Licence
 

@@ -4,8 +4,8 @@
 class Sightglass < Formula
   desc "Menu bar system monitor that shows what is using your Mac, and why"
   homepage "https://github.com/lvlohammadi/sightglass"
-  url "https://github.com/lvlohammadi/sightglass/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  url "https://github.com/lvlohammadi/sightglass/archive/refs/tags/v0.1.0-beta.2.tar.gz"
+  sha256 "e8995ad96b1fdf1c2256e471c60fe6398d8449733df6a1bb30d4d5a1588178e2"
   license "MIT"
   head "https://github.com/lvlohammadi/sightglass.git", branch: "main"
 
@@ -16,7 +16,7 @@ class Sightglass < Formula
 
   # CFBundleVersion of the release: the commit count of its tag, which a source archive
   # cannot count. scripts/release.sh prints it. A --HEAD build counts its git clone.
-  BUILD_NUMBER = "0".freeze
+  BUILD_NUMBER = "217".freeze
 
   def install
     ENV["SIGHTGLASS_BUILD_NUMBER"] = BUILD_NUMBER unless build.head?
@@ -40,6 +40,7 @@ class Sightglass < Formula
   test do
     assert_match version.to_s, shell_output("#{bin}/sightglass --version")
     system "codesign", "--verify", "--deep", "--strict", prefix/"Sightglass.app"
-    assert_match '"cpu"', shell_output("#{bin}/sightglass vitals --json")
+    # --sample: measure here rather than read a running app's recorded history.
+    assert_match '"cpu"', shell_output("#{bin}/sightglass vitals --json --sample")
   end
 end

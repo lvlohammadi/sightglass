@@ -62,8 +62,8 @@ brew audit --strict lvlohammadi/tap/sightglass
 git -C homebrew-tap commit -am "sightglass X.Y.Z" && git -C homebrew-tap push
 ```
 
-Users then run `brew install lvlohammadi/tap/sightglass`. The source archive is only
-downloadable once the `sightglass` repository is public.
+Users then run `brew install lvlohammadi/tap/sightglass`. The repository is public, so its source
+archive downloads without a token.
 
 ## The privileged helper
 
