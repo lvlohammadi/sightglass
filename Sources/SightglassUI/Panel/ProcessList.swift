@@ -90,7 +90,7 @@ struct ProcessRows: View {
             let layout = Self.layout(attribution, all, measure: measure, limit: limit, owner: owner)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(layout.rows) { p in
-                    ProcessRow(process: p, owner: owners[p.ownerID], value: measure.shown(p),
+                    PanelProcessRow(process: p, owner: owners[p.ownerID], value: measure.shown(p),
                                fraction: (measure.value(p) ?? 0) / layout.top, color: color,
                                trend: trend ? ProcessTrends.shared.trend(measure.resource, p.pid) : nil)
                 }
@@ -106,7 +106,7 @@ struct ProcessRows: View {
 }
 
 /// One process: the owning app's icon, name, pid, figure, trend and share bar.
-struct ProcessRow: View {
+struct PanelProcessRow: View {
     var process: ProcessUsage
     var owner: Owner?
     var value: Shown
@@ -115,12 +115,12 @@ struct ProcessRow: View {
     var trend: [OwnerTrends.Point]?
 
     var body: some View {
-        ProcessRowContent(process: process, owner: owner, value: value, fraction: fraction, color: color, trend: trend)
+        PanelProcessRowContent(process: process, owner: owner, value: value, fraction: fraction, color: color, trend: trend)
             .equatable()
     }
 }
 
-private struct ProcessRowContent: View, Equatable {
+private struct PanelProcessRowContent: View, Equatable {
     var process: ProcessUsage
     var owner: Owner?
     var value: Shown
