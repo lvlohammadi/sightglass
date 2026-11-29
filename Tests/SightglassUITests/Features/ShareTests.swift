@@ -37,7 +37,10 @@ private struct FixedShareSource: ShareSource {
         let image = try #require(NSBitmapImageRep(data: png))
         #expect(image.pixelsWide == 1_040)              // the 520 pt card at 2×
         print("SHARE-EXPORT-COST png \(png.count) B, json \(json.count) B, \(elapsed)")
-        #expect(elapsed < .seconds(2))
+        // Hosted CI runners (CI=true) are shared virtual machines a few times slower (2.6 s seen),
+        // as in MenuBarCostTests: the budget holds on a Mac, the runner only checks it is bounded.
+        let budget: Duration = ProcessInfo.processInfo.environment["CI"] == "true" ? .seconds(10) : .seconds(2)
+        #expect(elapsed < budget)
     }
 
     @Test func noHistoryAndUnavailableAreStates() async {
