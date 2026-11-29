@@ -16,7 +16,7 @@ the owner's Mac.
 ### Measured
 
 - **Own cost**, five minutes each on the owner's M3 Pro at 0b35681 (`docs/overhead.md`): menu bar only 0.21% CPU and 21 MB in Efficient (the default), 0.75% and 21 MB in Balanced; CPU panel 3.45% and 44 MB (**over its 2% budget**); main window 4.79% and 62 MB (within 5%).
-- **Accuracy**: `sightglass-verify` with default rounds at this commit: 240 of 243 checks pass. The three failures are under load, each 25 of 30 rounds inside tolerance (27 needed): loopback download and upload rate at about 48 MB/s, and GPU utilisation under the new check that reads the counter alone before and after (`docs/accuracy-audit.md`). The verifier now asks `vitals` and `top` for a live sample.
+- **Accuracy**: `sightglass-verify` with default rounds at 6ab6552 (the commits after it change how coding-tool usage is read and the Insights model, not the engine or the verifier): 240 of 243 checks pass. The three failures are under load, each 25 of 30 rounds inside tolerance (27 needed): loopback download and upload rate at about 48 MB/s, and GPU utilisation under the new check that reads the counter alone before and after (`docs/accuracy-audit.md`). The verifier now asks `vitals` and `top` for a live sample.
 
 ### Added
 
