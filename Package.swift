@@ -31,7 +31,7 @@ let package = Package(
         ),
         .target(
             name: "SightglassCLI",
-            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork"],
+            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork", "SightglassPackages"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(
@@ -109,6 +109,19 @@ let package = Package(
             name: "SightglassNetworkTests",
             dependencies: ["SightglassNetwork", "SightglassEngine"],
             exclude: ["Fixtures"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // Packages and toolchains: package managers, shared caches, dependency folders, runtime versions.
+        .target(
+            name: "SightglassPackages",
+            dependencies: ["SightglassEngine"],
+            exclude: ["README.md"],
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedFramework("CoreServices")]
+        ),
+        .testTarget(
+            name: "SightglassPackagesTests",
+            dependencies: ["SightglassPackages", "SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
