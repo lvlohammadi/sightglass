@@ -45,6 +45,8 @@ struct DeveloperRows {
         var pid: Int32
         /// Bound to an address other Macs can reach.
         var reachable: Bool
+        /// The port as the engine read it, for the open and copy actions.
+        var source: ListeningPort? = nil
     }
 
     var agents: [Agent] = []
@@ -99,7 +101,7 @@ struct DeveloperRows {
         containers.sort { ($0.running ? 0 : 1, $0.name) < ($1.running ? 0 : 1, $1.name) }
 
         ports = update.ports.filter { matches(String($0.port), $0.processName) }.map { p in
-            PortChip(id: p.id, port: p.port, process: p.processName, pid: p.pid, reachable: !p.isLocalOnly)
+            PortChip(id: p.id, port: p.port, process: p.processName, pid: p.pid, reachable: !p.isLocalOnly, source: p)
         }
         gitUnavailable = s.gitUnavailableReason
     }

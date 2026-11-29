@@ -16,12 +16,21 @@ struct DeveloperPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DeveloperPanelContent(vm: vm, openArea: { area in coordinator?.actions?.openWindow(area) })
+            DeveloperPanelContent(vm: vm, openArea: { area in
+                // Closes the panel unless pinned, then opens the area, as the other panels' window button does.
+                guard let coordinator else { return }
+                if area == .developer { coordinator.openInWindow(.developer) } else {
+                    if !coordinator.isPinned(.developer) { coordinator.close(.developer) }
+                    coordinator.actions?.openWindow(area)
+                }
+            }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) })
             RecentReceipts(model: model)
                 .padding([.horizontal, .bottom], Look.current.panelPadding)
         }
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
+            // Disk use once per opening, after the first snapshot names the runtimes.
+            .task(id: vm.update?.snapshot.runtimes.map(\.endpoint.resolvedPath) ?? []) { await vm.refreshDisk() }
     }
 }
 
@@ -37,9 +46,16 @@ extension DeveloperViewModel {
 }
 
 /// The panel's content, separate from the feed so renders and tests can drive it.
+/// The pin button's state and action, as the other panels' headers have it.
+struct PanelPin {
+    var isPinned: Bool
+    var toggle: () -> Void
+}
+
 struct DeveloperPanelContent: View {
     @Bindable var vm: DeveloperViewModel
     var openArea: (WindowArea) -> Void
+    var pin: PanelPin? = nil
     var width: CGFloat = 400
 
     var body: some View {
@@ -86,6 +102,11 @@ struct DeveloperPanelContent: View {
             if case .stale(let since) = vm.phase {
                 Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn)
             }
+            if let pin {
+                IconButton(symbol: pin.isPinned ? "pin.fill" : "pin",
+                           label: pin.isPinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window",
+                           action: pin.toggle)
+            }
             IconButton(symbol: "macwindow", label: "Open Developer in the main window") { openArea(.developer) }
         }
     }
@@ -114,6 +135,7 @@ struct DeveloperPanelContent: View {
                 if let reason = rows.gitUnavailable { QuietNote(text: reason) }
                 ForEach(rows.worktrees.prefix(6)) { w in
                     WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
+                        .contextMenu { WorktreeOpenButtons(path: w.id) }
                 }
             }
         }
@@ -123,13 +145,16 @@ struct DeveloperPanelContent: View {
                 ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
                 ForEach(rows.containers.prefix(6)) { c in
                     ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
+                        .contextMenu {
+                            ContainerActionButtons(id: c.id, name: c.name, running: c.running, runtime: c.runtime) { a in Task { await vm.request(a) } }
+                        }
                 }
             }
         }
         if !rows.ports.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle("Listening ports")
-                PortChips(ports: rows.ports)
+                PortChips(ports: rows.ports) { a in Task { await vm.request(a) } }
             }
         }
     }
@@ -139,6 +164,11 @@ struct DeveloperPanelContent: View {
             HStack {
                 Image(systemName: "shippingbox").foregroundStyle(Tokens.Palette.text2)
                 Text("Reclaim space").foregroundStyle(Tokens.Palette.text1)
+                if let free = vm.reclaimableInRuntimes {
+                    // What the container runtimes could free, as they report it; a dash while unknown.
+                    InlineValue(shown: Shown.from(free) { Format.diskBytes($0).text }).help("Unused images, stopped containers, volumes and build cache")
+                    Text("in containers").foregroundStyle(Tokens.Palette.text3)
+                }
                 Spacer()
                 Text("Packages ›").foregroundStyle(Tokens.Palette.text2)
             }
@@ -273,6 +303,7 @@ struct ContainerLine: View {
 struct PortChips: View {
     var ports: [DeveloperRows.PortChip]
     var limit = 12
+    var request: ((DeveloperAction) -> Void)? = nil
     var body: some View {
         // Network-reachable ports first; at most `limit`, the rest counted.
         let ordered = ports.sorted { ($0.reachable ? 0 : 1, $0.port) < ($1.reachable ? 0 : 1, $1.port) }
@@ -280,6 +311,7 @@ struct PortChips: View {
             ForEach(ordered.prefix(limit)) { p in
                 Chip(text: "\(p.port) \(p.process)", style: p.reachable ? .warn : .outline)
                     .help(p.reachable ? "Reachable from the network" : "This Mac only")
+                    .contextMenu { if let port = p.source { PortActionButtons(port: port, request: request) } }
             }
             if ordered.count > limit { Chip(text: "+\(ordered.count - limit)", style: .plain) }
         }

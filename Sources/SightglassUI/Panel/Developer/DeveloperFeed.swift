@@ -18,9 +18,15 @@ enum DeveloperAction: Equatable, Identifiable {
     case stopContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
     case removeWorktree(path: String, branch: String?)
     case quitProcess(pid: Int32, name: String, port: UInt16)
+    /// Starting a stopped container changes nothing that was running, so it needs no confirmation.
+    case startContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
+
+    /// Whether the action goes through `ConfirmationCard` first.
+    var needsConfirmation: Bool { if case .startContainer = self { false } else { true } }
 
     var id: String {
         switch self {
+        case .startContainer(let id, _, _): "start:\(id)"
         case .restartContainer(let id, _, _): "restart:\(id)"
         case .stopContainer(let id, _, _): "stop:\(id)"
         case .removeWorktree(let path, _): "remove:\(path)"
@@ -36,6 +42,34 @@ protocol DeveloperFeed: Sendable {
     func snapshots() -> AsyncStream<DeveloperEvent>
     /// Carries out a confirmed action.
     func perform(_ action: DeveloperAction) async throws
+    /// The last lines a container wrote, bounded; read only while a view shows them.
+    func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String]
+    /// Each runtime's disk use (`/system/df`); slow on the runtime's side, so read on demand.
+    func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow]
+}
+
+/// One runtime's disk use, or why it could not be read.
+struct RuntimeDiskRow: Identifiable, Sendable {
+    var id: String { runtime.resolvedPath }
+    var runtime: ContainerRuntimeEndpoint
+    var disk: Reading<RuntimeDisk>
+}
+
+extension DeveloperFeed {
+    func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String] {
+        try await Task.detached(priority: .utility) {
+            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(5)).logTail(containerID, tail: 200)
+        }.value
+    }
+
+    func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow] {
+        await Task.detached(priority: .utility) {
+            runtimes.map { r in
+                do { return RuntimeDiskRow(runtime: r, disk: .measured(try DockerClient(socketPath: r.socketPath, timeout: .seconds(60)).diskUsage())) }
+                catch { return RuntimeDiskRow(runtime: r, disk: .unavailable("\(error)")) }
+            }
+        }.value
+    }
 }
 
 /// What a feed's stream carries.
@@ -80,6 +114,8 @@ final class LiveDeveloperFeed: DeveloperFeed {
 enum DeveloperActions {
     static func perform(_ action: DeveloperAction) async throws {
         switch action {
+        case .startContainer(let id, _, let runtime):
+            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).start(id)
         case .restartContainer(let id, _, let runtime):
             try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).restart(id)
         case .stopContainer(let id, _, let runtime):
@@ -114,6 +150,14 @@ final class PreviewDeveloperFeed: DeveloperFeed {
     }
 
     func perform(_ action: DeveloperAction) async throws { performed.withLock { $0.append(action) } }
+
+    func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String] {
+        ["2026-11-29T10:00:01Z ready to accept connections", "2026-11-29T10:00:05Z checkpoint complete"]
+    }
+
+    func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow] {
+        runtimes.map { RuntimeDiskRow(runtime: $0, disk: .measured(DeveloperPreviewData.disk)) }
+    }
 }
 
 /// Owns the developer views' state. `activate()` starts the feed, `deactivate()` stops it.
@@ -174,6 +218,29 @@ final class DeveloperViewModel {
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
 
     var rows: DeveloperRows { DeveloperRows(update: update, query: query) }
+
+    /// Asks for an action: destructive ones wait for `confirm()`, others run at once.
+    func request(_ action: DeveloperAction) async {
+        guard action.needsConfirmation else {
+            do { try await feed.perform(action); lastError = nil } catch { lastError = "\(error)" }
+            return
+        }
+        pending = action
+    }
+
+    /// Runtime disk use, read when a view asks (on open and every minute while it stays open).
+    private(set) var disk: [RuntimeDiskRow] = []
+
+    func refreshDisk() async {
+        let runtimes = update?.snapshot.runtimes.filter { $0.error == nil }.map(\.endpoint) ?? []
+        disk = runtimes.isEmpty ? [] : await feed.runtimeDisk(runtimes)
+    }
+
+    /// Everything the runtimes say they could free; nil while unknown.
+    var reclaimableInRuntimes: Reading<UInt64>? {
+        guard !disk.isEmpty else { return nil }
+        return disk.reduce(Reading<UInt64>.measured(0)) { total, row in total.combined(with: row.disk.value?.reclaimable ?? .unavailable(row.disk.reason ?? ""), +) }
+    }
 
     func confirm() async {
         guard let action = pending else { return }
