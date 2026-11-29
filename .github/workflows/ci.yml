@@ -21,9 +21,9 @@ env:
   # default) and 27.2. Package.swift needs Swift 6.4 tools and the macOS 27 SDK;
   # Xcode 27.2 is the version the project is developed with (Swift 6.4.2).
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-  # Tests that need a real Mac rather than a virtual machine (performance cores,
-  # sensors). They run on the developer's Mac with `./scripts/test.sh`.
-  HARDWARE_TESTS: ""
+  # Tests skipped on the hosted runner (a regular expression for `swift test --skip`),
+  # each with its reason. They still run on a developer's Mac with `./scripts/test.sh`.
+  RUNNER_SKIPPED_TESTS: ""
 
 jobs:
   test:
@@ -56,14 +56,16 @@ jobs:
 
       - name: Test
         run: |
-          # A few live network tests write to loopback sockets without SO_NOSIGPIPE. On a
-          # slow runner the peer can close first, and SIGPIPE then kills the whole test
-          # binary without naming the test. Ignored here (the setting is inherited by the
-          # test processes), such a write returns EPIPE and the test reports its own result.
-          trap '' PIPE
           skip=()
-          [ -n "$HARDWARE_TESTS" ] && skip=(--skip "$HARDWARE_TESTS")
-          swift test --skip-build "${skip[@]}"
+          [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
+          swift test --skip-build --skip SightglassNetworkTests "${skip[@]}"
+
+      - name: Test the network module, one test at a time
+        # Its live tests use loopback sockets; run serially, a crash names its test.
+        run: |
+          skip=()
+          [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
+          swift test --skip-build --no-parallel --filter SightglassNetworkTests "${skip[@]}"
 
   sanitizer:
     name: Thread Sanitizer
@@ -81,13 +83,8 @@ jobs:
 
       - name: Test under Thread Sanitizer
         run: |
-          # A few live network tests write to loopback sockets without SO_NOSIGPIPE. On a
-          # slow runner the peer can close first, and SIGPIPE then kills the whole test
-          # binary without naming the test. Ignored here (the setting is inherited by the
-          # test processes), such a write returns EPIPE and the test reports its own result.
-          trap '' PIPE
           skip=()
-          [ -n "$HARDWARE_TESTS" ] && skip=(--skip "$HARDWARE_TESTS")
+          [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
           swift test --sanitize=thread --scratch-path .build/tsan "${skip[@]}"
 
   app:
