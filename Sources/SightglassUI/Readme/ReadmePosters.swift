@@ -76,19 +76,46 @@ enum ReadmePosters {
         }
     }
 
+    /// The Overview as the posters show it: the four vitals cards, the essentials line and the
+    /// apps by CPU, without Rewind and the footer.
+    static var posterLayout: PanelLayout {
+        PanelLayout(blocks: [
+            PanelBlock(.module(.cpu), size: .compact), PanelBlock(.module(.memory), size: .compact),
+            PanelBlock(.module(.gpu), size: .compact), PanelBlock(.module(.network), size: .compact),
+            PanelBlock(.essentials),
+            PanelBlock(.owners(OwnersBlock(measure: .cpu, rows: 4))),
+        ])
+    }
+
+    static func overview(model: AppModel, coordinator: PanelCoordinator, scheme: ColorScheme) -> NSImage? {
+        ReadmeComposer.image(OverviewPanel(model: model, coordinator: coordinator, layoutOverride: posterLayout), scheme: scheme)
+    }
+
+    /// The field's colour at the bottom edge, for fading panels into it.
+    static func floor(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.035, green: 0.05, blue: 0.085) : Color(red: 0.93, green: 0.95, blue: 0.98)
+    }
+
     // MARK: Hero A: calm
 
     /// One large Overview panel under the menu bar, the name and the line beside it, much air.
     static func heroCalm(model: AppModel, coordinator: PanelCoordinator, scheme: ColorScheme) -> some View {
-        let overview = ReadmeComposer.panel(.overview, model: model, coordinator: coordinator, scheme: scheme)
-        let width: CGFloat = 1600, height: CGFloat = 1100
+        let panelImage = overview(model: model, coordinator: coordinator, scheme: scheme)
+        let width: CGFloat = 1600, height: CGFloat = 900
+        let scale: CGFloat = 1.28
+        let panelX = width - 200 - 400 * scale
         return ZStack(alignment: .topLeading) {
-            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.78, y: 0.2))
-            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: 230)
-            title(scheme, size: 64, model: model)
-                .padding(.leading, 120).padding(.top, 380)
-            panel(overview, scale: 1.18, glow: Tokens.Palette.cpu, scheme: scheme)
-                .padding(.leading, 1600 - 230 - 400 * 1.18 + 60).padding(.top, 50)
+            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.74, y: 0.42))
+            // A wide soft light behind the panel, in the CPU and memory hues.
+            Ellipse().fill(LinearGradient(colors: [Tokens.Palette.cpu, Tokens.Palette.memory], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 760, height: 700).blur(radius: 120)
+                .opacity(scheme == .dark ? 0.62 : 0.5)
+                .offset(x: panelX - 100, y: 110)
+            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: 200 + 400 * scale - 220)
+            panel(panelImage, scale: scale, scheme: scheme)
+                .offset(x: panelX, y: 58)
+            title(scheme, size: 72, model: model)
+                .offset(x: 130, y: 360)
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipped()
@@ -96,27 +123,31 @@ enum ReadmePosters {
 
     // MARK: Hero B: layered
 
-    /// The Overview in front under the menu bar, the module panels fanned behind it in depth.
+    /// The Overview in front under the menu bar, four module panels fanned behind it in depth,
+    /// fading into the field below; the name set small at the foot.
     static func heroLayered(model: AppModel, coordinator: PanelCoordinator, scheme: ColorScheme) -> some View {
         let p = { (m: Module) in ReadmeComposer.panel(m, model: model, coordinator: coordinator, scheme: scheme) }
-        let overview = p(.overview), cpu = p(.cpu), memory = p(.memory), network = p(.network), power = p(.power), developer = p(.developer)
-        let width: CGFloat = 1600, height: CGFloat = 1100
+        let front = overview(model: model, coordinator: coordinator, scheme: scheme)
+        let cpu = p(.cpu), memory = p(.memory), developer = p(.developer), ai = p(.ai)
+        let width: CGFloat = 1600, height: CGFloat = 1000
+        let frontScale: CGFloat = 1.05, midScale: CGFloat = 0.84, backScale: CGFloat = 0.7
+        let frontX = (width - 400 * frontScale) / 2
         return ZStack(alignment: .topLeading) {
-            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.5, y: 0.35))
-            // Back row.
-            panel(developer, scale: 0.72, depth: 0.28, scheme: scheme).offset(x: 70, y: 250)
-            panel(power, scale: 0.72, depth: 0.28, scheme: scheme).offset(x: 1210, y: 230)
-            // Middle row.
-            panel(cpu, scale: 0.86, glow: Tokens.Palette.cpu, depth: 0.12, scheme: scheme).offset(x: 290, y: 140)
-            panel(network, scale: 0.86, glow: Tokens.Palette.network, depth: 0.12, scheme: scheme).offset(x: 950, y: 150)
-            panel(memory, scale: 0.86, glow: Tokens.Palette.memory, depth: 0.12, scheme: scheme).offset(x: 1000, y: 560)
-            // Front.
-            panel(overview, scale: 1.08, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: 584, y: 52)
-            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: 1600 - 584 - 432 + 40)
-            title(scheme, size: 40, model: model, line: false)
-                .padding(.leading, 64).padding(.top, 964)
-            Text(tagline).font(.system(size: 17)).foregroundStyle(scheme == .dark ? Color.white.opacity(0.66) : Color(red: 0.2, green: 0.24, blue: 0.32))
-                .padding(.leading, 64).padding(.top, 1030)
+            field(scheme, width: width, height: height, accent: UnitPoint(x: 0.5, y: 0.3))
+            panel(developer, scale: backScale, depth: 0.3, scheme: scheme).offset(x: 70, y: 210)
+            panel(ai, scale: backScale, depth: 0.3, scheme: scheme).offset(x: width - 70 - 400 * backScale, y: 210)
+            panel(cpu, scale: midScale, glow: Tokens.Palette.cpu, depth: 0.14, scheme: scheme).offset(x: 300, y: 120)
+            panel(memory, scale: midScale, glow: Tokens.Palette.memory, depth: 0.14, scheme: scheme).offset(x: width - 300 - 400 * midScale, y: 120)
+            panel(front, scale: frontScale, glow: Tokens.Palette.cpu, scheme: scheme).offset(x: frontX, y: 52)
+            // The lower edge fades into the field, so the back panels recede instead of being cut.
+            LinearGradient(colors: [floor(scheme).opacity(0), floor(scheme).opacity(0.92), floor(scheme)], startPoint: .top, endPoint: .bottom)
+                .frame(width: width, height: 300).offset(y: height - 300)
+            ReadmeComposer.menuBar(model: model, scheme: scheme, width: width, trailing: frontX + 400 * frontScale / 2 - 120)
+            HStack(alignment: .lastTextBaseline, spacing: 22) {
+                title(scheme, size: 38, model: model, line: false)
+                Text(tagline).font(.system(size: 19)).foregroundStyle(scheme == .dark ? Color.white.opacity(0.66) : Color(red: 0.2, green: 0.24, blue: 0.32))
+            }
+            .frame(width: width).offset(y: height - 92)
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .clipped()

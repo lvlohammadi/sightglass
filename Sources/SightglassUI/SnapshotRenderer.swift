@@ -37,6 +37,13 @@ public enum SnapshotRenderer {
             // waits a minute so the menu bar graphs and owner trends are full.
             let gallery = ProcessInfo.processInfo.arguments.contains("--gallery")
             try? await Task.sleep(for: .seconds(gallery ? 64 : 14))
+            // The demo stores are read once before drawing, so no view shows a loading state.
+            if DemoMode.isOn {
+                await model.developer.refresh()
+                await model.ai.refresh()
+                await model.packages.refresh()
+                await model.insights.findings.refresh()
+            }
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
                 for module in Module.allCases {
