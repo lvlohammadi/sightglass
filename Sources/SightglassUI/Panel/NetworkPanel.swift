@@ -29,7 +29,7 @@ struct NetworkPanel: View {
                 .accessibilityLabel("Download above the line and upload below it, over \(range.spokenSpan)")
 
             HStack(alignment: .top, spacing: 8) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday)
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime)
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }

@@ -13,7 +13,7 @@ struct NetworkArea: View {
         VStack(alignment: .leading, spacing: 16) {
             explorerSection
             HStack(alignment: .top, spacing: 12) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday)
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime)
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
                                  linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
             }
@@ -26,6 +26,7 @@ struct NetworkArea: View {
                 NetworkLinkCard(link: feed.link, tunnel: feed.tunnel)
                 NetworkPublicAddressCard(explorer: explorer)
             }
+            NetworkDNSHostCard(feed: feed)
             NetworkPrivacyCard(feed: feed)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -253,4 +254,25 @@ struct NetworkPrivacyCard: View {
     }
 
     static func history(_ tag: Int) -> PrivacySettings.SiteHistory { tag == 0 ? .off : .hours(tag) }
+}
+
+/// The host whose lookup time the quality probe measures; empty turns it off.
+struct NetworkDNSHostCard: View {
+    @Bindable var feed: NetworkPanelModel
+    @State private var text = ""
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("DNS test host").capStyle()
+            TextField("Off", text: $text)
+                .textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 200)
+                .onSubmit { feed.dnsHost = text }
+            InlineValue(shown: feed.dnsTime)
+            Spacer()
+            Text("Lookups go to the DNS servers while Sightglass is open").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+        }
+        .padding(10)
+        .card(radius: 12)
+        .onAppear { text = feed.dnsHost ?? "" }
+    }
 }

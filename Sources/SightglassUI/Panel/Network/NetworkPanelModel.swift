@@ -94,9 +94,34 @@ final class NetworkPanelModel {
     /// Seconds between traffic samples while open.
     let interval: Double
 
-    init(source: any NetworkFeedSource, interval: Double = 2) {
+    /// The host whose lookup time is measured. Off (nil) until the user sets one: a lookup goes out
+    /// to the DNS servers.
+    var dnsHost: String? {
+        didSet {
+            let host = dnsHost.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+            defaults.set(host, forKey: Self.dnsHostKey)
+            Task { await source.setDNSHost(host) }
+        }
+    }
+    static let dnsHostKey = "network.dnsTestHost.v1"
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(source: any NetworkFeedSource, interval: Double = 2, defaults: UserDefaults = .standard) {
         self.source = source
         self.interval = interval
+        self.defaults = defaults
+        if let saved = defaults.string(forKey: Self.dnsHostKey) {
+            dnsHost = saved
+            Task { await source.setDNSHost(saved) }
+        }
+    }
+
+    /// Median lookup time over the rounds kept, or why there is none.
+    var dnsTime: Shown {
+        guard dnsHost != nil else { return Shown(text: "Off", state: .unavailable("Set a DNS test host in the Network window")) }
+        let values = (quality?.dnsSeconds ?? []).sorted()
+        guard !values.isEmpty else { return .dash("No lookup yet") }
+        return NetworkRows.milliseconds(values[values.count / 2])
     }
 
     /// The one live source and model shared by the panel and the window. A `--render` run fills it
