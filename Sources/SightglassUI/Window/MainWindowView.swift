@@ -32,6 +32,14 @@ struct MainWindowView: View {
             .background(Tokens.Palette.surface)
         }
         .frame(minWidth: 980, minHeight: 640)
+        // ⌘K inside the window opens search, whatever has focus.
+        .background {
+            Button("Search") {
+                if let actions = coordinator.actions { SearchPaletteController.shared.toggle(model: model, actions: actions) }
+            }
+            .keyboardShortcut("k", modifiers: .command)
+            .hidden()
+        }
         // The window's content runs under its transparent title bar (MainWindowChrome); the
         // sidebar's first row and the title bar are sized for the window buttons, so the
         // title bar's safe area must not push everything down a second time.

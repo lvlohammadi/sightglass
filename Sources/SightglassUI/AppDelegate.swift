@@ -49,6 +49,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         }
         if arguments.contains("--window") { openWindow(.overview) }
         SingleInstance.onReopenRequest { [weak self] in self?.openWindow(.overview) }
+        // System-wide shortcuts: search everything, and the Lens over any app.
+        _ = GlobalShortcut.shared.register(.search) { [weak self] in
+            guard let self else { return }
+            SearchPaletteController.shared.toggle(model: self.model, actions: self)
+        }
+        _ = GlobalShortcut.shared.register(.lens) { [weak self] in
+            guard let self else { return }
+            LensController.shared.toggle(model: self.model)
+        }
         // Panels pinned when the app last quit come back where they were.
         for module in PinnedPanelMemory.shared.pinnedModules where !arguments.contains("--open") {
             panels.show(module, anchor: nil)
