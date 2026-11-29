@@ -25,6 +25,9 @@ public actor ClaudeCodeAdapter: CodingToolAdapter {
     private let stateFile: String
     private let projectRoots: [String]
     private let maxAge: TimeInterval
+    private let statusFile: String
+    /// The relay is written after each response, so it is older only while Claude Code is idle.
+    static let statusLineMaxAge: TimeInterval = 3600
 
     private var lines = LineFiles()
     private var trees: [String: TreeIndex] = [:]
@@ -40,7 +43,9 @@ public actor ClaudeCodeAdapter: CodingToolAdapter {
 
     /// Reads under `home`. `CLAUDE_CONFIG_DIR`, when set, is also read.
     public init(home: String = NSHomeDirectory(), maxAge: TimeInterval = 15 * 60,
-                environment: [String: String] = ProcessInfo.processInfo.environment) {
+                environment: [String: String] = ProcessInfo.processInfo.environment,
+                statusFile: String? = nil) {
+        self.statusFile = statusFile ?? ClaudeStatusLine.defaultFile(home: home)
         var roots = [home + "/.claude/projects", home + "/.config/claude/projects"]
         var state = home + "/.claude.json"
         if let custom = environment["CLAUDE_CONFIG_DIR"], !custom.isEmpty {
@@ -60,22 +65,30 @@ public actor ClaudeCodeAdapter: CodingToolAdapter {
             return .notInstalled(tool, looked: [stateFile] + projectRoots, at: now)
         }
 
-        // Limits.
+        // Limits: the status-line relay first (Claude Code's own figures, written after each response),
+        // then the cache in ~/.claude.json for windows that are still open. A window that has ended is
+        // not shown: its percentage describes a window that no longer exists.
         var limits: [LimitWindow] = []
         var limitsReason: String?
+        var source = UsageSource.usageLogs
         var notes: [String] = []
-        if hasState {
-            switch readLimits() {
-            case .success(let parsed?):
-                limits = parsed.windows.map { $0.judged(now: now, maxAge: maxAge, asOf: parsed.fetchedAt) }
-                if limits.isEmpty { limitsReason = "~/.claude.json holds no limit windows" }
-            case .success(nil):
-                limitsReason = "~/.claude.json holds no cached usage; Claude Code writes it after it fetches your limits"
-            case .failure(let error):
-                limitsReason = "~/.claude.json could not be read: \(error.message)"
+        if let record = ClaudeStatusLine.read(file: statusFile) {
+            limits = record.windows.compactMap { w in
+                guard w.resetsAt.map({ $0 > now }) ?? true else { return nil }
+                let raw = RawWindow(id: w.key == "five_hour" ? "session" : "weekly_all", label: w.key == "five_hour" ? "5-hour" : "Weekly",
+                                    length: w.key == "five_hour" ? 5 * 3600 : 7 * 86_400, percent: w.usedPercentage,
+                                    resetsAt: w.resetsAt, isActive: nil)
+                return raw.judged(now: now, maxAge: Self.statusLineMaxAge, asOf: record.writtenAt)
             }
-        } else {
-            limitsReason = "\(stateFile) does not exist"
+            if !limits.isEmpty { source = .statusLine }
+        }
+        if limits.isEmpty, hasState, case .success(let parsed?) = readLimits() {
+            limits = parsed.windows.filter { $0.resetsAt.map { $0 > now } ?? false }
+                .map { $0.judged(now: now, maxAge: maxAge, asOf: parsed.fetchedAt) }
+            if !limits.isEmpty { source = .localLimitFile }
+        }
+        if limits.isEmpty {
+            limitsReason = "Claude Code reports its limits only to a status line; turn on Live limits"
         }
 
         // Usage from transcripts: only files touched in the last 7 days can hold entries in any window.
@@ -126,10 +139,10 @@ public actor ClaudeCodeAdapter: CodingToolAdapter {
         let estimates = UsageEstimator.estimates(all, now: now, timeZone: timeZone)
         if roots.isEmpty { notes.append("No transcripts folder was found") }
 
-        return ToolUsage(tool: tool, installed: true, source: limits.isEmpty ? .usageLogs : .localLimitFile, limits: limits,
+        return ToolUsage(tool: tool, installed: true, source: source, limits: limits,
                          limitsUnavailableReason: limitsReason, estimates: roots.isEmpty ? [] : estimates,
                          estimatesUnavailableReason: roots.isEmpty ? "No transcripts folder was found" : nil, plan: nil,
-                         agentSessionIDs: [], readAt: now, files: (hasState ? [stateFile] : []) + roots.map { $0 + "/**/*.jsonl" },
+                         agentSessionIDs: [], readAt: now, files: [statusFile] + (hasState ? [stateFile] : []) + roots.map { $0 + "/**/*.jsonl" },
                          notes: notes)
     }
 

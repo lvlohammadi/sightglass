@@ -85,7 +85,7 @@ public struct CursorAdapter: CodingToolAdapter {
         if estimatesReason != nil { estimates = [] }
 
         return ToolUsage(tool: tool, installed: true, source: estimates.isEmpty ? .none : .usageLogs, limits: [],
-                         limitsUnavailableReason: "Cursor keeps usage and limits on its server; only the plan is stored locally",
+                         limitsUnavailableReason: "Cursor has no command that reports usage; it is kept on Cursor's server",
                          estimates: estimates, estimatesUnavailableReason: estimatesReason, plan: plan, agentSessionIDs: [],
                          readAt: now, files: files, notes: notes)
     }

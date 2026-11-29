@@ -14,7 +14,7 @@ struct AIArea: View {
         VStack(alignment: .leading, spacing: 16) {
             AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt)
             HStack(alignment: .top, spacing: 12) {
-                AIToolsSection(tools: tools, now: now, loading: snapshot == nil).frame(maxWidth: .infinity)
+                AIToolsSection(tools: tools, now: now, loading: snapshot == nil, feed: feed).frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 16) {
                     AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
                     AIEndpointsCard(feed: feed)
@@ -31,26 +31,40 @@ struct AIArea: View {
     }
 }
 
-/// Usage counted from local logs: estimates, this Mac only, no limit and no countdown.
+/// Tokens: the vendor's own daily count where the tool's command gives it (measured), and the
+/// counts from this Mac's logs as estimates, each kind separately (never one summed "tokens used").
 struct AIEstimatesSection: View {
     var tools: [ToolUsage]
     var now: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("≈ Counted from local logs")
+            SectionTitle("Tokens")
             ForEach(tools) { tool in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(tool.tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                    if let day = tool.vendorDailyTokens.last {
+                        HStack {
+                            Text(day.date).foregroundStyle(Tokens.Palette.text2).frame(width: 120, alignment: .leading)
+                            Text("\(Format.grouped(day.tokens)) tokens").monospacedDigit()
+                            Chip(text: String(localized: "CLI"), style: .outline, height: 17)
+                            Spacer()
+                        }
+                        .font(.system(size: 12))
+                        .help("As \(tool.tool.displayName) counts them, for the day it last saw use")
+                    }
                     if tool.estimates.isEmpty {
-                        QuietNote(text: tool.estimatesUnavailableReason ?? "None")
+                        QuietNote(text: tool.estimatesUnavailableReason ?? "—")
                     }
                     ForEach(tool.estimates, id: \.window) { e in
-                        HStack {
+                        HStack(spacing: 10) {
                             Text(Self.label(e)).foregroundStyle(Tokens.Palette.text2).frame(width: 120, alignment: .leading)
-                            if let totals = e.totals.value {
-                                Text("≈ \(Format.grouped(totals.messages)) msgs").monospacedDigit()
-                                Text("\(Format.grouped(totals.totalTokens)) tokens").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
+                            if let t = e.totals.value {
+                                Text("≈ \(Format.grouped(t.messages)) msgs").monospacedDigit()
+                                Text("in \(Format.grouped(t.inputTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
+                                Text("out \(Format.grouped(t.outputTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
+                                Text("cache write \(Format.grouped(t.cacheWriteTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text3)
+                                Text("cache read \(Format.grouped(t.cacheReadTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text3)
                             } else if let requests = e.codeRequests?.value {
                                 Text("≈ \(Format.grouped(requests)) requests that wrote code").monospacedDigit()
                             } else {
@@ -59,6 +73,8 @@ struct AIEstimatesSection: View {
                             Spacer()
                         }
                         .font(.system(size: 12))
+                        .lineLimit(1)
+                        .help("Counted from this Mac's logs; the plan also counts other devices")
                     }
                 }
                 .padding(10)
@@ -70,9 +86,9 @@ struct AIEstimatesSection: View {
 
     static func label(_ e: UsageEstimate) -> String {
         switch e.window {
-        case .currentBlock: "5-hour block"
+        case .currentBlock: String(localized: "5-hour block")
         case .today: String(localized: "Today")
-        default: "Last 7 days"
+        default: String(localized: "Last 7 days")
         }
     }
 }

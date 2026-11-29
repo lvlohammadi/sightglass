@@ -41,7 +41,8 @@ struct AICLITests {
         #expect(out.contains("(last 25%)"))
         #expect(out.contains("resets in 10 m"))
         #expect(out.contains("written 2 h 0 m ago"))
-        #expect(out.contains("≈2 msgs  10 tokens"))
+        #expect(out.contains("≈2 msgs  in 1  out 2  cache write 4  cache read 3"))
+        #expect(!out.contains("10 tokens"))           // never one summed "tokens used"
         #expect(!out.contains("25% used"))
     }
 

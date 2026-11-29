@@ -57,7 +57,7 @@ struct LimitLine: Equatable, Identifiable {
     var used: Double?
     /// "38% used", "stale since Nov 17 21:12 (last 64%)", "— reason".
     var usedText: String
-    /// "resets in 2 h 10 m", "window ended Nov 17 23:40", "no countdown".
+    /// "resets in 2 h 10 m", "window ended Nov 17 23:40", "no reset time".
     var resetText: String
     /// "written 11 d 16 h ago".
     var ageText: String?
@@ -82,26 +82,34 @@ enum AIRows {
             } else if let at = w.resetsAt {
                 reset = "window ended \(stamp(at, now: now))"
             } else {
-                reset = "no countdown"
+                reset = String(localized: "no reset time")
             }
             return LimitLine(id: w.id, label: w.label, used: w.used.current.value, usedText: usedText, resetText: reset,
                              ageText: w.used.ageSeconds.map { "written \(AITime.duration($0)) ago" }, isStale: w.used.isStale)
         }
     }
 
-    /// The figure on the card: the first window's countdown, or "no countdown".
+    /// The figure on the card: the first current window's countdown; a dash when no current limit is known.
     static func mainFigure(_ tool: ToolUsage, now: Date) -> String {
-        guard let first = lines(tool, now: now).first else { return tool.installed ? "no limit" : "—" }
-        if first.isStale { return "stale" }
+        guard let first = lines(tool, now: now).first(where: { !$0.isStale }) else { return "—" }
         return first.resetText.hasPrefix("resets in ") ? String(first.resetText.dropFirst("resets in ".count)) : first.resetText
     }
 
+    /// Why no limit is shown, in a few words (the full reason is the tooltip).
+    static func shortReason(_ tool: ToolUsage) -> String {
+        guard tool.limits.isEmpty else { return "" }
+        return tool.tool == .cursor ? String(localized: "Limit not reported locally") : String(localized: "Limit unknown")
+    }
+
+    /// Where the limits came from, in one or two words.
     static func sourceChip(_ source: UsageSource) -> String {
         switch source {
-        case .localLimitFile: "local files"
-        case .usageLogs: "estimate"
-        case .signIn: "sign-in"
-        case .none: "none"
+        case .toolCLI: String(localized: "CLI")
+        case .statusLine: String(localized: "Live")
+        case .localLimitFile: String(localized: "Local files")
+        case .usageLogs: String(localized: "Estimate")
+        case .signIn: String(localized: "Sign-in")
+        case .none: "—"
         }
     }
 
@@ -136,6 +144,42 @@ final class AIPanelModel {
     var notifyIncidents = true {
         didSet { defaults.set(notifyIncidents, forKey: Self.notifyKey) }
     }
+    /// Codex: run `codex app-server` every 5 minutes for the plan's limits (off by default; Codex contacts its server).
+    var codexCLIOn = false {
+        didSet { if codexCLIOn != oldValue { defaults.set(codexCLIOn, forKey: AIUsageSettings.codexCLIKey) } }
+    }
+    /// Claude Code: whether Sightglass's relay is Claude Code's status line.
+    private(set) var claudeLiveState: ClaudeStatusLineHook.State = .off
+    private(set) var claudeLiveProblem: String?
+
+    /// The `sightglass` command next to the app (inside the bundle, or beside a development build).
+    static func sightglassExecutable() -> String? {
+        let bundled = Bundle.main.bundlePath + "/Contents/Helpers/sightglass"
+        if FileManager.default.isExecutableFile(atPath: bundled) { return bundled }
+        let beside = (Bundle.main.executablePath.map { ($0 as NSString).deletingLastPathComponent } ?? "") + "/sightglass"
+        return FileManager.default.isExecutableFile(atPath: beside) ? beside : nil
+    }
+
+    private var claudeHook: ClaudeStatusLineHook? {
+        Self.sightglassExecutable().map { ClaudeStatusLineHook(command: ClaudeStatusLineHook.command(forExecutable: $0)) }
+    }
+
+    func refreshClaudeLiveState() {
+        claudeLiveState = claudeHook?.state ?? .off
+    }
+
+    /// Turns Claude Code's live limits on or off by adding or removing Sightglass's status line.
+    func setClaudeLive(_ on: Bool) {
+        guard let hook = claudeHook else { claudeLiveProblem = String(localized: "The sightglass command was not found"); return }
+        do {
+            try on ? hook.install() : hook.uninstall()
+            claudeLiveProblem = nil
+        } catch {
+            claudeLiveProblem = (error as? SourceError)?.message ?? "\(error)"
+        }
+        refreshClaudeLiveState()
+    }
+
     static let providerStatusKey = "ai.providerStatus.on.v1"
     static let notifyKey = "ai.providerStatus.notify.v1"
     @ObservationIgnored private var providerLoop: Task<Void, Never>?
@@ -201,6 +245,7 @@ final class AIPanelModel {
 
     func activate() {
         users += 1
+        refreshClaudeLiveState()
         guard loop == nil else { return }
         isActive = true
         loop = Task { [weak self] in
@@ -261,6 +306,7 @@ final class AIPanelModel {
     func load(from defaults: UserDefaults) {
         self.defaults = defaults
         notifyIncidents = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
+        codexCLIOn = defaults.bool(forKey: AIUsageSettings.codexCLIKey)
         providerStatusOn = defaults.bool(forKey: Self.providerStatusKey)
         endpoints = defaults.data(forKey: Self.endpointsKey).flatMap { try? JSONDecoder().decode([ModelServerEndpoint].self, from: $0) } ?? []
     }

@@ -17,7 +17,8 @@ public enum AICLI {
 
       ai                 Everything below (provider status only with --provider)
       ai models          Local model servers: loaded models, memory, unload timer, the server's own cost
-      ai usage           Claude Code, Codex and Cursor: limits written locally, usage counted from local logs
+      ai usage           Claude Code, Codex and Cursor: the plan's limits from each tool's own source, ≈ local log counts
+      ai statusline      For Claude Code's statusLine setting: keeps the plan's limits Claude Code passes in
       ai status          Status pages of the providers named with --provider (none is contacted otherwise)
 
       --endpoint <kind>@<port>   Also ask this local server (kind: ollama, lm-studio, openai-compatible)
@@ -26,6 +27,7 @@ public enum AICLI {
       --interval <s>             models: seconds between the two samples a CPU rate needs (0.2 to 60, default 1)
       --now <time>               usage: read as if at this ISO 8601 time, so a closed window can be checked by hand
       --time-zone <id>           usage: count "today" in this zone (default: the Mac's)
+      --codex-cli                usage: ask the installed codex command for the plan's limits now (Codex contacts its server)
       --json                     Machine-readable output
     """
 
@@ -37,6 +39,8 @@ public enum AICLI {
         var speedTestModel: String?
         var providers: [StatusProvider] = []
         var interval: Double = 1
+        /// usage: run `codex app-server` now.
+        var codexCLI = false
         /// usage: read as if at this instant (for checks over a closed window).
         var now: Date?
         /// usage: count "today" in this zone.
@@ -67,6 +71,7 @@ public enum AICLI {
                     guard let port = UInt16(portText), port > 0 else { throw Problem(message: "Bad port in \"\(text)\"") }
                     do { o.endpoints.append(try ModelServerEndpoint(kind: kind, host: host, port: port, userAdded: true)) }
                     catch { throw Problem(message: "\(error)") }
+                case "--codex-cli": o.codexCLI = true
                 case "--speed-test": o.speedTestModel = try value(a)
                 case "--now":
                     let text = try value(a)
@@ -103,6 +108,12 @@ public enum AICLI {
     /// Runs `arguments` (the words after `ai`) and returns the exit status.
     public static func run(_ arguments: [String]) async -> Int32 {
         if arguments.contains("--help") || arguments.contains("-h") { print(help); return 0 }
+        if arguments.first == "statusline" {
+            // Claude Code runs this after every response with a JSON payload on standard input.
+            let payload = FileHandle.standardInput.readDataToEndOfFile()
+            print(ClaudeStatusLine.relay(payload: payload))
+            return 0
+        }
         do {
             let o = try Options.parse(arguments)
             switch o.sub {
@@ -142,8 +153,11 @@ public enum AICLI {
         return (report, sessions)
     }
 
-    static func readUsage(agents: [AgentSession], now: Date = Date(), timeZone: TimeZone = .current) async -> [ToolUsage] {
-        await CodingToolUsageReader().read(now: now, timeZone: timeZone, agents: agents)
+    static func readUsage(agents: [AgentSession], now: Date = Date(), timeZone: TimeZone = .current, codexCLI: Bool = false) async -> [ToolUsage] {
+        let adapters: [any CodingToolAdapter] = [
+            ClaudeCodeAdapter(), CodexAdapter(cli: CodexCLISource(isOn: { codexCLI })), CursorAdapter(),
+        ]
+        return await CodingToolUsageReader(adapters: adapters).read(now: now, timeZone: timeZone, agents: agents)
     }
 
     static func readStatus(_ providers: [StatusProvider]) async -> [ProviderStatus] {
@@ -212,7 +226,7 @@ public enum AICLI {
 
     static func usageCommand(_ o: Options) async throws {
         let now = o.now ?? Date()
-        let tools = await readUsage(agents: [], now: now, timeZone: o.timeZone ?? .current)
+        let tools = await readUsage(agents: [], now: now, timeZone: o.timeZone ?? .current, codexCLI: o.codexCLI)
         if o.json { return try printJSON(UsageOutput(takenAt: now, tools: tools)) }
         print(renderUsage(tools, now: now))
     }
@@ -293,7 +307,11 @@ public enum AICLI {
                 lines.append("  \(w.label.padding(toLength: 16, withPad: " ", startingAt: 0)) \(used)\(reset)\(age)")
             }
             if u.estimates.isEmpty, let r = u.estimatesUnavailableReason { lines.append("  estimate: " + r) }
-            if !u.estimates.isEmpty { lines.append("  ≈ counted from local logs (this Mac only, no limit, no countdown)") }
+            if let at = u.vendorDailyTokensReadAt, !u.vendorDailyTokens.isEmpty {
+                let days = u.vendorDailyTokens.suffix(7).map { "\($0.date) \(Format.grouped($0.tokens))" }.joined(separator: ", ")
+                lines.append("  tokens per day, as \(u.tool.displayName) counts them (read \(stamp(at, now: now))): \(days)")
+            }
+            if !u.estimates.isEmpty { lines.append("  ≈ counted from this Mac's logs (no limit, no countdown)") }
             for e in u.estimates {
                 let label: String = switch e.window {
                 case .currentBlock: e.totals.isAvailable ? "5-hour block since \(stamp(e.start, now: now))" : "5-hour block"
@@ -302,9 +320,8 @@ public enum AICLI {
                 }
                 var cells = "    \(label.padding(toLength: 30, withPad: " ", startingAt: 0))"
                 if let t = e.totals.value {
-                    cells += " ≈\(Format.grouped(t.messages)) msgs  \(Format.grouped(t.totalTokens)) tokens"
-                        + " (in \(Format.grouped(t.inputTokens)), out \(Format.grouped(t.outputTokens)),"
-                        + " cache read \(Format.grouped(t.cacheReadTokens)), cache write \(Format.grouped(t.cacheWriteTokens)))"
+                    cells += " ≈\(Format.grouped(t.messages)) msgs  in \(Format.grouped(t.inputTokens))  out \(Format.grouped(t.outputTokens))"
+                        + "  cache write \(Format.grouped(t.cacheWriteTokens))  cache read \(Format.grouped(t.cacheReadTokens))"
                 } else if let n = e.codeRequests?.value {
                     cells += " ≈\(Format.grouped(n)) requests that wrote code"
                 } else {

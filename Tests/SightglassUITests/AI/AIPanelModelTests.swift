@@ -35,18 +35,20 @@ import Testing
         #expect(line.used == nil)
         #expect(line.usedText == "stale since \(AIRows.stamp(written, now: now))")
         #expect(line.resetText == "window ended \(AIRows.stamp(ended, now: now))")
-        #expect(AIRows.mainFigure(tool([w]), now: now) == "stale")
+        #expect(AIRows.mainFigure(tool([w]), now: now) == "—")      // never "stale" as the card's figure
         // The same text the CLI prints for that window.
         let cli = AICLI.renderUsage([tool([w])], now: now)
         #expect(cli.contains(line.usedText))
         #expect(cli.contains(line.resetText))
     }
 
-    @Test func estimatesOnlyHaveNoCountdown() {
+    @Test func unknownLimitIsADashNotNoLimit() {
         let t = tool([], source: .usageLogs)
-        #expect(AIRows.mainFigure(t, now: now) == "no limit")
-        #expect(AIRows.sourceChip(.usageLogs) == "estimate")
-        #expect(AIRows.sourceChip(.localLimitFile) == "local files")
+        #expect(AIRows.mainFigure(t, now: now) == "—")
+        #expect(AIRows.sourceChip(.usageLogs) == "Estimate")
+        #expect(AIRows.sourceChip(.localLimitFile) == "Local files")
+        #expect(AIRows.sourceChip(.toolCLI) == "CLI")
+        #expect(AIRows.sourceChip(.statusLine) == "Live")
     }
 
     @Test func providerStatusIsOffByDefault() {
