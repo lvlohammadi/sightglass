@@ -51,13 +51,17 @@ formula, not a cask: Sightglass is signed ad hoc and not notarised, and since Ho
 cask of the prebuilt zip would arrive quarantined with no `--no-quarantine` to avoid it. A
 copy built on the user's Mac carries no quarantine flag.
 
-On each release, after the tag is pushed, `scripts/release.sh` prints the line that updates
-both copies of the formula:
+`Packaging/sightglass.rb` is the formula's one source; the tap holds an exact copy. On each
+release, after the tag is pushed, `scripts/release.sh` prints the line that writes the tag's
+url, sha256 and BUILD_NUMBER into this file and copies it unchanged to the tap:
 
 ```bash
-scripts/update-tap.sh X.Y.Z BUILD_NUMBER            # downloads the tag's archive, sets url, sha256, BUILD_NUMBER, pushes the tap
+scripts/update-tap.sh X.Y.Z BUILD_NUMBER            # downloads the tag's archive, updates this file, copies it to the tap, pushes the tap
 scripts/update-tap.sh X.Y.Z BUILD_NUMBER --dry-run  # shows the change, pushes nothing
+scripts/update-tap.sh --check                       # fails if the tap's formula differs from this file
 ```
+
+Commit the updated `Packaging/sightglass.rb` here too. Never edit the tap's copy by hand.
 
 ## The privileged helper
 
@@ -68,7 +72,7 @@ optional; the app works without it.
 It is a plain launchd daemon, not `SMAppService.daemon`, because `SMAppService` daemons
 are tied to a Team ID that an ad-hoc signature does not have. Registration is refused
 ("Operation not permitted"), or the job breaks at the first update with a launch
-constraint violation. A plain daemon in `/Library/LaunchDaemons`, installed by the owner with an
+constraint violation. A plain daemon in `/Library/LaunchDaemons`, installed by you with an
 administrator password, needs no certificate.
 
 - Install: Settings › Privacy › Install…, or `sudo "/Applications/Sightglass.app/Contents/Resources/helper/install-helper.sh" "$(id -u)"`.

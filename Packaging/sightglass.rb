@@ -1,6 +1,6 @@
-# Homebrew formula for Sightglass, built from source. It lives in the owner's tap
-# (github.com/lvlohammadi/homebrew-tap, as Formula/sightglass.rb); this copy is the one
-# kept with the code. Packaging/README.md says how to update it for a release.
+# Sightglass, built from source. The one source of this formula is Packaging/sightglass.rb
+# in github.com/lvlohammadi/sightglass; scripts/update-tap.sh copies it unchanged to the tap
+# (github.com/lvlohammadi/homebrew-tap, Formula/sightglass.rb). Change it there, not here.
 class Sightglass < Formula
   desc "Menu bar system monitor that shows what is using your Mac, and why"
   homepage "https://github.com/lvlohammadi/sightglass"
@@ -33,6 +33,8 @@ class Sightglass < Formula
         #{opt_prefix}/Sightglass.app
       To find it in Launchpad and Spotlight, link it into Applications:
         ln -sf "#{opt_prefix}/Sightglass.app" /Applications/Sightglass.app
+      That is a symbolic link into Homebrew's Cellar, not a copy: it follows upgrades,
+      and after `brew uninstall sightglass` remove it with rm /Applications/Sightglass.app.
       Built on this Mac, it opens without the approval a downloaded copy needs.
     EOS
   end

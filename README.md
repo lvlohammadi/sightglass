@@ -1,5 +1,9 @@
 # Sightglass
 
+[![CI](https://github.com/lvlohammadi/sightglass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lvlohammadi/sightglass/actions/workflows/ci.yml)
+[![Latest pre-release](https://img.shields.io/github/v/release/lvlohammadi/sightglass?include_prereleases&label=pre-release)](https://github.com/lvlohammadi/sightglass/releases)
+[![Licence: MIT](https://img.shields.io/github/license/lvlohammadi/sightglass)](LICENSE)
+
 A macOS menu bar monitor that answers one question: **what is using this Mac, and why.**
 
 <p align="center">
@@ -16,6 +20,22 @@ and git worktrees. A reading it cannot trust is a dash with the reason, never a 
 
 **Pre-release 0.1.0-beta.2.** Apple silicon, macOS 27 or later. Signed ad hoc, not by Apple.
 
+### Beta status
+
+A pre-release here means: every feature listed below is built and covered by tests, the
+figures are checked against the system's own tools, and settings or history may still change
+shape between pre-releases. It has been used daily on one Mac (an M3 Pro). Not yet tried by
+hand in the running app:
+
+- the optional privileged helper (never installed; its protocol and checks have unit tests);
+- the adapter for Apple's `container` runtime (tested only against recorded command output);
+- Claude Code's live limits through its status line;
+- Lens, Open at Login, and alert notifications arriving on screen.
+
+One cost question is open: the CPU panel pinned on screen measured between 1.86% and 3.46%
+of one core across runs on a busy Mac, against a 2% budget. It is being re-measured
+([docs/overhead.md](docs/overhead.md)).
+
 ## Install
 
 ### Homebrew
@@ -27,6 +47,7 @@ brew install lvlohammadi/tap/sightglass
 Builds Sightglass from its tagged source (about two minutes; the Xcode Command Line Tools
 are enough). Link the app into Applications to find it in Spotlight:
 `ln -sf "$(brew --prefix)/opt/sightglass/Sightglass.app" /Applications/Sightglass.app`.
+That is a symbolic link into Homebrew's Cellar, not a copy: it follows `brew upgrade`.
 
 ### Download
 
@@ -48,7 +69,10 @@ open it and move **Sightglass** to Applications. The first time you open it:
 2. Open **System Settings › Privacy & Security**, scroll to the message about Sightglass,
    click **Open Anyway** and confirm.
 
-That is needed once per downloaded version, because Sightglass has no Apple Developer ID.
+That is needed once per downloaded version: Sightglass is not signed by Apple or notarised,
+because that needs a paid Apple Developer membership, which I do not have. If macOS says the
+app "is damaged and can't be opened", see
+[Troubleshooting and FAQ](https://github.com/lvlohammadi/sightglass/wiki/Troubleshooting-and-FAQ#macos-says-the-app-is-damaged-cannot-be-opened-or-could-not-be-verified).
 The release page lists SHA-256 checksums (`SHA256SUMS.txt`).
 
 ### Build from source
@@ -165,7 +189,21 @@ command: [Quick start](https://github.com/lvlohammadi/sightglass/wiki/Quick-star
 [Building from source and contributing](https://github.com/lvlohammadi/sightglass/wiki/Building-from-source-and-contributing).
 
 Release notes: [CHANGELOG.md](CHANGELOG.md). Security reports: [SECURITY.md](SECURITY.md).
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Uninstall
+
+Quit Sightglass, delete the app (and `brew uninstall sightglass` for a Homebrew install), then
+`rm -rf ~/Library/Application\ Support/Sightglass && defaults delete io.github.lvlohammadi.sightglass`
+to remove its history and settings. If you turned on the optional helper or Claude Code's
+live limits, undo them first:
+[Installation › Uninstalling](https://github.com/lvlohammadi/sightglass/wiki/Installation#uninstalling).
 
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+The app icon is original to this project. Product names, logos and app icons that Sightglass
+shows (for apps on your Mac, container runtimes and coding tools) belong to their owners;
+showing them implies no endorsement.

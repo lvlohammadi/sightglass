@@ -108,13 +108,14 @@ jobs:
           scripts/make-app.sh
           # With Xcode the icon must be the layered one, not the flat fallback.
           test -f build/Sightglass.app/Contents/Resources/Assets.car
+          # No home-folder path of the runner may be in the app.
+          scripts/check-paths.sh build/Sightglass.app
 
       - name: Package
         id: package
         run: |
           name="Sightglass-$(scripts/version.sh)-$(scripts/version.sh --build)"
           ditto -c -k --keepParent build/Sightglass.app "build/$name.zip"
-          ditto -c -k build/dSYMs "build/$name-dSYMs.zip"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -122,6 +123,5 @@ jobs:
           name: ${{ steps.package.outputs.name }}
           path: |
             build/${{ steps.package.outputs.name }}.zip
-            build/${{ steps.package.outputs.name }}-dSYMs.zip
           retention-days: 14
           if-no-files-found: error
