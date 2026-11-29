@@ -1,0 +1,192 @@
+import Foundation
+import Observation
+import SightglassEngine
+import SightglassNetwork
+
+/// One row of the Apps or Sites list: rate now, total in the range, share of that total, and the
+/// other dimension for when the row is opened.
+struct TrafficRow: Equatable, Identifiable {
+    var id: String
+    var name: String
+    var isEstimated: Bool
+    var kind: OwnerKind?
+    var rate: TrafficRate?
+    var total: TrafficAmount
+    var share: Double
+    var children: [TrafficChild]
+}
+
+struct TrafficChild: Equatable, Identifiable {
+    var id: String
+    var name: String
+    var isEstimated: Bool
+    var total: TrafficAmount
+}
+
+/// Turns module data into rows. Pure, so it is tested without views.
+enum NetworkRows {
+    /// Apps: rate from the live window, totals and sites from the range report.
+    static func apps(live: [AppTraffic]?, range: TrafficReport?, limit: Int = 8) -> [TrafficRow] {
+        let rates = Dictionary((live ?? []).map { ($0.app.key, $0.rate) }, uniquingKeysWith: { a, _ in a })
+        let source = range?.apps ?? live ?? []
+        let sum = source.reduce(UInt64(0)) { $0 + $1.amount.totalBytes }
+        return source.prefix(limit).map { a in
+            TrafficRow(id: a.app.key, name: a.app.name, isEstimated: false, kind: a.app.kind, rate: rates[a.app.key] ?? nil,
+                       total: a.amount, share: sum > 0 ? Double(a.amount.totalBytes) / Double(sum) : 0,
+                       children: a.sites.prefix(5).map { TrafficChild(id: $0.item.key, name: $0.item.label, isEstimated: $0.item.isEstimated, total: $0.amount) })
+        }
+    }
+
+    /// Sites: the same, the other way round.
+    static func sites(live: [SiteTraffic]?, range: TrafficReport?, limit: Int = 8) -> [TrafficRow] {
+        let rates = Dictionary((live ?? []).map { ($0.site.key, $0.rate) }, uniquingKeysWith: { a, _ in a })
+        let source = range?.sites ?? live ?? []
+        let sum = source.reduce(UInt64(0)) { $0 + $1.amount.totalBytes }
+        return source.prefix(limit).map { s in
+            TrafficRow(id: s.site.key, name: s.site.label, isEstimated: s.site.isEstimated, kind: nil, rate: rates[s.site.key] ?? nil,
+                       total: s.amount, share: sum > 0 ? Double(s.amount.totalBytes) / Double(sum) : 0,
+                       children: s.apps.prefix(5).map { TrafficChild(id: $0.item.key, name: $0.item.name, isEstimated: false, total: $0.amount) })
+        }
+    }
+
+    /// With a full tunnel, apps' sites become stand-in addresses or the tunnel server. Returns the
+    /// short label to show once, or nil.
+    static func tunnelNote(_ tunnel: Reading<TunnelState>, sites: [SiteTraffic]?) -> String? {
+        guard let t = tunnel.value, t.active, t.fullTunnel else { return nil }
+        let name = t.serviceName ?? t.owner?.processName ?? t.interface ?? "tunnel"
+        return "Sites via \(name)"
+    }
+
+    /// Bytes of a total as text, through the engine's formatter.
+    static func bytes(_ amount: TrafficAmount) -> String { Format.bytes(amount.totalBytes).text }
+
+    /// Milliseconds from seconds, two significant places.
+    static func milliseconds(_ seconds: Double?) -> Shown {
+        guard let seconds else { return .dash("No reply") }
+        return Shown(text: Format.trimmed(seconds * 1000), unit: "ms")
+    }
+}
+
+/// What the network panel and area show. Reads only between `activate()` and `deactivate()`.
+@MainActor @Observable
+final class NetworkPanelModel {
+    enum ListMode: String, CaseIterable { case apps, sites }
+
+    private(set) var sample: NetworkSample?
+    private(set) var link: LinkDetails?
+    private(set) var tunnel: Reading<TunnelState> = .unavailable("Not checked yet")
+    private(set) var quality: QualityReport?
+    /// Router round trips, newest last (nil = lost).
+    private(set) var latencies: [Double?] = []
+    private(set) var rangeReport: TrafficReport?
+    private(set) var usage: [UsagePeriod] = []
+    private(set) var speed = SpeedTestHistory(capacity: 10)
+    private(set) var speedRunning = false
+    private(set) var speedError: String?
+    private(set) var isActive = false
+    var privacy = PrivacySettings(siteHistory: .hours(24)) {
+        didSet { let p = privacy; Task { await source.setPrivacy(p) } }
+    }
+
+    private let source: any NetworkFeedSource
+    private var loop: Task<Void, Never>?
+    private var users = 0
+    /// Seconds between traffic samples while open.
+    let interval: Double
+
+    init(source: any NetworkFeedSource, interval: Double = 2) {
+        self.source = source
+        self.interval = interval
+    }
+
+    /// The one live model shared by the panel and the window.
+    static let shared = NetworkPanelModel(source: LiveNetworkSource())
+
+    /// A view opened. Reading starts with the first one.
+    func activate() {
+        users += 1
+        guard loop == nil else { return }
+        isActive = true
+        loop = Task { [weak self] in await self?.run() }
+    }
+
+    /// A view closed. Reading stops with the last one.
+    func deactivate() {
+        users = max(0, users - 1)
+        guard users == 0 else { return }
+        loop?.cancel()
+        loop = nil
+        isActive = false
+    }
+
+    /// One pass of everything; the loop and tests call it.
+    func refresh(tick: Int) async {
+        let s = await source.sample()
+        sample = s
+        if tick % 15 == 0 {
+            link = await source.link()
+            tunnel = await source.tunnel()
+        }
+        if tick % 2 == 0, let round = await source.qualityRound() {
+            latencies.append(round.router?.roundTrip)
+            if latencies.count > 60 { latencies.removeFirst(latencies.count - 60) }
+            quality = await source.qualityReport()
+        }
+        if tick % 5 == 0 { await refreshTotals() }
+    }
+
+    func refreshTotals(now: Date = Date()) async {
+        rangeReport = await source.report(TrafficQuery(range: TrafficRange.today(now: now), scope: .external))
+        usage = [
+            UsagePeriod.from("Today", await source.report(TrafficQuery(range: TrafficRange.today(now: now), scope: .all))),
+            UsagePeriod.from("Week", await source.report(TrafficQuery(range: TrafficRange.thisWeek(now: now), scope: .all))),
+            UsagePeriod.from("Month", await source.report(TrafficQuery(range: TrafficRange.thisMonth(now: now), scope: .all))),
+        ]
+    }
+
+    private func run() async {
+        var tick = 0
+        while !Task.isCancelled {
+            await refresh(tick: tick)
+            tick += 1
+            try? await Task.sleep(for: .seconds(interval))
+        }
+    }
+
+    /// Runs the speed test now. It loads the connection for about 15 s, so only on request.
+    func runSpeedTest() {
+        guard !speedRunning else { return }
+        speedRunning = true
+        speedError = nil
+        Task {
+            let result = await source.speedTest()
+            if let r = result.value { speed.add(r) } else { speedError = result.reason }
+            speedRunning = false
+        }
+    }
+
+    func clearSites() { Task { await source.clearSites(); await refreshTotals() } }
+
+    // MARK: Derived
+
+    func rows(_ mode: ListMode) -> [TrafficRow] {
+        switch mode {
+        case .apps: NetworkRows.apps(live: sample?.apps.value, range: rangeReport)
+        case .sites: NetworkRows.sites(live: sample?.sites.value, range: rangeReport)
+        }
+    }
+
+    /// Why the list is empty, or nil when it has rows.
+    func listState(_ mode: ListMode) -> String? {
+        guard let sample else { return isActive ? "Starting" : "Open to start" }
+        if let reason = sample.apps.reason, rangeReport?.apps.isEmpty ?? true { return reason }
+        return rows(mode).isEmpty ? "No traffic yet" : nil
+    }
+
+    var tunnelNote: String? { NetworkRows.tunnelNote(tunnel, sites: sample?.sites.value) }
+
+    var dropsToday: Int {
+        let start = Calendar.current.startOfDay(for: Date())
+        return (quality?.drops ?? []).filter { $0.start >= start }.count
+    }
+}
