@@ -23,6 +23,7 @@ enum Rules {
         case .networkDominance: try await networkDominance(c)
         case .idleCost: try await idleCost(c)
         case .connectivityDrops: try await connectivityDrops(c)
+        case .poorInternet: try await poorInternet(c)
         }
     }
 
@@ -512,6 +513,37 @@ enum Rules {
             rule: .connectivityDrops, severity: drops.count >= 3 ? .warning : .info, entity: .machine, summary: summary,
             facts: facts, episode: range, evidence: Evidence(range: range, series: [InsightSeries.networkConnected.key]),
             ongoing: c.isOngoing(last.end, step: 10)))
+        return out
+    }
+
+    /// Poor internet quality: loss or round trip to the user's public target above the
+    /// thresholds for at least `poorDuration`, from the probe rounds the recorder stores.
+    static func poorInternet(_ c: RuleContext) async throws -> RuleResult {
+        let t = c.thresholds
+        let step: TimeInterval = 60
+        let loss = try await c.history.series(.internetLoss, in: c.lookback, step: step)
+        let latency = try await c.history.series(.internetLatency, in: c.lookback, step: step)
+        var out = RuleResult()
+        guard !loss.points.isEmpty else {
+            out.notes.append(missing(.poorInternet, SeriesDescriptor.internetLoss.key)); return out
+        }
+        let latencyAt = Dictionary(latency.points.map { ($0.start, $0.average) }, uniquingKeysWith: { a, _ in a })
+        let lossSteps = c.steps(loss.points)
+        let poor = Runs.find(lossSteps, gaps: loss.gaps) { step in
+            step.level >= t.poorLoss || (latencyAt[step.start] ?? 0) >= t.poorLatencyMilliseconds
+        }.filter { $0.duration >= t.poorDuration }
+        guard let worst = poor.max(by: { $0.duration < $1.duration }), let last = poor.last else { return out }
+        let worstLatency = latency.points.filter { $0.start >= worst.start && $0.start < worst.end }.map(\.average).max()
+        var facts = [Fact("loss", worst.average, .fraction, range: worst.range),
+                     Fact("poor for", worst.duration, .seconds, range: worst.range)]
+        if let worstLatency { facts.append(Fact("highest round trip", worstLatency, .milliseconds, range: worst.range)) }
+        let summary = "The internet was poor for \(facts[1].text) (\(c.span(worst.range))): \(facts[0].text) of probes lost"
+            + (worstLatency != nil ? ", round trips up to \(facts[2].text)." : ".")
+        out.findings.append(Finding(
+            rule: .poorInternet, severity: worst.average >= 0.2 ? .warning : .info, entity: .machine, summary: summary,
+            facts: facts, episode: worst.range,
+            evidence: Evidence(range: worst.range, series: [SeriesDescriptor.internetLoss.key, SeriesDescriptor.internetLatency.key]),
+            ongoing: c.isOngoing(last.end, step: step)))
         return out
     }
 }
