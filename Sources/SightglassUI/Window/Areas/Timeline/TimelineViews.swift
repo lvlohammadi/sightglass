@@ -236,6 +236,14 @@ struct StretchCard: View {
     var vm: TimelineViewModel
     var body: some View {
         AreaSection(title: "Selected stretch", trailing: vm.selection.map { "\($0.start.areaClock)–\($0.end.areaClock)" }) {
+            if let data = vm.data, let selection = vm.selection {
+                Menu("Export") {
+                    ForEach(TimelineExport.Format.allCases, id: \.self) { format in
+                        Button(format.rawValue.uppercased() + "…") { _ = try? TimelineExport.save(data, range: selection, format: format) }
+                    }
+                }
+                .menuStyle(.borderlessButton).fixedSize().font(Tokens.Typography.smallSemibold)
+            }
             if let s = vm.summary {
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
                     GridRow {

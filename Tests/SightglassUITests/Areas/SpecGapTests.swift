@@ -55,3 +55,46 @@ import SightglassInsights
         #expect(BaselineBandShape(steps: memory.band).path(in: CGRect(x: 0, y: 0, width: 100, height: 50)).isEmpty == false)
     }
 }
+
+@MainActor @Suite struct TimelineExportTests {
+    @Test func csvHasEveryStepAndEmptyCellsInGaps() async throws {
+        let h = await areaHistory()
+        let vm = TimelineViewModel(source: { h }, now: { areaAt(60) })
+        await vm.load()
+        let data = try #require(vm.data)
+        let csv = TimelineExport.csv(data, range: TimeRange(start: areaAt(29), end: areaAt(41)))
+        let lines = csv.split(separator: "\n").map(String.init)
+        #expect(lines[0] == "start,seconds,cpu_cores,memory_bytes,swap_bytes,power_watts,network_bytes_per_second,cpu_temperature_celsius")
+        // 29:00–30:00 recorded (6 steps of 10 s), 30–40 asleep (no rows), 40–41 recorded (6 steps).
+        #expect(lines.count == 1 + 12)
+        let first = lines[1].split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+        #expect(first[0] == JSONOutput.timestamp(areaAt(29)))
+        #expect(first[1] == "10")
+        #expect(Double(first[2]) == 2.5)
+        #expect(first[3] == String(12 * 1_073_741_824))
+        #expect(Double(first[7]) == 85)
+        let after = lines[7].split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+        #expect(after[0] == JSONOutput.timestamp(areaAt(40)))
+        #expect(Double(after[2]) == 0.5)
+    }
+
+    @Test func jsonHasNullsNotZeros() async throws {
+        let h = InMemoryHistory()
+        // Two steps: the first with CPU only, the second with CPU and memory.
+        await h.record(VitalsSample(time: areaAt(0).addingTimeInterval(9.5), durationNanoseconds: 10_000_000_000, values: [SeriesValue(.cpuTotal, Int64(1e10))]))
+        await h.record(VitalsSample(time: areaAt(0).addingTimeInterval(19.5), durationNanoseconds: 10_000_000_000,
+                                    values: [SeriesValue(.cpuTotal, Int64(2e10)), SeriesValue(.memoryUsed, 1_000)]))
+        let vm = TimelineViewModel(source: { h }, now: { areaAt(1) })
+        await vm.load()
+        let data = try #require(vm.data)
+        let bytes = try TimelineExport.json(data, range: TimeRange(start: areaAt(0), end: areaAt(1)))
+        let object = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        let rows = try #require(object["rows"] as? [[String: Any]])
+        #expect(rows.count == 2)
+        #expect(rows[0]["cpu_cores"] as? Double == 1)
+        #expect(rows[0]["memory_bytes"] is NSNull)
+        #expect(rows[1]["memory_bytes"] as? Double == 1_000)
+        #expect(object["step_seconds"] as? Double == 10)
+        #expect(TimelineExport.csv(data, range: TimeRange(start: areaAt(0), end: areaAt(1))).contains(",1,,,"))
+    }
+}
