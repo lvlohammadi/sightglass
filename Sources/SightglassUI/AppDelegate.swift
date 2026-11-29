@@ -24,6 +24,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
+        // First launch: what Sightglass reads, the menu bar choice, permissions.
+        if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
+        // Asks once a day whether a newer release exists, when the user left that on.
+        UpdateChecker.shared.start()
         // History on disk: the recorder writes what the sampler publishes, in its own task.
         if !arguments(contains: "--no-history") {
             // --history-file <path>: record somewhere else (measurements, tests).
@@ -120,15 +124,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     func openSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 520),
-                                  styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 680),
+                                  styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             window.title = "Sightglass Settings"
-            let content = VStack(alignment: .leading, spacing: 0) {
-                SettingsView(settings: model.settings)
-                PerformanceModeSection(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
+            let content = ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    SettingsView(settings: model.settings)
+                    VStack(alignment: .leading, spacing: 18) {
+                        PerformanceModeSection(settings: model.settings, effective: { [weak self] in self?.performance.effectiveMode })
+                        LoginItemToggle(loginItem: .shared)
+                        UpdateSettingsRow(checker: .shared)
+                        PermissionsSection(center: .shared)
+                        OutboundConnectionsList(connections: .shared)
+                    }
                     .padding([.horizontal, .bottom], 20)
+                }
             }
-            window.contentView = NSHostingView(rootView: content)
+            let hosting = NSHostingView(rootView: content)
+            hosting.sizingOptions = []
+            window.contentView = hosting
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window

@@ -217,7 +217,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         menu.addItem(show)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Quit Sightglass", action: #selector(quit), keyEquivalent: "q").target = self
+        // Open at Login, Restart and Quit (Shell/Lifecycle).
+        for item in ShellMenuItems.make() { menu.addItem(item) }
 
         guard let item = items[module]?.item else { return }
         item.menu = menu

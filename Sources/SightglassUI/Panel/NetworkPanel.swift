@@ -41,6 +41,7 @@ struct NetworkPanel: View {
 
             KeyValueCard {
                 KeyValueRow(key: "Interface", value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? "No default route"))
+                PermissionPrompt(kind: .location, center: .shared)
                 if let w = feed.link?.wifi {
                     KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) },
                                 note: w.noise.value.map { "noise \($0)" })

@@ -32,6 +32,7 @@ struct AlertRuleList: View {
     var body: some View {
         AreaSection(title: "Rules", trailing: "\(vm.rules.count)") {
             if vm.rules.isEmpty { QuietNote(text: "No rules.") }
+            if vm.rules.contains(where: \.enabled) { PermissionPrompt(kind: .notifications, center: .shared) }
             ForEach(vm.rules) { rule in
                 HStack(alignment: .top, spacing: 10) {
                     Toggle("", isOn: Binding(get: { rule.enabled }, set: { vm.setEnabled(rule.id, $0) }))

@@ -24,7 +24,10 @@ struct MainWindowView: View {
                 TitleBar(model: model, area: state.area)
                 Hairline()
                 ScrollView {
-                    content
+                    VStack(alignment: .leading, spacing: 12) {
+                        UpdateBanner(checker: .shared)
+                        content
+                    }
                         .padding(Tokens.Space.windowPad)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
