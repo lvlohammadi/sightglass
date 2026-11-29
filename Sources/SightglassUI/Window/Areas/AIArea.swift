@@ -71,7 +71,7 @@ struct AIEstimatesSection: View {
     static func label(_ e: UsageEstimate) -> String {
         switch e.window {
         case .currentBlock: "5-hour block"
-        case .today: "Today"
+        case .today: String(localized: "Today")
         default: "Last 7 days"
         }
     }
@@ -97,7 +97,7 @@ struct AIEndpointsCard: View {
                 }
                 .font(.system(size: 12))
             }
-            if feed.endpoints.isEmpty { QuietNote(text: "Default ports only") }
+            if feed.endpoints.isEmpty { QuietNote(text: String(localized: "Default ports only")) }
             HStack(spacing: 6) {
                 Picker("", selection: $kind) {
                     ForEach(ModelServerKind.allCases, id: \.self) { Text($0.displayName).tag($0) }

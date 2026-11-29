@@ -20,10 +20,10 @@ struct NetworkQualityCard: View {
             }
             if let stats {
                 HStack(spacing: 14) {
-                    figure("Latency", NetworkRows.milliseconds(stats.median))
-                    figure("Jitter", NetworkRows.milliseconds(stats.jitter))
-                    figure("Loss", stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
-                    figure("DNS", dns)
+                    figure(String(localized: "Latency"), NetworkRows.milliseconds(stats.median))
+                    figure(String(localized: "Jitter"), NetworkRows.milliseconds(stats.jitter))
+                    figure(String(localized: "Loss"), stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
+                    figure(String(localized: "DNS"), dns)
                     Spacer(minLength: 0)
                 }
                 LatencyLine(values: latencies)
@@ -50,10 +50,10 @@ struct NetworkQualityCard: View {
 
     static func label(_ r: QualityRating) -> String {
         switch r {
-        case .good: "Good"
-        case .fair: "Fair"
-        case .poor: "Poor"
-        case .down: "Down"
+        case .good: String(localized: "Good")
+        case .fair: String(localized: "Fair")
+        case .poor: String(localized: "Poor")
+        case .down: String(localized: "Down")
         case .unknown: "—"
         }
     }
@@ -109,7 +109,7 @@ struct NetworkSpeedCard: View {
                 Text(last?.proxied == true ? "Through a proxy" : "Via loopback")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn).help(notes.joined(separator: " "))
             } else if last == nil, !running {
-                QuietNote(text: "No test yet")
+                QuietNote(text: String(localized: "No test yet"))
             }
         }
         .padding(10)
@@ -139,8 +139,8 @@ struct NetworkTrafficList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(title: "Who is using it") {
-                Segmented(options: [(.apps, "Apps", true), (.sites, "Sites", true)], selection: $mode, label: "List")
+            SectionTitle(title: String(localized: "Who is using it")) {
+                Segmented(options: [(.apps, "Apps", true), (.sites, "Sites", true)], selection: $mode, label: String(localized: "List"))
             }
             if let note = model.tunnelNote, mode == .sites || open != nil {
                 Text("≈ \(note)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
@@ -190,7 +190,7 @@ struct NetworkTrafficList: View {
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                     .padding(.leading, 28)
                 }
-                if row.children.isEmpty { QuietNote(text: "Nothing recorded").padding(.leading, 24) }
+                if row.children.isEmpty { QuietNote(text: String(localized: "Nothing recorded")).padding(.leading, 24) }
             }
         }
         .font(.system(size: 12))
@@ -206,7 +206,7 @@ struct NetworkUsageCard: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Usage")
             if usage.isEmpty || usage.allSatisfy({ $0.total.totalBytes == 0 }) {
-                QuietNote(text: "Counted while Sightglass is open")
+                QuietNote(text: String(localized: "Counted while Sightglass is open"))
             } else {
                 ForEach(usage) { p in
                     HStack {
@@ -228,7 +228,7 @@ struct NetworkUsageCard: View {
 /// The tunnel as a best guess, naming the app behind it.
 func tunnelShown(_ tunnel: Reading<TunnelState>) -> Shown {
     guard let t = tunnel.value else { return .dash(tunnel.reason ?? "Not checked") }
-    guard t.active else { return Shown(text: "None", state: .estimated) }
+    guard t.active else { return Shown(text: String(localized: "None"), state: .estimated) }
     let who = t.serviceName ?? t.owner?.processName ?? "On"
     return Shown(text: "\(who)\(t.interface.map { " · \($0)" } ?? "")", state: .estimated)
 }

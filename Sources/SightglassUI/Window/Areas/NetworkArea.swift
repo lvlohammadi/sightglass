@@ -38,14 +38,14 @@ struct NetworkArea: View {
     private var explorerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Segmented(options: NetworkExplorer.View.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.view, label: "View")
+                Segmented(options: NetworkExplorer.View.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.view, label: String(localized: "View"))
                 Spacer()
                 if explorer.view == .sites {
                     Toggle("Group by domain", isOn: Binding(get: { explorer.grouping == .registrableDomain },
                                                             set: { explorer.grouping = $0 ? .registrableDomain : .fullName }))
                         .toggleStyle(.checkbox).controlSize(.small)
                 }
-                Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.range, label: "Range")
+                Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.range, label: String(localized: "Range"))
             }
             if let note = feed.tunnelNote, explorer.view != .apps {
                 Text("≈ \(note)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -197,8 +197,8 @@ struct NetworkPublicAddressCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(title: "Public address") {
-                DrawnSwitch(isOn: $explorer.publicSettings.enabled, label: "Public address lookup")
+            SectionTitle(title: String(localized: "Public address")) {
+                DrawnSwitch(isOn: $explorer.publicSettings.enabled, label: String(localized: "Public address lookup"))
             }
             if explorer.publicSettings.enabled {
                 Picker("Lookup", selection: $choice) {
@@ -228,7 +228,7 @@ struct NetworkPublicAddressCard: View {
                     QuietNote(text: explorer.publicAddress.reason ?? "")
                 }
             } else {
-                QuietNote(text: "Off")
+                QuietNote(text: String(localized: "Off"))
             }
         }
         .padding(10)

@@ -10,7 +10,7 @@ struct AppsContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Segmented(options: AppsViewModel.Mode.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.mode, label: "View")
+                Segmented(options: AppsViewModel.Mode.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.mode, label: String(localized: "View"))
                     .frame(width: 200)
                 SearchField(text: $vm.filter).frame(maxWidth: 260)
                 Spacer()
@@ -64,21 +64,21 @@ struct OwnerTable: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                SortHeader(title: "Owner", column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
-                SortHeader(title: "CPU", column: .cpu, sort: $vm.sort, width: Self.column)
-                SortHeader(title: "Memory", column: .memory, sort: $vm.sort, width: Self.column)
-                SortHeader(title: "Energy", column: .energy, sort: $vm.sort, width: Self.column)
-                SortHeader(title: "Disk", column: .disk, sort: $vm.sort, width: Self.column)
+                SortHeader(title: String(localized: "Owner"), column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
+                SortHeader(title: String(localized: "CPU"), column: .cpu, sort: $vm.sort, width: Self.column)
+                SortHeader(title: String(localized: "Memory"), column: .memory, sort: $vm.sort, width: Self.column)
+                SortHeader(title: String(localized: "Energy"), column: .energy, sort: $vm.sort, width: Self.column)
+                SortHeader(title: String(localized: "Disk"), column: .disk, sort: $vm.sort, width: Self.column)
                 Text("Network").capStyle().frame(width: Self.column, alignment: .trailing)
                 Text("GPU").capStyle().frame(width: 52, alignment: .trailing).help(AppsTable.gpuReason)
             }
             .padding(.bottom, 8)
             Hairline()
             if vm.current?.attribution == nil {
-                QuietNote(text: "Waiting for the first process sweep…").padding(.vertical, 12)
+                QuietNote(text: String(localized: "Waiting for the first process sweep…")).padding(.vertical, 12)
             } else {
                 let rows = vm.rows
-                if rows.isEmpty { QuietNote(text: "No owner matches.").padding(.vertical, 12) }
+                if rows.isEmpty { QuietNote(text: String(localized: "No owner matches.")).padding(.vertical, 12) }
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         AppRowView(row: row, selected: vm.selection == row.id).onTapGesture { vm.selection = row.id }
@@ -130,16 +130,16 @@ struct ProcessTable: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                SortHeader(title: "Process", column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
+                SortHeader(title: String(localized: "Process"), column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
                 Text("Owner").capStyle().frame(width: 150, alignment: .leading)
-                SortHeader(title: "CPU", column: .cpu, sort: $vm.sort, width: 70)
-                SortHeader(title: "Memory", column: .memory, sort: $vm.sort, width: 80)
-                SortHeader(title: "Energy", column: .energy, sort: $vm.sort, width: 70)
+                SortHeader(title: String(localized: "CPU"), column: .cpu, sort: $vm.sort, width: 70)
+                SortHeader(title: String(localized: "Memory"), column: .memory, sort: $vm.sort, width: 80)
+                SortHeader(title: String(localized: "Energy"), column: .energy, sort: $vm.sort, width: 70)
             }
             .padding(.bottom, 8)
             Hairline()
             if vm.processes == nil {
-                QuietNote(text: "Measuring processes over two seconds…").padding(.vertical, 12)
+                QuietNote(text: String(localized: "Measuring processes over two seconds…")).padding(.vertical, 12)
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(vm.processRows.prefix(200)) { p in
@@ -182,10 +182,10 @@ struct AppInspector: View {
                 }
                 if let h = vm.inspector {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        mini("CPU", h.cpu, Tokens.Palette.cpu, AppsTable.row(usage).cpu)
-                        mini("Memory", h.memory, Tokens.Palette.memory, AppsTable.row(usage).memory)
-                        mini("Energy", h.energy, Tokens.Palette.power, AppsTable.row(usage).energy)
-                        mini("Disk writes", h.disk, Tokens.Palette.disk, AppsTable.row(usage).disk)
+                        mini(String(localized: "CPU"), h.cpu, Tokens.Palette.cpu, AppsTable.row(usage).cpu)
+                        mini(String(localized: "Memory"), h.memory, Tokens.Palette.memory, AppsTable.row(usage).memory)
+                        mini(String(localized: "Energy"), h.energy, Tokens.Palette.power, AppsTable.row(usage).energy)
+                        mini(String(localized: "Disk writes"), h.disk, Tokens.Palette.disk, AppsTable.row(usage).disk)
                     }
                     ForEach(h.marks, id: \.self) { Chip(text: $0, style: .warn) }
                     ForEach(h.unclaimed.prefix(1), id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3) }
@@ -216,7 +216,7 @@ struct AppInspector: View {
                     Button("Quit \(owner.name)…") { vm.pendingQuit = owner }
                 }
             } else {
-                QuietNote(text: "Select an owner.")
+                QuietNote(text: String(localized: "Select an owner."))
             }
         }
         .padding(Tokens.Space.cardPadH)

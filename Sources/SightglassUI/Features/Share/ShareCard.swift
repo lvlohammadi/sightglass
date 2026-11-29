@@ -116,7 +116,7 @@ struct ShareMomentButton: View {
     @State private var error: String?
 
     var body: some View {
-        IconButton(symbol: "square.and.arrow.up", label: "Share this moment") { open = true }
+        IconButton(symbol: "square.and.arrow.up", label: String(localized: "Share this moment")) { open = true }
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
                     Toggle("Hide app names", isOn: $model.hideNames).toggleStyle(.checkbox)

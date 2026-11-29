@@ -42,7 +42,7 @@ struct PackagesAreaContent: View {
             }
             ForEach(vm.results, id: \.self) { Text($0).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2) }
             switch vm.phase {
-            case .loading: QuietNote(text: "Measuring caches, dependency folders and toolchains…")
+            case .loading: QuietNote(text: String(localized: "Measuring caches, dependency folders and toolchains…"))
             case .unavailable(let reason): QuietNote(text: reason)
             case .ready, .stale:
                 if let u = vm.update {
@@ -99,7 +99,7 @@ struct PackagesAreaContent: View {
     private func caches(_ u: PackagesUpdate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Package managers and shared caches")
-            if u.caches.isEmpty && u.tools.isEmpty { EmptyLine(text: "No package managers found.") }
+            if u.caches.isEmpty && u.tools.isEmpty { EmptyLine(text: String(localized: "No package managers found.")) }
             VStack(spacing: 0) {
                 ForEach(u.tools) { t in
                     HStack(spacing: 10) {
@@ -136,12 +136,12 @@ struct PackagesAreaContent: View {
 
     private func folders(_ u: PackagesUpdate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(title: "Dependency folders") {
+            SectionTitle(title: String(localized: "Dependency folders")) {
                 if vm.selectedBytes > 0 || !vm.selectedFolders.isEmpty || !vm.selectedCaches.isEmpty {
                     Button("Clean selected (\(Format.diskBytes(vm.selectedBytes).text))…") { vm.reviewSelection() }
                 }
             }
-            if u.folders.isEmpty { EmptyLine(text: "No dependency folders under the scanned folders.") } else {
+            if u.folders.isEmpty { EmptyLine(text: String(localized: "No dependency folders under the scanned folders.")) } else {
                 TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing), ("LINKED", 80, .trailing),
                                       ("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
                 VStack(spacing: 0) {
@@ -175,7 +175,7 @@ struct PackagesAreaContent: View {
     private func toolchains(_ u: PackagesUpdate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Toolchains")
-            if u.toolchains.isEmpty { EmptyLine(text: "No version-managed toolchains found.") }
+            if u.toolchains.isEmpty { EmptyLine(text: String(localized: "No version-managed toolchains found.")) }
             VStack(spacing: 0) {
                 ForEach(u.toolchains) { t in
                     HStack(spacing: 10) {

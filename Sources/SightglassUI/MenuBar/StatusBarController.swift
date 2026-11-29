@@ -207,7 +207,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let pause = menu.addItem(withTitle: model.isPaused ? "Resume recording" : "Pause recording", action: #selector(togglePause), keyEquivalent: "")
         pause.target = self
 
-        let show = NSMenuItem(title: "Show in menu bar", action: nil, keyEquivalent: "")
+        let show = NSMenuItem(title: String(localized: "Show in menu bar"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         for item in model.settings.items {
             let entry = submenu.addItem(withTitle: item.module.settingsTitle, action: #selector(toggleItem(_:)), keyEquivalent: "")

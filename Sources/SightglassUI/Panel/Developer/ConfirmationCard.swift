@@ -18,19 +18,19 @@ struct Confirmation: Equatable {
     static func of(_ action: DeveloperAction) -> Confirmation {
         switch action {
         case .startContainer(let id, let name, let runtime):
-            Confirmation(title: "Start \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/start", "on \(runtime.kind.displayName)"],
+            Confirmation(title: String(localized: "Start \(name)?"), lines: ["POST /containers/\(String(id.prefix(12)))/start", "on \(runtime.kind.displayName)"],
                          total: nil, verb: "Start", irreversible: false)
         case .restartContainer(let id, let name, let runtime):
-            Confirmation(title: "Restart \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/restart", "on \(runtime.kind.displayName)"],
+            Confirmation(title: String(localized: "Restart \(name)?"), lines: ["POST /containers/\(String(id.prefix(12)))/restart", "on \(runtime.kind.displayName)"],
                          total: nil, verb: "Restart", irreversible: false)
         case .stopContainer(let id, let name, let runtime):
-            Confirmation(title: "Stop \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/stop", "on \(runtime.kind.displayName)"],
+            Confirmation(title: String(localized: "Stop \(name)?"), lines: ["POST /containers/\(String(id.prefix(12)))/stop", "on \(runtime.kind.displayName)"],
                          total: nil, verb: "Stop", irreversible: false)
         case .removeWorktree(let path, let branch):
-            Confirmation(title: "Remove worktree?", lines: ["git worktree remove \(path)", "Branch \(branch ?? "—") is kept"],
+            Confirmation(title: String(localized: "Remove worktree?"), lines: ["git worktree remove \(path)", "Branch \(branch ?? "—") is kept"],
                          total: nil, verb: "Remove", irreversible: true)
         case .quitProcess(let pid, let name, let port):
-            Confirmation(title: "Quit \(name)?", lines: ["kill -TERM \(pid)", "Frees port \(port)"], total: nil, verb: "Quit", irreversible: false)
+            Confirmation(title: String(localized: "Quit \(name)?"), lines: ["kill -TERM \(pid)", "Frees port \(port)"], total: nil, verb: "Quit", irreversible: false)
         }
     }
 }
@@ -55,7 +55,7 @@ struct ConfirmationCard: View {
             .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
             HStack {
                 if let total = confirmation.total { Text(total).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text1) }
-                if confirmation.irreversible { Chip(text: "Cannot be undone", style: .warn) }
+                if confirmation.irreversible { Chip(text: String(localized: "Cannot be undone"), style: .warn) }
                 Spacer()
                 Button("Cancel", action: onCancel).keyboardShortcut(.cancelAction)
                 Button(confirmation.verb, role: .destructive, action: onConfirm)

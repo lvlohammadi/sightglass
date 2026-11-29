@@ -28,20 +28,20 @@ struct HistoryShareSource: ShareSource {
         let memory = try await reader.totals(.memoryUsed, in: range)
         var figures: [ShareMoment.Figure] = []
         if let average = cpu.average {
-            figures.append(.init(label: "CPU average", text: Format.percent(average * share), unit: "%", estimated: cpu.estimated))
+            figures.append(.init(label: String(localized: "CPU average"), text: Format.percent(average * share), unit: "%", estimated: cpu.estimated))
         }
         if let peak = cpu.peak {
-            figures.append(.init(label: "CPU peak", text: Format.percent(peak * share), unit: "%", estimated: cpu.estimated))
+            figures.append(.init(label: String(localized: "CPU peak"), text: Format.percent(peak * share), unit: "%", estimated: cpu.estimated))
         }
         if let core = cpu.coreSeconds, cpu.sampleCount > 0 {
-            figures.append(.init(label: "Core time", text: Format.duration(seconds: core), unit: "", estimated: cpu.estimated))
+            figures.append(.init(label: String(localized: "Core time"), text: Format.duration(seconds: core), unit: "", estimated: cpu.estimated))
         }
         if let wh = energy.wattHours, energy.sampleCount > 0 {
-            figures.append(.init(label: "Energy", text: Format.trimmed(wh), unit: "Wh", estimated: energy.estimated))
+            figures.append(.init(label: String(localized: "Energy"), text: Format.trimmed(wh), unit: "Wh", estimated: energy.estimated))
         }
         if let peak = memory.peak {
             let q = Format.bytes(UInt64(max(0, peak)))
-            figures.append(.init(label: "Memory peak", text: q.value, unit: q.unit, estimated: memory.estimated))
+            figures.append(.init(label: String(localized: "Memory peak"), text: q.value, unit: q.unit, estimated: memory.estimated))
         }
         return ShareMoment(title: title, start: range.start, end: range.end, cpu: points, owners: lines, figures: figures,
                            gaps: series.gaps.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) })
@@ -88,13 +88,13 @@ enum SharePreview {
                          maximum: min(1, base * 1.25))
         }
         return ShareMoment(
-            title: "Build spike", start: start, end: start.addingTimeInterval(3_600), cpu: points,
+            title: String(localized: "Build spike"), start: start, end: start.addingTimeInterval(3_600), cpu: points,
             owners: [.init(name: "swift-build", share: 0.58, coreSeconds: 9_100), .init(name: "Xcode", share: 0.17, coreSeconds: 2_650),
                      .init(name: "Safari", share: 0.09, coreSeconds: 1_400), .init(name: "Other", share: 0.16, coreSeconds: 2_500)],
-            figures: [.init(label: "CPU average", text: "26", unit: "%", estimated: false),
-                      .init(label: "CPU peak", text: "91", unit: "%", estimated: false),
-                      .init(label: "Core time", text: "4 h 19 m", unit: "", estimated: false),
-                      .init(label: "Energy", text: "18.2", unit: "Wh", estimated: true)],
+            figures: [.init(label: String(localized: "CPU average"), text: "26", unit: "%", estimated: false),
+                      .init(label: String(localized: "CPU peak"), text: "91", unit: "%", estimated: false),
+                      .init(label: String(localized: "Core time"), text: "4 h 19 m", unit: "", estimated: false),
+                      .init(label: String(localized: "Energy"), text: "18.2", unit: "Wh", estimated: true)],
             gaps: [])
     }
 }

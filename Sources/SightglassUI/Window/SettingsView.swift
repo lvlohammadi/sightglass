@@ -13,7 +13,7 @@ struct MenuBarSettings: View {
     var body: some View {
         let styles = settings.appearance
         VStack(alignment: .leading, spacing: 18) {
-            SettingsGroup(title: "Items") {
+            SettingsGroup(title: String(localized: "Items")) {
                 MenuBarPreview(settings: settings)
                     .padding(10)
                 Hairline()
@@ -23,16 +23,16 @@ struct MenuBarSettings: View {
                         .padding(.horizontal, 12).padding(.vertical, 7)
                 }
                 Hairline()
-                AdaptiveRow("Glyph only") {
+                AdaptiveRow(String(localized: "Glyph only")) {
                     Toggle("Glyph only", isOn: $settings.glyphOnly)
                         .toggleStyle(.switch).controlSize(.small).labelsHidden()
                 }
                 .help("The combined item shows only the Sightglass glyph, for a crowded menu bar.")
             }
-            SettingsGroup(title: "Layout") {
+            SettingsGroup(title: String(localized: "Layout")) {
                 MenuBarLayoutRows(styles: styles)
                 Hairline()
-                AdaptiveRow("Refresh") {
+                AdaptiveRow(String(localized: "Refresh")) {
                     Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
                         Text("1 s").tag(1.0)
                         Text("2 s").tag(2.0)
@@ -57,20 +57,20 @@ struct AppearanceSettings: View {
     @Bindable var settings: AppSettings
 
     var body: some View {
-        SettingsGroup(title: "Look") {
-            LookRow(title: "Theme", selection: lookBinding(\.theme), options: Look.Theme.allCases, label: \.title)
+        SettingsGroup(title: String(localized: "Look")) {
+            LookRow(title: String(localized: "Theme"), selection: lookBinding(\.theme), options: Look.Theme.allCases, label: \.title)
                 .help(Look.reduceTransparency
                       ? "Reduce Transparency is on in System Settings, so panels use the opaque surface."
                       : "Glass panels, or the opaque surface. Reduce Transparency always uses the surface.")
             Hairline()
-            LookRow(title: "Palette", selection: lookBinding(\.palette), options: Look.PaletteStyle.allCases, label: \.title)
+            LookRow(title: String(localized: "Palette"), selection: lookBinding(\.palette), options: Look.PaletteStyle.allCases, label: \.title)
                 .help("Spectrum: one hue per resource. Mono: one blue, resources differ in lightness. Accent: the same from your accent colour.")
             Hairline()
-            LookRow(title: "Graphs", selection: lookBinding(\.graph), options: Look.GraphStyle.allCases, label: \.title)
+            LookRow(title: String(localized: "Graphs"), selection: lookBinding(\.graph), options: Look.GraphStyle.allCases, label: \.title)
             Hairline()
-            LookRow(title: "Density", selection: lookBinding(\.density), options: Look.Density.allCases, label: \.title)
+            LookRow(title: String(localized: "Density"), selection: lookBinding(\.density), options: Look.Density.allCases, label: \.title)
             Hairline()
-            LookRow(title: "Figures", selection: lookBinding(\.figures), options: Look.Figures.allCases, label: \.title)
+            LookRow(title: String(localized: "Figures"), selection: lookBinding(\.figures), options: Look.Figures.allCases, label: \.title)
                 .help("The digits of every value. All three keep fixed widths.")
         }
     }
@@ -84,10 +84,10 @@ struct AppearanceSettings: View {
 /// A label and its control on one line when they fit, the control under the label when not:
 /// a row never clips its label or its control.
 struct AdaptiveRow<Content: View>: View {
-    var title: LocalizedStringKey
+    var title: String
     @ViewBuilder var content: Content
 
-    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+    init(_ title: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
@@ -120,12 +120,12 @@ private struct MenuBarLayoutRows: View {
     var body: some View {
         let layout = styles.layout
         VStack(spacing: 0) {
-            row("Group") {
+            row(String(localized: "Group")) {
                 Toggle("Group", isOn: binding(\.grouped)).labelsHidden().toggleStyle(.switch).controlSize(.small)
             }
             .help("One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items.")
             Hairline()
-            row("Gap") {
+            row(String(localized: "Gap")) {
                 Picker("Gap", selection: Binding(get: { MenuBarLayout.gapPresets.first { $0.value == layout.gap }?.value ?? -1 },
                                                  set: { if $0 >= 0 { styles.layout.gap = $0 } })) {
                     ForEach(MenuBarLayout.gapPresets, id: \.value) { Text($0.title).tag($0.value) }
@@ -138,14 +138,14 @@ private struct MenuBarLayoutRows: View {
             }
             .help("Space between cells.")
             Hairline()
-            row("Padding") {
+            row(String(localized: "Padding")) {
                 Slider(value: binding(\.padding), in: MenuBarLayout.paddingRange, step: 1).frame(width: 90).controlSize(.small)
                     .accessibilityValue("\(Int(layout.padding)) points")
                 points(layout.padding)
             }
             .help("Space on each side of a cell's content.")
             Hairline()
-            row("Width") {
+            row(String(localized: "Width")) {
                 Picker("Width", selection: binding(\.width)) {
                     ForEach(MenuBarLayout.WidthMode.allCases, id: \.self) { Text($0.title).tag($0).help($0.help) }
                 }
@@ -153,7 +153,7 @@ private struct MenuBarLayoutRows: View {
             }
             .help(layout.width.help)
             Hairline()
-            row("Labels") {
+            row(String(localized: "Labels")) {
                 Picker("Labels", selection: binding(\.labels)) {
                     ForEach(MenuBarLayout.Labels.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
@@ -167,14 +167,14 @@ private struct MenuBarLayoutRows: View {
             .frame(width: 34, alignment: .trailing)
     }
 
-    private func row<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+    private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         AdaptiveRow(title, content: content)
     }
 }
 
 /// A titled group of rows on a card, as the system's grouped settings look.
 struct SettingsGroup<Content: View>: View {
-    var title: LocalizedStringKey
+    var title: String
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -196,7 +196,7 @@ private struct LookRow<V: Hashable>: View {
     var label: KeyPath<V, String>
 
     var body: some View {
-        AdaptiveRow(LocalizedStringKey(title)) {
+        AdaptiveRow(title) {
             Picker(title, selection: $selection) {
                 ForEach(options, id: \.self) { Text($0[keyPath: label]).tag($0) }
             }

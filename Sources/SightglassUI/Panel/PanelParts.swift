@@ -8,7 +8,7 @@ enum GraphRange: String, CaseIterable, Hashable {
 
     var label: String {
         switch self {
-        case .live: "Live"
+        case .live: String(localized: "Live")
         case .hour: "1 h"
         case .sixHours: "6 h"
         case .day: "24 h"
@@ -59,11 +59,11 @@ enum GraphRange: String, CaseIterable, Hashable {
     /// A graph's section title.
     var title: String {
         switch self {
-        case .live: "Last two minutes"
-        case .hour: "Last hour"
-        case .sixHours: "Last 6 hours"
-        case .day: "Last 24 hours"
-        case .week: "Last 7 days"
+        case .live: String(localized: "Last two minutes")
+        case .hour: String(localized: "Last hour")
+        case .sixHours: String(localized: "Last 6 hours")
+        case .day: String(localized: "Last 24 hours")
+        case .week: String(localized: "Last 7 days")
         }
     }
 
@@ -148,7 +148,7 @@ struct PanelFrame<Content: View, Footer: View>: View {
                        label: pinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window") {
                 coordinator.setPinned(module, !pinned)
             }
-            IconButton(symbol: "macwindow", label: "Open \(module.title) in the main window") {
+            IconButton(symbol: "macwindow", label: String(localized: "Open \(module.title) in the main window")) {
                 coordinator.openInWindow(module)
             }
         }
@@ -259,7 +259,7 @@ struct RangeControl: View {
 
     var body: some View {
         // A range with no data behind it is not offered.
-        Segmented(options: GraphRange.allCases.filter(\.isAvailable).map { ($0, $0.label, true) }, selection: $range, label: "Range")
+        Segmented(options: GraphRange.allCases.filter(\.isAvailable).map { ($0, $0.label, true) }, selection: $range, label: String(localized: "Range"))
     }
 }
 

@@ -69,7 +69,7 @@ struct DeveloperPanelContent: View {
             if let error = vm.lastError { Chip(text: error, style: .crit) }
             switch vm.phase {
             case .loading:
-                QuietNote(text: "Reading worktrees, agents and containers…")
+                QuietNote(text: String(localized: "Reading worktrees, agents and containers…"))
             case .unavailable(let reason):
                 QuietNote(text: reason)
             case .ready, .stale:
@@ -107,7 +107,7 @@ struct DeveloperPanelContent: View {
                            label: pin.isPinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window",
                            action: pin.toggle)
             }
-            IconButton(symbol: "macwindow", label: "Open Developer in the main window") { openArea(.developer) }
+            IconButton(symbol: "macwindow", label: String(localized: "Open Developer in the main window")) { openArea(.developer) }
         }
     }
 
@@ -129,7 +129,7 @@ struct DeveloperPanelContent: View {
         }
         if !rows.worktrees.isEmpty || rows.gitUnavailable != nil {
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(title: "Worktrees") {
+                SectionTitle(title: String(localized: "Worktrees")) {
                     Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
                 if let reason = rows.gitUnavailable { QuietNote(text: reason) }
@@ -288,7 +288,7 @@ struct ContainerLine: View {
                     UsageBar(fraction: row.fraction ?? 0, color: Tokens.Palette.memory, height: 3).frame(width: 90)
                 }
                 InlineValue(shown: row.cpu).frame(width: 46, alignment: .trailing)
-                IconButton(symbol: "arrow.clockwise", label: "Restart \(row.name)…", action: onRestart)
+                IconButton(symbol: "arrow.clockwise", label: String(localized: "Restart \(row.name)…"), action: onRestart)
             } else {
                 Text("stopped").foregroundStyle(Tokens.Palette.text3)
             }

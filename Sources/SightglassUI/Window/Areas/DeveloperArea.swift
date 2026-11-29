@@ -45,7 +45,7 @@ struct DeveloperAreaContent: View {
             }
             if let error = vm.lastError { Chip(text: error, style: .crit) }
             switch vm.phase {
-            case .loading: QuietNote(text: "Reading worktrees, agents and containers…")
+            case .loading: QuietNote(text: String(localized: "Reading worktrees, agents and containers…"))
             case .unavailable(let reason): QuietNote(text: reason)
             case .ready, .stale:
                 HStack(alignment: .top, spacing: 18) {
@@ -91,7 +91,7 @@ struct DeveloperAreaContent: View {
                                 logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) })
             }
         case nil:
-            QuietNote(text: "Select a worktree or a container.")
+            QuietNote(text: String(localized: "Select a worktree or a container."))
         }
     }
 }

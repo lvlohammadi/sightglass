@@ -118,7 +118,7 @@ final class NetworkPanelModel {
 
     /// Median lookup time over the rounds kept, or why there is none.
     var dnsTime: Shown {
-        guard dnsHost != nil else { return Shown(text: "Off", state: .unavailable("Set a DNS test host in the Network window")) }
+        guard dnsHost != nil else { return Shown(text: String(localized: "Off"), state: .unavailable("Set a DNS test host in the Network window")) }
         let values = (quality?.dnsSeconds ?? []).sorted()
         guard !values.isEmpty else { return .dash("No lookup yet") }
         return NetworkRows.milliseconds(values[values.count / 2])

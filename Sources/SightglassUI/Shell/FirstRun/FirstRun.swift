@@ -71,7 +71,7 @@ struct FirstRunView: View {
             Label("Everything stays on this Mac.", systemImage: "lock.shield")
                 .symbolRenderingMode(.hierarchical)
 
-            section("Menu bar") {
+            section(String(localized: "Menu bar")) {
                 LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
                           alignment: .leading, spacing: 6) {
                     ForEach(settings.items) { item in
@@ -82,7 +82,7 @@ struct FirstRunView: View {
                 Toggle("Glyph only", isOn: $settings.glyphOnly).padding(.top, 4)
             }
 
-            section("Connections") {
+            section(String(localized: "Connections")) {
                 OutboundConnectionsList(connections: connections)
             }
 
@@ -95,7 +95,7 @@ struct FirstRunView: View {
         .frame(width: 460, alignment: .leading)
     }
 
-    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder _ content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
             content()

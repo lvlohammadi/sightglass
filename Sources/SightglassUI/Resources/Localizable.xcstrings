@@ -210,6 +210,16 @@
         }
       }
     },
+    "%arg:%arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg:%2$arg"
+          }
+        }
+      }
+    },
     "%arg–%arg" : {
       "localizations" : {
         "en" : {
@@ -247,10 +257,25 @@
     "AI provider status pages" : {
 
     },
+    "About" : {
+
+    },
+    "Accent" : {
+
+    },
     "Action" : {
 
     },
+    "Activity" : {
+
+    },
+    "Add" : {
+
+    },
     "Add cell" : {
+
+    },
+    "Agent session" : {
 
     },
     "Alerts" : {
@@ -271,10 +296,25 @@
     "App" : {
 
     },
+    "Appearance" : {
+
+    },
+    "Apps" : {
+
+    },
     "Apps and processes" : {
 
     },
     "Apps, containers, ports, worktrees, models, findings" : {
+
+    },
+    "Area" : {
+
+    },
+    "At most every" : {
+
+    },
+    "At the playhead" : {
 
     },
     "Auto" : {
@@ -286,13 +326,40 @@
     "Available when Sightglass runs from Applications" : {
 
     },
+    "BAT" : {
+
+    },
+    "Balanced" : {
+
+    },
+    "Bars" : {
+
+    },
+    "Battery" : {
+
+    },
     "Battery cost" : {
 
     },
     "Belongs to" : {
 
     },
+    "Build" : {
+
+    },
+    "Build spike" : {
+
+    },
+    "But not" : {
+
+    },
     "CPU" : {
+
+    },
+    "CPU and GPU" : {
+
+    },
+    "CPU average" : {
 
     },
     "CPU energy of this owner's processes" : {
@@ -301,16 +368,47 @@
     "CPU over the selected stretch" : {
 
     },
+    "CPU peak" : {
+
+    },
     "CPU per app" : {
+
+    },
+    "CPU power" : {
 
     },
     "CPU power shows a dash because macOS 27 stopped reporting it to apps on this chip. Energy per app still works." : {
 
     },
+    "CPU temperature" : {
+
+    },
+    "CPU time" : {
+
+    },
+    "CPU use" : {
+
+    },
+    "CPU use over %arg" : {
+
+    },
+    "CPU use over %arg, now %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "CPU use over %1$arg, now %2$arg"
+          }
+        }
+      }
+    },
     "CPU use over %arg, user and system stacked" : {
 
     },
     "Cancel" : {
+
+    },
+    "Cannot be undone" : {
 
     },
     "Changes apply at the next launch." : {
@@ -326,6 +424,9 @@
 
     },
     "Checking…" : {
+
+    },
+    "Choose a service" : {
 
     },
     "Clean selected (%arg)…" : {
@@ -346,7 +447,13 @@
     "Colour" : {
 
     },
+    "Combined item (overview)" : {
+
+    },
     "Compact" : {
+
+    },
+    "Connections" : {
 
     },
     "Container" : {
@@ -355,7 +462,22 @@
     "Container runtime" : {
 
     },
+    "Containers" : {
+
+    },
     "Copy" : {
+
+    },
+    "Copy %arg" : {
+
+    },
+    "Copy ID" : {
+
+    },
+    "Copy URL" : {
+
+    },
+    "Core time" : {
 
     },
     "Core-time" : {
@@ -364,13 +486,46 @@
     "Cores" : {
 
     },
+    "Counted while Sightglass is open" : {
+
+    },
+    "Critical" : {
+
+    },
     "Custom" : {
+
+    },
+    "Custom URL" : {
+
+    },
+    "DEV" : {
+
+    },
+    "DNS" : {
+
+    },
+    "DNS test host" : {
+
+    },
+    "Day" : {
+
+    },
+    "Default ports only" : {
 
     },
     "Delete" : {
 
     },
+    "Density" : {
+
+    },
+    "Dependency folders" : {
+
+    },
     "Dependency folders unused for 90 days" : {
+
+    },
+    "Detailed" : {
 
     },
     "Developer" : {
@@ -382,7 +537,19 @@
     "Disk reads and writes over %arg" : {
 
     },
+    "Disk writes" : {
+
+    },
     "Dismiss" : {
+
+    },
+    "Dot" : {
+
+    },
+    "Down" : {
+
+    },
+    "Download" : {
 
     },
     "Download above the line and upload below it, over %arg" : {
@@ -391,16 +558,52 @@
     "Download over the last %arg tests" : {
 
     },
+    "Download rate" : {
+
+    },
+    "Duration" : {
+
+    },
+    "Editor" : {
+
+    },
+    "Efficiency %arg" : {
+
+    },
+    "Efficient" : {
+
+    },
+    "Energy" : {
+
+    },
+    "Events in range" : {
+
+    },
     "Everything stays on this Mac." : {
 
     },
     "Excluded apps keep their totals but no sites" : {
 
     },
+    "Export" : {
+
+    },
     "Export…" : {
 
     },
+    "Fair" : {
+
+    },
     "Fan speed is read only; Sightglass never changes it." : {
+
+    },
+    "Fans" : {
+
+    },
+    "Figures" : {
+
+    },
+    "Finder" : {
 
     },
     "Finding" : {
@@ -409,7 +612,16 @@
     "Findings" : {
 
     },
+    "Fit value" : {
+
+    },
+    "Free disk" : {
+
+    },
     "GPU" : {
+
+    },
+    "GPU use" : {
 
     },
     "GPU use over %arg" : {
@@ -421,13 +633,28 @@
     "Gauges" : {
 
     },
+    "General" : {
+
+    },
     "GitHub answered HTTP %arg" : {
 
     },
     "GitHub's answer could not be read" : {
 
     },
+    "Glass" : {
+
+    },
     "Glyph only" : {
+
+    },
+    "Good" : {
+
+    },
+    "Graph" : {
+
+    },
+    "Graphs" : {
 
     },
     "Group" : {
@@ -439,7 +666,25 @@
     "Hide app names" : {
 
     },
+    "Higher than usual" : {
+
+    },
+    "History" : {
+
+    },
     "Holding memory" : {
+
+    },
+    "Host" : {
+
+    },
+    "Hottest" : {
+
+    },
+    "Icon" : {
+
+    },
+    "Idle" : {
 
     },
     "If the menu bar is full, hold ⌘ and drag other items aside." : {
@@ -451,7 +696,22 @@
     "Import…" : {
 
     },
+    "In use" : {
+
+    },
+    "Insights" : {
+
+    },
+    "Install" : {
+
+    },
+    "Items" : {
+
+    },
     "JSON…" : {
+
+    },
+    "Jitter" : {
 
     },
     "Keep" : {
@@ -469,16 +729,55 @@
     "Largest file" : {
 
     },
+    "Last 24 hours" : {
+
+    },
+    "Last 6 hours" : {
+
+    },
+    "Last 7 days" : {
+
+    },
     "Last hour" : {
 
     },
     "Last minute" : {
 
     },
+    "Last two minutes" : {
+
+    },
+    "Latency" : {
+
+    },
     "Later" : {
 
     },
+    "Layout" : {
+
+    },
+    "Level" : {
+
+    },
+    "Licence" : {
+
+    },
+    "Line" : {
+
+    },
     "Link" : {
+
+    },
+    "List" : {
+
+    },
+    "Listing processes…" : {
+
+    },
+    "Live" : {
+
+    },
+    "Load 1 · 5 · 15 min" : {
 
     },
     "Loads the connection for about 15 seconds" : {
@@ -487,19 +786,73 @@
     "Location is restricted on this Mac" : {
 
     },
-    "Lookup URL (answers JSON)" : {
+    "Logs in Terminal" : {
+
+    },
+    "Look" : {
+
+    },
+    "Looking" : {
+
+    },
+    "Lookup" : {
+
+    },
+    "Lookups go to the DNS servers while Sightglass is open" : {
+
+    },
+    "Loss" : {
+
+    },
+    "Lower than usual" : {
+
+    },
+    "MEM" : {
 
     },
     "MIT" : {
 
     },
+    "Measured: %arg of one core with only the menu bar" : {
+
+    },
+    "Measuring caches, dependency folders and toolchains…" : {
+
+    },
+    "Measuring energy per app…" : {
+
+    },
+    "Measuring processes over two seconds…" : {
+
+    },
+    "Measuring who is holding memory…" : {
+
+    },
+    "Measuring who is using the CPU…" : {
+
+    },
+    "Measuring who is using the Mac…" : {
+
+    },
+    "Measuring…" : {
+
+    },
     "Memory" : {
+
+    },
+    "Memory in use over %arg" : {
+
+    },
+    "Memory peak" : {
 
     },
     "Memory pressure" : {
 
     },
     "Memory pressure: %arg" : {
+
+    },
+    "Memory used" : {
 
     },
     "Memory: %arg used. %arg" : {
@@ -511,6 +864,9 @@
           }
         }
       }
+    },
+    "Menu bar" : {
+
     },
     "Menu bar preview" : {
 
@@ -527,6 +883,9 @@
     "Model server" : {
 
     },
+    "Mono" : {
+
+    },
     "Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look." : {
 
     },
@@ -534,6 +893,12 @@
 
     },
     "Move %arg right" : {
+
+    },
+    "Move settings to another Mac" : {
+
+    },
+    "NET" : {
 
     },
     "Name" : {
@@ -551,6 +916,21 @@
     "New rule" : {
 
     },
+    "No builds, tests or installs since this view opened." : {
+
+    },
+    "No coding agents running." : {
+
+    },
+    "No container runtime found." : {
+
+    },
+    "No dependency folders under the scanned folders." : {
+
+    },
+    "No findings in the last hour." : {
+
+    },
     "No history recorded for this span" : {
 
     },
@@ -560,10 +940,25 @@
     "No history recorded yet" : {
 
     },
+    "No listening ports visible. Other users' ports need elevated access." : {
+
+    },
+    "No output." : {
+
+    },
     "No owner is drawing measurable power" : {
 
     },
+    "No owner matches." : {
+
+    },
     "No owners recorded at this moment" : {
+
+    },
+    "No package managers found." : {
+
+    },
+    "No previous run" : {
 
     },
     "No public releases yet" : {
@@ -572,10 +967,37 @@
     "No readable processes" : {
 
     },
+    "No recorded history yet." : {
+
+    },
+    "No rules." : {
+
+    },
     "No telemetry. Nothing else leaves this Mac." : {
 
     },
+    "No test yet" : {
+
+    },
+    "No version-managed toolchains found." : {
+
+    },
+    "No worktrees. Add a folder in Settings." : {
+
+    },
+    "None" : {
+
+    },
+    "None running" : {
+
+    },
+    "Normal" : {
+
+    },
     "Not among this hour's busiest" : {
+
+    },
+    "Not connected" : {
 
     },
     "Not current%arg" : {
@@ -584,7 +1006,31 @@
     "Not now" : {
 
     },
+    "Nothing recorded" : {
+
+    },
     "Nothing recorded at this moment" : {
+
+    },
+    "Nothing recorded at this moment." : {
+
+    },
+    "Nothing running here." : {
+
+    },
+    "Notification preview" : {
+
+    },
+    "Notifications" : {
+
+    },
+    "Notify for critical findings" : {
+
+    },
+    "Notify on incidents" : {
+
+    },
+    "Notify on provider incidents" : {
 
     },
     "Now" : {
@@ -596,6 +1042,9 @@
     "Off" : {
 
     },
+    "On disk" : {
+
+    },
     "One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items." : {
 
     },
@@ -603,6 +1052,18 @@
 
     },
     "Open %arg" : {
+
+    },
+    "Open %arg in the browser" : {
+
+    },
+    "Open %arg in the main window" : {
+
+    },
+    "Open Developer in the main window" : {
+
+    },
+    "Open Logs in Terminal" : {
 
     },
     "Open Menu Bar Settings" : {
@@ -617,16 +1078,40 @@
     "Open System Settings › Menu Bar." : {
 
     },
+    "Open a terminal here" : {
+
+    },
     "Open at Login" : {
 
     },
     "Open at login" : {
 
     },
+    "Open in Browser" : {
+
+    },
+    "Open in Editor" : {
+
+    },
     "Open in Finder" : {
 
     },
+    "Open in Terminal" : {
+
+    },
+    "Open in the editor" : {
+
+    },
     "Open in window" : {
+
+    },
+    "Open the main window" : {
+
+    },
+    "Overall" : {
+
+    },
+    "Overview" : {
 
     },
     "Overview ›" : {
@@ -655,10 +1140,22 @@
         }
       }
     },
+    "PWR" : {
+
+    },
+    "Packages" : {
+
+    },
     "Packages and toolchains" : {
 
     },
     "Packages ›" : {
+
+    },
+    "Padding" : {
+
+    },
+    "Palette" : {
 
     },
     "Pause sampling" : {
@@ -667,10 +1164,32 @@
     "Paused" : {
 
     },
+    "Peak" : {
+
+    },
     "Peak at %arg" : {
 
     },
+    "Peak memory" : {
+
+    },
+    "Per app, 100%% is all %arg cores fully busy, the same scale as the total." : {
+
+    },
+    "Per app, 100%% is one core fully busy; this Mac has %arg cores, so all of them busy is %arg%%." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Per app, 100%% is one core fully busy; this Mac has %1$arg cores, so all of them busy is %2$arg%%."
+          }
+        }
+      }
+    },
     "Performance" : {
+
+    },
+    "Performance %arg" : {
 
     },
     "Performance cluster %arg · Efficiency cluster %arg" : {
@@ -683,19 +1202,43 @@
         }
       }
     },
+    "Permission" : {
+
+    },
+    "Permissions" : {
+
+    },
+    "Point at the lanes; click to pin." : {
+
+    },
+    "Poor" : {
+
+    },
     "Port" : {
 
     },
     "Position in the last hour" : {
 
     },
+    "Power" : {
+
+    },
     "Power and heat" : {
+
+    },
+    "Pressure" : {
+
+    },
+    "Pressure —" : {
 
     },
     "Previous" : {
 
     },
     "Previous period" : {
+
+    },
+    "Privacy" : {
 
     },
     "Probes go to the router %arg" : {
@@ -707,7 +1250,25 @@
     "Processes" : {
 
     },
+    "Processes · threads" : {
+
+    },
+    "Procs" : {
+
+    },
+    "Provider status" : {
+
+    },
+    "Public address" : {
+
+    },
     "Public address lookup" : {
+
+    },
+    "Pull" : {
+
+    },
+    "Purgeable %arg" : {
 
     },
     "Quality" : {
@@ -716,13 +1277,37 @@
     "Quit" : {
 
     },
+    "Quit %arg?" : {
+
+    },
     "Quit %arg…" : {
 
     },
     "Quit Sightglass" : {
 
     },
+    "Range" : {
+
+    },
     "Read %arg" : {
+
+    },
+    "Reading" : {
+
+    },
+    "Reading and writing" : {
+
+    },
+    "Reading images, volumes and build cache…" : {
+
+    },
+    "Reading recorded history…" : {
+
+    },
+    "Reading volume space…" : {
+
+    },
+    "Reading worktrees, agents and containers…" : {
 
     },
     "Reads the providers' public status pages every 5 minutes" : {
@@ -734,10 +1319,22 @@
     "Reclaim space" : {
 
     },
+    "Reclaimable" : {
+
+    },
     "Refresh" : {
 
     },
+    "Regular" : {
+
+    },
+    "Remove" : {
+
+    },
     "Remove %arg" : {
+
+    },
+    "Remove worktree?" : {
 
     },
     "Remove worktree…" : {
@@ -746,25 +1343,55 @@
     "Remove…" : {
 
     },
+    "Replay speed" : {
+
+    },
     "Report a problem" : {
 
     },
     "Reset styles" : {
 
     },
+    "Rest of the system" : {
+
+    },
     "Restart" : {
+
+    },
+    "Restart %arg?" : {
+
+    },
+    "Restart %arg…" : {
 
     },
     "Restart Sightglass" : {
 
     },
+    "Restart…" : {
+
+    },
     "Resume sampling" : {
+
+    },
+    "Reveal in Finder" : {
+
+    },
+    "Ring" : {
+
+    },
+    "Rounded" : {
+
+    },
+    "Rules" : {
 
     },
     "Run" : {
 
     },
     "Running" : {
+
+    },
+    "SSD" : {
 
     },
     "SSD temperature %arg °C" : {
@@ -782,10 +1409,40 @@
     "Search" : {
 
     },
+    "Segments" : {
+
+    },
+    "Select a rule or add one." : {
+
+    },
+    "Select a worktree or a container." : {
+
+    },
+    "Select an owner." : {
+
+    },
+    "Selected stretch" : {
+
+    },
     "Settings" : {
 
     },
+    "Settings file" : {
+
+    },
     "Settings imported" : {
+
+    },
+    "Share of one core (Activity Monitor)" : {
+
+    },
+    "Share of the whole Mac" : {
+
+    },
+    "Share this moment" : {
+
+    },
+    "Short" : {
 
     },
     "Show %arg in the menu bar" : {
@@ -795,6 +1452,9 @@
 
     },
     "Show in Timeline" : {
+
+    },
+    "Show in menu bar" : {
 
     },
     "Show resolved" : {
@@ -838,7 +1498,16 @@
     "Sightglass restarts to use them." : {
 
     },
+    "Simulator" : {
+
+    },
     "Site history" : {
+
+    },
+    "Slice" : {
+
+    },
+    "Solid" : {
 
     },
     "Source code" : {
@@ -853,34 +1522,100 @@
     "Space on each side of a cell's content." : {
 
     },
+    "Spectrum" : {
+
+    },
     "Spectrum: one hue per resource. Mono: one blue, resources differ in lightness. Accent: the same from your accent colour." : {
 
     },
     "Speed" : {
 
     },
+    "Split" : {
+
+    },
+    "Stale since %arg" : {
+
+    },
+    "Standard" : {
+
+    },
     "Start" : {
 
     },
-    "Stop container…" : {
+    "Start %arg?" : {
+
+    },
+    "Step" : {
+
+    },
+    "Step back" : {
+
+    },
+    "Step forward" : {
+
+    },
+    "Stop %arg?" : {
+
+    },
+    "Stop…" : {
 
     },
     "Style" : {
 
     },
+    "Summing the stretch…" : {
+
+    },
+    "Swap" : {
+
+    },
     "Symbols" : {
+
+    },
+    "System" : {
 
     },
     "System (not readable)" : {
 
     },
+    "System power" : {
+
+    },
+    "System power over %arg" : {
+
+    },
+    "TMP" : {
+
+    },
     "Tanks and strips" : {
+
+    },
+    "Temperature" : {
+
+    },
+    "Temperatures" : {
+
+    },
+    "Terminal" : {
+
+    },
+    "Tests" : {
 
     },
     "The combined item shows only the Sightglass glyph, for a crowded menu bar." : {
 
     },
     "The digits of every value. All three keep fixed widths." : {
+
+    },
+    "Theme" : {
+
+    },
+    "Then" : {
+
+    },
+    "Thermal pressure" : {
 
     },
     "This Mac" : {
@@ -895,13 +1630,28 @@
     "This run" : {
 
     },
+    "Threads" : {
+
+    },
     "Threads are counted for your own processes; other users' processes need the optional helper." : {
+
+    },
+    "Timeline" : {
+
+    },
+    "Tint" : {
 
     },
     "To tell you when something needs attention." : {
 
     },
+    "Today" : {
+
+    },
     "Toolchains unused for 90 days, not the default" : {
+
+    },
+    "Total" : {
 
     },
     "Under Allow in the Menu Bar, turn on Sightglass." : {
@@ -919,13 +1669,61 @@
     "Unload" : {
 
     },
+    "Unused images, stopped containers, volumes and build cache" : {
+
+    },
+    "Up" : {
+
+    },
     "Up to date, checked %arg" : {
+
+    },
+    "Update rate" : {
+
+    },
+    "Upload" : {
+
+    },
+    "Upload rate" : {
+
+    },
+    "Uptime" : {
+
+    },
+    "Used %arg" : {
+
+    },
+    "User" : {
+
+    },
+    "Using energy" : {
+
+    },
+    "Using the CPU" : {
 
     },
     "Using your Mac now" : {
 
     },
+    "Usual" : {
+
+    },
+    "Value" : {
+
+    },
+    "Version" : {
+
+    },
+    "View" : {
+
+    },
+    "Waiting for the first process sweep…" : {
+
+    },
     "Waiting for two process samples." : {
+
+    },
+    "Wakeups / s" : {
 
     },
     "Week" : {
@@ -934,7 +1732,13 @@
     "What is using this Mac, and why." : {
 
     },
+    "When" : {
+
+    },
     "When the file reaches this size, the oldest history is dropped first." : {
+
+    },
+    "Who is using it" : {
 
     },
     "Who is using the CPU" : {
@@ -943,7 +1747,19 @@
     "Who used the CPU" : {
 
     },
+    "Why" : {
+
+    },
+    "Why is it slow, hot, draining or filling?" : {
+
+    },
+    "Why?" : {
+
+    },
     "Wi-Fi network name" : {
+
+    },
+    "Widest value" : {
 
     },
     "Width" : {
@@ -952,13 +1768,25 @@
     "Window 2 s; processes of other users are not readable without elevated access." : {
 
     },
+    "Work" : {
+
+    },
     "Worktree" : {
+
+    },
+    "Worktrees" : {
+
+    },
+    "Written" : {
 
     },
     "about %arg of battery" : {
 
     },
     "above" : {
+
+    },
+    "band: usual here" : {
 
     },
     "below" : {
@@ -973,7 +1801,13 @@
     "free of %arg" : {
 
     },
+    "https://… (answers JSON)" : {
+
+    },
     "in caches, dependency folders and toolchains" : {
+
+    },
+    "in containers" : {
 
     },
     "left" : {

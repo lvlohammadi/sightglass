@@ -11,7 +11,7 @@ struct TimelineContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Segmented(options: TimelineRange.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.range, label: "Range")
+                Segmented(options: TimelineRange.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.range, label: String(localized: "Range"))
                     .frame(maxWidth: 360)
                 Toggle("Previous period", isOn: $vm.showCompare).toggleStyle(.checkbox).font(Tokens.Typography.small)
                 Spacer()
@@ -211,12 +211,12 @@ struct LaneRow: View {
 struct PlayheadOwners: View {
     var vm: TimelineViewModel
     var body: some View {
-        AreaSection(title: "At the playhead", trailing: vm.playhead?.areaClock) {
+        AreaSection(title: String(localized: "At the playhead"), trailing: vm.playhead?.areaClock) {
             let rows = vm.playheadRows
             if vm.playhead == nil {
-                QuietNote(text: "Point at the lanes; click to pin.")
+                QuietNote(text: String(localized: "Point at the lanes; click to pin."))
             } else if rows.isEmpty {
-                QuietNote(text: "Nothing recorded at this moment.")
+                QuietNote(text: String(localized: "Nothing recorded at this moment."))
             } else {
                 ForEach(rows) { row in
                     HStack {
@@ -235,7 +235,7 @@ struct PlayheadOwners: View {
 struct StretchCard: View {
     var vm: TimelineViewModel
     var body: some View {
-        AreaSection(title: "Selected stretch", trailing: vm.selection.map { "\($0.start.areaClock)–\($0.end.areaClock)" }) {
+        AreaSection(title: String(localized: "Selected stretch"), trailing: vm.selection.map { "\($0.start.areaClock)–\($0.end.areaClock)" }) {
             if let data = vm.data, let selection = vm.selection {
                 Menu("Export") {
                     ForEach(TimelineExport.Format.allCases, id: \.self) { format in
@@ -247,17 +247,17 @@ struct StretchCard: View {
             if let s = vm.summary {
                 Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
                     GridRow {
-                        FactLabel(label: "CPU average", fact: s.cpuAverage)
-                        FactLabel(label: "Peak", fact: s.cpuPeak)
+                        FactLabel(label: String(localized: "CPU average"), fact: s.cpuAverage)
+                        FactLabel(label: String(localized: "Peak"), fact: s.cpuPeak)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Core-time").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                             Text(s.coreTime.map { StretchCard.coreMinutes($0.value) } ?? "—").font(Tokens.Typography.figure(15)).monospacedDigit()
                         }
                     }
                     GridRow {
-                        FactLabel(label: "Energy", fact: s.energy)
-                        FactLabel(label: "Network", fact: s.traffic)
-                        FactLabel(label: "Hottest", fact: s.hottest)
+                        FactLabel(label: String(localized: "Energy"), fact: s.energy)
+                        FactLabel(label: String(localized: "Network"), fact: s.traffic)
+                        FactLabel(label: String(localized: "Hottest"), fact: s.hottest)
                     }
                 }
                 if let peak = s.cpuPeak?.at { Text("Peak at \(peak.areaClock)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3) }
@@ -266,7 +266,7 @@ struct StretchCard: View {
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
             } else {
-                QuietNote(text: "Summing the stretch…")
+                QuietNote(text: String(localized: "Summing the stretch…"))
             }
         }
     }
@@ -285,7 +285,7 @@ struct TimelineEvents: View {
     var vm: TimelineViewModel
     var body: some View {
         let events = vm.data?.events ?? []
-        AreaSection(title: "Events in range", trailing: events.isEmpty ? nil : "\(events.count)") {
+        AreaSection(title: String(localized: "Events in range"), trailing: events.isEmpty ? nil : "\(events.count)") {
             if events.isEmpty {
                 QuietNote(text: vm.data == nil ? "—" : "No events in this range.")
             } else {
