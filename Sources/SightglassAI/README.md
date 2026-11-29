@@ -21,6 +21,16 @@ holds the figure only while it is fresh; once it is older than 15 minutes, a rea
 ended, `current` is unavailable, `staleSince` says when it was last true, and the old number moves to
 `lastKnown` (never for a window that has ended).
 
+## Plan limits: each tool's own source
+
+| Tool | Source | Default |
+|---|---|---|
+| Codex | `codex app-server` (stdio JSON-RPC): `account/rateLimits/read`, `account/usage/read`. Every 5 min at most, background priority, 20 s timeout, only while the AI view is open and `codex` is installed. Codex makes the request with its own sign-in. | off ("Live limits") |
+| Claude Code | The status-line payload (`rate_limits.five_hour` / `.seven_day`): "Live limits" adds `sightglass ai statusline` as Claude Code's status line (never over an existing one), which keeps only the two windows in `~/Library/Application Support/Sightglass/claude-rate-limits.json`. | off |
+| Cursor | None exists; the limit is a dash with the reason. | |
+
+Windows that have ended are never shown; a tool with no current limit shows a dash and the reason, never "no limit".
+
 ## What is read
 
 | Tool | Files | Fields | Never read |

@@ -11,6 +11,7 @@ public actor CodexAdapter: CodingToolAdapter {
     public nonisolated let tool = CodingTool.codex
     private let root: String
     private let maxAge: TimeInterval
+    private let cli: CodexCLISource?
 
     private var lines = LineFiles()
     /// Per session file, in file order.
@@ -44,7 +45,8 @@ public actor CodexAdapter: CodingToolAdapter {
 
     /// Reads `$CODEX_HOME`, or `home/.codex`.
     public init(home: String = NSHomeDirectory(), maxAge: TimeInterval = 15 * 60,
-                environment: [String: String] = ProcessInfo.processInfo.environment) {
+                environment: [String: String] = ProcessInfo.processInfo.environment, cli: CodexCLISource? = nil) {
+        self.cli = cli
         if let custom = environment["CODEX_HOME"], !custom.isEmpty { root = custom } else { root = home + "/.codex" }
         self.maxAge = maxAge
     }
@@ -73,29 +75,49 @@ public actor CodexAdapter: CodingToolAdapter {
         lines.retain(only: listed)
         events = events.filter { listed.contains($0.key) }
 
-        // Limits: the newest event that carries them.
-        let newest = events.values.flatMap { $0 }.filter { $0.limits != nil }.max { $0.time < $1.time }
+        // Limits: Codex's own app server when switched on; otherwise the newest log event that carries
+        // them, while its window is still open.
         var limits: [LimitWindow] = []
         var plan: String?
-        if let newest, let l = newest.limits {
-            plan = l.plan
-            for (slot, window) in [("primary", l.primary), ("secondary", l.secondary)] {
-                guard let window else { continue }
-                limits.append(Self.limitWindow(slot: slot, window, asOf: newest.time, now: now, maxAge: maxAge))
+        var source = UsageSource.usageLogs
+        var notes: [String] = []
+        var days: [CodexCLIReport.Day] = []
+        var daysAt: Date?
+        if let cli, let read = await cli.report(now: now) {
+            switch read.result {
+            case .success(let report):
+                plan = report.plan
+                source = .toolCLI
+                days = report.days
+                daysAt = read.at
+                let fresh = 3 * cli.interval
+                limits = report.windows.map { w in
+                    Self.limitWindow(slot: w.slot, CodexLimits.Window(usedPercent: w.usedPercent, windowMinutes: w.windowMinutes, resetsAt: w.resetsAt),
+                                     asOf: read.at, now: now, maxAge: fresh)
+                }
+            case .failure(let error):
+                notes.append("codex app-server: \(error.message)")
             }
         }
-        let reason: String? = limits.isEmpty
-            ? (files.isEmpty ? "No Codex session logs yet" : "No session log carries rate limits yet; Codex writes them after a turn")
-            : nil
+        if limits.isEmpty, let newest = events.values.flatMap({ $0 }).filter({ $0.limits != nil }).max(by: { $0.time < $1.time }),
+           let l = newest.limits {
+            plan = plan ?? l.plan
+            for (slot, window) in [("primary", l.primary), ("secondary", l.secondary)] {
+                guard let window, window.resetsAt.map({ $0 > now }) ?? false else { continue }
+                limits.append(Self.limitWindow(slot: slot, window, asOf: newest.time, now: now, maxAge: maxAge))
+            }
+            if !limits.isEmpty { source = .localLimitFile }
+        }
+        let reason: String? = limits.isEmpty ? "Turn on Live limits to ask the codex command" : nil
 
         // Usage: the growth of each session's cumulative total, placed at the event that showed it.
         let responses = Self.responses(events, horizon: horizon).sorted { $0.time < $1.time }
         let estimates = UsageEstimator.estimates(responses, now: now, timeZone: timeZone)
 
-        return ToolUsage(tool: tool, installed: true, source: limits.isEmpty ? .usageLogs : .localLimitFile, limits: limits,
+        return ToolUsage(tool: tool, installed: true, source: source, limits: limits,
                          limitsUnavailableReason: reason, estimates: estimates, estimatesUnavailableReason: nil, plan: plan,
                          agentSessionIDs: [], readAt: now, files: [sessions + "/**/*.jsonl", archived + "/*.jsonl"],
-                         notes: ["Limits are as of the newest Codex turn on this Mac; use elsewhere is not seen until the next one."])
+                         notes: notes, vendorDailyTokens: days, vendorDailyTokensReadAt: daysAt)
     }
 
     static let needle = Array("\"token_count\"".utf8)

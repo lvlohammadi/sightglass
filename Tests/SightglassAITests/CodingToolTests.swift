@@ -52,7 +52,7 @@ struct ClaudeCodeTests {
         #expect(unique[2].tokens == TokenTotals(messages: 1, inputTokens: 0, outputTokens: 7, cacheReadTokens: 0, cacheWriteTokens: 0))
     }
 
-    @Test("Adapter: stale limits from an old fetch, estimates from transcripts, today in the injected zone")
+    @Test("Adapter: ended windows from an old fetch are dropped; estimates from transcripts, today in the injected zone")
     func adapterEndToEnd() async throws {
         let home = try TempHome()
         defer { home.cleanup() }
@@ -64,14 +64,11 @@ struct ClaudeCodeTests {
         let usage = try await adapter.read(now: now, timeZone: zone("Asia/Tehran"))
 
         #expect(usage.installed)
-        #expect(usage.source == .localLimitFile)
-        // Fetched a year earlier: every window ended long ago, so nothing is current and nothing is kept.
-        #expect(usage.limits.count == 3)
-        for w in usage.limits {
-            #expect(w.used.current.value == nil)
-            #expect(w.used.lastKnown == nil)
-            #expect(w.countdownSeconds.value == nil)
-        }
+        // Fetched a year earlier: every window ended long ago, so none is shown (no stale card) and the
+        // reason says where live limits come from.
+        #expect(usage.source == .usageLogs)
+        #expect(usage.limits.isEmpty)
+        #expect(usage.limitsUnavailableReason?.contains("status line") == true)
         let today = try #require(usage.estimates.first { $0.window == .today })
         // Tehran midnight is 20:30Z, so msg_A at 20:00Z is yesterday; msg_B and msg_C are today.
         #expect(today.start == utc("2026-11-28T20:30:00Z"))

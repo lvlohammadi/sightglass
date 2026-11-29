@@ -1,0 +1,3 @@
+{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":37,"windowDurationMins":300,"resetsAt":1795993846},"secondary":null,"planType":"pro"}}}
+garbage line
+{"id":3,"result":{"dailyUsageBuckets":[{"startDate":"2026-11-28","tokens":1200},{"startDate":"bad","tokens":-1}]}}

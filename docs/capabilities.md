@@ -76,7 +76,7 @@ Measured with the engine on this Mac (`sightglass top`): a two-sweep window over
 - **Cluster frequency** is not shown yet; the IOReport route works but costs about nine times the rest of the fast sample. It will be added to the CPU panel only while that panel is open.
 - **Coverage.** About 30% of processes (root and other users) cannot be read without the helper; the UI states the attributed share.
 - **Per-app network** is possible for the user's own processes through a private framework; until it is wired in, the column is a dash with a reason, never zero.
-- **Coding-tool quotas** can be shown for Claude Code and Codex from local files, with their age; Cursor shows an estimate or nothing until an opt-in network adapter exists.
+- **Coding-tool quotas** come from each tool's own source where one exists (see "Coding-tool plan usage" below): Codex's app server, Claude Code's status-line payload. Cursor has none, so it shows a dash with the reason and a labelled estimate.
 
 ## Not tested yet
 
@@ -136,3 +136,15 @@ The two tools cannot sample at exactly the same instants, so a process whose loa
 `ri_energy_nj` advances for every readable process; it counts the energy of the CPU cores that ran the process, not GPU, display or memory. Measured 2026-11-29 over 4 s with the machine loaded: efficiency-core work draws about 0.2 to 0.4 W per busy core (Claude's helpers at 7% of a core: about 0.02 W), performance-core work about 1.5 W per busy core (Docker's virtual machine at 21%: 0.32 W). Shown with one decimal in watts these small figures read "0.0 W", which looked like a broken counter; below 1 W Sightglass now shows milliwatts.
 
 `top -stats power` is not a reference in watts: on this Mac its POWER column equalled %CPU for every process sampled (it is an energy-impact score). The rows' CPU energy plus the remainder row add up to system power from the SMC.
+
+## Coding-tool plan usage (checked 2026-11-29)
+
+What each installed tool offers, non-interactively, for the plan's real usage and limits. Checked against the installed tools' own `--help`, Codex's generated app-server schema, and the current documentation (code.claude.com/docs/en/statusline and /costs, cursor.com/docs/cli/reference).
+
+| Tool (version here) | Supported non-interactive source | What it gives | What it does not | Sightglass |
+|---|---|---|---|---|
+| Codex CLI 0.169.0 | **Yes.** `codex app-server` (JSON-RPC over stdio): `initialize`, then `account/rateLimits/read` and `account/usage/read`. Listed in `codex app-server generate-json-schema`. | Plan type; primary (300 min) and secondary (10,080 min) `usedPercent` with `resetsAt` (Unix s) and `windowDurationMins`; credits; per-day token counts (`dailyUsageBuckets`) as Codex counts them. Codex makes the request with its own sign-in. | Per-category tokens (input, output, cache). | Primary source when the owner turns on "Live limits" for Codex (off by default). Runs at most every 5 minutes, background priority, 20 s timeout, only while the AI view is open and only if `codex` is installed. 3.4 s wall for one run here. |
+| Claude Code 2.1.326 | **Only the status-line payload.** There is no `usage` subcommand; `claude -p "/usage" --output-format json` prints only the session's cost (all zeros), not the plan bars. The documented machine-readable source is the JSON on a `statusLine` command's stdin: `rate_limits.five_hour` and `.seven_day`, `used_percentage` (0–100) and `resets_at` (Unix s), for Pro, Max and Ultra subscribers, after the session's first response. | The plan's 5-hour and weekly use, written by Claude Code after each response in an interactive session. | Anything while no interactive session runs; per-model weekly windows. | Primary source when the owner turns on "Live limits" for Claude Code: Sightglass adds `sightglass ai statusline` as the status line (never over an existing one) and reads the two windows it keeps in `~/Library/Application Support/Sightglass/claude-rate-limits.json`. The cache in `~/.claude.json` (`cachedUsageUtilization`) is used only for windows still open; it was 288 h old here. |
+| Claude Code, this Mac | `claude auth status --json` → `loggedIn: false`: the terminal CLI is signed out (the desktop app signs in its own sessions), so no figure could be read from a terminal session today. | | | |
+| Cursor Agent 2026.11.13 | **No.** Commands: `status`, `about` (both `--format json`), `models`, … none reports usage. `about --format json` gives `subscriptionTier` (null here), no usage. No `/usage` slash command, no status-line payload. | The plan name from `state.vscdb`. | Requests, spend, included usage, reset date: all on Cursor's server. | Limits: a dash with the reason. Estimate: requests that wrote code, from `~/.cursor/ai-tracking/ai-code-tracking.db`, labelled ≈. |
+

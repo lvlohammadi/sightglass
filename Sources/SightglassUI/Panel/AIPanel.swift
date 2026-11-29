@@ -13,7 +13,7 @@ struct AIPanel: View {
     var body: some View {
         let snapshot = model.ai.value ?? feed.snapshot
         PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
-            AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil)
+            AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
             AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
             KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model)
             AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
@@ -55,11 +55,12 @@ struct AIHeader: View {
     }
 }
 
-/// One card per coding tool: ring, countdown or "no countdown", week bar, source chip, age.
+/// One card per coding tool: ring, countdown, week bar, source chip, and the Live limits switch.
 struct AIToolsSection: View {
     var tools: [ToolUsage]
     var now: Date
     var loading: Bool
+    @Bindable var feed: AIPanelModel = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -84,11 +85,17 @@ struct AIToolsSection: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(tool.tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
-                        Chip(text: AIRows.sourceChip(tool.source), style: .outline, height: 17)
+                        if !lines.isEmpty { Chip(text: AIRows.sourceChip(tool.source), style: .outline, height: 17) }
                     }
-                    Text(AIRows.mainFigure(tool, now: now))
-                        .font(Tokens.Typography.mid).monospacedDigit()
-                        .foregroundStyle(first?.isStale == true ? Tokens.Palette.warn : Tokens.Palette.text1)
+                    if lines.isEmpty {
+                        // No limit known: one short line; the full reason on hover.
+                        Text(AIRows.shortReason(tool)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                            .lineLimit(1).help(tool.limitsUnavailableReason ?? "")
+                    } else {
+                        Text(AIRows.mainFigure(tool, now: now))
+                            .font(Tokens.Typography.mid).monospacedDigit()
+                            .foregroundStyle(first?.isStale == true ? Tokens.Palette.warn : Tokens.Palette.text1)
+                    }
                 }
                 Spacer()
             }
@@ -107,21 +114,52 @@ struct AIToolsSection: View {
             }
             // Stale windows: one short line, the full detail on hover (minimal-text rule).
             let stale = lines.filter(\.isStale)
-            if let first = stale.first {
+            if let first = stale.first, stale.count == lines.count {
                 Text("Not current\(first.ageText.map { " · \($0)" } ?? "")")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn)
                     .lineLimit(1)
                     .help(stale.map { "\($0.label): \($0.usedText) · \($0.resetText)\($0.ageText.map { " · \($0)" } ?? "")" }
                         .joined(separator: "\n"))
             }
-            if lines.isEmpty, let reason = tool.limitsUnavailableReason {
-                Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(2)
-            }
+            liveSwitch(tool)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(radius: 12)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension AIToolsSection {
+    /// Claude Code: Sightglass's status line receives the plan's limits. Codex: ask the codex command every 5 minutes.
+    @ViewBuilder
+    func liveSwitch(_ tool: ToolUsage) -> some View {
+        switch tool.tool {
+        case .claudeCode:
+            HStack {
+                Text("Live limits").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                Spacer()
+                if feed.claudeLiveState == .taken {
+                    Text("Status line in use").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                } else {
+                    DrawnSwitch(isOn: Binding(get: { feed.claudeLiveState == .on }, set: { feed.setClaudeLive($0) }),
+                                label: String(localized: "Claude Code live limits"))
+                        .help("Adds Sightglass as Claude Code's status line, which receives the plan's limits after each response")
+                }
+            }
+            if let problem = feed.claudeLiveProblem {
+                Text(problem).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.warn).lineLimit(2)
+            }
+        case .codex:
+            HStack {
+                Text("Live limits").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                Spacer()
+                DrawnSwitch(isOn: $feed.codexCLIOn, label: String(localized: "Codex live limits"))
+                    .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
+            }
+        case .cursor:
+            EmptyView()
+        }
     }
 }
 

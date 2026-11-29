@@ -32,6 +32,10 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
 
 /// Where a tool's figures came from.
 public enum UsageSource: String, Sendable, Codable, Equatable {
+    /// The tool's own command answered (Codex: `codex app-server`). Measured at the read.
+    case toolCLI = "tool-cli"
+    /// The windows Claude Code handed to Sightglass's status-line relay. Measured when written.
+    case statusLine = "status-line"
     /// The tool wrote its limit window and reset time to a local file.
     case localLimitFile = "local-limit-file"
     /// Only usage logs exist; figures are estimates with no limit and no countdown.
@@ -159,6 +163,10 @@ public struct ToolUsage: Sendable, Codable, Equatable, Identifiable {
     public var files: [String]
     /// Facts worth stating next to the figures.
     public var notes: [String]
+    /// Tokens the vendor itself counted per day, from the tool's own command (Codex). Measured.
+    public var vendorDailyTokens: [CodexCLIReport.Day] = []
+    /// When `vendorDailyTokens` was read.
+    public var vendorDailyTokensReadAt: Date? = nil
 
     /// A tool with nothing installed: every figure unavailable, never zero.
     public static func notInstalled(_ tool: CodingTool, looked: [String], at date: Date) -> ToolUsage {

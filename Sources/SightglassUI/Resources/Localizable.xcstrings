@@ -299,6 +299,9 @@
     "5 s" : {
 
     },
+    "5-hour block" : {
+
+    },
     "7 days" : {
 
     },
@@ -324,6 +327,9 @@
 
     },
     "Add cell" : {
+
+    },
+    "Adds Sightglass as Claude Code's status line, which receives the plan's limits after each response" : {
 
     },
     "Administrator" : {
@@ -372,6 +378,9 @@
 
     },
     "Area" : {
+
+    },
+    "As %arg counts them, for the day it last saw use" : {
 
     },
     "As in Appearance" : {
@@ -423,6 +432,9 @@
 
     },
     "By" : {
+
+    },
+    "CLI" : {
 
     },
     "CPU" : {
@@ -510,6 +522,9 @@
     "Choose a service" : {
 
     },
+    "Claude Code live limits" : {
+
+    },
     "Clean selected (%arg)…" : {
 
     },
@@ -520,6 +535,9 @@
 
     },
     "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
+
+    },
+    "Codex live limits" : {
 
     },
     "Coding agent" : {
@@ -577,6 +595,9 @@
 
     },
     "Cores" : {
+
+    },
+    "Counted from this Mac's logs; the plan also counts other devices" : {
 
     },
     "Counted while Sightglass is open" : {
@@ -682,6 +703,9 @@
 
     },
     "Energy" : {
+
+    },
+    "Estimate" : {
 
     },
     "Events in range" : {
@@ -915,6 +939,12 @@
     "Licence" : {
 
     },
+    "Limit not reported locally" : {
+
+    },
+    "Limit unknown" : {
+
+    },
     "Line" : {
 
     },
@@ -930,10 +960,16 @@
     "Live" : {
 
     },
+    "Live limits" : {
+
+    },
     "Load 1 · 5 · 15 min" : {
 
     },
     "Loads the connection for about 15 seconds" : {
+
+    },
+    "Local files" : {
 
     },
     "Location is restricted on this Mac" : {
@@ -1625,6 +1661,9 @@
     "Running, version %arg" : {
 
     },
+    "Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in" : {
+
+    },
     "S" : {
       "comment" : "Small block size"
     },
@@ -1747,6 +1786,9 @@
     "Sightglass restarts to use them." : {
 
     },
+    "Sign-in" : {
+
+    },
     "Simulator" : {
 
     },
@@ -1808,6 +1850,9 @@
 
     },
     "Status" : {
+
+    },
+    "Status line in use" : {
 
     },
     "Step" : {
@@ -1883,6 +1928,9 @@
 
     },
     "The preview shows the running app's figures" : {
+
+    },
+    "The sightglass command was not found" : {
 
     },
     "Theme" : {
@@ -2095,6 +2143,12 @@
     "between" : {
 
     },
+    "cache read %arg" : {
+
+    },
+    "cache write %arg" : {
+
+    },
     "each tool's own service, after sign-in" : {
 
     },
@@ -2102,6 +2156,9 @@
 
     },
     "https://… (answers JSON)" : {
+
+    },
+    "in %arg" : {
 
     },
     "in caches, dependency folders and toolchains" : {
@@ -2125,6 +2182,9 @@
     "macOS shows the network name only to apps with Location access. Your location is not read." : {
 
     },
+    "no reset time" : {
+
+    },
     "not attributed %arg" : {
 
     },
@@ -2138,6 +2198,9 @@
 
     },
     "once a day" : {
+
+    },
+    "out %arg" : {
 
     },
     "step %arg" : {
