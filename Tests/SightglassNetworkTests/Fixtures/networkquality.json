@@ -1,0 +1,87 @@
+{
+  "base_rtt": 113.0185546875,
+  "cli_options": [
+    "-c"
+  ],
+  "dl_bytes_transferred": 663628092,
+  "dl_flows": 14,
+  "dl_phase_duration": 14.689711928367615,
+  "dl_phase_end": "2026-11-29 00:53:55.459",
+  "dl_phase_start": "2026-11-29 00:53:40.769",
+  "dl_throughput": 529681184,
+  "draft_version": 8,
+  "end_date": "2026-11-29 00:53:55.464",
+  "il_h2_req_resp": [
+    233.84201049804688,
+    223.08396911621094,
+    237.33795166015625,
+    227.77401733398438
+  ],
+  "il_tcp_handshake_443": [
+    0,
+    2,
+    0,
+    2
+  ],
+  "il_tls_handshake": [
+    103,
+    114,
+    100,
+    110
+  ],
+  "interface_name": "lo0",
+  "lud_foreign_h2_req_resp": [
+    272,
+    98,
+    516,
+    182
+  ],
+  "lud_foreign_tcp_handshake_443": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "lud_foreign_tls_handshake": [
+    102,
+    105,
+    98,
+    198
+  ],
+  "lud_self_h2_req_resp": [
+    130,
+    132,
+    234,
+    278
+  ],
+  "os_version": "Version 27.2.1 (Build 26B131)",
+  "other": {
+    "ecn_values": {
+      "ecn_disabled": 265
+    },
+    "interface-type": {
+      "loopback": 265
+    },
+    "l4s_enablement": {
+      "disabled": 265
+    },
+    "protocols_seen": {
+      "h2": 265
+    },
+    "proxy_state": {
+      "proxied": 265
+    },
+    "rat": {
+      "unknown": 265
+    }
+  },
+  "responsiveness": 281.4224853515625,
+  "start_date": "2026-11-29 00:53:39.656",
+  "test_endpoint": "defra1-edge-fx-001.aaplimg.com",
+  "ul_bytes_transferred": 178585595,
+  "ul_flows": 15,
+  "ul_phase_duration": 14.689711928367615,
+  "ul_phase_end": "2026-11-29 00:53:55.459",
+  "ul_phase_start": "2026-11-29 00:53:40.769",
+  "ul_throughput": 111431872
+}

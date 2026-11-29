@@ -28,6 +28,7 @@ public struct Arguments: Equatable, Sendable {
       agents      Running coding agents with their processes, CPU, memory, energy and state
       containers  Containers per runtime, as docker stats computes them, and the runtime's own cost
       units       Builds, tests, installs, pulls and agent sessions seen while watching
+      net       Network: speed, quality, and how much each app and site used (sightglass net --help)
 
     Options:
       --json              Machine-readable output

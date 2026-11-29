@@ -31,7 +31,7 @@ let package = Package(
         ),
         .target(
             name: "SightglassCLI",
-            dependencies: ["SightglassEngine", "SightglassDeveloper"],
+            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(
@@ -96,6 +96,19 @@ let package = Package(
             name: "SightglassDeveloperTests",
             dependencies: ["SightglassDeveloper", "SightglassEngine"],
             resources: [.copy("Fixtures")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // Network module: per-flow traffic by app and site, quality, speed, link, tunnel, public address.
+        .target(
+            name: "SightglassNetwork",
+            dependencies: ["SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN")]
+        ),
+        .testTarget(
+            name: "SightglassNetworkTests",
+            dependencies: ["SightglassNetwork", "SightglassEngine"],
+            exclude: ["Fixtures"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
