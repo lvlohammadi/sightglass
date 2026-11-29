@@ -98,7 +98,10 @@ enum Options {
         for spec in Options.specs {
             for snapshot in [Fixtures.empty(), nil] {
                 let cell = StatusContentBuilder.cell(spec, snapshot, history: MenuBarHistory())
-                if spec.metric != .pressure, spec.drawsText {
+                if spec.metric == .aiUsage {
+                    // With nothing known the AI item is the glyph alone: no number, no dash.
+                    #expect(cell.value.isEmpty, "\(spec.style): \(cell.value)")
+                } else if spec.metric != .pressure, spec.drawsText {
                     #expect(cell.value.contains("—") || spec.style == .split, "\(spec.metric) \(spec.style): \(cell.value)")
                 }
                 #expect(!cell.value.contains("0"), "unavailable shown as a number: \(cell)")

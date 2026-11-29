@@ -2,7 +2,7 @@ import Foundation
 
 /// What one menu bar cell measures (DESIGN.md 16.2).
 enum ItemMetric: String, CaseIterable, Codable, Sendable {
-    case pressure, cpu, gpu, memory, download, upload, network, disk, temperature, power, battery
+    case pressure, cpu, gpu, memory, download, upload, network, disk, temperature, power, battery, aiUsage
 
     /// The short label drawn in the cell.
     var label: String {
@@ -17,6 +17,7 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .temperature: String(localized: "TMP")
         case .power: String(localized: "PWR")
         case .battery: String(localized: "BAT")
+        case .aiUsage: String(localized: "AI")
         }
     }
 
@@ -33,12 +34,13 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .temperature: String(localized: "Temperature")
         case .power: String(localized: "Power")
         case .battery: String(localized: "Battery")
+        case .aiUsage: String(localized: "AI usage")
         }
     }
 
     var resource: Resource? {
         switch self {
-        case .pressure: nil
+        case .pressure, .aiUsage: nil
         case .cpu: .cpu
         case .gpu: .gpu
         case .memory: .memory
@@ -62,6 +64,7 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         case .temperature: [.value, .graph, .dot]
         case .power: [.value, .graph, .dot]
         case .battery: [.value, .segments, .ring, .dot]
+        case .aiUsage: [.value, .ring, .dot]
         }
     }
 
@@ -163,8 +166,9 @@ extension Module {
         case .network: [.download, .network, .upload]
         case .disk: [.disk]
         case .power: [.temperature, .power, .battery]
-        // Placeholder until the Developer and AI items get metrics of their own.
-        case .developer, .ai: [.cpu]
+        // Placeholder until the Developer item gets a metric of its own.
+        case .developer: [.cpu]
+        case .ai: [.aiUsage]
         }
     }
 

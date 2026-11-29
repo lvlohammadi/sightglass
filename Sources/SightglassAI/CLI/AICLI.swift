@@ -157,7 +157,8 @@ public enum AICLI {
         let adapters: [any CodingToolAdapter] = [
             ClaudeCodeAdapter(), CodexAdapter(cli: CodexCLISource(isOn: { codexCLI })), CursorAdapter(),
         ]
-        return await CodingToolUsageReader(adapters: adapters).read(now: now, timeZone: timeZone, agents: agents)
+        // Running `sightglass ai usage` is the owner asking for these files to be read.
+        return await CodingToolUsageReader(adapters: adapters, consent: { _ in true }).read(now: now, timeZone: timeZone, agents: agents)
     }
 
     static func readStatus(_ providers: [StatusProvider]) async -> [ProviderStatus] {

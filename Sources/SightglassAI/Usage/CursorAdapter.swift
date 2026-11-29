@@ -27,6 +27,12 @@ public struct CursorAdapter: CodingToolAdapter {
         self.appPath = appPath
     }
 
+    /// Whether Cursor or its folders exist; reads no file.
+    public func isInstalled() -> Bool {
+        let fm = FileManager.default
+        return fm.fileExists(atPath: appPath) || fm.fileExists(atPath: configFolder) || fm.fileExists(atPath: stateDatabase)
+    }
+
     public func read(now: Date, timeZone: TimeZone) async throws -> ToolUsage {
         let fm = FileManager.default
         guard fm.fileExists(atPath: appPath) || fm.fileExists(atPath: configFolder) || fm.fileExists(atPath: stateDatabase) else {

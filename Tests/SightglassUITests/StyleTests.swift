@@ -203,7 +203,8 @@ import Testing
         styles.setItem(.cpu, CellSpec(.gpu, .ring))
         let feeds = ScreenDemand.styleFeeds(settings)
         #expect(feeds.isSuperset(of: [.battery, .diskSpace, .gpu, .cpu, .memory]))
-        for metric in ItemMetric.allCases { #expect(!ScreenDemand.feeds(for: metric).isEmpty) }
+        // The AI figure comes from the AI and Developer stores, not the engine.
+        for metric in ItemMetric.allCases where metric != .aiUsage { #expect(!ScreenDemand.feeds(for: metric).isEmpty) }
         Look.current = .standard
     }
 }

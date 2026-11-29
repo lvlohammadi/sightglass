@@ -174,6 +174,8 @@ extension ScreenDemand {
         case .disk: [.diskSpace]
         case .temperature: [.sensors]
         case .power, .battery: [.battery]
+        // From the AI and Developer stores, not the engine.
+        case .aiUsage: []
         }
     }
 

@@ -74,6 +74,8 @@ enum StatusContentBuilder {
     // MARK: Text, unchanged from the text-only item
 
     static func text(_ metric: ItemMetric, _ s: Snapshot?) -> Cell {
+        // The AI figure does not come from the engine snapshot.
+        if metric == .aiUsage { return AIMenuFigure.current.cell(label: metric.label) }
         guard let s else { return Cell(label: metric.label, value: metric == .pressure ? "" : "—", tone: .unavailable) }
         switch metric {
         case .pressure:
@@ -117,6 +119,8 @@ enum StatusContentBuilder {
             var c = percent(metric.label, s.battery.chargeFraction)
             if let charge = s.battery.chargeFraction.value, charge < 0.1, s.battery.isCharging.value != true { c.tone = .warn }
             return c
+        case .aiUsage:
+            return AIMenuFigure.current.cell(label: metric.label)    // handled above; kept for exhaustiveness
         }
     }
 
@@ -170,7 +174,7 @@ enum StatusContentBuilder {
         case .temperature: s.thermal.cpuTemperatureCelsius.isEstimated
         case .power: s.battery.systemPowerWatts.isEstimated
         case .battery: s.battery.chargeFraction.isEstimated
-        case .disk, .pressure: false
+        case .disk, .pressure, .aiUsage: false
         }
     }
 
@@ -187,6 +191,7 @@ enum StatusContentBuilder {
         case .download, .network: s.network.downBytesPerSecond.value.map { rateLevel($0) }
         case .upload: s.network.upBytesPerSecond.value.map { rateLevel($0) }
         case .power: s.battery.systemPowerWatts.value.map { min($0 / 60, 1) }
+        case .aiUsage: AIMenuFigure.current.level
         }
     }
 
@@ -261,6 +266,8 @@ enum StatusContentBuilder {
         case .battery:
             guard s.battery.isPresent else { return "no battery" }
             return "battery \(pct(s.battery.chargeFraction))" + (s.battery.isCharging.value == true ? ", charging" : "")
+        case .aiUsage:
+            return AIMenuFigure.current.phrase
         }
     }
 }

@@ -66,6 +66,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             _ = model.settings.appearance.look
             _ = model.settings.appearance.layout
             _ = panels.openModules
+            _ = model.ai.updatedAt
+            _ = model.developer.updatedAt
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -128,6 +130,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         OwnerTrends.shared.record(s)
         ProcessTrends.shared.record(s)
         MenuBarPreviewFeed.shared.update(s, health: model.health, history: history)
+        AIMenuFigure.current = AIMenuFigure.make(ai: model.ai.value, agents: model.developer.value?.agents.count,
+                                                 agentsReadAt: model.developer.updatedAt, now: Date())
         for (module, entry) in items {
             let content = entry.spec.content(s, health: model.health, open: panels.openModules, history: history)
             guard let button = entry.item.button else { continue }

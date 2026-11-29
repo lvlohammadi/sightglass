@@ -7,6 +7,12 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **Coding-tool files are read only after you allow it, per tool.** The AI view asks once on each tool's card; until you answer, the card shows a dash and no file of that tool is opened. Change it later in Settings › Privacy › Coding tools. `sightglass ai usage` still reads on request.
+- **One switch per connection.** "AI provider status pages" in Settings › Privacy and first run is the same stored value as the AI panel's Provider status switch; "Coding-tool limits" is now "Codex live limits", the same value as the Codex card's Live limits switch. Claude Code's live limits (no connection of Sightglass's own) are under Settings › Privacy › Coding tools.
+- **The AI menu bar item has its own figure**: the used share of the limit nearest to running out when one is known and current, else the number of running coding agents, else the glyph alone. It was a CPU placeholder.
+
 ## [0.1.0-beta.2] - 2026-11-29
 
 Second pre-release. Signed ad hoc, not by Apple (no Apple Developer membership): the first
