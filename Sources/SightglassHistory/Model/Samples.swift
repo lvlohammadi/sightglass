@@ -88,6 +88,23 @@ public struct WorktreeReading: Sendable, Equatable {
     }
 }
 
+/// One process in a usage sample, from the engine's list of the busiest processes.
+public struct ProcessReading: Sendable, Equatable {
+    /// Process id. With the name it identifies the process in history.
+    public var pid: Int32
+    /// The process name.
+    public var name: String
+    /// The owner the process is charged to.
+    public var owner: OwnerID?
+    /// CPU time and memory (the measures kept for single processes).
+    public var values: [OwnerMeasure: OwnerValue]
+
+    /// Creates a reading.
+    public init(pid: Int32, name: String, owner: OwnerID?, values: [OwnerMeasure: OwnerValue]) {
+        self.pid = pid; self.name = name; self.owner = owner; self.values = values
+    }
+}
+
 /// Every owner's use over one process-sweep window.
 ///
 /// Pass every owner, not only the busiest: the store keeps the top owners per interval and
@@ -101,10 +118,14 @@ public struct UsageSample: Sendable, Equatable {
     public var owners: [OwnerReading]
     /// The same window sliced by worktree, kept as its own series (PRD 7.3).
     public var worktrees: [WorktreeReading]
+    /// The busiest single processes (the store keeps the top N per interval by CPU and by memory).
+    public var processes: [ProcessReading]
 
     /// Creates a sample.
-    public init(time: Date, durationNanoseconds: Int64, owners: [OwnerReading], worktrees: [WorktreeReading] = []) {
+    public init(time: Date, durationNanoseconds: Int64, owners: [OwnerReading], worktrees: [WorktreeReading] = [],
+                processes: [ProcessReading] = []) {
         self.time = time; self.durationNanoseconds = durationNanoseconds; self.owners = owners; self.worktrees = worktrees
+        self.processes = processes
     }
 }
 

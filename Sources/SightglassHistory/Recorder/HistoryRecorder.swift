@@ -70,6 +70,14 @@ public actor HistoryRecorder {
         await stop()
     }
 
+    /// Records a sampler's snapshots until the stream ends, with the engine's list of the busiest
+    /// single processes switched on so per-process history is recorded too.
+    public func record(from sampler: Sampler) async {
+        await sampler.setProcessListActive(true)
+        await run(await sampler.snapshots())
+        await sampler.setProcessListActive(false)
+    }
+
     /// Stops recording until `resume()`; the stretch in between becomes a "paused" gap.
     public func pause() async {
         guard pausedAt == nil else { return }

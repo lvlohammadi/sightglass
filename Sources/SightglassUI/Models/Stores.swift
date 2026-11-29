@@ -129,7 +129,7 @@ final class RecordedHistoryStore {
         let recorder = HistoryRecorder(writer: store, maintenance: { _ = await store.maintain() })
         self.recorder = recorder
         recording = Task(priority: .utility) {
-            await recorder.run(await sampler.snapshots())
+            await recorder.record(from: sampler)   // also records the busiest single processes
         }
     }
 

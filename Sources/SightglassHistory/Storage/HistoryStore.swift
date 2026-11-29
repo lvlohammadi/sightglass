@@ -311,7 +311,8 @@ public actor HistoryStore: HistoryWriting {
         guard !closed else { return }
         let time = TimeMath.milliseconds(sample.time)
         guard let resolved = Rollup.resolve(sample, slot: { slot(for: $0, at: time) },
-                                            worktreeSlot: { slot(for: SubjectInfo($0), at: time) }) else { return }
+                                            worktreeSlot: { slot(for: SubjectInfo($0), at: time) },
+                                            processSlot: { slot(for: SubjectInfo($0), at: time) }) else { return }
         let start = TimeMath.alignDown(resolved.timeMilliseconds, configuration.ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
         newestUsageMs = max(newestUsageMs ?? .min, resolved.timeMilliseconds)
@@ -545,8 +546,8 @@ public actor HistoryStore: HistoryWriting {
                 let cutoff = TimeMath.alignDown(newest - tiers[level].retentionMilliseconds, tiers[level + 1].widthMilliseconds)
                 report.rolledUpRows += try rollUpUsage(db, level: level, before: cutoff)
             }
-            report.droppedRows += try dropExpired(db, newest: newest)
             try saveSeen(db)
+            report.droppedRows += try dropExpired(db, newest: newest)
         }
         report.capSteps = try enforceCap(db, report: &report)
         // Give back free pages when a quarter of the file is free (after a big roll-up or a
@@ -687,6 +688,21 @@ public actor HistoryStore: HistoryWriting {
         let markers = try db.statement("DELETE FROM markers WHERE t < ?")
         markers.bind(1, oldest)
         try markers.run()
+        // Single processes come and go; forget the names of those no longer in any kept data.
+        let stale = try db.statement("SELECT id FROM owners WHERE kind = ? AND last_seen < ?")
+        stale.bind(1, SubjectInfo.processKind).bind(2, oldest)
+        var gone: [Int64] = []
+        while try stale.step() { gone.append(stale.int64(0)) }
+        stale.reset()
+        if !gone.isEmpty {
+            let delete = try db.statement("DELETE FROM owners WHERE id = ?")
+            for slot in gone {
+                delete.bind(1, slot)
+                try delete.run()
+                if let info = ownerInfo.removeValue(forKey: slot) { ownerSlots[info.identity] = nil }
+                seenOwners[slot] = nil
+            }
+        }
         return dropped
     }
 

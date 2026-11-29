@@ -140,6 +140,13 @@ enum SnapshotBridge {
             values[.memory] = OwnerValue(Int64(clamping: slice.memoryBytes))
             return WorktreeReading(path: slice.path, repository: slice.repository, branch: slice.branch, values: values)
         }
-        return UsageSample(time: time, durationNanoseconds: duration, owners: owners, worktrees: worktrees)
+        // The busiest single processes, when the engine listed them (see `HistoryRecorder.record(from:)`).
+        let processes = (attribution.processes ?? []).map { process in
+            var values: [OwnerMeasure: OwnerValue] = [:]
+            values[.cpuTime] = amount(process.cpu, scale: 1e9)
+            values[.memory] = OwnerValue(Int64(clamping: process.memoryBytes))
+            return ProcessReading(pid: process.pid, name: process.name, owner: process.ownerID, values: values)
+        }
+        return UsageSample(time: time, durationNanoseconds: duration, owners: owners, worktrees: worktrees, processes: processes)
     }
 }

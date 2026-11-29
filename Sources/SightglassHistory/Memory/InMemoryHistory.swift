@@ -56,7 +56,8 @@ struct MemoryTables: RowSource {
     mutating func record(_ sample: UsageSample) {
         var resolve = self
         guard let resolved = Rollup.resolve(sample, slot: { resolve.slot(for: $0) },
-                                            worktreeSlot: { resolve.slot(for: SubjectInfo($0)) }) else { return }
+                                            worktreeSlot: { resolve.slot(for: SubjectInfo($0)) },
+                                            processSlot: { resolve.slot(for: SubjectInfo($0)) }) else { return }
         self = resolve
         let start = TimeMath.alignDown(resolved.timeMilliseconds, ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
@@ -335,6 +336,16 @@ public actor InMemoryHistory: HistoryWriting, HistoryQuerying {
     /// See `HistoryQuerying.receipt(_:in:)`.
     public func receipt(_ subject: ReceiptSubject, in range: DateInterval) throws -> Receipt {
         try QueryFront.receipt(tables, subject, in: range)
+    }
+
+    /// See `HistoryQuerying.processTotals(_:in:limit:)`.
+    public func processTotals(_ measure: OwnerMeasure, in range: DateInterval, limit: Int) async throws -> ProcessTotals {
+        try QueryFront.processTotals(tables, measure, in: range, limit: limit)
+    }
+
+    /// See `HistoryQuerying.stackedProcesses(_:in:step:top:)`.
+    public func stackedProcesses(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> StackedProcesses {
+        try QueryFront.stackedProcesses(tables, measure, in: range, step: step, top: top)
     }
 
     /// See `HistoryQuerying.hasHistory(in:)`.

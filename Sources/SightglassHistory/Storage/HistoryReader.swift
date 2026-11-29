@@ -292,6 +292,16 @@ public actor HistoryReader: HistoryQuerying {
         try snapshot { try QueryFront.receipt($0, subject, in: range) }
     }
 
+    /// See `HistoryQuerying.processTotals(_:in:limit:)`.
+    public func processTotals(_ measure: OwnerMeasure, in range: DateInterval, limit: Int) async throws -> ProcessTotals {
+        try snapshot { try QueryFront.processTotals($0, measure, in: range, limit: limit) }
+    }
+
+    /// See `HistoryQuerying.stackedProcesses(_:in:step:top:)`.
+    public func stackedProcesses(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> StackedProcesses {
+        try snapshot { try QueryFront.stackedProcesses($0, measure, in: range, step: step, top: top) }
+    }
+
     /// See `HistoryQuerying.hasHistory(in:)`.
     public func hasHistory(in range: DateInterval) async throws -> Bool {
         let (a, b) = QueryFront.bounds(range)
