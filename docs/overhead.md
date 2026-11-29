@@ -17,6 +17,25 @@ PRD §9 sets a budget for the monitor's own use of the machine and asks that eve
 
 Where the time goes was found with `sample(1)` and the Time Profiler (`xcrun xctrace record --template 'Time Profiler' --attach <pid>`), which counts only time on a CPU.
 
+## Before the first pre-release (1ab69ed)
+
+`scripts/measure-overhead.sh --pid`, five minutes per run, default policy (Efficient, menu bar refresh 2 s, recording on), 2026-11-29 16:05–16:21, load average 3.4 to 7.0. A renamed copy of the bundle with its own preferences, first run already completed.
+
+| What is open | CPU, share of one core | Footprint, peak | Budget | Verdict |
+|---|---|---|---|---|
+| Menu bar only | **0.79%** | 20 MB | 0.5%, 40 MB | **CPU over** |
+| CPU panel (pinned) | **2.76%** | 40 MB | 2%, 120 MB | **CPU over** |
+| Main window (Overview) | **11.87%** | 60 MB | 5%, 200 MB | **CPU over** |
+
+At 163c69e the same runs gave 0.94%, 4.03% and 13.85%. Two causes found and fixed in 1ab69ed:
+- The combined item's glyph cell asked for the sensor feed, so every SMC sensor was read every 5 s with only the menu bar showing.
+- The window's resolution note built a date formatter on every update.
+
+What remains:
+- **Menu bar only:** a 60 s Time Profiler trace gives 599 ms. About 29% is the status item redraw every 2 s (AppKit's replica update and our rasterising), 10% the process sweep every 30 s, 6% the network read and 6% SQLite recording. There is no single cheap cause left. Meeting 0.5% needs a slower item refresh in Efficient mode or fewer visible changes, which is a product decision.
+- **Window:** `OverviewView` itself is unchanged since it measured 3.6–4.1%. Each once-a-second update now costs about 70 ms of main-thread time (SwiftUI update, layout and Core Animation commit), against about 25 ms then. The difference is in the shared components reworked with the visual styles (cards, icons, glass backgrounds), not in the engine.
+- **Panel:** the same per-second SwiftUI cost, in the CPU panel's views.
+
 ## Performance modes
 
 Build `c17c7cd` (`scripts/make-app.sh --no-launch`), 2026-11-29 11:54–12:21, five minutes per run, each starting 20 s after launch. Each run used a copy of the bundle whose executable is renamed `SightglassPerf` and whose bundle identifier ends in `.perf`, so other sessions' `pkill -x Sightglass` could not stop it and its mode setting did not touch the real app's preferences. CPU is from `ps` CPU time; footprint is the peak of `footprint(1)` read every 10 s; resident (RSS, from `ps`) is shown too, because it is the figure `ps` and Activity Monitor's "Real Memory" show. Menu bar refresh 2 s, the combined item with CPU, memory and download.

@@ -26,7 +26,20 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
   never a zero. Estimates carry ≈. Rates use measured elapsed time. Per-app CPU is a share
   of one core, as in Activity Monitor. Every figure is defined in
   [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-- **An hour of history** in memory, and history by owner in the CPU panel.
+- **History.** An hour in memory, and everything recorded to a local SQLite file while the
+  app runs (how finely depends on the performance mode). The window's Timeline, Apps and
+  Insights areas read it; Rewind replays the last hour, Receipts sum up finished builds and
+  agent sessions, Battery impact estimates what each app costs in battery time, and Share a
+  moment saves a PNG or JSON of a stretch. `sightglass insights` and `sightglass why` read
+  the same file.
+- **Performance modes.** Efficient (the default) reads what the menu bar shows and little
+  else until a panel opens; Balanced and Detailed read more. Measured costs are in
+  [docs/overhead.md](docs/overhead.md).
+- **Alerts.** Rules you set in the Alerts area are checked once a minute against recorded
+  history and arrive as notifications.
+- **Developer, Packages, AI and Network** areas in the window and panels: worktrees,
+  agents, containers and builds; package caches and toolchains; local model servers and
+  coding-tool usage; per-app and per-site traffic and connection quality.
 - **Behaves like a Mac app.** One screen on first run, then nothing. Lens (⌃⌥⌘L) shows a
   card for the app in front: its CPU, memory, energy and network, its last hour, and
   whether now is usual for it. Search (⌃⌥⌘K, or ⌘K in the window) finds apps, processes,
@@ -38,8 +51,9 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
   yet: worktrees, coding agents, containers, package caches, toolchains, network quality,
   local models and coding-tool usage.
 
-Not built yet: history on disk in the app, the Timeline, alerts, and the Developer and AI
-areas of the app. See the [roadmap](docs/ROADMAP.md).
+Everything above is on `main` and covered by tests; how much of it was checked by hand in
+the running app is listed in the [roadmap](docs/ROADMAP.md). Not built yet: an
+accessibility pass and a published Homebrew tap.
 
 ## Install
 

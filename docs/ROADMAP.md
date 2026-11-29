@@ -5,11 +5,18 @@ Milestones from `docs/PRD.md` section 12 and their state.
 | Milestone | Scope | State |
 |---|---|---|
 | M0 Hardware spike | Which data sources work on macOS 27 and what they cost | Done: `docs/capabilities.md` |
-| M1 Engine and vitals | Engine, menu bar items, panels for every vitals module, command-line tool | In progress: engine, CLI, menu bar items and panels work; history interaction and benchmarks under way |
-| M2 Attribution and history | Owners, remainder, SQLite history, Timeline, Apps, Insights | Attribution done; history store in progress in its own module |
-| M3 Developer | Worktrees, agents, containers, ports, packages and toolchains | Ports in the CLI; the rest in progress in their own modules |
-| M4 AI | Local models, coding-tool usage, provider status | Not started |
-| M5 Network | Per-app and per-site traffic, quality, speed test, Wi-Fi | In progress in its own module |
-| M6 Release | Alerts, export, accessibility pass, published overhead figures, Homebrew tap | Not started |
+| M1 Engine and vitals | Engine, menu bar items, panels for every vitals module, command-line tool | Done; numbers checked by `sightglass-verify` (242 of 243 checks, `docs/accuracy-audit.md`) |
+| M2 Attribution and history | Owners, remainder, SQLite history, Timeline, Apps, Insights | Done: recording in the app, Timeline, Apps and Insights areas, Rewind, Receipts, Battery impact, Share |
+| M3 Developer | Worktrees, agents, containers, ports, packages and toolchains | Done in the app (Developer and Packages areas and panel) and the CLI |
+| M4 AI | Local models, coding-tool usage, provider status | Done in the app (AI area and panel) and the CLI; provider status pages are not polled by the app |
+| M5 Network | Per-app and per-site traffic, quality, speed test, Wi-Fi | Done in the app (Network area and panel) and the CLI |
+| M6 Release | Alerts, export, accessibility pass, published overhead figures, Homebrew tap | Alerts with notifications, Share export, overhead figures and the release script done; accessibility pass and the Homebrew tap not done |
+
+Checked by hand in the running app (build 148, 2026-11-29): a second launch hands over to the
+first; a pinned panel comes back after a relaunch; first run appears on a clean preferences
+domain; search opens from `--search` (its results are checked by `SearchActionTests`).
+Own cost is over budget in all three measured states (`docs/overhead.md`). Not checked by
+hand: Lens, Open at Login, the update check, the permission prompts, alert notifications
+arriving on screen.
 
 Releases are ad-hoc signed and built from source; there is no Developer ID route.

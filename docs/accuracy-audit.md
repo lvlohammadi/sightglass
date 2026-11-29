@@ -2,6 +2,16 @@
 
 An independent check of every number Sightglass reports, done apart from the people who write it, on 2026-11-29. Commits audited: `07a46eb` (when the audit started) and `112fc73` (newest `origin/main` at the end). Tool: [`Verification/`](../Verification/README.md).
 
+## State on `main` (163c69e, 2026-11-29)
+
+A full run of `sightglass-verify` (30 idle and 30 load rounds) on a quiet Mac gives **242 of
+243 checks passing**. The one failure is `gpu.utilization` against the same driver counter
+read every 10 ms, 26 of 30 rounds inside tolerance (the rule needs 27): the driver's figure
+is an instant value that can jump between two reads a few milliseconds apart, and the
+output now states the exact read time. Every defect in section 3 below was fixed in M2
+(see `docs/ARCHITECTURE.md`, "Definitions of every number"); the sections that follow are
+the audit as it was done, at `07a46eb` and `112fc73`.
+
 ## Method
 
 ### Who did this and what was audited
