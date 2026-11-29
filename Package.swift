@@ -31,7 +31,7 @@ let package = Package(
         ),
         .target(
             name: "SightglassCLI",
-            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork", "SightglassPackages"],
+            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork", "SightglassPackages", "SightglassAI"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(

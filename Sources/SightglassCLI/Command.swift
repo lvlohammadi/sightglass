@@ -1,4 +1,5 @@
 import Foundation
+import SightglassAI
 import SightglassDeveloper
 import SightglassEngine
 import SightglassNetwork
@@ -9,6 +10,7 @@ public enum SightglassCommand {
         let argv = Array(CommandLine.arguments.dropFirst())
         if let first = argv.first, DeveloperCLI.commands.contains(first) { exit(await DeveloperCLI.run(argv)) }
         if argv.first == "net" { exit(await NetworkCLI.run(Array(argv.dropFirst()))) }
+        if argv.first == AICLI.command { exit(await AICLI.run(Array(argv.dropFirst()))) }
         if let first = argv.first, PackagesCLI.commands.contains(first) { exit(await PackagesCLI.run(argv)) }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))

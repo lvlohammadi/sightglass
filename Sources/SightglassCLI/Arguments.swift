@@ -31,6 +31,7 @@ public struct Arguments: Equatable, Sendable {
         ("deps", "Dependency and build-output folders in your projects (sightglass deps --help)"),
         ("caches", "Shared package caches and stores, with their clean-up commands (never run)"),
         ("toolchains", "Installed runtime versions and package managers"),
+        ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
     ]
 
     /// Options shared by the core commands, as (flag, summary).
