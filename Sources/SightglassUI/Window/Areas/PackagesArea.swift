@@ -80,14 +80,14 @@ struct PackagesAreaContent: View {
             }
             .frame(height: 14)
             .accessibilityLabel(parts.map { "\($0.name) \(Format.diskBytes($0.bytes).text)" }.joined(separator: ", "))
-            HStack(spacing: 14) {
+            FlowRows(spacing: 14) {
                 ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
                     HStack(spacing: 5) {
                         RoundedRectangle(cornerRadius: 2).fill(PackagesRows.color(i)).frame(width: 8, height: 8)
                         Text(part.name).foregroundStyle(Tokens.Palette.text2)
                         Text(Format.diskBytes(part.bytes).text).foregroundStyle(Tokens.Palette.text1).monospacedDigit()
                     }
-                    .font(Tokens.Typography.small)
+                    .font(Tokens.Typography.small).fixedSize()
                 }
             }
         }
@@ -183,7 +183,7 @@ struct PackagesAreaContent: View {
                         Text(t.managerID).foregroundStyle(Tokens.Palette.text3)
                         if t.isDefault { Chip(text: "default", style: .outline) }
                         Spacer()
-                        InlineValue(shown: PackagesRows.lastUsed(t.lastUsed)).frame(width: 90, alignment: .trailing)
+                        InlineValue(shown: PackagesRows.lastUsed(t.lastUsed)).lineLimit(1).frame(width: 140, alignment: .trailing)
                         InlineValue(shown: PackagesRows.size(t.size)).frame(width: 80, alignment: .trailing)
                     }
                     .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)

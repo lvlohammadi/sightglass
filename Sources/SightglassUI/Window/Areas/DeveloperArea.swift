@@ -10,7 +10,7 @@ struct DeveloperArea: View {
 
     init(model: AppModel, feed: (any DeveloperFeed)? = nil) {
         self.model = model
-        _vm = State(initialValue: DeveloperViewModel(feed: feed ?? DeveloperFeeds.live))
+        _vm = State(initialValue: DeveloperViewModel.make(model: model, feed: feed))
     }
 
     var body: some View {

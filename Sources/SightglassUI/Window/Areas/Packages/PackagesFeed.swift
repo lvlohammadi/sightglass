@@ -28,12 +28,16 @@ protocol PackagesFeed: Sendable {
 
 final class LivePackagesFeed: PackagesFeed {
     private let scanner = PackagesScanner()
+    /// Folders searched for dependency folders; nil means the scanner's defaults (the home folder's projects).
+    private let roots: [String]?
+
+    init(roots: [String]? = nil) { self.roots = roots }
 
     func scan() async -> PackagesUpdate {
         let tools = await scanner.detect().tools
         async let caches = scanner.caches(measure: true).caches
         async let toolchains = scanner.toolchains(measure: true).toolchains
-        let deps = await scanner.dependencies(measure: true)
+        let deps = await scanner.dependencies(roots: roots, measure: true)
         let (c, t) = await (caches, toolchains)
         return PackagesUpdate(tools: tools, caches: PackagesScanner.outermost(c), toolchains: t, folders: deps.folders,
                               jobs: deps.runningJobs, summaries: PackagesScanner.summarize(tools: tools, caches: c, folders: deps.folders, toolchains: t),
@@ -110,6 +114,8 @@ final class PackagesViewModel {
     func refresh() { update = nil; phase = .loading; task = nil; activate() }
 
     func receive(_ update: PackagesUpdate) { self.update = update; phase = .ready }
+
+    func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
 
     /// Builds the proposals for the selection and shows them for confirmation.
     func reviewSelection() {
