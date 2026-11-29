@@ -16,7 +16,14 @@ struct DeveloperPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            DeveloperPanelContent(vm: vm, openArea: { area in coordinator?.actions?.openWindow(area) })
+            DeveloperPanelContent(vm: vm, openArea: { area in
+                // Closes the panel unless pinned, then opens the area, as the other panels' window button does.
+                guard let coordinator else { return }
+                if area == .developer { coordinator.openInWindow(.developer) } else {
+                    if !coordinator.isPinned(.developer) { coordinator.close(.developer) }
+                    coordinator.actions?.openWindow(area)
+                }
+            }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) })
             RecentReceipts(model: model)
                 .padding([.horizontal, .bottom], Look.current.panelPadding)
         }
@@ -37,9 +44,16 @@ extension DeveloperViewModel {
 }
 
 /// The panel's content, separate from the feed so renders and tests can drive it.
+/// The pin button's state and action, as the other panels' headers have it.
+struct PanelPin {
+    var isPinned: Bool
+    var toggle: () -> Void
+}
+
 struct DeveloperPanelContent: View {
     @Bindable var vm: DeveloperViewModel
     var openArea: (WindowArea) -> Void
+    var pin: PanelPin? = nil
     var width: CGFloat = 400
 
     var body: some View {
@@ -85,6 +99,11 @@ struct DeveloperPanelContent: View {
             Spacer()
             if case .stale(let since) = vm.phase {
                 Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn)
+            }
+            if let pin {
+                IconButton(symbol: pin.isPinned ? "pin.fill" : "pin",
+                           label: pin.isPinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window",
+                           action: pin.toggle)
             }
             IconButton(symbol: "macwindow", label: "Open Developer in the main window") { openArea(.developer) }
         }
