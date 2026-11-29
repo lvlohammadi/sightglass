@@ -20,7 +20,9 @@ import Testing
         #expect(ClusterFrequencyCalculator.frequencies(data) == [744_000_000, 2_748_000_000])
     }
 
-    @Test func readsOnThisMacWithoutElevatedRights() async throws {
+    /// On a Mac with the source, a real read gives frequencies in range; on one without (a hosted
+    /// virtual machine), every reading is unavailable with a reason, never zero.
+    @Test func realReadGivesFrequenciesOrAReason() async throws {
         let source = SystemClusterFrequencySource()
         let first = source.readFrequencies()
         #expect(first.performance.value == nil)          // the first call starts the window
@@ -30,8 +32,11 @@ import Testing
         _ = await busy.value
         let second = source.readFrequencies()
         print("CLUSTER-FREQUENCY P \(second.performance) E \(second.efficiency)")
-        let values = [second.performance.value, second.efficiency.value].compactMap { $0 }
-        #expect(!values.isEmpty)
-        #expect(values.allSatisfy { $0 > 300e6 && $0 < 6e9 })
+        for reading in [first.performance, first.efficiency, second.performance, second.efficiency] {
+            switch reading {
+            case .measured(let hz), .estimated(let hz): #expect(hz > 300e6 && hz < 6e9)
+            case .unavailable(let reason): #expect(!reason.isEmpty)
+            }
+        }
     }
 }

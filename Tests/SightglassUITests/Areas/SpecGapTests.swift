@@ -8,7 +8,7 @@ import SightglassInsights
 @MainActor @Suite struct WhyEntryTests {
     @Test func opensWithTheCurrentExplanation() async {
         let h = await areaHistory()
-        let vm = InsightsViewModel(report: { (nil, .idle) }, history: { h }, persist: false, now: { areaAt(20) })
+        let vm = InsightsViewModel(report: { (nil, .idle) }, history: { h }, persist: false, now: { areaAt(20) }, coreCount: 11)
         #expect(vm.chains.isEmpty, "nothing is read until the control opens")
         await WhyEntry.askCurrent(vm)
         #expect(Set(vm.chains.keys) == [.slow, .hot])

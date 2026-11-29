@@ -82,7 +82,7 @@ import Testing
 }
 
 /// The server and the client over a real socket in a temporary folder, in this process.
-@Suite struct HelperSocketTests {
+@Suite(.serialized) struct HelperSocketTests {
     private func socketPath() -> String {
         // sun_path is short: keep the path under /tmp.
         "/tmp/sg-\(UUID().uuidString.prefix(8)).sock"
@@ -98,8 +98,11 @@ import Testing
         return (path, listener)
     }
 
+    /// Removes the socket's path so nothing can connect again. The listener is left open on
+    /// purpose: its server thread is still blocked in accept(), and closing the descriptor let a
+    /// test running in parallel get the same number, whose connections the old server then
+    /// answered with the wrong policy (seen on a 3-core CI runner). A few descriptors per run.
     private func stop(_ path: String, _ listener: Int32) {
-        close(listener)
         unlink(path)
     }
 

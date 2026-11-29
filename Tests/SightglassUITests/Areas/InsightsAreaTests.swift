@@ -69,7 +69,8 @@ import SightglassInsights
 
     @Test func whyChainsAndNoHistory() async throws {
         let h = await areaHistory()
-        let vm = InsightsViewModel(report: { (nil, .loading) }, history: { h }, persist: false, now: { areaAt(20) })
+        // The fixture was recorded on an 11-core Mac; pin that so the runner's core count does not matter.
+        let vm = InsightsViewModel(report: { (nil, .loading) }, history: { h }, persist: false, now: { areaAt(20) }, coreCount: 11)
         await vm.ask(.slow)
         let slow = try #require(vm.chains[.slow])
         #expect(slow.question == .slow)
