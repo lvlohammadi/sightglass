@@ -157,7 +157,8 @@ Everything is ready in $OUT. Nothing has been tagged, pushed or published. To pu
       --notes-file $OUT/release-notes.md \\
       $OUT/$APP_ZIP $OUT/$DSYM_ZIP $OUT/SHA256SUMS.txt
 
-Then update the formula in the tap (Packaging/README.md): url and sha256 of the tag's
-source archive, and BUILD_NUMBER = "$BUILD_NUMBER".
+Then point Homebrew at the new tag (tap and Packaging/sightglass.rb):
+
+  scripts/update-tap.sh $VERSION $BUILD_NUMBER
 EOF
 fi

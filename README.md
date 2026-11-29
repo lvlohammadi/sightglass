@@ -18,7 +18,17 @@ and git worktrees. A reading it cannot trust is a dash with the reason, never a 
 
 ## Install
 
-### Download (fastest)
+### Homebrew
+
+```bash
+brew install lvlohammadi/tap/sightglass
+```
+
+Builds Sightglass from its tagged source (about two minutes; the Xcode Command Line Tools
+are enough). Link the app into Applications to find it in Spotlight:
+`ln -sf "$(brew --prefix)/opt/sightglass/Sightglass.app" /Applications/Sightglass.app`.
+
+### Download
 
 In Terminal:
 

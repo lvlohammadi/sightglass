@@ -44,26 +44,20 @@ archive with `scripts/make-app.sh`, installs `Sightglass.app` in its keg and lin
 `sightglass` into Homebrew's `bin`. It needs no download beyond the source: the package
 has no dependencies.
 
-It is published through a personal tap, a public repository named `homebrew-tap` under
-the owner's account:
+It is published through the tap at
+[github.com/lvlohammadi/homebrew-tap](https://github.com/lvlohammadi/homebrew-tap)
+(`Formula/sightglass.rb`); users run `brew install lvlohammadi/tap/sightglass`. It is a
+formula, not a cask: Sightglass is signed ad hoc and not notarised, and since Homebrew 5 a
+cask of the prebuilt zip would arrive quarantined with no `--no-quarantine` to avoid it. A
+copy built on the user's Mac carries no quarantine flag.
+
+On each release, after the tag is pushed, `scripts/release.sh` prints the line that updates
+both copies of the formula:
 
 ```bash
-# once: create the tap
-gh repo create lvlohammadi/homebrew-tap --public --description "Homebrew tap for Sightglass"
-git clone https://github.com/lvlohammadi/homebrew-tap.git && mkdir -p homebrew-tap/Formula
-
-# each release, after the tag is pushed
-curl -sL https://github.com/lvlohammadi/sightglass/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256
-# copy Packaging/sightglass.rb to homebrew-tap/Formula/sightglass.rb and set
-#   url          …/refs/tags/vX.Y.Z.tar.gz
-#   sha256       the checksum above
-#   BUILD_NUMBER the build number scripts/release.sh printed
-brew audit --strict lvlohammadi/tap/sightglass
-git -C homebrew-tap commit -am "sightglass X.Y.Z" && git -C homebrew-tap push
+scripts/update-tap.sh X.Y.Z BUILD_NUMBER            # downloads the tag's archive, sets url, sha256, BUILD_NUMBER, pushes the tap
+scripts/update-tap.sh X.Y.Z BUILD_NUMBER --dry-run  # shows the change, pushes nothing
 ```
-
-Users then run `brew install lvlohammadi/tap/sightglass`. The repository is public, so its source
-archive downloads without a token.
 
 ## The privileged helper
 
