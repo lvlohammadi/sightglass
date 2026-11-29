@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Disk: `design/PanelDisk.dc.html`.
@@ -6,6 +7,7 @@ struct DiskPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @State private var recorded = RecordedSeries()
 
     var body: some View {
         let s = model.snapshot
@@ -22,13 +24,16 @@ struct DiskPanel: View {
                     }
                     .font(Tokens.Typography.small).monospacedDigit()
                 }
-                MirroredGraph(down: range.slice(model.history.diskRead), up: range.slice(model.history.diskWrite), slots: range.slots,
-                              times: range.sliceTimes(model.history.times), downColor: Tokens.Palette.disk, floor: 100_000)
+                let recordedRange = range.isRecorded
+                MirroredGraph(down: range.slice(recordedRange ? recorded.values(.diskRead) : model.history.diskRead),
+                              up: range.slice(recordedRange ? recorded.values(.diskWrite) : model.history.diskWrite), slots: range.slots,
+                              times: range.sliceTimes(recordedRange ? recorded.times : model.history.times), downColor: Tokens.Palette.disk, floor: 100_000)
                     .frame(height: 64 * Look.current.graphScale)
                     .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityElement()
                     .accessibilityLabel("Disk reads and writes over \(range.spokenSpan)")
+                    .overlay { RecordedNote(series: recorded, range: range) }
             }
 
             VStack(alignment: .leading, spacing: 2) {
@@ -56,6 +61,8 @@ struct DiskPanel: View {
                 }
             }
         }
+        .onChange(of: range, initial: true) { _, new in recorded.load([.diskRead, .diskWrite], range: new, store: model.historyStore) }
+        .onDisappear { recorded.clear() }
     }
 
     private func total(_ o: OwnerUsage) -> Double {

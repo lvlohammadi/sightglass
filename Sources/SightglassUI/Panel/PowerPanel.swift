@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Power and heat: `design/PanelPower.dc.html`. Fan speed is shown, never changed.
@@ -6,6 +7,7 @@ struct PowerPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @State private var recorded = RecordedSeries()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -20,9 +22,11 @@ struct PowerPanel: View {
                     InlineValue(shown: .watts(b?.systemPowerWatts ?? .unavailable("")), color: Tokens.Palette.power)
                         .font(Tokens.Typography.h3)
                 }
-                PanelGraph(values: model.history.systemPowerWatts, color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
-                           label: "System power over \(range.spokenSpan)", times: model.history.times,
+                PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
+                           color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
+                           label: "System power over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times,
                            format: { Format.power($0).text })
+                    .overlay { RecordedNote(series: recorded, range: range) }
                 KeyValueCard {
                     KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
                     KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
@@ -87,6 +91,8 @@ struct PowerPanel: View {
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
         }
+        .onChange(of: range, initial: true) { _, new in recorded.load([.systemEnergy], range: new, store: model.historyStore) }
+        .onDisappear { recorded.clear() }
     }
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.

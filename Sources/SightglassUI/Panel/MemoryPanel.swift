@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Memory: `design/PanelMemory.dc.html`.
@@ -6,6 +7,7 @@ struct MemoryPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @State private var recorded = RecordedSeries()
 
     var body: some View {
         let s = model.snapshot
@@ -13,19 +15,23 @@ struct MemoryPanel: View {
         PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator) {
             hero(m)
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: range == .live ? "Last two minutes" : "Last hour") {
+                SectionTitle(title: range.title) {
                     HStack(spacing: 10) {
                         legend("In use", Tokens.Palette.memory)
                         legend("Swap", Tokens.Palette.warn)
                     }
                 }
                 ZStack {
-                    PanelGraph(values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, range: range,
-                               label: "Memory in use over \(range.spokenSpan)", times: model.history.times)
-                    SeriesLine(values: range.slice(swapFractions(m)), slots: range.slots, ceiling: 1)
+                    let total = Double(max(m?.totalBytes ?? 1, 1))
+                    PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
+                               color: Tokens.Palette.memory, range: range,
+                               label: "Memory in use over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times)
+                    SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
+                               slots: range.slots, ceiling: 1)
                         .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
                         .frame(height: 64 * Look.current.graphScale)
                         .allowsHitTesting(false)
+                    RecordedNote(series: recorded, range: range)
                 }
             }
             KeyValueCard {
@@ -41,6 +47,8 @@ struct MemoryPanel: View {
                 SelfCostLine(cost: s?.selfCost)
             }
         }
+        .onChange(of: range, initial: true) { _, new in recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore) }
+        .onDisappear { recorded.clear() }
     }
 
     private func legend(_ title: String, _ color: Color) -> some View {
