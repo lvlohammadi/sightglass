@@ -6,20 +6,23 @@ import SwiftUI
 /// Model servers and limit files are read only while this panel or the AI area is open.
 struct AIPanel: View {
     var model: AppModel
+    var coordinator: PanelCoordinator
     var feed: AIPanelModel = .shared
     @State private var now = Date()
 
     var body: some View {
         let snapshot = model.ai.value ?? feed.snapshot
-        VStack(alignment: .leading, spacing: Look.current.sectionGap) {
-            AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt)
+        PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
             AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil)
             AIModelsSection(report: snapshot?.models, feed: feed)
             AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
             AIProvidersSection(feed: feed)
+        } footer: {
+            HStack {
+                Spacer()
+                SelfCostLine(cost: model.snapshot?.selfCost)
+            }
         }
-        .padding(16)
-        .frame(width: Tokens.Space.panelWidth, alignment: .topLeading)
         .onAppear { model.ai.activate() }
         .onDisappear { model.ai.deactivate() }
     }
