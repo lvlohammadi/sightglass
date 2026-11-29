@@ -213,6 +213,7 @@ struct OwnerIcon: View {
         case .modelServer: "square.stack.3d.up"
         case .agentSession: "sparkles"
         case .app: "app.dashed"
+        case .appExtension: "puzzlepiece.extension"
         case .process: "terminal"
         case .system: "apple.logo"
         case .other: "ellipsis"
@@ -338,6 +339,7 @@ func ownerDetail(_ o: OwnerUsage) -> String? {
     case .containerRuntime: return "container runtime"
     case .modelServer: return "model server"
     case .system: return "\(o.processCount) services"
+    case .appExtension: return "extension"
     case .app, .process, .other: return o.processCount > 1 ? "\(o.processCount) processes" : nil
     }
 }
@@ -358,7 +360,7 @@ struct QuietNote: View {
 struct SelfCostLine: View {
     var cost: SelfCost?
     var body: some View {
-        let cpu = cost.map { Shown.from($0.cpu, unit: "%") { String(format: "%.1f", $0 * 100) } } ?? .dash("")
+        let cpu = cost.map { Shown.from($0.cpu, unit: "%") { Format.cpuPercent($0) } } ?? .dash("")
         let memory = cost.map { Shown.bytes($0.footprintBytes) } ?? .dash("")
         Text("Sightglass itself: \(cpu.inline) CPU · \(memory.inline)")
             .font(Tokens.Typography.small)

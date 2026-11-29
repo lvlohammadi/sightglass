@@ -1,11 +1,56 @@
 import Foundation
 import IOKit
 import IOKit.ps
+import Synchronization
+
+/// Battery health as System Settings shows it ("Maximum Capacity").
+///
+/// macOS does not publish the formula behind that figure, and no public API returns it; System
+/// Information reads it from the same private source. The gauge's own capacities give other
+/// numbers (on the M3 Pro here: raw maximum ÷ design 90.2%, nominal ÷ design 92.6%, System
+/// Settings 93%). So the figure is read from `system_profiler`, at most once an hour, and the
+/// nominal ÷ design ratio is the estimate when that fails.
+public enum BatteryHealth {
+    /// "93%" from `system_profiler SPPowerDataType -json`, as a fraction.
+    public static func parse(systemProfilerJSON data: Data) -> Double? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let items = root["SPPowerDataType"] as? [[String: Any]] else { return nil }
+        for item in items {
+            guard let health = item["sppower_battery_health_info"] as? [String: Any],
+                  let text = health["sppower_battery_health_maximum_capacity"] as? String else { continue }
+            let digits = text.trimmingCharacters(in: CharacterSet(charactersIn: "% "))
+            if let percent = Double(digits), percent > 0, percent <= 100 { return percent / 100 }
+        }
+        return nil
+    }
+
+    /// The estimate from the gauge: nominal full-charge capacity over design capacity.
+    public static func estimate(nominal: Double?, design: Double?) -> Reading<Double> {
+        guard let nominal, let design, design > 0, nominal > 0 else { return .unavailable("The battery did not report its capacity") }
+        return .estimated(min(nominal / design, 1))
+    }
+
+    static func readSystemFigure() -> Double? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        process.arguments = ["SPPowerDataType", "-json", "-detailLevel", "mini"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? parse(systemProfilerJSON: data) : nil
+    }
+}
 
 /// Charge and time remaining from the power-source API; cycle count, health,
 /// adapter and whole-system power from the smart battery's registry entry.
-public final class SystemBatterySource: BatterySource {
+public final class SystemBatterySource: BatterySource, @unchecked Sendable {
     private let battery: IOObject?
+    /// System Settings' health figure and when it was read; it changes over weeks, not seconds.
+    private let systemHealth = Mutex<(value: Double, readAt: MonotonicTime)?>(nil)
+    static let healthRefreshSeconds = 3_600.0
 
     public init() {
         let services = IOKitSupport.services(matchingClass: "AppleSmartBattery")
@@ -67,11 +112,9 @@ public final class SystemBatterySource: BatterySource {
         vitals.cycleCount = number(IOKitSupport.property(battery.handle, "CycleCount"))
             .map { .measured(Int($0)) } ?? .unavailable("The battery did not report its cycle count")
 
-        if let data = IOKitSupport.property(battery.handle, "BatteryData") as? [String: Any],
-           let raw = number(data["AppleRawMaxCapacity"]), let design = number(data["DesignCapacity"]), design > 0 {
-            vitals.healthFraction = .measured(min(raw / design, 1))
-        } else {
-            vitals.healthFraction = .unavailable("The battery did not report its capacity")
+        vitals.healthFraction = health {
+            let data = IOKitSupport.property(battery.handle, "BatteryData") as? [String: Any]
+            return BatteryHealth.estimate(nominal: number(data?["NominalChargeCapacity"]), design: number(data?["DesignCapacity"]))
         }
 
         if let adapter = IOKitSupport.property(battery.handle, "AdapterDetails") as? [String: Any],
@@ -84,6 +127,17 @@ public final class SystemBatterySource: BatterySource {
 
         vitals.systemPowerWatts = Self.systemPower(telemetry: IOKitSupport.property(battery.handle, "PowerTelemetryData") as? [String: Any])
         return vitals
+    }
+
+    /// System Settings' figure, read at most once an hour; the gauge's estimate otherwise.
+    private func health(fallback: () -> Reading<Double>) -> Reading<Double> {
+        let now = SystemClock().now()
+        if let cached = systemHealth.withLock({ $0 }), now.seconds(since: cached.readAt) < Self.healthRefreshSeconds {
+            return .measured(cached.value)
+        }
+        guard let value = BatteryHealth.readSystemFigure() else { return fallback() }
+        systemHealth.withLock { $0 = (value, now) }
+        return .measured(value)
     }
 
     /// Whole-machine power. The SMC's `PSTR` key updates every second; the battery

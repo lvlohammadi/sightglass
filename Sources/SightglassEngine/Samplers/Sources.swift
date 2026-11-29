@@ -142,3 +142,22 @@ public protocol BatterySource: Sendable {
 public protocol ThermalSource: Sendable {
     func readThermal() -> ThermalVitals
 }
+
+/// Whether a VPN or other tunnel carries traffic.
+public struct TunnelStatus: Sendable, Codable, Equatable {
+    public var active: Bool
+    /// The tunnel interface carrying the traffic, such as "utun7".
+    public var interface: String?
+    /// Every tested internet destination goes through the tunnel.
+    public var fullTunnel: Bool
+
+    public init(active: Bool, interface: String?, fullTunnel: Bool) {
+        self.active = active; self.interface = interface; self.fullTunnel = fullTunnel
+    }
+}
+
+/// Decides whether a tunnel is up. The implementation lives in the network module (routes,
+/// interface flags and configured VPN services); the engine only carries the answer.
+public protocol TunnelSource: Sendable {
+    func readTunnel() -> Reading<TunnelStatus>
+}

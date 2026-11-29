@@ -82,7 +82,37 @@ import Testing
     @Test func percent() {
         #expect(Format.percent(0.234) == "23")
         #expect(Format.percent(1.0) == "100")
-        #expect(Format.percent(0.004) == "0")
+        #expect(Format.percent(0.004) == "<1")
+        #expect(Format.percent(0) == "0")
+        #expect(Format.percent(0.005) == "1")   // half up
+        #expect(Format.percent(.nan) == "—")
+    }
+
+    /// Audit D4: a measured non-zero value is never printed as zero, at any number of decimals.
+    @Test func nonZeroNeverPrintsAsZero() {
+        #expect(Format.fixed(0.03, decimals: 1) == "<0.1")
+        #expect(Format.fixed(0.4, decimals: 0) == "<1")
+        #expect(Format.fixed(0.004, decimals: 2) == "<0.01")
+        #expect(Format.fixed(0.05, decimals: 1) == "0.1")
+        #expect(Format.fixed(0, decimals: 1) == "0.0")
+        #expect(Format.fixed(-0.0001, decimals: 1) == "0.0")
+        #expect(Format.watts(0.03) == "0.03")
+        #expect(Format.watts(0.004) == "<0.01")
+        #expect(Format.watts(68) == "68.0")
+        #expect(Format.watts(0) == "0.0")
+        #expect(Format.rate(bytesPerSecond: 300).text == "0.3 KB/s")
+        #expect(Format.rate(bytesPerSecond: 20).text == "<0.1 KB/s")
+        #expect(Format.rate(bytesPerSecond: 4_200).text == "4.2 KB/s")
+        #expect(Format.power(0.0004).text == "<1 mW")
+        // Randomised: over a fixed-seed sweep of tiny positive values, no formatter prints a zero.
+        var rng = SplitMix64(seed: 0x5167)
+        for _ in 0..<2_000 {
+            let v = Double(rng.next() % 1_000_000) / 1e9 + 1e-12
+            for text in [Format.percent(v), Format.watts(v), Format.rate(bytesPerSecond: v * 1e3).value,
+                         Format.power(v).value, Format.fixed(v, decimals: 1)] {
+                #expect(Double(text) != 0, "\(v) printed as \(text)")
+            }
+        }
     }
 
     @Test func bytesUseBinaryUnits() {
@@ -102,7 +132,8 @@ import Testing
         #expect(Format.power(14.23) == Format.Quantity(value: "14.2", unit: "W"))
         #expect(Format.power(1) == Format.Quantity(value: "1.0", unit: "W"))
         #expect(Format.power(0.0213) == Format.Quantity(value: "21", unit: "mW"))
-        #expect(Format.power(0.9996) == Format.Quantity(value: "1000", unit: "mW"))
+        #expect(Format.power(0.9996) == Format.Quantity(value: "1.0", unit: "W"))   // never "1000 mW"
+        #expect(Format.power(0.9994) == Format.Quantity(value: "999", unit: "mW"))
         #expect(Format.power(123.6) == Format.Quantity(value: "124", unit: "W"))
         #expect(Format.power(-1).value == "—")
         #expect(Format.power(.nan).value == "—")
@@ -132,5 +163,37 @@ import Testing
         #expect(Format.diskBytes(80_447_119_360) == Format.Quantity(value: "80.4", unit: "GB"))
         #expect(Format.diskBytes(2_000_000_000_000) == Format.Quantity(value: "2", unit: "TB"))
         #expect(Format.bytes(19_327_352_832) == Format.Quantity(value: "18", unit: "GB"))   // memory stays binary
+    }
+}
+
+/// A small seeded generator so randomised tests repeat exactly.
+struct SplitMix64 {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+}
+
+/// Audit D13: dates in the JSON carry sub-second precision, and read back exactly.
+@Suite struct JSONOutputTests {
+    @Test func timestampsHaveMicroseconds() {
+        let date = Date(timeIntervalSince1970: 1_795_852_664.348_576)
+        #expect(JSONOutput.timestamp(date) == "2026-11-28T07:57:44.348576Z")
+        let back = try! #require(JSONOutput.date(JSONOutput.timestamp(date)))
+        #expect(abs(back.timeIntervalSince1970 - date.timeIntervalSince1970) < 2e-6)
+        #expect(JSONOutput.timestamp(Date(timeIntervalSince1970: 1_795_852_664.999_999_7)) == "2026-11-28T07:57:45.000000Z")
+        #expect(JSONOutput.date("2026-11-28T07:57:44Z") != nil)
+        #expect(JSONOutput.date("2026-11-28T07:57:44.Z") == nil)
+    }
+
+    @Test func encoderWritesFractionalSeconds() throws {
+        struct Stamp: Encodable { var at: Date }
+        let data = try JSONOutput.encoder().encode(Stamp(at: Date(timeIntervalSince1970: 1_795_852_664.5)))
+        #expect(String(decoding: data, as: UTF8.self).contains("44.500000Z"))
     }
 }

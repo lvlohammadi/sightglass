@@ -286,7 +286,7 @@ public struct OwnerClassifier: Sendable {
         // 3. Extensions and agents of apps that are not open. A bundle's helper, extension or
         // XPC service is charged to its app only while the app itself runs; otherwise
         // showing the app would claim it is open. Apple's apps go to macOS, others get a
-        // separate "(background)" row.
+        // separate "(extension)" row of their own kind.
         var running = Set<String>()
         for p in processes {
             if let owner = owners[p.pid], owner.id.kind == .app, let bundle = owner.bundlePath,
@@ -346,7 +346,7 @@ public struct OwnerClassifier: Sendable {
         let apple = bundle.hasPrefix("/System/")
             || (bundleNames.identifier(forBundleAt: bundle)?.hasPrefix("com.apple.") ?? false)
         let owner = apple ? Self.systemOwner
-            : Owner(id: OwnerID(kind: .app, key: key), name: "\(app.name) (background)", bundlePath: bundle)
+            : Owner(id: OwnerID(kind: .appExtension, key: key), name: "\(app.name) (extension)", bundlePath: bundle)
         bundleOwnerCache[key] = owner
         return owner
     }

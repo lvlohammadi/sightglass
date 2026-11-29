@@ -61,7 +61,12 @@ public struct MemoryVitals: Sendable, Codable, Equatable {
     public var wiredBytes: Reading<UInt64>
     public var compressedBytes: Reading<UInt64>
     public var cachedBytes: Reading<UInt64>
+    /// The kernel's free pages (`free_count`, which includes speculative pages): `vm_stat`'s
+    /// "Pages free" plus "Pages speculative".
     public var freeBytes: Reading<UInt64>
+    /// Physical memory in none of the figures above: total − used − cached − free. macOS reports
+    /// no page queue for it, so it is an estimate, shown as its own segment so the bar adds up.
+    public var otherBytes: Reading<UInt64> = .unavailable("Not read yet")
     public var usedFraction: Reading<Double>
     public var pressure: Reading<MemoryPressure>
     public var swapUsedBytes: Reading<UInt64>
@@ -81,12 +86,14 @@ public struct MemoryVitals: Sendable, Codable, Equatable {
     }
 
     public static func unavailable(_ reason: String, totalBytes: UInt64 = 0) -> MemoryVitals {
-        MemoryVitals(totalBytes: totalBytes, usedBytes: .unavailable(reason), appBytes: .unavailable(reason),
+        var v = MemoryVitals(totalBytes: totalBytes, usedBytes: .unavailable(reason), appBytes: .unavailable(reason),
                      wiredBytes: .unavailable(reason), compressedBytes: .unavailable(reason),
                      cachedBytes: .unavailable(reason), freeBytes: .unavailable(reason),
                      usedFraction: .unavailable(reason), pressure: .unavailable(reason),
                      swapUsedBytes: .unavailable(reason), swapTotalBytes: .unavailable(reason),
                      swapGrowthBytesPerSecond: .unavailable(reason))
+        v.otherBytes = .unavailable(reason)
+        return v
     }
 }
 
@@ -105,7 +112,8 @@ public struct InterfaceRate: Sendable, Codable, Equatable, Identifiable {
 
 public struct NetworkVitals: Sendable, Codable, Equatable {
     public var interfaces: [InterfaceRate]
-    /// Sum over physical and tunnel interfaces; loopback is left out.
+    /// Sum over physical interfaces only. Tunnel and loopback interfaces are left out: tunnel
+    /// bytes also cross a physical interface, so adding them would count them twice.
     public var downBytesPerSecond: Reading<Double>
     public var upBytesPerSecond: Reading<Double>
     public var primaryName: String?
@@ -113,8 +121,12 @@ public struct NetworkVitals: Sendable, Codable, Equatable {
     /// The default router and DNS servers, when the system reports them.
     public var router: String? = nil
     public var dnsServers: [String] = []
-    /// A tunnel interface is carrying traffic. A guess, labelled as one in the UI.
+    /// A VPN or other tunnel carries traffic, decided from the routing table and the system's
+    /// network configuration (never from traffic). False also when it could not be decided;
+    /// `tunnel` says which.
     public var tunnelActive: Bool = false
+    /// The tunnel decision with its state: estimated when decided, unavailable when not read.
+    public var tunnel: Reading<TunnelStatus> = .unavailable("Not read")
 
     public static func unavailable(_ reason: String) -> NetworkVitals {
         NetworkVitals(interfaces: [], downBytesPerSecond: .unavailable(reason),

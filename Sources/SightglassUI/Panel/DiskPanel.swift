@@ -41,7 +41,7 @@ struct DiskPanel: View {
                 } else if !rows.isEmpty {
                     let top = max(rows.map(total).max() ?? 1, 1)
                     ForEach(Array(rows)) { o in
-                        OwnerRow(owner: o, value: Shown.rate(.measured(total(o))), detail: ownerDetail(o),
+                        OwnerRow(owner: o, value: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), detail: ownerDetail(o),
                                  fraction: total(o) / top, color: Tokens.Palette.disk)
                     }
                 }

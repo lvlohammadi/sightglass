@@ -43,7 +43,7 @@ let package = Package(
         // A library so it can be tested without launching the app.
         .target(
             name: "SightglassUI",
-            dependencies: ["SightglassEngine"],
+            dependencies: ["SightglassEngine", "SightglassNetwork"],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("SwiftUI")]
         ),

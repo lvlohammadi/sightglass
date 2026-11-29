@@ -132,9 +132,7 @@ public enum NetworkCLI {
     }
 
     static func printJSON<T: Encodable>(_ value: T) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = JSONOutput.encoder()
         print(String(decoding: try encoder.encode(value), as: UTF8.self))
     }
 

@@ -226,7 +226,7 @@ struct WorktreeTable: View {
                     }
                     Text(w.path == nil ? "\(w.processCount) processes" : w.ownerNames.prefix(3).joined(separator: ", "))
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
-                    InlineValue(shown: Shown.from(w.cpu, unit: "%") { String(format: "%.1f", $0 * 100) })
+                    InlineValue(shown: Shown.from(w.cpu, unit: "%") { Format.cpuPercent($0) })
                     Text(Format.bytes(w.memoryBytes).text)
                 }
                 .padding(.vertical, 7)

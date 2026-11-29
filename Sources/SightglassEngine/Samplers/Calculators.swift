@@ -17,11 +17,14 @@ public enum CPUCalculator {
         var cores: [CoreUsage] = []
         var busyAll = 0.0, userAll = 0.0, systemAll = 0.0, ticksAll = 0.0
         var sums: [CoreKind: (busy: Double, count: Int)] = [:]
+        // Cores left out of this sample: a total over the others is an estimate, not a measurement.
+        var skipped: Set<CoreKind> = []
 
         for i in current.indices {
             let a = previous[i], b = current[i]
             guard b.user >= a.user, b.system >= a.system, b.idle >= a.idle, b.nice >= a.nice else {
                 cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable("The counter was reset during this interval")))
+                skipped.insert(kind(i))
                 continue
             }
             let user = Double(b.user - a.user) + Double(b.nice - a.nice)
@@ -30,6 +33,7 @@ public enum CPUCalculator {
             let all = user + system + idle
             guard all > 0 else {
                 cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable("No time passed between samples")))
+                skipped.insert(kind(i))
                 continue
             }
             let usage = (user + system) / all
@@ -41,14 +45,19 @@ public enum CPUCalculator {
 
         func average(_ k: CoreKind) -> Reading<Double> {
             guard let s = sums[k], s.count > 0 else { return .unavailable("No readable cores in this cluster") }
-            return .measured(s.busy / Double(s.count))
+            let value = s.busy / Double(s.count)
+            return skipped.contains(k) ? .estimated(value) : .measured(value)
         }
 
         let noTicks = "No time passed between samples"
+        func share(_ part: Double) -> Reading<Double> {
+            guard ticksAll > 0 else { return .unavailable(noTicks) }
+            return skipped.isEmpty ? .measured(part / ticksAll) : .estimated(part / ticksAll)
+        }
         return CPUVitals(
-            total: ticksAll > 0 ? .measured(busyAll / ticksAll) : .unavailable(noTicks),
-            user: ticksAll > 0 ? .measured(userAll / ticksAll) : .unavailable(noTicks),
-            system: ticksAll > 0 ? .measured(systemAll / ticksAll) : .unavailable(noTicks),
+            total: share(busyAll),
+            user: share(userAll),
+            system: share(systemAll),
             cores: cores,
             performanceAverage: average(.performance),
             efficiencyAverage: average(.efficiency),
@@ -82,7 +91,9 @@ public enum MemoryCalculator {
         let compressed = c.compressorPages * page
         let used = app + wired + compressed
         let cached = (c.externalPages + c.purgeablePages) * page
-        let free = c.totalBytes > used + cached ? c.totalBytes - used - cached : 0
+        let free = c.freePages * page
+        let accounted = used + cached + free
+        let other = c.totalBytes > accounted ? c.totalBytes - accounted : 0
 
         let pressure: Reading<MemoryPressure> = switch c.pressureLevel {
         case 1: .measured(.normal)
@@ -103,7 +114,7 @@ public enum MemoryCalculator {
             growth = .unavailable(CPUCalculator.waiting)
         }
 
-        return MemoryVitals(
+        var vitals = MemoryVitals(
             totalBytes: c.totalBytes,
             usedBytes: .measured(used), appBytes: .measured(app), wiredBytes: .measured(wired),
             compressedBytes: .measured(compressed), cachedBytes: .measured(cached), freeBytes: .measured(free),
@@ -112,6 +123,8 @@ public enum MemoryCalculator {
             swapUsedBytes: c.swapUsedBytes.map { .measured($0) } ?? .unavailable("macOS did not report swap use"),
             swapTotalBytes: c.swapTotalBytes.map { .measured($0) } ?? .unavailable("macOS did not report swap size"),
             swapGrowthBytesPerSecond: growth)
+        vitals.otherBytes = c.totalBytes > 0 ? .estimated(other) : .unavailable("Total memory is unknown")
+        return vitals
     }
 }
 
@@ -138,9 +151,6 @@ public enum NetworkCalculator {
         }
 
         let primary = current.first(where: \.isPrimary)
-        let tunnelActive = rates.contains { rate in
-            current.first { $0.name == rate.name }?.kind == .tunnel && (rate.downBytesPerSecond.value ?? 0) + (rate.upBytesPerSecond.value ?? 0) > 1_000
-        }
         let downReading: Reading<Double>, upReading: Reading<Double>
         if previous == nil {
             downReading = .unavailable(CPUCalculator.waiting); upReading = downReading
@@ -154,6 +164,6 @@ public enum NetworkCalculator {
         }
 
         return NetworkVitals(interfaces: rates, downBytesPerSecond: downReading, upBytesPerSecond: upReading,
-                             primaryName: primary?.name, primaryDisplayName: primary?.displayName, tunnelActive: tunnelActive)
+                             primaryName: primary?.name, primaryDisplayName: primary?.displayName)
     }
 }

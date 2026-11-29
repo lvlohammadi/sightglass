@@ -39,16 +39,16 @@ enum Commands {
         plan.processIntervalActive = interval
         plan.processIntervalIdle = interval
         plan.sensorInterval = interval
-        let sampler = Sampler(sources: .system(), plan: plan)
+        var sources = EngineSources.system()
+        sources.tunnel = SystemTunnelSource()
+        let sampler = Sampler(sources: sources, plan: plan)
         await sampler.sampleOnce(tiers)
         try await Task.sleep(for: .seconds(interval))
         return await sampler.sampleOnce(tiers)
     }
 
     static func printJSON<T: Encodable>(_ value: T) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = JSONOutput.encoder()
         print(String(decoding: try encoder.encode(value), as: UTF8.self))
     }
 
@@ -73,6 +73,11 @@ enum Commands {
         var totalProcessCount: Int
         var unreadableProcessCount: Int
         var attributedCPUFraction: Reading<Double>
+        /// Busy cores over the same window; rows plus the remainder's cpu add up to it.
+        var busyCores: Reading<Double>
+        var coreCount: Int
+        /// The base of every cpu figure in this output. `sightglass vitals` gives cpu as a share of
+        /// all cores instead; multiply it by `coreCount` to compare.
         var cpuConvention = "share of one core; 1.0 is one core fully busy"
     }
 
@@ -114,7 +119,7 @@ enum Commands {
         var table = TextTable(columns: [.init("PID", align: .right), .init("PROCESS", maxWidth: 30), .init("OWNER", maxWidth: 24),
                                         .init("CPU", align: .right), .init("MEM", align: .right)])
         for r in rows {
-            table.add([String(r.pid), r.name, r.owner, String(format: "%.1f%%", r.cpu * 100), Format.bytes(r.footprintBytes).text])
+            table.add([String(r.pid), r.name, r.owner, Format.cpuPercent(r.cpu) + "%", Format.bytes(r.footprintBytes).text])
         }
         print(table.render())
         print(String(format: "\nWindow %.2f s. Processes of other users are not readable without elevated access.", elapsed))
@@ -144,7 +149,9 @@ enum Commands {
                 remainder: attribution.remainder,
                 totalProcessCount: attribution.totalProcessCount,
                 unreadableProcessCount: attribution.unreadableProcessCount,
-                attributedCPUFraction: attribution.attributedCPUFraction))
+                attributedCPUFraction: attribution.attributedCPUFraction,
+                busyCores: attribution.busyCores,
+                coreCount: s.cpu.cores.count))
         }
         print(arguments.worktrees ? TopText.worktrees(attribution) : TopText.owners(shown, other: other, attribution: attribution))
     }
@@ -179,6 +186,7 @@ enum Commands {
         case .modelServer: "model server"
         case .agentSession: "agent"
         case .app: "app"
+        case .appExtension: "extension"
         case .process: "process"
         case .system: "macOS"
         case .other: "other"
@@ -251,12 +259,12 @@ enum TopText {
         for o in owners + (other.map { [$0] } ?? []) {
             let kind: String = o.owner.id.kind == .agentSession && o.sessionCount > 1
                 ? "agent ×\(o.sessionCount)" : Commands.kindLabel(o.owner.id.kind)
-            table.add([o.owner.name, kind, Text.percent(o.cpu, decimals: 1), Format.bytes(o.memoryBytes).text,
+            table.add([o.owner.name, kind, Text.cpu(o.cpu), Format.bytes(o.memoryBytes).text,
                        Text.watts(o.energyWatts), Text.rate(o.diskReadBytesPerSecond), Text.rate(o.diskWriteBytesPerSecond),
                        String(o.processCount), o.owner.id.kind == .other ? "" : o.topProcessName])
         }
         if let r = attribution.remainder {
-            table.add(["System (not readable)", "remainder", Text.percent(r.cpu, decimals: 1), Text.bytes(r.memoryBytes),
+            table.add(["System (not readable)", "remainder", Text.cpu(r.cpu), Text.bytes(r.memoryBytes),
                        Text.watts(r.energyWatts), Text.dash, Text.dash, String(attribution.unreadableProcessCount), ""])
         }
         return table.render() + "\n\n" + footer(attribution)
@@ -267,7 +275,7 @@ enum TopText {
                                         .init("ENERGY", align: .right), .init("PROCS", align: .right), .init("OWNERS", maxWidth: 40),
                                         .init("PATH", maxWidth: 60)])
         for w in attribution.worktrees {
-            table.add([w.title, Text.percent(w.cpu, decimals: 1), Format.bytes(w.memoryBytes).text, Text.watts(w.energyWatts),
+            table.add([w.title, Text.cpu(w.cpu), Format.bytes(w.memoryBytes).text, Text.watts(w.energyWatts),
                        String(w.processCount), w.path == nil ? "" : w.ownerNames.prefix(3).joined(separator: ", "),
                        w.path.map(shortenHome) ?? ""])
         }
@@ -276,6 +284,9 @@ enum TopText {
 
     static func footer(_ a: Attribution) -> String {
         var parts: [String] = []
+        if let busy = a.busyCores.value {
+            parts.append("busy \(Format.cpuPercent(busy))% (\(Format.fixed(busy, decimals: 2)) cores)")
+        }
         if let covered = a.attributedCPUFraction.value {
             parts.append("\(Format.percent(covered))% of CPU activity attributed")
         }

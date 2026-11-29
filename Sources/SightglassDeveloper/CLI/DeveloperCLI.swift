@@ -158,8 +158,8 @@ public enum DeveloperCLI {
             let merged: String = w.isDefaultBranch ? "default" : text(w.merged) { $0 ? "yes" : "no" }
             t.add([w.repository + (w.isMain ? "" : " ⋯"), w.branch ?? "(detached \(w.head.map { String($0.prefix(7)) } ?? "?"))",
                    text(w.changedFiles) { String($0) }, text(w.ahead) { String($0) }, text(w.behind) { String($0) },
-                   text(w.lastCommit) { age($0) }, merged, text(w.size) { Format.bytes($0).text },
-                   w.derivedData.isEmpty ? "" : text(w.derivedDataSize) { Format.bytes($0).text },
+                   text(w.lastCommit) { age($0) }, merged, text(w.size) { Format.diskBytes($0).text },
+                   w.derivedData.isEmpty ? "" : text(w.derivedDataSize) { Format.diskBytes($0).text },
                    String(w.activity.processes.count), w.activity.ports.map { String($0.port) }.joined(separator: ","),
                    String(w.activity.containers.count), shortenHome(w.path)])
         }
@@ -198,7 +198,7 @@ public enum DeveloperCLI {
         var t = Table(["TOOL", "PID", "STATE", "CPU", "MEM", "ENERGY", "PROCS", "UPTIME", "WORKTREE"], right: [1, 3, 4, 5, 6, 7])
         for s in sessions {
             let state = s.activity.value.map { "≈" + $0.rawValue } ?? "—"
-            t.add([s.tool, String(s.pid), state, text(s.cpu) { String(format: "%.1f%%", $0 * 100) }, Format.bytes(s.memoryBytes).text,
+            t.add([s.tool, String(s.pid), state, text(s.cpu) { Format.cpuPercent($0) + "%" }, Format.bytes(s.memoryBytes).text,
                    text(s.energyWatts) { String(format: "%.2f W", $0) }, String(s.processCount),
                    Format.duration(seconds: s.elapsedSeconds), s.worktree.map(shortenHome) ?? s.workingDirectory.map(shortenHome) ?? "—"])
         }
@@ -246,7 +246,7 @@ public enum DeveloperCLI {
             print(header)
             if let error = r.error { print("  \(error)\n"); continue }
             if let cost = r.hostCost {
-                print("  On the Mac: \(text(cost.cpu) { String(format: "%.1f%%", $0 * 100) }) of a core, \(Format.bytes(cost.memoryBytes).text), "
+                print("  On the Mac: \(text(cost.cpu) { Format.cpuPercent($0) + "%" }) of a core, \(Format.bytes(cost.memoryBytes).text), "
                       + "\(text(cost.energyWatts) { String(format: "%.2f W", $0) }), \(cost.processCount) processes")
             }
             var t = Table(["NAME", "STATE", "CPU %", "MEM USAGE / LIMIT", "MEM %", "NET I/O", "BLOCK I/O", "PIDS", "RESTARTS", "HEALTH", "PORTS", "PROJECT"],
@@ -321,9 +321,7 @@ public enum DeveloperCLI {
     // MARK: helpers
 
     static func printJSON<T: Encodable>(_ value: T) throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
+        let encoder = JSONOutput.encoder()
         print(String(decoding: try encoder.encode(value), as: UTF8.self))
     }
 

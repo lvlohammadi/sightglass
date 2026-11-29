@@ -13,6 +13,8 @@ public struct EngineSources: Sendable {
     public var battery: (any BatterySource)?
     public var thermal: (any ThermalSource)?
     public var processes: (any ProcessSource)?
+    /// Set by the app and the command-line tool from the network module.
+    public var tunnel: (any TunnelSource)?
     /// The process whose cost is reported as the monitor's own.
     public var selfPid: Int32
 
@@ -211,6 +213,10 @@ public actor Sampler: HistoryReading {
                     network.router = details.router
                     network.dnsServers = details.dns
                 }
+                if let tunnel = sources.tunnel {
+                    network.tunnel = tunnel.readTunnel()
+                    network.tunnelActive = network.tunnel.value?.active ?? false
+                }
                 previousInterfaces = interfaces
             } catch {
                 network = .unavailable(Self.reason(error)); previousInterfaces = nil
@@ -261,6 +267,7 @@ public actor Sampler: HistoryReading {
         let sweep = source.sweep(includeThreads: processViewActive && (processSweeps % 3 == 1 || !threadsRead))
         if processViewActive { threadsRead = true }
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
+        attribution?.busyCores = busyCores
         if let rows = attribution?.owners {
             attribution?.remainder = Remainder.compute(owners: rows, busyCores: busyCores, memoryUsed: memory.usedBytes,
                                                        systemPower: battery.systemPowerWatts)

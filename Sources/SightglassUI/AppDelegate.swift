@@ -14,7 +14,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         let settings = AppSettings()
-        model = AppModel(settings: settings, sampler: Sampler(sources: .system()))
+        model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
         panels = PanelCoordinator(model: model)
         panels.actions = self
         statusBar = StatusBarController(model: model, panels: panels, actions: self)

@@ -2,6 +2,9 @@ import Foundation
 
 public enum OwnerKind: String, Sendable, Codable, CaseIterable {
     case containerRuntime, modelServer, agentSession, app
+    /// Extensions, widgets and helpers of an app that is not open. Shown under their own label,
+    /// so the list never names an app as running when only its extension is.
+    case appExtension = "extension"
     /// A program with no app bundle and no responsible app, such as a daemon started by hand.
     case process
     /// macOS's own background services.
@@ -78,6 +81,7 @@ public struct OwnerUsage: Sendable, Codable, Equatable, Identifiable {
         case .modelServer: return "Model server · \(processes)"
         case .agentSession: return sessionCount == 1 ? "Agent session · \(processes)" : "Agent sessions · \(sessionCount)"
         case .app: return "App · \(processes)"
+        case .appExtension: return "Extension of an app that is not open · \(processes)"
         case .process: return "Process · \(processes)"
         case .system: return "macOS services · \(processes)"
         case .other: return processes
@@ -133,6 +137,9 @@ public struct Attribution: Sendable, Codable, Equatable {
     public var elapsedSeconds: Double
     /// What the rows do not account for, so rows plus remainder equal the machine's total.
     /// Nil until the totals for the same window are known.
+    /// Busy cores over the same window, from the CPU tick counters (1.0 = one core busy):
+    /// the total the rows plus the remainder add up to.
+    public var busyCores: Reading<Double> = .unavailable("Not measured")
     public var remainder: Remainder?
 }
 

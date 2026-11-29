@@ -11,10 +11,29 @@ public enum Format {
         public var text: String { "\(value) \(unit)" }
     }
 
-    /// 0.234 -> "23". The caller adds the percent sign.
+    /// 0.234 -> "23", rounded half up; 0.004 -> "<1". The caller adds the percent sign.
     public static func percent(_ fraction: Double) -> String {
-        guard fraction.isFinite else { return "—" }
-        return String(Int((fraction * 100).rounded()))
+        fixed(fraction * 100, decimals: 0)
+    }
+
+    /// A CPU share in percent of its base: one decimal below 100 ("23.4"), whole from 100
+    /// ("114"), "<0.1" for a trace. The app and the command-line tool both print it this way.
+    public static func cpuPercent(_ share: Double) -> String {
+        let percent = share * 100
+        return fixed(percent, decimals: percent >= 99.95 ? 0 : 1)
+    }
+
+    /// `value` with `decimals` decimals, rounded half up. A positive value that would print as
+    /// zero prints as "<1" or "<0.1": a measured non-zero reading never reads as zero.
+    public static func fixed(_ value: Double, decimals: Int) -> String {
+        guard value.isFinite else { return "—" }
+        let places = max(decimals, 0)
+        let scale = pow(10, Double(places))
+        let rounded = (value * scale).rounded() / scale
+        if value > 0, rounded == 0 {
+            return "<" + (places == 0 ? "1" : "0." + String(repeating: "0", count: places - 1) + "1")
+        }
+        return String(format: "%.\(places)f", rounded == 0 ? 0 : rounded)
     }
 
     /// Memory and storage, binary units to match Activity Monitor.
@@ -38,12 +57,16 @@ public enum Format {
         return Quantity(value: String(bytes), unit: "B")
     }
 
-    /// Throughput, decimal units as network tools report them.
+    /// Throughput, decimal units as network tools report them: whole KB/s from 10 KB/s, one
+    /// decimal below, and "<0.1 KB/s" for a trickle, never "0 KB/s" for a non-zero rate.
     public static func rate(bytesPerSecond: Double) -> Quantity {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return Quantity(value: "—", unit: "") }
         if bytesPerSecond >= 1e9 { return Quantity(value: trimmed(bytesPerSecond / 1e9), unit: "GB/s") }
         if bytesPerSecond >= 1e6 { return Quantity(value: trimmed(bytesPerSecond / 1e6), unit: "MB/s") }
-        return Quantity(value: String(Int((bytesPerSecond / 1e3).rounded())), unit: "KB/s")
+        let kb = bytesPerSecond / 1e3
+        if kb >= 9.95 { return Quantity(value: String(Int(kb.rounded())), unit: "KB/s") }
+        let text = fixed(kb, decimals: 1)
+        return Quantity(value: text.hasSuffix(".0") ? String(text.dropLast(2)) : text, unit: "KB/s")
     }
 
     /// Megabytes per second with one decimal, for fixed-width places.
@@ -75,11 +98,15 @@ public enum Format {
     public static func power(_ watts: Double) -> Quantity {
         guard watts.isFinite, watts >= 0 else { return Quantity(value: "—", unit: "") }
         if watts >= 100 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }
-        if watts >= 1 { return Quantity(value: String(format: "%.1f", watts), unit: "W") }
-        return Quantity(value: String(Int((watts * 1000).rounded())), unit: "mW")
+        if watts >= 0.9995 { return Quantity(value: String(format: "%.1f", watts), unit: "W") }
+        return Quantity(value: fixed(watts * 1000, decimals: 0), unit: "mW")
     }
 
-    public static func watts(_ watts: Double) -> String { String(format: "%.1f", watts) }
+    /// Watts as a bare number: one decimal from 0.1 W, two below ("0.03"), "<0.01" for less.
+    public static func watts(_ watts: Double) -> String {
+        guard watts.isFinite else { return "—" }
+        return watts >= 0.095 || watts <= 0 ? fixed(watts, decimals: 1) : fixed(watts, decimals: 2)
+    }
 
     /// 1820 -> "1,820".
     public static func grouped(_ value: Int) -> String {

@@ -50,7 +50,8 @@ import Testing
         let v = CPUCalculator.vitals(previous: before, current: after, kinds: kinds, load: [])
         #expect(!v.cores[0].usage.isAvailable)
         #expect(v.cores[1].usage == .measured(0.5))
-        #expect(v.total == .measured(0.5))
+        // Over the cores left, and an estimate because one is missing (audit D9).
+        #expect(v.total == .estimated(0.5))
     }
 
     @Test func coreCountChangeIsUnavailable() {
@@ -79,7 +80,12 @@ import Testing
         #expect(v.compressedBytes == .measured(100_000 * p))
         #expect(v.usedBytes == .measured(730_000 * p))
         #expect(v.cachedBytes == .measured(220_000 * p))
-        #expect(v.freeBytes == .measured((1_179_648 - 730_000 - 220_000) * p))
+        // Free is the kernel's free pages (vm_stat's free + speculative), not a remainder.
+        #expect(v.freeBytes == .measured(30_000 * p))
+        // What no queue reports is its own estimated segment, so the parts add up to the total.
+        #expect(v.otherBytes == .estimated((1_179_648 - 730_000 - 220_000 - 30_000) * p))
+        let parts = [v.usedBytes, v.cachedBytes, v.freeBytes, v.otherBytes].compactMap(\.value).reduce(0, +)
+        #expect(parts == 1_179_648 * p)
         let fraction = try! #require(v.usedFraction.value)
         #expect(abs(fraction - 730_000.0 / 1_179_648.0) < 1e-9)
     }
@@ -224,5 +230,68 @@ import Testing
         #expect(!v.swapUsedBytes.isAvailable)
         #expect(!v.swapTotalBytes.isAvailable)
         #expect(!v.swapGrowthBytesPerSecond.isAvailable)
+    }
+}
+
+/// Audit D9: a sum with a missing part is an estimate, never a measurement.
+@Suite struct PartialSumTests {
+    @Test func cpuTotalWithOneCoreResetIsEstimated() {
+        let before = (0..<4).map { _ in CoreTicks(user: 100, system: 100, idle: 100, nice: 0) }
+        var after = before.map { CoreTicks(user: $0.user + 50, system: $0.system, idle: $0.idle + 50, nice: 0) }
+        after[3] = CoreTicks(user: 0, system: 0, idle: 0, nice: 0)
+        let v = CPUCalculator.vitals(previous: before, current: after, kinds: [.efficiency, .efficiency, .performance, .performance], load: [])
+        #expect(v.total.isEstimated)
+        #expect(v.user.isEstimated && v.system.isEstimated)
+        #expect(abs((v.total.value ?? 0) - 0.5) < 1e-12)
+        // Only the cluster that lost a core is estimated.
+        #expect(v.performanceAverage.isEstimated)
+        #expect(!v.efficiencyAverage.isEstimated && v.efficiencyAverage.isAvailable)
+        #expect(!v.cores[3].usage.isAvailable)
+    }
+
+    @Test func cpuTotalWithEveryCoreIsMeasured() {
+        let before = (0..<2).map { _ in CoreTicks(user: 100, system: 100, idle: 100, nice: 0) }
+        let after = before.map { CoreTicks(user: $0.user + 25, system: $0.system + 25, idle: $0.idle + 50, nice: 0) }
+        let v = CPUCalculator.vitals(previous: before, current: after, kinds: [.performance, .performance], load: [])
+        #expect(v.total == .measured(0.5))
+    }
+
+    @Test func otherRowWithAnUnavailablePartIsEstimated() {
+        func owner(_ key: String, _ cpu: Reading<Double>) -> OwnerUsage {
+            var o = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: .app, key: key), name: key))
+            o.cpu = cpu
+            return o
+        }
+        let mixed = TopN.top([owner("a", .measured(0.5)), owner("b", .unavailable("Waiting"))], count: 0).other
+        #expect(mixed?.cpu == .estimated(0.5))
+        let all = TopN.top([owner("a", .measured(0.5)), owner("b", .measured(0.25))], count: 0).other
+        #expect(all?.cpu == .measured(0.75))
+        let none = TopN.top([owner("a", .unavailable("x")), owner("b", .unavailable("y"))], count: 0).other
+        #expect(none?.cpu.isAvailable == false)
+    }
+}
+
+/// Audit D5: battery health is the figure System Settings shows.
+@Suite struct BatteryHealthTests {
+    @Test func readsMaximumCapacityFromSystemProfiler() {
+        let json = #"{"SPPowerDataType":[{"_name":"spbattery_information","sppower_battery_health_info":{"sppower_battery_cycle_count":211,"sppower_battery_health":"Good","sppower_battery_health_maximum_capacity":"93%"}}]}"#
+        #expect(BatteryHealth.parse(systemProfilerJSON: Data(json.utf8)) == 0.93)
+    }
+
+    @Test func rejectsMissingOrNonsenseFigures() {
+        #expect(BatteryHealth.parse(systemProfilerJSON: Data("{}".utf8)) == nil)
+        #expect(BatteryHealth.parse(systemProfilerJSON: Data("not json".utf8)) == nil)
+        let bad = #"{"SPPowerDataType":[{"sppower_battery_health_info":{"sppower_battery_health_maximum_capacity":"140%"}}]}"#
+        #expect(BatteryHealth.parse(systemProfilerJSON: Data(bad.utf8)) == nil)
+    }
+
+    /// The fallback uses nominal ÷ design (92.6% on the audited Mac, where System Settings said
+    /// 93% and raw maximum ÷ design gave 90.2%), and says it is an estimate.
+    @Test func fallbackIsTheNominalRatioMarkedEstimated() {
+        let r = BatteryHealth.estimate(nominal: 5_787, design: 6_249)
+        #expect(r.isEstimated)
+        #expect(abs((r.value ?? 0) - 0.926) < 0.001)
+        #expect(!BatteryHealth.estimate(nominal: nil, design: 6_249).isAvailable)
+        #expect(!BatteryHealth.estimate(nominal: 5_000, design: 0).isAvailable)
     }
 }

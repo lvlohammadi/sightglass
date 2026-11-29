@@ -62,7 +62,7 @@ enum StatusContentBuilder {
             return c
         case .power:
             guard let w = s.battery.systemPowerWatts.value else { return Cell(label: value.label, value: "—", tone: .unavailable) }
-            return Cell(label: value.label, value: (s.battery.systemPowerWatts.isEstimated ? "≈" : "") + "\(Int(w.rounded()))", unit: "W")
+            return Cell(label: value.label, value: (s.battery.systemPowerWatts.isEstimated ? "≈" : "") + menuWatts(w), unit: "W")
         }
     }
 
@@ -76,14 +76,19 @@ enum StatusContentBuilder {
         guard let v = reading.value else { return Cell(label: "", value: "\(arrow) —", tone: .unavailable) }
         let mark = reading.isEstimated ? "≈" : ""
         if v >= 1e6 { return Cell(label: "", value: "\(arrow) \(mark)\(Format.megabytesPerSecond(v))", unit: "MB/s") }
-        return Cell(label: "", value: "\(arrow) \(mark)\(Int((v / 1e3).rounded()))", unit: "KB/s")
+        return Cell(label: "", value: "\(arrow) \(mark)\(Format.fixed(v / 1e3, decimals: 0))", unit: "KB/s")
+    }
+
+    /// One decimal below 10 W, whole watts above; never "0" for a non-zero reading.
+    static func menuWatts(_ w: Double) -> String {
+        w >= 9.95 ? Format.fixed(w, decimals: 0) : Format.fixed(w, decimals: 1)
     }
 
     private static func diskCell(_ s: Snapshot?) -> Cell {
         guard let boot = s?.disk.bootVolume else { return Cell(label: "", value: "—", tone: .unavailable) }
         // Decimal units, as Finder shows free space.
         let gb = Double(boot.availableBytes) / 1e9
-        let text = gb >= 1_000 ? String(format: "%.1f T", gb / 1000) : "\(Int(gb.rounded())) G"
+        let text = gb >= 999.5 ? Format.fixed(gb / 1000, decimals: 1) + " T" : Format.fixed(gb, decimals: 0) + " G"
         let freeFraction = Double(boot.availableBytes) / Double(max(boot.totalBytes, 1))
         return Cell(label: "", value: text, tone: freeFraction < 0.05 ? .crit : (freeFraction < 0.10 ? .warn : .normal))
     }
@@ -94,7 +99,9 @@ enum StatusContentBuilder {
         func pct(_ r: Reading<Double>) -> String { r.value.map { "\(Format.percent($0)) percent" } ?? "unavailable" }
         func rate(_ r: Reading<Double>) -> String {
             guard let v = r.value else { return "unavailable" }
-            return v >= 1e6 ? "\(Format.megabytesPerSecond(v)) megabytes per second" : "\(Int((v / 1e3).rounded())) kilobytes per second"
+            if v >= 1e6 { return "\(Format.megabytesPerSecond(v)) megabytes per second" }
+            let kb = Format.fixed(v / 1e3, decimals: 0)
+            return kb.hasPrefix("<") ? "less than 1 kilobyte per second" : "\(kb) kilobytes per second"
         }
         func phrase(_ v: CombinedValue) -> String {
             switch v {
@@ -104,7 +111,7 @@ enum StatusContentBuilder {
             case .download: "download \(rate(s.network.downBytesPerSecond))"
             case .upload: "upload \(rate(s.network.upBytesPerSecond))"
             case .temperature: "CPU temperature " + (s.thermal.cpuTemperatureCelsius.value.map { "\(Int($0.rounded())) degrees" } ?? "unavailable")
-            case .power: "system power " + (s.battery.systemPowerWatts.value.map { "\(Int($0.rounded())) watts" } ?? "unavailable")
+            case .power: "system power " + (s.battery.systemPowerWatts.value.map { "\(menuWatts($0).replacingOccurrences(of: "<", with: "less than ")) watts" } ?? "unavailable")
             }
         }
         switch module {

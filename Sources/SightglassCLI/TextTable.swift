@@ -55,7 +55,12 @@ public enum Text {
     }
 
     public static func percent(_ reading: Reading<Double>, decimals: Int = 0) -> String {
-        mark(reading) { decimals == 0 ? Format.percent($0) + "%" : String(format: "%.\(decimals)f%%", $0 * 100) }
+        mark(reading) { Format.fixed($0 * 100, decimals: decimals) + "%" }
+    }
+
+    /// A CPU share as `Format.cpuPercent` prints it, with the percent sign.
+    public static func cpu(_ reading: Reading<Double>) -> String {
+        mark(reading) { Format.cpuPercent($0) + "%" }
     }
 
     public static func bytes(_ reading: Reading<UInt64>) -> String {

@@ -22,8 +22,8 @@ public enum CPUFigures {
     static func owner(_ cpu: Reading<Double>, cores: Int, scale: CPUScale) -> Shown {
         let divisor = scale == .wholeMachine ? Double(max(cores, 1)) : 1
         return Shown.from(cpu, unit: "%") { cores in
-            let percent = cores / divisor * 100
-            return percent < 10 && percent > 0 ? String(format: "%.1f", percent) : String(Int(percent.rounded()))
+            // The same rule as the command-line tool; never zero for a busy owner.
+            Format.cpuPercent(cores / divisor)
         }
     }
 

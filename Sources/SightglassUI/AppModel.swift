@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SightglassEngine
+import SightglassNetwork
 
 /// Everything the menu bar items, panels and window read. Updated at most once per
 /// engine tick, on the main actor.
@@ -165,5 +166,14 @@ final class AppModel {
         if s.memory.pressure.value == .warning { return ("Memory pressure is high", .warn) }
         if s.thermal.pressure.value == .serious { return ("The Mac is slowing down to cool off", .warn) }
         return ("Everything looks normal", .ok)
+    }
+}
+
+extension EngineSources {
+    /// This Mac's sources plus the network module's tunnel decision.
+    static func withNetwork() -> EngineSources {
+        var sources = EngineSources.system()
+        sources.tunnel = SystemTunnelSource()
+        return sources
     }
 }

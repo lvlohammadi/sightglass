@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import SightglassEngine
 @testable import SightglassNetwork
+import Synchronization
 import Testing
 
 @Suite struct TunnelTests {
@@ -191,4 +192,37 @@ final class MockHTTPServer: @unchecked Sendable {
     private func append(_ text: String) { lock.lock(); seen.append(text); lock.unlock() }
     func requests() -> [String] { lock.lock(); defer { lock.unlock() }; return seen }
     func stop() { close(fd) }
+}
+
+/// Audit D2: the engine's VPN flag comes from routes and configuration, so a quiet tunnel reads as up.
+@Suite struct SystemTunnelSourceTests {
+    static func fixtureInputs() throws -> TunnelInputs {
+        TunnelInputs(routes: RouteTable.parseNetstat(try fixture("netstat-rn.txt")),
+                     pointToPointInterfaces: try TunnelTests.pointToPoint(), primaryInterface: "en0")
+    }
+
+    @Test func quietFullTunnelIsActive() throws {
+        let inputs = try Self.fixtureInputs()
+        let source = SystemTunnelSource(refreshSeconds: 60, inputs: { inputs })
+        let status = try #require(source.readTunnel().value)
+        #expect(status.active && status.fullTunnel && status.interface == "utun7")
+        #expect(source.readTunnel().isEstimated)
+    }
+
+    @Test func noTunnelRoutesIsInactive() {
+        let source = SystemTunnelSource(refreshSeconds: 60, inputs: {
+            TunnelInputs(routes: [], pointToPointInterfaces: ["utun0", "utun1"], primaryInterface: "en0")
+        })
+        #expect(source.readTunnel().value?.active == false)
+    }
+
+    @Test func answerIsCachedBetweenRefreshes() throws {
+        let calls = Mutex(0)
+        let source = SystemTunnelSource(refreshSeconds: 60, inputs: {
+            calls.withLock { $0 += 1 }
+            return TunnelInputs(routes: [], pointToPointInterfaces: [], primaryInterface: nil)
+        })
+        for _ in 0..<5 { _ = source.readTunnel() }
+        #expect(calls.withLock { $0 } == 1)
+    }
 }

@@ -10,7 +10,7 @@ public enum SnapshotRenderer {
     public static func run(directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let model = AppModel(settings: AppSettings(defaults: UserDefaults(suiteName: "sightglass.render") ?? .standard),
-                             sampler: Sampler(sources: .system()))
+                             sampler: Sampler(sources: .withNetwork()))
         let coordinator = PanelCoordinator(model: model)
         model.start()
         model.viewerAppeared()

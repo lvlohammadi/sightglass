@@ -106,8 +106,10 @@ struct FakeBundleNames: BundleNameResolving {
         ]
         let owners = c.classify(ps).owners
         #expect(owners[70]?.name == "macOS")
-        #expect(owners[71]?.name == "Figma (background)")
-        #expect(owners[71]?.id.kind == .app)
+        // Labelled as an extension of its own kind, never as the app (audit D6).
+        #expect(owners[71]?.name == "Figma (extension)")
+        #expect(owners[71]?.id.kind == .appExtension)
+        #expect(owners.values.allSatisfy { $0.id.kind != .app })
     }
 
     @Test func extensionsFoldIntoTheirAppWhileItRuns() {

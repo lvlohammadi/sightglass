@@ -20,14 +20,15 @@ public enum TopN {
         return (Array(owners[..<count]), other)
     }
 
-    /// Sum of the available readings; unavailable only when none is available.
+    /// Sum of the available readings. Unavailable when none is available, and estimated when
+    /// any part is estimated or missing: a sum with a missing part is not a measurement.
     static func sum(_ readings: [Reading<Double>]) -> Reading<Double> {
         var total = 0.0, any = false, estimated = false, reason = "No data"
         for r in readings {
             switch r {
             case .measured(let v): total += v; any = true
             case .estimated(let v): total += v; any = true; estimated = true
-            case .unavailable(let why): reason = why
+            case .unavailable(let why): reason = why; estimated = true
             }
         }
         if !any { return .unavailable(reason) }

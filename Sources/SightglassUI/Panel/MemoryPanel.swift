@@ -85,6 +85,7 @@ struct MemoryPanel: View {
             ("Compressed", m?.compressedBytes ?? .unavailable(""), Tokens.Palette.gpu, false),
             ("Cached", m?.cachedBytes ?? .unavailable(""), Tokens.Palette.text3, true),
             ("Free", m?.freeBytes ?? .unavailable(""), Tokens.Palette.card2, true),
+            ("Other", m?.otherBytes ?? .unavailable(""), Tokens.Palette.line, true),
         ]
         let total = Double(max(m?.totalBytes ?? 1, 1))
         let spoken = parts.map { "\($0.0.lowercased()) \(Shown.bytes($0.1).inline)" }.joined(separator: ", ")

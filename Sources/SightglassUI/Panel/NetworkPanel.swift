@@ -29,7 +29,10 @@ struct NetworkPanel: View {
                 KeyValueRow(key: "Interface", value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? "No default route"))
                 KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
                 KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
-                KeyValueRow(key: "VPN", value: Shown(text: (n?.tunnelActive ?? false) ? "Likely active" : "Not detected"), note: "best guess")
+                // Only when it was decided: no row is better than a wrong one.
+                if let t = n?.tunnel.value {
+                    KeyValueRow(key: "VPN", value: Shown(text: t.active ? (t.interface.map { "On · \($0)" } ?? "On") : "Off", state: .estimated))
+                }
             }
 
             interfaces(n)

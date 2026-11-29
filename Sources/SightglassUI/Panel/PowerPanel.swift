@@ -89,7 +89,7 @@ struct PowerPanel: View {
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.
     private func adapterText(_ b: BatteryVitals) -> Shown {
-        if let watts = b.adapterWatts.value { return Shown(text: "\(Int(watts.rounded())) W") }
+        if let watts = b.adapterWatts.value { return Shown(text: Format.power(watts).text) }
         if b.isOnACPower.value == false { return Shown(text: "Not connected") }
         return .dash(b.adapterWatts.reason ?? "")
     }
