@@ -17,6 +17,21 @@ PRD §9 sets a budget for the monitor's own use of the machine and asks that eve
 
 Where the time goes was found with `sample(1)` and the Time Profiler (`xcrun xctrace record --template 'Time Profiler' --attach <pid>`), which counts only time on a CPU.
 
+## The CPU panel, comparable sections (2026-11-30, `perf/cpu-panel-cost`)
+
+Four runs on this Mac with a renamed copy (own bundle id and preferences, first run done), started by path with the CPU panel pinned on screen and stopped by its pid; the owner's copy kept running.
+
+| Run | What | Result |
+|---|---|---|
+| 1 | `sample` of the pinned panel, 60 s, `origin/main` d6da55d (load 3.7) | main thread: SwiftUI's AttributeGraph update about 940 ms (755 of 48,427 samples), Core Animation commit about 100 ms; the app's own view bodies only a few dozen samples (headline 56, owner icon lookup 57, CPU scale help string 26) |
+| 2 | baseline with `scripts/measure-overhead.sh --pid` | lost: the script did not return after its window and its output went with it |
+| 3 | before, d6da55d, 180 s, `ps` CPU time | **3.86%** of one core, 44 MB, load 5.65 at start |
+| 4 | after, this branch, 180 s, `ps` CPU time | **3.42%** of one core, 47 MB, load 2.43 at start |
+
+The change: the panel's body still runs on each snapshot, but each section gets only what it displays, rounded as displayed (levels to 0.5%, bars and cores to 1%), and is an `Equatable` view behind `.equatable()`: the headline (gauge, user, system, idle), the core map, the facts card, the owner list (its inputs change with the process sweep every 2 s), the GPU card, the shared panel header (`PanelHeader`, every module panel) and the own-cost line (`SelfCostLine`, every panel and the overview), and the graph's grid and usual-range band (`GraphBackdrop`, every `PanelGraph`). The look is unchanged: `--render` of the CPU panel before and after is the same size and layout in dark and light.
+
+**The panel is still over its 2% budget.** About 11% came off, and two runs on a busy Mac cannot separate that from load. What remains is the work of the figures that do change every second: the gauge, the three bars, eleven core cells, the 120-point graph and the GPU line are new values on every snapshot, so their views and shapes are rebuilt and committed once a second, plus about 0.9% of a core for the engine (the process sweep every 2 s and the sensors). Getting under 2% would take one of: drawing the per-second parts (gauge, bars, core cells, the two graphs) as one layer each instead of many SwiftUI views and shapes, so a second costs one draw instead of an attribute graph update; or a slower panel refresh in Efficient mode (2 s), which is a policy decision and is not made here. The Overview panel was not re-measured (no run left).
+
 ## The second pre-release (0.1.0-beta.2, 0b35681)
 
 Five minutes per state, 2026-11-29 night, one renamed copy at a time (own bundle id and preferences, first run completed), started by path and stopped by its pid. CPU from `ps` CPU time, memory the `footprint(1)` peak.

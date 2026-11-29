@@ -495,6 +495,9 @@
     "CPU use over %arg, user and system stacked" : {
 
     },
+    "CPU used by processes of other accounts that apps cannot read without elevated access: WindowServer, Spotlight, the kernel and macOS services. It is the measured total minus every app above, not a guess; short-lived processes that exit between two samples are rare and small next to it." : {
+
+    },
     "Cached" : {
 
     },
@@ -1364,16 +1367,6 @@
     "Owner" : {
 
     },
-    "P %arg · E %arg" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "P %1$arg · E %2$arg"
-          }
-        }
-      }
-    },
     "PWR" : {
 
     },
@@ -1408,6 +1401,9 @@
 
     },
     "Peak at %arg" : {
+
+    },
+    "Peak in the last hour: %arg%%" : {
 
     },
     "Peak memory" : {
@@ -1907,6 +1903,9 @@
 
     },
     "Temperature" : {
+
+    },
+    "Temperature · thermal state" : {
 
     },
     "Temperature, power, battery, disk" : {

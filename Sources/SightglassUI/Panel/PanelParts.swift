@@ -124,6 +124,24 @@ struct PanelFrame<Content: View, Footer: View>: View {
     }
 
     private var header: some View {
+        PanelHeader(module: module, subtitle: subtitle, pinned: coordinator.isPinned(module), coordinator: coordinator)
+            .equatable()
+    }
+}
+
+/// A module panel's header: icon, title, subtitle, pin and window buttons. Static while the panel
+/// is open, so it is compared and skipped on each snapshot instead of rebuilt (docs/overhead.md).
+struct PanelHeader: View, Equatable {
+    nonisolated let module: Module
+    nonisolated let subtitle: String
+    nonisolated let pinned: Bool
+    let coordinator: PanelCoordinator
+
+    nonisolated static func == (a: PanelHeader, b: PanelHeader) -> Bool {
+        a.module == b.module && a.subtitle == b.subtitle && a.pinned == b.pinned
+    }
+
+    var body: some View {
         HStack(spacing: 9) {
             Image(systemName: module.symbol)
                 .symbolRenderingMode(.hierarchical)
@@ -143,7 +161,6 @@ struct PanelFrame<Content: View, Footer: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
-            let pinned = coordinator.isPinned(module)
             IconButton(symbol: pinned ? "pin.fill" : "pin",
                        label: pinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window") {
                 coordinator.setPinned(module, !pinned)
@@ -226,8 +243,8 @@ struct PanelGraph: View {
     var body: some View {
         let shown = range.slice(values)
         ZStack {
-            GridLines().stroke(Tokens.Palette.line.opacity(0.6), lineWidth: 1)
-            if !band.isEmpty { BaselineBandView(steps: band, color: color).help("Usual for this hour on this Mac") }
+            // Static layers, compared and skipped while the line moves every second.
+            GraphBackdrop(band: band, color: color).equatable()
             Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.3, style: style)
             GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color,
                           format: format, playhead: playhead)
@@ -238,6 +255,19 @@ struct PanelGraph: View {
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// A panel graph's grid lines and usual-range band.
+struct GraphBackdrop: View, Equatable {
+    var band: [BandStep]
+    var color: Color
+
+    var body: some View {
+        ZStack {
+            GridLines().stroke(Tokens.Palette.line.opacity(0.6), lineWidth: 1)
+            if !band.isEmpty { BaselineBandView(steps: band, color: color).help("Usual for this hour on this Mac") }
+        }
     }
 }
 
@@ -546,6 +576,15 @@ struct SelfCostLine: View {
     var body: some View {
         let cpu = cost.map { Shown.from($0.cpu, unit: "%") { Format.cpuPercent($0) } } ?? .dash("")
         let memory = cost.map { Shown.bytes($0.footprintBytes) } ?? .dash("")
+        // Compared by what it shows, so the line is skipped while its figures stay the same.
+        SelfCostText(cpu: cpu, memory: memory).equatable()
+    }
+}
+
+private struct SelfCostText: View, Equatable {
+    var cpu: Shown
+    var memory: Shown
+    var body: some View {
         Text("Sightglass itself: \(cpu.inline) CPU · \(memory.inline)")
             .font(Tokens.Typography.small)
             .foregroundStyle(Tokens.Palette.text3)
