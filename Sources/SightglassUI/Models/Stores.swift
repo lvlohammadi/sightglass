@@ -137,6 +137,9 @@ final class RecordedHistoryStore {
     /// The running recorder, for flushing at quit without the main actor.
     var activeRecorder: HistoryRecorder? { recorder }
 
+    /// Writes a marker (an alert that fired) into the recorded history; nothing when not recording.
+    func addMarker(_ marker: Marker) async { await recorder?.mark(marker) }
+
     func pauseRecording() async { await recorder?.pause() }
     func resumeRecording() async { await recorder?.resume() }
 
