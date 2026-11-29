@@ -123,7 +123,19 @@ APP_SHA="$(cut -d' ' -f1 < <(grep " $APP_ZIP\$" "$OUT/SHA256SUMS.txt"))"
     echo "# $APP_SHA"
     echo '```'
     echo
-    echo "Or build it yourself: see the README. Build $BUILD_NUMBER, commit $(scripts/version.sh --commit)."
+    echo "## Build from source"
+    echo
+    echo "Needs the Swift 6.4 toolchain (the Xcode Command Line Tools are enough) on an Apple silicon Mac with macOS 27."
+    echo
+    echo '```bash'
+    echo "git clone https://github.com/lvlohammadi/sightglass.git"
+    echo "cd sightglass"
+    echo "git checkout v$VERSION"
+    echo "swift build -c release --product sightglass   # the command-line tool, .build/release/sightglass"
+    echo "scripts/make-app.sh --no-launch                # the app, build/Sightglass.app"
+    echo '```'
+    echo
+    echo "A build made on your own Mac opens without the approval above. Build $BUILD_NUMBER, commit $(scripts/version.sh --commit)."
 } > "$OUT/release-notes.md"
 echo "Notes from the CHANGELOG section '$NOTES_FROM' written to $OUT/release-notes.md"
 

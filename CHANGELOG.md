@@ -33,6 +33,13 @@ the owner's Mac.
   can be chosen or given as a URL (off by default).
 - Settings in sections that fit the window; accessibility labels; every user-visible string
   localised through the String Catalog; right-to-left layouts checked.
+- An optional privileged helper, installed only by the owner from Settings › Privacy (with
+  macOS's administrator prompt) or with `sudo`: a read-only root daemon that measures the
+  processes of root and other accounts instead of leaving them in the unreadable remainder.
+- Panel layout: the combined panel is made of blocks the owner arranges; module panels'
+  sections can be hidden and reordered.
+- The adapter for Apple's `container` runtime, beside the Docker-compatible ones, read
+  through its command line (`container list` and `container stats`).
 
 ### Changed
 
@@ -40,14 +47,13 @@ the owner's Mac.
   redraws the menu bar items at most every 3 s.
 - The single-instance lock is per bundle identifier.
 
-- An optional privileged helper, installed only by the owner from Settings › Privacy (with
-  macOS's administrator prompt) or with `sudo`: a read-only root daemon that measures the
-  processes of root and other accounts instead of leaving them in the unreadable remainder.
-- Panel layout: the combined panel is made of blocks the owner arranges; module panels'
-  sections can be hidden and reordered.
+### Off by default
 
-- The adapter for Apple's `container` runtime, beside the Docker-compatible ones, read
-  through its command line (`container list` and `container stats`).
+- **Live limits** for coding tools (the AI panel's switches) are off until you turn them on.
+  Claude Code's adds Sightglass as its status line, which then receives the plan's limits
+  after each response; Codex's asks the `codex` command every 5 minutes. Without them the
+  limits come from each tool's own files.
+- The public address lookup and the privileged helper are off until chosen in Settings.
 
 ### Not checked by hand
 
