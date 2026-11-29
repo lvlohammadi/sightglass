@@ -89,6 +89,7 @@ struct OverviewView: View {
                             cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale,
                             remainder: s?.attribution?.remainder)
                     .equatable()
+                    .readsOwnerNetwork()
             } else {
                 WorktreeTable(worktrees: s?.attribution?.worktrees ?? []).equatable()
             }
