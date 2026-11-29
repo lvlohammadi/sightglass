@@ -185,3 +185,24 @@ import Testing
         #expect(rects == 2)
     }
 }
+
+@MainActor
+@Suite(.serialized) struct StyleDemandTests {
+    /// Every metric a styled cell shows is read by the engine even when the older three-value
+    /// setting does not name it.
+    @Test func styledCellsAddTheirFeedsToTheMenuBarDemand() {
+        let name = "sightglass.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        defaults.removePersistentDomain(forName: name)
+        let settings = AppSettings(defaults: defaults)
+        let styles = StyleSettings(defaults: defaults)
+        StyleSettings.register(styles, for: settings)
+        styles.combined = [.glyph, CellSpec(.battery, .segments), CellSpec(.disk, .ring)]
+        settings.setEnabled(.cpu, true)
+        styles.setItem(.cpu, CellSpec(.gpu, .ring))
+        let feeds = ScreenDemand.styleFeeds(settings)
+        #expect(feeds.isSuperset(of: [.battery, .diskSpace, .gpu, .cpu, .memory]))
+        for metric in ItemMetric.allCases { #expect(!ScreenDemand.feeds(for: metric).isEmpty) }
+        Look.current = .standard
+    }
+}

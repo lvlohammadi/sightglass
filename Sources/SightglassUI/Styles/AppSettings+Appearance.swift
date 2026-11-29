@@ -1,4 +1,5 @@
 import Foundation
+import SightglassEngine
 import Observation
 
 /// The appearance and menu bar style choices (DESIGN.md 16), stored beside the app's other
@@ -119,4 +120,32 @@ final class StyleSettings {
 extension AppSettings {
     /// Appearance and menu bar styles (DESIGN.md 16).
     var appearance: StyleSettings { StyleSettings.of(self) }
+}
+
+extension ScreenDemand {
+    /// The engine feeds behind one menu bar metric.
+    static func feeds(for metric: ItemMetric) -> Set<Feed> {
+        switch metric {
+        case .pressure: [.cpu, .memory, .sensors]
+        case .cpu: [.cpu]
+        case .gpu: [.gpu]
+        case .memory: [.memory]
+        case .download, .upload, .network: [.network]
+        case .disk: [.diskSpace]
+        case .temperature: [.sensors]
+        case .power, .battery: [.battery]
+        }
+    }
+
+    /// What the styled menu bar items read: every cell of every enabled item. The performance
+    /// policy adds these to its menu bar demand, so a cell the older three-value setting does
+    /// not name (battery, disk, a network graph, GPU on the CPU item) is still kept current.
+    @MainActor static func styleFeeds(_ settings: AppSettings) -> Set<Feed> {
+        let styles = settings.appearance
+        var out = Set<Feed>()
+        for module in settings.enabledModules {
+            for cell in styles.cells(for: module, glyphOnly: settings.glyphOnly) { out.formUnion(feeds(for: cell.metric)) }
+        }
+        return out
+    }
 }
