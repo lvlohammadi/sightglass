@@ -17,9 +17,15 @@ enum DeveloperAction: Equatable, Identifiable {
     case restartContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
     case stopContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
     case removeWorktree(path: String, branch: String?)
+    /// Removal with uncommitted changes, after an explicit override: `git worktree remove --force`.
+    /// Confirmed twice; the second card names the number of changed files.
+    case removeWorktreeDiscardingChanges(path: String, branch: String?, changedFiles: Int)
     case quitProcess(pid: Int32, name: String, port: UInt16)
     /// Starting a stopped container changes nothing that was running, so it needs no confirmation.
     case startContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
+
+    /// Whether a second, separate confirmation follows the first.
+    var needsSecondConfirmation: Bool { if case .removeWorktreeDiscardingChanges = self { true } else { false } }
 
     /// Whether the action goes through `ConfirmationCard` first.
     var needsConfirmation: Bool { if case .startContainer = self { false } else { true } }
@@ -30,6 +36,7 @@ enum DeveloperAction: Equatable, Identifiable {
         case .restartContainer(let id, _, _): "restart:\(id)"
         case .stopContainer(let id, _, _): "stop:\(id)"
         case .removeWorktree(let path, _): "remove:\(path)"
+        case .removeWorktreeDiscardingChanges(let path, _, _): "remove-force:\(path)"
         case .quitProcess(let pid, _, _): "quit:\(pid)"
         }
     }
@@ -135,10 +142,12 @@ enum DeveloperActions {
             if let apple = appleRuntime(runtime) { try apple.stop(id) } else {
                 try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).stop(id)
             }
-        case .removeWorktree(let path, _):
-            // Never forced: git refuses a worktree with changes, and that refusal is shown.
+        case .removeWorktree(let path, _), .removeWorktreeDiscardingChanges(let path, _, _):
+            // Forced only after the two confirmations of the override; otherwise git refuses a
+            // worktree with changes, and that refusal is shown.
             guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
-            let result = try SystemCommandRunner().run(git, ["-C", path, "worktree", "remove", path],
+            let force = action.needsSecondConfirmation ? ["--force"] : []
+            let result = try SystemCommandRunner().run(git, ["-C", path, "worktree", "remove"] + force + [path],
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
                                                        directory: nil, timeout: .seconds(30))
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
@@ -261,9 +270,25 @@ final class DeveloperViewModel {
         return disk.reduce(Reading<UInt64>.measured(0)) { total, row in total.combined(with: row.disk.value?.reclaimable ?? .unavailable(row.disk.reason ?? ""), +) }
     }
 
+    /// Set once the first of two confirmations was accepted.
+    private(set) var firstStepAccepted = false
+
+    /// The card to show for `pending`: the first, or the second of an override.
+    var pendingConfirmation: Confirmation? {
+        guard let pending else { return nil }
+        return firstStepAccepted ? Confirmation.second(pending) ?? .of(pending) : .of(pending)
+    }
+
+    func cancelPending() { pending = nil; firstStepAccepted = false }
+
     func confirm() async {
         guard let action = pending else { return }
+        if action.needsSecondConfirmation && !firstStepAccepted {
+            firstStepAccepted = true
+            return
+        }
         pending = nil
+        firstStepAccepted = false
         do { try await feed.perform(action); lastError = nil } catch { lastError = "\(error)" }
     }
 }

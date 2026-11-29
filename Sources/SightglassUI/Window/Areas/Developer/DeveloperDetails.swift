@@ -7,8 +7,12 @@ struct WorktreeDetail: View {
     var worktree: Worktree
     var agents: [AgentSession]
     var onRemove: () -> Void
+    /// The override: removal although the worktree has uncommitted changes (two confirmations).
+    var onRemoveDiscardingChanges: (() -> Void)? = nil
     /// False where the detail already sits in a container of its own (a panel), so there is one border.
     var carded = true
+    /// A breakdown already measured (renders, which run no tasks).
+    var breakdown: WorktreeDiskBreakdown? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -20,21 +24,14 @@ struct WorktreeDetail: View {
                 KeyValueRow(key: "Changed", value: Shown.from(worktree.changedFiles) { String($0) })
                 KeyValueRow(key: "Ahead / behind", value: Shown.from(worktree.ahead.combined(with: worktree.behind) { "↑\($0) ↓\($1)" }) { $0 })
                 KeyValueRow(key: "Merged", value: worktree.isDefaultBranch ? Shown(text: "default branch") : Shown.from(worktree.merged) { $0 ? "yes" : "no" })
-                KeyValueRow(key: "Size", value: .bytes(worktree.size))
-                if !worktree.derivedData.isEmpty { KeyValueRow(key: "DerivedData", value: .bytes(worktree.derivedDataSize)) }
             }
+            Hairline()
+            SectionTitle("Disk")
+            WorktreeDiskRows(worktree: worktree, initial: breakdown)
             Hairline()
             SectionTitle("Processes")
             if worktree.activity.processes.isEmpty { QuietNote(text: String(localized: "Nothing running here.")).padding(.horizontal, 4) }
-            ForEach(worktree.activity.processes, id: \.pid) { p in
-                HStack {
-                    Text(p.name).foregroundStyle(Tokens.Palette.text1)
-                    Spacer()
-                    Text(p.owner ?? "").foregroundStyle(Tokens.Palette.text3)
-                    Text(String(p.pid)).monospacedDigit().foregroundStyle(Tokens.Palette.text3)
-                }
-                .font(Tokens.Typography.small).padding(.horizontal, 4)
-            }
+            ProcessTreeRows(processes: worktree.activity.processes)
             if !worktree.activity.ports.isEmpty {
                 SectionTitle("Ports")
                 PortChips(ports: worktree.activity.ports.map {
@@ -64,8 +61,20 @@ struct WorktreeDetail: View {
                 .help(reason ?? "Lists what will be removed before anything happens")
                 .padding(.horizontal, 4)
             if let reason { Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).padding(.horizontal, 4) }
+            if overridable, let onRemoveDiscardingChanges {
+                Button("Remove with uncommitted changes…", role: .destructive, action: onRemoveDiscardingChanges)
+                    .font(Tokens.Typography.small).padding(.horizontal, 4)
+                    .help("Deletes the changes with the worktree; asks twice first")
+            }
         }
         .detailContainer(carded)
+    }
+
+    /// Uncommitted changes are the only reason removal is blocked, so the override is offered.
+    var overridable: Bool {
+        guard !worktree.isMain, !worktree.isLocked, let changed = worktree.changedFiles.value, !worktree.changedFiles.isEstimated, changed > 0
+        else { return false }
+        return worktree.activity.processes.isEmpty && !agents.contains { $0.worktree == worktree.path }
     }
 
     /// Why removal is not offered, or nil when it is.

@@ -67,8 +67,8 @@ struct DeveloperPanelContent: View {
         VStack(alignment: .leading, spacing: Look.current.sectionGap) {
             header(rows)
             SearchField(text: $vm.query)
-            if let pending = vm.pending {
-                ConfirmationCard(confirmation: .of(pending), onCancel: { vm.pending = nil }, onConfirm: { Task { await vm.confirm() } })
+            if let confirmation = vm.pendingConfirmation {
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
             }
             if let error = vm.lastError { Chip(text: error, style: .crit) }
             switch vm.phase {

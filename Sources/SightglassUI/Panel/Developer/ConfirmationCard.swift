@@ -39,9 +39,23 @@ struct Confirmation: Equatable {
         case .removeWorktree(let path, let branch):
             Confirmation(title: String(localized: "Remove worktree?"), lines: ["git worktree remove \(path)", "Branch \(branch ?? "—") is kept"],
                          total: nil, verb: "Remove", irreversible: true)
+        case .removeWorktreeDiscardingChanges(let path, let branch, _):
+            Confirmation(title: String(localized: "Remove worktree with uncommitted changes?"),
+                         lines: ["git worktree remove --force \(path)", "Its uncommitted changes are deleted with it", "Branch \(branch ?? "—") is kept"],
+                         total: nil, verb: "Continue…", irreversible: true)
         case .quitProcess(let pid, let name, let port):
             Confirmation(title: String(localized: "Quit \(name)?"), lines: ["kill -TERM \(pid)", "Frees port \(port)"], total: nil, verb: "Quit", irreversible: false)
         }
+    }
+
+    /// The second card of an override, or nil when the action has one card.
+    static func second(_ action: DeveloperAction) -> Confirmation? {
+        guard case .removeWorktreeDiscardingChanges(let path, _, let changed) = action else { return nil }
+        let files = changed == 1 ? "1 changed file" : "\(changed) changed files"
+        return Confirmation(title: String(localized: "Delete \(files) for good?"),
+                            lines: ["\(files) in \(DeveloperRows.shortPath(path)) are not committed anywhere.",
+                                    "They cannot be recovered after the worktree is removed."],
+                            total: nil, verb: "Delete \(files) and remove", irreversible: true)
     }
 }
 

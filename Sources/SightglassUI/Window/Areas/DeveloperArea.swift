@@ -41,8 +41,8 @@ struct DeveloperAreaContent: View {
                 Spacer()
                 if case .stale(let since) = vm.phase { Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn) }
             }
-            if let pending = vm.pending {
-                ConfirmationCard(confirmation: .of(pending), onCancel: { vm.pending = nil }, onConfirm: { Task { await vm.confirm() } })
+            if let confirmation = vm.pendingConfirmation {
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
                     .frame(maxWidth: 520)
             }
             if let error = vm.lastError { Chip(text: error, style: .crit) }
@@ -85,7 +85,9 @@ struct DeveloperAreaContent: View {
         switch selection {
         case .worktree(let path):
             if let w = rows.worktrees.first(where: { $0.path == path }) {
-                WorktreeDetail(worktree: w, agents: rows.agents) { vm.pending = .removeWorktree(path: w.path, branch: w.branch) }
+                WorktreeDetail(worktree: w, agents: rows.agents, onRemove: { vm.pending = .removeWorktree(path: w.path, branch: w.branch) },
+                               onRemoveDiscardingChanges: { vm.pending = .removeWorktreeDiscardingChanges(path: w.path, branch: w.branch,
+                                                                                                         changedFiles: w.changedFiles.value ?? 0) })
             }
         case .container(let id):
             if let c = rows.groups.flatMap(\.containers).first(where: { $0.id == id }),
