@@ -1,3 +1,5 @@
+import SightglassInsights
+
 public struct UsageError: Error, Equatable, CustomStringConvertible {
     public var message: String
     public init(_ message: String) { self.message = message }
@@ -32,7 +34,7 @@ public struct Arguments: Equatable, Sendable {
         ("caches", "Shared package caches and stores, with their clean-up commands (never run)"),
         ("toolchains", "Installed runtime versions and package managers"),
         ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
-    ]
+    ] + InsightsCLI.commandTable
 
     /// Options shared by the core commands, as (flag, summary).
     static let optionTable: [(flag: String, summary: String)] = [

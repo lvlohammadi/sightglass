@@ -1,6 +1,7 @@
 import Testing
 import SightglassDeveloper
 import SightglassEngine
+import SightglassInsights
 import SightglassPackages
 @testable import SightglassCLI
 
@@ -102,7 +103,7 @@ import SightglassPackages
 @Suite struct HelpTableTests {
     @Test func everyCommandIsListed() {
         let listed = Set(Arguments.commandTable.map(\.name))
-        let routed = DeveloperCLI.commands.union(PackagesCLI.commands).union(["vitals", "top", "ports", "net", "ai"])
+        let routed = DeveloperCLI.commands.union(PackagesCLI.commands).union(InsightsCLI.commands).union(["vitals", "top", "ports", "net", "ai"])
         #expect(listed == routed)
         for name in routed { #expect(Arguments.usage.contains("\n  \(name) ")) }
     }

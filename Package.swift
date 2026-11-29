@@ -31,7 +31,7 @@ let package = Package(
         ),
         .target(
             name: "SightglassCLI",
-            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork", "SightglassPackages", "SightglassAI"],
+            dependencies: ["SightglassEngine", "SightglassDeveloper", "SightglassNetwork", "SightglassPackages", "SightglassAI", "SightglassInsights"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         .executableTarget(
@@ -55,7 +55,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SightglassCLITests",
-            dependencies: ["SightglassCLI", "SightglassEngine", "SightglassDeveloper", "SightglassPackages"],
+            dependencies: ["SightglassCLI", "SightglassEngine", "SightglassDeveloper", "SightglassPackages", "SightglassInsights"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // The app's models (what is on screen, as engine demand), apart from the view tests.
@@ -142,6 +142,19 @@ let package = Package(
             name: "SightglassAITests",
             dependencies: ["SightglassAI", "SightglassEngine", "SightglassDeveloper"],
             resources: [.copy("Fixtures")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        // Insights: findings, alert rules, "why" cause chains, baseline marks and battery impact,
+        // as deterministic rules over recorded history.
+        .target(
+            name: "SightglassInsights",
+            dependencies: ["SightglassEngine", "SightglassHistory"],
+            exclude: ["README.md"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "SightglassInsightsTests",
+            dependencies: ["SightglassInsights", "SightglassHistory", "SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
     ]
