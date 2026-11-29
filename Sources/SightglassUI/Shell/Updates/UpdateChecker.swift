@@ -1,3 +1,4 @@
+import os
 import AppKit
 import Foundation
 import Observation
@@ -143,6 +144,7 @@ final class UpdateChecker {
             let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             guard status == 200 else {
+                Log.updates.error("Update check answered HTTP \(status, privacy: .public)")
                 state = .failed(status == 404 ? String(localized: "No public releases yet")
                                               : String(localized: "GitHub answered HTTP \(status)"))
                 return
@@ -154,10 +156,12 @@ final class UpdateChecker {
             defaults.set(lastCheck, forKey: Self.lastCheckKey)
             if let newer = Self.newest(releases, newerThan: current) {
                 state = .available(newer)
+                Log.updates.notice("A newer release is available: \(newer.tagName, privacy: .public)")
             } else {
                 state = .upToDate
             }
         } catch is DecodingError {
+            Log.updates.error("Update check: the answer could not be read")
             state = .failed(String(localized: "GitHub's answer could not be read"))
         } catch {
             state = .failed(error.localizedDescription)

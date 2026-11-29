@@ -1,3 +1,4 @@
+import os
 import Darwin
 import Foundation
 import SightglassHelperKit
@@ -16,7 +17,7 @@ public final class HelperProcessSource: ProcessSource {
     private let fetch: Fetch
     private let uid: uid_t
     private let now: @Sendable () -> Date
-    private struct State { var retryAt: Date?; var requestID = 0 }
+    private struct State { var retryAt: Date?; var requestID = 0; var answering = false }
     private let state = Mutex(State())
     /// After the helper is missing or fails, it is asked again only after this long.
     static let retryInterval: TimeInterval = 60
@@ -38,10 +39,20 @@ public final class HelperProcessSource: ProcessSource {
         let response = fetch(HelperRequest(id: id, operation: .otherProcesses, callerUID: uid))
         guard let response, response.error == nil, response.version == HelperProtocol.version, response.id == id,
               let others = response.processes else {
-            state.withLock { $0.retryAt = now().addingTimeInterval(Self.retryInterval) }
+            let wasAnswering = state.withLock { s -> Bool in
+                s.retryAt = now().addingTimeInterval(Self.retryInterval)
+                defer { s.answering = false }
+                return s.answering
+            }
+            if wasAnswering { Log.helper.notice("The privileged helper stopped answering; reading without it") }
             return sweep
         }
-        state.withLock { $0.retryAt = nil }
+        let wasAnswering = state.withLock { s -> Bool in
+            s.retryAt = nil
+            defer { s.answering = true }
+            return s.answering
+        }
+        if !wasAnswering { Log.helper.notice("The privileged helper is answering") }
         return Self.merge(sweep, others)
     }
 

@@ -1,3 +1,4 @@
+import os
 import AppKit
 import Observation
 import SightglassEngine
@@ -52,9 +53,11 @@ final class HelperInstaller {
         // -128 is "User canceled": the owner said no; nothing to report.
         if outcome.0 != 0, !outcome.1.contains("-128") {
             lastError = outcome.1.trimmingCharacters(in: .whitespacesAndNewlines)
+            Log.helper.error("Helper script failed with status \(outcome.0, privacy: .public)")
         }
         try? await Task.sleep(for: .milliseconds(500))
         await refresh()
+        Log.helper.notice("Helper status after the script: \(String(describing: self.status), privacy: .public)")
         working = false
     }
 

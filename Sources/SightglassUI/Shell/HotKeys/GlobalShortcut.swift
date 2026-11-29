@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Observation
 
 /// A key and its modifiers, stored in defaults and shown the way menus show shortcuts.
 struct KeyCombo: Codable, Equatable, Sendable {
@@ -53,7 +54,51 @@ struct KeyCombo: Codable, Equatable, Sendable {
 /// A system-wide shortcut through Carbon's hot-key API: no Accessibility or Input Monitoring
 /// permission, and the app is woken only when the shortcut is pressed (no event tap, no
 /// polling, nothing while idle).
+/// Registers a combination with the system, or says it could not.
 @MainActor
+protocol HotKeyRegistrar: AnyObject {
+    /// Nil when the system refused the combination (another app holds it).
+    func register(_ combo: KeyCombo, id: UInt32) -> AnyObject?
+    func unregister(_ token: AnyObject)
+}
+
+/// Carbon's hot keys: no Accessibility or Input Monitoring permission, and the app is woken
+/// only when the shortcut is pressed (no event tap, no polling, nothing while idle).
+@MainActor
+final class CarbonRegistrar: HotKeyRegistrar {
+    private final class Token { let ref: EventHotKeyRef; init(_ ref: EventHotKeyRef) { self.ref = ref } }
+    private var installed = false
+
+    func register(_ combo: KeyCombo, id: UInt32) -> AnyObject? {
+        installHandlerOnce()
+        var ref: EventHotKeyRef?
+        let hotKeyID = EventHotKeyID(signature: OSType(0x5347_4C53), id: id)   // 'SGLS'
+        guard RegisterEventHotKey(combo.keyCode, combo.modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref) == noErr,
+              let ref else { return nil }
+        return Token(ref)
+    }
+
+    func unregister(_ token: AnyObject) {
+        if let token = token as? Token { UnregisterEventHotKey(token.ref) }
+    }
+
+    private func installHandlerOnce() {
+        guard !installed else { return }
+        installed = true
+        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
+            var id = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+            let key = id.id
+            MainActor.assumeIsolated { GlobalShortcut.shared.fire(key) }
+            return noErr
+        }, 1, &spec, nil, nil)
+    }
+}
+
+/// The system-wide shortcuts, each stored per name and changeable in Settings › General.
+@MainActor @Observable
 final class GlobalShortcut {
     enum Name: String, CaseIterable, Sendable {
         case search, lens
@@ -67,12 +112,39 @@ final class GlobalShortcut {
 
         var id: UInt32 { self == .search ? 1 : 2 }
         var defaultsKey: String { "shortcut.\(rawValue)" }
+
+        var title: String {
+            switch self {
+            case .search: String(localized: "Search")
+            case .lens: String(localized: "Lens")
+            }
+        }
     }
 
-    static let shared = GlobalShortcut()
-    private var refs: [Name: EventHotKeyRef] = [:]
-    private var handlers: [UInt32: @MainActor () -> Void] = [:]
-    private var installed = false
+    /// What a change of combination came to.
+    enum Outcome: Equatable {
+        case changed
+        /// The other Sightglass shortcut already uses it; nothing changed.
+        case usedBy(Name)
+        /// The system refused it (another app holds it); the previous combination stays.
+        case refused
+    }
+
+    static let shared = GlobalShortcut(registrar: CarbonRegistrar())
+
+    private let registrar: any HotKeyRegistrar
+    private let defaults: UserDefaults
+    @ObservationIgnored private var tokens: [Name: AnyObject] = [:]
+    @ObservationIgnored private var handlers: [Name: @MainActor () -> Void] = [:]
+    /// The combination each name uses now, and the names the system refused at registration.
+    private(set) var combos: [Name: KeyCombo] = [:]
+    private(set) var refused: Set<Name> = []
+
+    init(registrar: any HotKeyRegistrar, defaults: UserDefaults = .standard) {
+        self.registrar = registrar
+        self.defaults = defaults
+        for name in Name.allCases { combos[name] = Self.combo(name, defaults: defaults) }
+    }
 
     /// The stored combination, or the default.
     static func combo(_ name: Name, defaults: UserDefaults = .standard) -> KeyCombo {
@@ -85,38 +157,56 @@ final class GlobalShortcut {
         defaults.set(try? JSONEncoder().encode(combo), forKey: name.defaultsKey)
     }
 
+    func combo(_ name: Name) -> KeyCombo { combos[name] ?? name.defaultCombo }
+
     /// Registers `name` with its stored combination. Returns false when the system refused it
-    /// (another app holds the same combination).
+    /// (another app holds the same combination); Settings then says so.
     @discardableResult
     func register(_ name: Name, handler: @escaping @MainActor () -> Void) -> Bool {
-        installHandlerOnce()
-        unregister(name)
-        let combo = Self.combo(name)
-        var ref: EventHotKeyRef?
-        let id = EventHotKeyID(signature: OSType(0x5347_4C53), id: name.id)   // 'SGLS'
-        let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &ref)
-        guard status == noErr, let ref else { return false }
-        refs[name] = ref
-        handlers[name.id] = handler
-        return true
+        handlers[name] = handler
+        return install(name, combo(name))
     }
 
     func unregister(_ name: Name) {
-        if let ref = refs.removeValue(forKey: name) { UnregisterEventHotKey(ref) }
-        handlers[name.id] = nil
+        if let token = tokens.removeValue(forKey: name) { registrar.unregister(token) }
+        handlers[name] = nil
     }
 
-    private func installHandlerOnce() {
-        guard !installed else { return }
-        installed = true
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ -> OSStatus in
-            var id = EventHotKeyID()
-            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
-                              nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            let key = id.id
-            MainActor.assumeIsolated { GlobalShortcut.shared.handlers[key]?() }
-            return noErr
-        }, 1, &spec, nil, nil)
+    /// Changes `name` to `combo`: refused when the other shortcut uses it or the system will
+    /// not register it, and then the previous combination keeps working.
+    func rebind(_ name: Name, to combo: KeyCombo) -> Outcome {
+        if let other = Name.allCases.first(where: { $0 != name && self.combo($0) == combo }) { return .usedBy(other) }
+        let previous = self.combo(name)
+        guard handlers[name] != nil else {
+            // Not registered (tests, or before launch finished): just store the choice.
+            combos[name] = combo
+            Self.store(combo, for: name, defaults: defaults)
+            return .changed
+        }
+        if install(name, combo) {
+            combos[name] = combo
+            Self.store(combo, for: name, defaults: defaults)
+            return .changed
+        }
+        _ = install(name, previous)
+        return .refused
+    }
+
+    func reset(_ name: Name) -> Outcome { rebind(name, to: name.defaultCombo) }
+
+    fileprivate func fire(_ id: UInt32) {
+        guard let name = Name.allCases.first(where: { $0.id == id }) else { return }
+        handlers[name]?()
+    }
+
+    private func install(_ name: Name, _ combo: KeyCombo) -> Bool {
+        if let token = tokens.removeValue(forKey: name) { registrar.unregister(token) }
+        guard let token = registrar.register(combo, id: name.id) else {
+            refused.insert(name)
+            return false
+        }
+        tokens[name] = token
+        refused.remove(name)
+        return true
     }
 }

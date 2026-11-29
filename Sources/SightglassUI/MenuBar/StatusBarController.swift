@@ -11,6 +11,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let panels: PanelCoordinator
     private let actions: AppActions
     private var items: [Module: (item: NSStatusItem, spec: StatusItemSpec)] = [:]
+    /// The status items on screen now, for the hidden-item check.
+    var statusItems: [NSStatusItem] { items.values.map(\.item) }
     /// What each item drew last, after fitting: hit tests and anchors use it.
     private var drawnSpecs: [Module: StatusItemSpec] = [:]
     private var drawn: [Module: StatusContent] = [:]

@@ -1,3 +1,4 @@
+import os
 import Foundation
 import Synchronization
 import Observation
@@ -71,6 +72,7 @@ final class ModuleStore<Value: Sendable> {
             updatedAt = Date()
             state = viewers > 0 || loop != nil ? .ready : .stale(since: Date())
         } catch {
+            if case .unavailable = state {} else { Log.stores.error("A module store could not refresh: \(String(describing: error), privacy: .private)") }
             state = .unavailable(reason: (error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
@@ -107,6 +109,7 @@ final class RecordedHistoryStore {
             reader = try HistoryReader(configuration: configuration)
             state = .ready
         } catch {
+            Log.history.error("History could not be read: \(String(describing: error), privacy: .private)")
             state = .unavailable(reason: String(describing: error))
         }
     }
@@ -124,6 +127,7 @@ final class RecordedHistoryStore {
         guard recording == nil else { return }
         let store: HistoryStore
         do { store = try HistoryStore(configuration: configuration) } catch {
+            Log.history.error("History could not be opened for recording: \(String(describing: error), privacy: .private)")
             state = .unavailable(reason: "History could not be opened: \(error)")
             return
         }

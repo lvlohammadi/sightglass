@@ -7,6 +7,21 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Shortcuts for Search and Lens can be changed in Settings › General, with a message when
+  the other shortcut or another app already uses a combination, and a reset.
+- When every Sightglass item is hidden from the menu bar, a short guide says how to bring
+  it back, once.
+- A log of errors and state changes (subsystem `io.github.lvlohammadi.sightglass`), and
+  **Copy diagnostics** in Settings › About for bug reports.
+
+### Fixed
+
+- Settings › Performance showed own-cost figures from before 0.1.0-beta.2; it now shows the
+  beta.2 figures with the release they were measured at, from one table that
+  `docs/overhead.md` names.
+
 ## [0.1.0-beta.2] - 2026-11-29
 
 Second pre-release. Signed ad hoc, not by Apple (no Apple Developer membership): the first
@@ -169,5 +184,6 @@ toolchain (Xcode 27.2 or its Command Line Tools).
 - Flows were lost when the network statistics framework reused a source's address.
 - Unavailable readings were shown as zero in some sums; partial sums are now marked.
 
-[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v0.1.0-beta.1...main
+[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v0.1.0-beta.2...main
+[0.1.0-beta.2]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.1
