@@ -132,7 +132,7 @@ final class PanelCoordinator {
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
 
-        if ProcessInfo.processInfo.environment["SIGHTGLASS_PLAIN_PANEL"] != nil || Look.current.theme == .solid {
+        if ProcessInfo.processInfo.environment["SIGHTGLASS_PLAIN_PANEL"] != nil || Look.current.effectiveTheme == .solid {
             // The Solid theme (DESIGN.md 16.1), and a diagnostic: the same content on the opaque surface.
             // Diagnostics only: the same content without the glass material.
             hosting.wantsLayer = true

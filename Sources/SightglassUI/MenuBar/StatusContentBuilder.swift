@@ -14,7 +14,7 @@ enum StatusContentBuilder {
         let label = module == .overview ? nil : module.menuLabel
         return StatusContent(health: module == .overview ? health : .calm,
                              cells: specs.map { cell($0, s, history: history, moduleLabel: label) },
-                             isOpen: isOpen, level: GlyphLevel.step(pressure), wave: GlyphLevel.wave(cpu: s?.cpu.total.value))
+                             isOpen: isOpen, level: GlyphLevel.step(pressure), wave: GlyphLevel.wave(GlyphLevel.wave(cpu: s?.cpu.total.value)))
     }
 
     /// A grouped item: every module's cells with their metric labels, highlighted where the

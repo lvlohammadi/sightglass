@@ -45,6 +45,7 @@ final class PerformanceController {
             _ = settings.glyphOnly
             _ = ScreenDemand.styleFeeds(settings)   // menu bar styles (DESIGN.md 16.2)
             _ = settings.menuBarRefresh
+            _ = UpdateRates.shared.minimums
             _ = model.windowShowing
             _ = model.onBattery
             _ = model.isPaused
@@ -81,7 +82,7 @@ final class PerformanceController {
             }
         }
         demand.visible.formUnion(lingering)
-        let plan = PerformancePolicy.plan(mode: settings.performanceMode, power: power, demand: demand)
+        let plan = UpdateRates.shared.apply(to: PerformancePolicy.plan(mode: settings.performanceMode, power: power, demand: demand))
         guard plan != applied else { return }
         applied = plan
         model.apply(plan: plan)

@@ -1,0 +1,279 @@
+import AppKit
+import SightglassEngine
+import SightglassHistory
+import SwiftUI
+
+/// The Settings sections, in sidebar order (DESIGN.md 8.2, PRD 7.10).
+enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
+    case general, menuBar, appearance, performance, privacy, notifications, history, about
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .general: "General"
+        case .menuBar: "Menu bar"
+        case .appearance: "Appearance"
+        case .performance: "Performance"
+        case .privacy: "Privacy"
+        case .notifications: "Notifications"
+        case .history: "History"
+        case .about: "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .menuBar: "menubar.rectangle"
+        case .appearance: "paintpalette"
+        case .performance: "gauge.with.needle"
+        case .privacy: "lock.shield"
+        case .notifications: "bell"
+        case .history: "clock.arrow.circlepath"
+        case .about: "info.circle"
+        }
+    }
+}
+
+/// Settings: a sidebar of sections and the chosen one beside it. Everything takes the width
+/// the window gives it; the window cannot be made narrower than its content needs.
+struct SettingsRoot: View {
+    @Bindable var settings: AppSettings
+    var effective: () -> PerformanceMode?
+    @State var section: SettingsSection = .general
+    var expanded: Set<Module> = []
+
+    static let minimumSize = NSSize(width: 700, height: 480)
+
+    var body: some View {
+        let _ = Look.observed
+        NavigationSplitView {
+            List(SettingsSection.allCases, selection: $section) { section in
+                Label(section.title, systemImage: section.symbol).tag(section)
+            }
+            .navigationSplitViewColumnWidth(min: 170, ideal: 190, max: 240)
+        } detail: {
+            ScrollView(.vertical) {
+                content
+                    .padding(20)
+                    .frame(maxWidth: 640, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle(Text(section.title))
+            .navigationSplitViewColumnWidth(min: 460, ideal: 560)
+            .background(Tokens.Palette.window)
+        }
+        .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+    }
+
+    private var content: some View { sectionContent(section) }
+
+    /// One section's content, as the detail column shows it (tests measure it).
+    @ViewBuilder func sectionContent(_ section: SettingsSection) -> some View {
+        switch section {
+        case .general: GeneralSettings(settings: settings)
+        case .menuBar: MenuBarSettings(settings: settings, expanded: expanded)
+        case .appearance: AppearanceSettings(settings: settings)
+        case .performance: PerformanceSettings(settings: settings, rates: .shared, effective: effective)
+        case .privacy: PrivacySettingsView(connections: .shared, permissions: .shared)
+        case .notifications: NotificationSettings(permissions: .shared)
+        case .history: HistorySettingsView(history: .shared)
+        case .about: AboutSettings()
+        }
+    }
+}
+
+/// Opens the Settings window.
+///
+/// Hook: `AppDelegate.openSettings()` creates it with `SettingsWindow.make(model:effective:)`.
+@MainActor
+enum SettingsWindow {
+    static func make(settings: AppSettings, effective: @escaping () -> PerformanceMode?) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 620),
+                              styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.title = String(localized: "Sightglass Settings")
+        window.toolbarStyle = .unified
+        let hosting = NSHostingView(rootView: SettingsRoot(settings: settings, effective: effective))
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.contentMinSize = SettingsRoot.minimumSize
+        window.isReleasedWhenClosed = false
+        window.setFrameAutosaveName("SightglassSettings")
+        if !window.setFrameUsingName("SightglassSettings") { window.center() }
+        return window
+    }
+}
+
+// MARK: Sections
+
+struct GeneralSettings: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsGroup(title: "Start") {
+                LoginItemToggle(loginItem: .shared).padding(.horizontal, 12).padding(.vertical, 8)
+                Hairline()
+                UpdateSettingsRow(checker: .shared).padding(.horizontal, 12).padding(.vertical, 8)
+            }
+            SettingsGroup(title: "Figures") {
+                AdaptiveRow("CPU per app") {
+                    Picker("CPU per app", selection: $settings.cpuScale) {
+                        ForEach(CPUScale.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                }
+            }
+            SettingsGroup(title: "Settings file") {
+                AdaptiveRow("Move settings to another Mac") {
+                    Button("Export…") { SettingsTransfer.exportWithPanel() }
+                    Button("Import…") { SettingsTransfer.importWithPanel() }
+                }
+            }
+        }
+    }
+}
+
+struct PerformanceSettings: View {
+    @Bindable var settings: AppSettings
+    @Bindable var rates: UpdateRates
+    var effective: () -> PerformanceMode?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            PerformanceModeSection(settings: settings, effective: effective)
+            SettingsGroup(title: "Update rate") {
+                ForEach(Array(UpdateRates.Group.allCases.enumerated()), id: \.element) { index, group in
+                    if index > 0 { Hairline() }
+                    AdaptiveRow(LocalizedStringKey(group.title)) {
+                        Picker(group.title, selection: Binding(get: { rates.minimum(group) }, set: { rates.set(group, $0) })) {
+                            ForEach(UpdateRates.choices, id: \.self) { choice in
+                                Text(choice.map { "\(Int($0)) s" } ?? String(localized: "Auto")).tag(choice)
+                            }
+                        }
+                        .pickerStyle(.segmented).labelsHidden()
+                    }
+                    .help("Auto: as the performance mode decides. A number: at most that often.")
+                }
+            }
+        }
+    }
+}
+
+struct PrivacySettingsView: View {
+    @Bindable var connections: OutboundConnections
+    @Bindable var permissions: PermissionCenter
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Label("No telemetry. Nothing else leaves this Mac.", systemImage: "lock.shield")
+                .foregroundStyle(Tokens.Palette.text2)
+            SettingsGroup(title: "Connections") {
+                OutboundConnectionsList(connections: connections).padding(12)
+            }
+            SettingsGroup(title: "Permissions") {
+                PermissionRow(kind: .location, center: permissions)
+            }
+        }
+    }
+}
+
+struct NotificationSettings: View {
+    @Bindable var permissions: PermissionCenter
+
+    var body: some View {
+        SettingsGroup(title: "Permission") {
+            PermissionRow(kind: .notifications, center: permissions)
+        }
+    }
+}
+
+/// One permission's state and the one thing that can be done about it.
+struct PermissionRow: View {
+    let kind: PermissionKind
+    @Bindable var center: PermissionCenter
+
+    var body: some View {
+        AdaptiveRow(LocalizedStringKey(kind.title)) {
+            switch center.state(kind) {
+            case .granted: Text("Allowed").foregroundStyle(Tokens.Palette.text2)
+            case .notAsked: Button("Allow") { Task { await center.allow(kind) } }
+            case .denied: Button("Open System Settings") { center.openSettings(kind) }
+            case .unavailable(let reason): Text(reason).foregroundStyle(Tokens.Palette.text2)
+            }
+        }
+        .help(kind.reason)
+        .task { await center.refresh(kind) }
+    }
+}
+
+struct HistorySettingsView: View {
+    @Bindable var history: HistorySettings
+    @State private var size: Int64? = HistorySettings.fileSize()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsGroup(title: "On disk") {
+                AdaptiveRow("Keep") {
+                    Picker("Keep", selection: $history.retentionDays) {
+                        ForEach(HistorySettings.retentionChoices, id: \.self) { Text("\($0) days").tag($0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden()
+                }
+                Hairline()
+                AdaptiveRow("Largest file") {
+                    Picker("Largest file", selection: $history.capMB) {
+                        ForEach(HistorySettings.capChoicesMB, id: \.self) { Text($0 >= 1_000 ? "1 GB" : "\($0) MB").tag($0) }
+                    }
+                    .pickerStyle(.segmented).labelsHidden()
+                }
+                .help("When the file reaches this size, the oldest history is dropped first.")
+                Hairline()
+                AdaptiveRow("Now") {
+                    Text(size.map { Format.diskBytes(UInt64($0)).text } ?? "—").monospacedDigit()
+                        .foregroundStyle(Tokens.Palette.text2)
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([HistoryConfiguration.defaultFileURL])
+                    }
+                    .disabled(size == nil)
+                }
+            }
+            Text("Changes apply at the next launch.").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+        }
+        .onAppear { size = HistorySettings.fileSize() }
+    }
+}
+
+struct AboutSettings: View {
+    private var build: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let number = info["CFBundleVersion"] as? String ?? "—"
+        let commit = info["SightglassCommit"] as? String ?? "—"
+        return "\(number) · \(commit)"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sightglass").font(.title2.weight(.semibold))
+                    Text("What is using this Mac, and why.").foregroundStyle(Tokens.Palette.text2)
+                }
+            }
+            SettingsGroup(title: "Version") {
+                AdaptiveRow("Version") { Text(SightglassVersion.current).monospacedDigit().textSelection(.enabled) }
+                Hairline()
+                AdaptiveRow("Build") { Text(build).monospacedDigit().textSelection(.enabled) }
+                Hairline()
+                AdaptiveRow("Licence") { Text("MIT") }
+            }
+            HStack(spacing: 16) {
+                Link("Source code", destination: URL(string: "https://github.com/lvlohammadi/sightglass")!)
+                Link("Report a problem", destination: URL(string: "https://github.com/lvlohammadi/sightglass/issues")!)
+            }
+        }
+    }
+}

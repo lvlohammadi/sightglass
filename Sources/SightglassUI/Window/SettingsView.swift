@@ -2,94 +2,110 @@ import AppKit
 import SightglassEngine
 import SwiftUI
 
-/// Settings: the menu bar items with a live preview drawn by the real renderer, how each item
-/// draws, the app's look (DESIGN.md 16), and the few behaviour choices. Labels, not prose;
-/// explanations are in tooltips.
-struct SettingsView: View {
+/// The menu bar section of Settings: the items with a live preview drawn by the real renderer,
+/// how each item draws, and the refresh. Labels, not prose; explanations are in tooltips.
+/// It takes the width it is given: rows put their control under the label before they clip.
+struct MenuBarSettings: View {
     @Bindable var settings: AppSettings
     /// Items whose style editor starts open (the screenshot tool opens some).
     var expanded: Set<Module> = []
 
     var body: some View {
         let styles = settings.appearance
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 18) {
-                SettingsGroup(title: "Menu bar") {
-                    MenuBarPreview(settings: settings)
-                        .padding(10)
-                    Hairline()
-                    MenuBarLayoutRows(styles: styles)
-                    ForEach(Array(settings.items.enumerated()), id: \.element.id) { index, item in
-                        Hairline()
-                        ItemRow(settings: settings, styles: styles, item: item, index: index, expanded: expanded.contains(item.module))
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                    }
-                    Hairline()
-                    HStack {
-                        Toggle("Glyph only", isOn: $settings.glyphOnly)
-                            .toggleStyle(.switch).controlSize(.small)
-                            .help("The combined item shows only the Sightglass glyph, for a crowded menu bar.")
-                        Spacer()
-                        Button("Reset styles") { styles.resetMenuBar() }.controlSize(.small)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsGroup(title: "Items") {
+                MenuBarPreview(settings: settings)
+                    .padding(10)
+                Hairline()
+                ForEach(Array(settings.items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 { Hairline() }
+                    ItemRow(settings: settings, styles: styles, item: item, index: index, expanded: expanded.contains(item.module))
+                        .padding(.horizontal, 12).padding(.vertical, 7)
                 }
-
-                SettingsGroup(title: "Appearance") {
-                    LookRow(title: "Theme", selection: lookBinding(\.theme), options: Look.Theme.allCases, label: \.title)
-                        .help("Glass panels, or the opaque surface. Reduce Transparency always uses the surface.")
-                    Hairline()
-                    LookRow(title: "Palette", selection: lookBinding(\.palette), options: Look.PaletteStyle.allCases, label: \.title)
-                        .help("Spectrum: one hue per resource. Mono: one blue, resources differ in lightness. Accent: the same from your accent colour.")
-                    Hairline()
-                    LookRow(title: "Graphs", selection: lookBinding(\.graph), options: Look.GraphStyle.allCases, label: \.title)
-                    Hairline()
-                    LookRow(title: "Density", selection: lookBinding(\.density), options: Look.Density.allCases, label: \.title)
-                    Hairline()
-                    LookRow(title: "Figures", selection: lookBinding(\.figures), options: Look.Figures.allCases, label: \.title)
-                        .help("The digits of every value. All three keep fixed widths.")
+                Hairline()
+                AdaptiveRow("Glyph only") {
+                    Toggle("Glyph only", isOn: $settings.glyphOnly)
+                        .toggleStyle(.switch).controlSize(.small).labelsHidden()
                 }
-
-                SettingsGroup(title: "Behaviour") {
-                    HStack {
-                        Text("CPU per app")
-                        Spacer()
-                        Picker("CPU per app", selection: $settings.cpuScale) {
-                            ForEach(CPUScale.allCases, id: \.self) { Text($0.title).tag($0) }
-                        }
-                        .labelsHidden().fixedSize()
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    Hairline()
-                    HStack {
-                        Text("Menu bar refresh")
-                        Spacer()
-                        Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
-                            Text("1 s").tag(1.0)
-                            Text("2 s").tag(2.0)
-                            Text("5 s").tag(5.0)
-                        }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize()
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .help("macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected.")
-                }
-
-                Label("No network connections. Nothing leaves this Mac.", systemImage: "lock.shield")
-                    .font(Tokens.Typography.small)
-                    .foregroundStyle(Tokens.Palette.text2)
-                    .padding(.horizontal, 4)
+                .help("The combined item shows only the Sightglass glyph, for a crowded menu bar.")
             }
-            .padding(20)
+            SettingsGroup(title: "Layout") {
+                MenuBarLayoutRows(styles: styles)
+                Hairline()
+                AdaptiveRow("Refresh") {
+                    Picker("Menu bar refresh", selection: $settings.menuBarRefresh) {
+                        Text("1 s").tag(1.0)
+                        Text("2 s").tag(2.0)
+                        Text("5 s").tag(5.0)
+                    }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+                .help("macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected.")
+                Hairline()
+                HStack {
+                    Spacer()
+                    Button("Reset styles") { styles.resetMenuBar() }.controlSize(.small)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+            }
         }
-        .frame(width: 540)
-        .frame(minHeight: 520, idealHeight: 720, maxHeight: .infinity)
-        .background(Tokens.Palette.window)
+    }
+}
+
+/// The appearance section: the app's look (DESIGN.md 16).
+struct AppearanceSettings: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        SettingsGroup(title: "Look") {
+            LookRow(title: "Theme", selection: lookBinding(\.theme), options: Look.Theme.allCases, label: \.title)
+                .help(Look.reduceTransparency
+                      ? "Reduce Transparency is on in System Settings, so panels use the opaque surface."
+                      : "Glass panels, or the opaque surface. Reduce Transparency always uses the surface.")
+            Hairline()
+            LookRow(title: "Palette", selection: lookBinding(\.palette), options: Look.PaletteStyle.allCases, label: \.title)
+                .help("Spectrum: one hue per resource. Mono: one blue, resources differ in lightness. Accent: the same from your accent colour.")
+            Hairline()
+            LookRow(title: "Graphs", selection: lookBinding(\.graph), options: Look.GraphStyle.allCases, label: \.title)
+            Hairline()
+            LookRow(title: "Density", selection: lookBinding(\.density), options: Look.Density.allCases, label: \.title)
+            Hairline()
+            LookRow(title: "Figures", selection: lookBinding(\.figures), options: Look.Figures.allCases, label: \.title)
+                .help("The digits of every value. All three keep fixed widths.")
+        }
     }
 
     private func lookBinding<V>(_ key: WritableKeyPath<Look, V>) -> Binding<V> {
         let styles = settings.appearance
         return Binding(get: { styles.look[keyPath: key] }, set: { styles.look[keyPath: key] = $0 })
+    }
+}
+
+/// A label and its control on one line when they fit, the control under the label when not:
+/// a row never clips its label or its control.
+struct AdaptiveRow<Content: View>: View {
+    var title: LocalizedStringKey
+    @ViewBuilder var content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                Text(title).lineLimit(1).fixedSize()
+                Spacer(minLength: 12)
+                HStack(spacing: 8) { content }.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                HStack(spacing: 8) { content }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -151,19 +167,14 @@ private struct MenuBarLayoutRows: View {
             .frame(width: 34, alignment: .trailing)
     }
 
-    private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(spacing: 8) {
-            Text(title)
-            Spacer()
-            content()
-        }
-        .padding(.horizontal, 12).padding(.vertical, 7)
+    private func row<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        AdaptiveRow(title, content: content)
     }
 }
 
 /// A titled group of rows on a card, as the system's grouped settings look.
-private struct SettingsGroup<Content: View>: View {
-    var title: String
+struct SettingsGroup<Content: View>: View {
+    var title: LocalizedStringKey
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -185,15 +196,12 @@ private struct LookRow<V: Hashable>: View {
     var label: KeyPath<V, String>
 
     var body: some View {
-        HStack {
-            Text(title)
-            Spacer()
+        AdaptiveRow(LocalizedStringKey(title)) {
             Picker(title, selection: $selection) {
                 ForEach(options, id: \.self) { Text($0[keyPath: label]).tag($0) }
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .pickerStyle(.segmented).labelsHidden()
         }
-        .padding(.horizontal, 12).padding(.vertical, 8)
     }
 }
 
@@ -284,25 +292,32 @@ private struct CellEditor: View {
                         .buttonStyle(.borderless).accessibilityLabel("Remove \(title ?? "cell")")
                 }
             }
-            HStack(spacing: 12) {
-                if spec.metric != .pressure {
-                    Toggle("Label", isOn: $spec.options.showLabel)
-                    Toggle("Unit", isOn: $spec.options.showUnit)
-                    if spec.style.numberIsOptional { Toggle("Number", isOn: $spec.options.showValue) }
-                }
-                Toggle("Compact", isOn: $spec.options.compact)
-                Spacer()
-                Picker("Colour", selection: $spec.options.colour) {
-                    ForEach(ItemColour.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
-                .help("Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look.")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { cellOptions; Spacer(minLength: 0); colourPicker }
+                VStack(alignment: .leading, spacing: 6) { HStack(spacing: 12) { cellOptions }; colourPicker }
             }
             .toggleStyle(.checkbox)
             .controlSize(.small)
             .padding(.leading, title == nil ? 0 : 20)
         }
         .controlSize(.small)
+    }
+
+    @ViewBuilder private var cellOptions: some View {
+                if spec.metric != .pressure {
+                    Toggle("Label", isOn: $spec.options.showLabel)
+                    Toggle("Unit", isOn: $spec.options.showUnit)
+                    if spec.style.numberIsOptional { Toggle("Number", isOn: $spec.options.showValue) }
+                }
+                Toggle("Compact", isOn: $spec.options.compact)
+    }
+
+    private var colourPicker: some View {
+        Picker("Colour", selection: $spec.options.colour) {
+            ForEach(ItemColour.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        .help("Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look.")
     }
 }
 

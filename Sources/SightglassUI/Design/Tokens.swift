@@ -153,10 +153,21 @@ enum Tokens {
         NSColor(srgbRed: r / 255, green: g / 255, blue: b / 255, alpha: a)
     }
 
+    /// A colour for light and dark. Under Increase Contrast (a high-contrast appearance)
+    /// translucent colours are drawn stronger: lines and secondary text stay legible.
     static func nsDynamic(dark: NSColor, light: NSColor) -> NSColor {
         NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+            resolved(dark: dark, light: light,
+                     match: appearance.bestMatch(from: [.accessibilityHighContrastDarkAqua, .accessibilityHighContrastAqua, .darkAqua, .aqua]))
         }
+    }
+
+    /// The colour for an appearance name: dark or light, strengthened when high contrast.
+    static func resolved(dark: NSColor, light: NSColor, match: NSAppearance.Name?) -> NSColor {
+        let isDark = match == .darkAqua || match == .accessibilityHighContrastDarkAqua
+        let colour = isDark ? dark : light
+        guard match == .accessibilityHighContrastDarkAqua || match == .accessibilityHighContrastAqua else { return colour }
+        return colour.withAlphaComponent(DisplayAccommodations.contrasted(alpha: colour.alphaComponent))
     }
 
     private static func dynamic(dark: NSColor, light: NSColor) -> Color {
