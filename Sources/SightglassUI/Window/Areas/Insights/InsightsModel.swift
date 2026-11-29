@@ -90,13 +90,17 @@ final class InsightsViewModel {
     @ObservationIgnored private let history: @MainActor () -> (any HistoryQuerying)?
     @ObservationIgnored private let persist: Bool
     @ObservationIgnored private let now: @Sendable () -> Date
+    /// Cores of the Mac the history was recorded on; tests pin it so "busy" does not depend on the test machine.
+    @ObservationIgnored private let coreCount: Int
 
     init(report: @escaping @MainActor () -> (InsightsReport?, StoreState), history: @escaping @MainActor () -> (any HistoryQuerying)?,
-         persist: Bool = true, now: @escaping @Sendable () -> Date = { Date() }) {
+         persist: Bool = true, now: @escaping @Sendable () -> Date = { Date() },
+         coreCount: Int = ProcessInfo.processInfo.activeProcessorCount) {
         self.report = report
         self.history = history
         self.persist = persist
         self.now = now
+        self.coreCount = coreCount
         ledger = persist ? InsightsPreferences.ledger : FindingLedger()
         disabled = persist ? InsightsPreferences.disabledRules : []
     }
@@ -153,7 +157,7 @@ final class InsightsViewModel {
         }
         asking = question
         defer { asking = nil }
-        if let chain = try? await Why.chain(question, context: RuleContext(history: reader, now: now())) { chains[question] = chain }
+        if let chain = try? await Why.chain(question, context: RuleContext(history: reader, now: now(), coreCount: coreCount)) { chains[question] = chain }
     }
 
     // MARK: Evidence graphs
