@@ -91,8 +91,7 @@ struct OverviewView: View {
                             cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale,
                             remainder: s?.attribution?.remainder, networkRates: OwnersTable.networkRates(model.network.value))
                     .equatable()
-                    .onAppear { model.network.activate() }
-                    .onDisappear { model.network.deactivate() }
+                    .readsOwnerNetwork()
             } else {
                 WorktreeTable(worktrees: s?.attribution?.worktrees ?? []).equatable()
             }

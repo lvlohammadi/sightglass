@@ -432,6 +432,9 @@
     "Available when Sightglass runs from Applications" : {
 
     },
+    "Average load of the performance and efficiency cores. The line under each cluster is its frequency, read from IOReport while this panel is open." : {
+
+    },
     "Average running frequency of the performance and efficiency cores, read only while this view is open." : {
 
     },
@@ -569,9 +572,6 @@
 
     },
     "Cluster frequency" : {
-
-    },
-    "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
 
     },
     "Codex live limits" : {

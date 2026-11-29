@@ -102,7 +102,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     func toggleSearch() { SearchPaletteController.shared.toggle(model: model, actions: self) }
 
     func openWindow(_ area: WindowArea) {
-        windowState.area = area.isAvailable ? area : .overview
+        windowState.area = area
         if window == nil {
             let view = MainWindowView(model: model, coordinator: panels, state: windowState)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),

@@ -8,6 +8,10 @@ struct AppsContent: View {
     @Bindable var vm: AppsViewModel
 
     var body: some View {
+        content.readsOwnerNetwork()
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
                 Segmented(options: AppsViewModel.Mode.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.mode, label: String(localized: "View"))

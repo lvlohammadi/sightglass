@@ -39,7 +39,7 @@ struct PowerPanel: View {
                     PlayheadBar(playhead: graphPlayhead, model: model)
                     KeyValueCard {
                         KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
-                        KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
+                        KeyValueRow(key: "GPU power", value: .watts(s?.gpu.powerWatts ?? .unavailable(GPUVitals.powerNotRead)))
                         KeyValueRow(key: "Memory power", value: .dash("macOS 27 does not report memory power to apps on this chip"))
                     }
                 }
@@ -128,6 +128,7 @@ struct PowerPanel: View {
             model.requestOwnerWindow(new == .hour ? .energy : nil)
         }
         .onDisappear { recorded.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
+        .gpuPower(model: model)
     }
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.
