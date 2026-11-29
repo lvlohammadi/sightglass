@@ -28,8 +28,8 @@ final class RegistryProbeGallery: GalleryEntries {
     }
 
     @Test func registeredByCallComesFirst() {
-        GalleryRegistry.register(GalleryEntry("probe-called") { _ in Text("called") })
+        GalleryRegistry.register(GalleryEntry("called-probe") { _ in Text("called") })
         let names = GalleryRegistry.all.map(\.name)
-        #expect(names.firstIndex(of: "probe-called") ?? .max < names.firstIndex(of: "probe-panel") ?? 0)
+        #expect(names.firstIndex(of: "called-probe") ?? .max < names.firstIndex(of: "probe-panel") ?? 0)
     }
 }
