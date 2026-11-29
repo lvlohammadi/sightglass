@@ -58,6 +58,8 @@ final class PanelCoordinator {
 
     func close(_ module: Module) {
         guard openModules.contains(module) else { return }
+        // A pinned panel the user closes is not reopened at the next launch.
+        if pinned.contains(module) { PinnedPanelMemory.shared.unpin(module) }
         windows[module]?.orderOut(nil)
         // Release the panel: its SwiftUI tree is rebuilt in a few milliseconds when it opens
         // again, and a menu-bar-only Sightglass keeps no view memory around.
@@ -83,8 +85,10 @@ final class PanelCoordinator {
             panel.level = .floating
             panel.isMovableByWindowBackground = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            PinnedPanelMemory.shared.pin(panel, module: module)
         } else {
             pinned.remove(module)
+            PinnedPanelMemory.shared.unpin(module)
             installOutsideClickMonitor()
             panel.level = .statusBar
             panel.isMovableByWindowBackground = false

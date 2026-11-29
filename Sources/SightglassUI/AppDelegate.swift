@@ -48,6 +48,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             }
         }
         if arguments.contains("--window") { openWindow(.overview) }
+        SingleInstance.onReopenRequest { [weak self] in self?.openWindow(.overview) }
+        // Panels pinned when the app last quit come back where they were.
+        for module in PinnedPanelMemory.shared.pinnedModules where !arguments.contains("--open") {
+            panels.show(module, anchor: nil)
+            panels.setPinned(module, true)
+        }
     }
 
     private func arguments(contains flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
