@@ -21,6 +21,10 @@ protocol RowSource {
     func hourlyDone() throws -> Int64?
     func gaps(from: Int64, to: Int64) throws -> [Gap]
     func markers(from: Int64, to: Int64, kinds: Set<MarkerKind>) throws -> [Marker]
+    /// The owner or worktree in a slot, with its stored name.
+    func subject(_ slot: Int64) throws -> SubjectInfo?
+    /// True when any vitals bucket starts in `[from, to)`.
+    func hasRows(from: Int64, to: Int64) throws -> Bool
 }
 
 enum QueryFront {
@@ -303,5 +307,22 @@ extension QueryFront {
             }
         }
         return frames.sorted { $0.key < $1.key }.map(\.value)
+    }
+}
+
+extension QueryFront {
+    static func stackedWorktrees(_ source: some RowSource, _ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval,
+                                 top: Int) throws -> StackedWorktrees {
+        let (a, b) = bounds(range)
+        let rows = try source.usageRows(.worktrees(measure), from: a, to: b, overlapping: true)
+        let result = QueryEngine.stacked(rows, measure: measure,
+                                         step: QueryEngine.step(step, base: source.ownerTiers.baseWidthMilliseconds), top: top)
+        let slices = try result.slots.map { slot -> WorktreeSlice in
+            let info = try source.subject(slot)
+            let key = info?.key ?? ""
+            return WorktreeSlice(path: key.isEmpty ? nil : key, title: info?.name ?? "Not in a worktree")
+        }
+        return StackedWorktrees(measure: measure, range: range, worktrees: slices, points: result.points,
+                                gaps: try source.gaps(from: a, to: b))
     }
 }
