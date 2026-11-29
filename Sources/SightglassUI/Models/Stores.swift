@@ -1,0 +1,168 @@
+import Foundation
+import Observation
+import SightglassAI
+import SightglassDeveloper
+import SightglassEngine
+import SightglassHistory
+import SightglassInsights
+import SightglassNetwork
+import SightglassPackages
+
+/// Where a store's data stands. Views show each state as it is: a stale value with its time,
+/// an unavailable one with its reason, never a blank pretending to be data.
+enum StoreState: Equatable, Sendable {
+    /// Nothing asked for it yet.
+    case idle
+    /// The first read is under way.
+    case loading
+    case ready
+    /// The value is from `since` and is no longer being refreshed (no view shows it).
+    case stale(since: Date)
+    case unavailable(reason: String)
+}
+
+/// One module's data for the views. A view calls `activate()` when it appears and
+/// `deactivate()` when it goes away; the store reads only while at least one view is active,
+/// at `interval`, so nothing is polled that nobody looks at.
+@MainActor @Observable
+final class ModuleStore<Value: Sendable> {
+    private(set) var value: Value?
+    private(set) var state: StoreState = .idle
+    private(set) var updatedAt: Date?
+    /// How many views show this store now.
+    private(set) var viewers = 0
+
+    @ObservationIgnored let interval: Duration
+    @ObservationIgnored private let fetch: @Sendable () async throws -> Value
+    @ObservationIgnored private var loop: Task<Void, Never>?
+
+    init(interval: Duration, fetch: @escaping @Sendable () async throws -> Value) {
+        self.interval = interval
+        self.fetch = fetch
+    }
+
+    func activate() {
+        viewers += 1
+        guard viewers == 1, loop == nil else { return }
+        if value == nil { state = .loading }
+        loop = Task(priority: .utility) { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                guard let interval = self?.interval else { return }
+                try? await Task.sleep(for: interval, tolerance: interval / 5)
+            }
+        }
+    }
+
+    func deactivate() {
+        viewers = max(0, viewers - 1)
+        guard viewers == 0 else { return }
+        loop?.cancel()
+        loop = nil
+        if let updatedAt, case .ready = state { state = .stale(since: updatedAt) }
+    }
+
+    /// Reads once now, whether or not a view is active (on demand).
+    func refresh() async {
+        do {
+            let fresh = try await fetch()
+            value = fresh
+            updatedAt = Date()
+            state = viewers > 0 || loop != nil ? .ready : .stale(since: Date())
+        } catch {
+            state = .unavailable(reason: (error as? LocalizedError)?.errorDescription ?? String(describing: error))
+        }
+    }
+}
+
+/// Package inventory: shared caches and installed toolchains. Dependency folders are scanned
+/// only on request (`PackagesScanner.dependencies`), never on a timer.
+struct PackagesInventory: Sendable {
+    var caches: [SharedCache]
+    var toolchains: [Toolchain]
+    var runningJobs: [RunningJob]
+}
+
+/// Recorded history on disk (the SQLite store), for the timeline, insights and `why`.
+@MainActor @Observable
+final class RecordedHistoryStore {
+    private(set) var state: StoreState = .idle
+    /// Read access for queries; nil until the store is open.
+    private(set) var reader: (any HistoryQuerying)?
+    /// What the recorder keeps in each performance mode (ARCHITECTURE.md, "Performance modes").
+    static let recordedSeries: [PerformanceMode: [String]] = [
+        .efficient: ["vitals every 10 s (menu bar values at its refresh)", "disk space every 2 min", "connectivity every 10 s",
+                     "fans and system power every 30 s", "owners every 30 s"],
+        .balanced: ["vitals every 2 s", "disk space every 1 min", "connectivity every 2 s", "fans and system power every 10 s",
+                    "owners every 10 s"],
+        .detailed: ["vitals every second", "disk space every 30 s", "connectivity every second", "fans and system power every 5 s",
+                    "owners every 5 s"],
+    ]
+
+    func open(configuration: HistoryConfiguration = HistoryConfiguration()) {
+        guard reader == nil else { return }
+        state = .loading
+        do {
+            reader = try HistoryReader(configuration: configuration)
+            state = .ready
+        } catch {
+            state = .unavailable(reason: String(describing: error))
+        }
+    }
+
+    func activate() { open() }
+    func deactivate() {}
+}
+
+/// Insights evaluated on a slow cadence while a view shows them, and on demand.
+@MainActor @Observable
+final class InsightsStore {
+    let findings: ModuleStore<InsightsReport>
+
+    init(history: RecordedHistoryStore) {
+        findings = ModuleStore(interval: .seconds(300)) { @MainActor in
+            history.open()
+            guard let reader = history.reader else { throw StoreError.unavailable("No recorded history yet") }
+            return try await InsightsEngine(history: reader).evaluate(.allFindings, at: Date())
+        }
+    }
+
+    var report: InsightsReport? { findings.value }
+    var state: StoreState { findings.state }
+    func activate() { findings.activate() }
+    func deactivate() { findings.deactivate() }
+}
+
+struct StoreError: LocalizedError {
+    var message: String
+    static func unavailable(_ message: String) -> StoreError { StoreError(message: message) }
+    var errorDescription: String? { message }
+}
+
+/// Every module store the app's views bind to. Built once, on the main actor.
+@MainActor
+final class ModuleStores {
+    let historyStore = RecordedHistoryStore()
+    let developer: ModuleStore<DeveloperSnapshot>
+    let packages: ModuleStore<PackagesInventory>
+    let network: ModuleStore<NetworkSample>
+    let ai: ModuleStore<AISnapshot>
+    let insights: InsightsStore
+
+    init() {
+        let developerMonitor = DeveloperMonitor()
+        developer = ModuleStore(interval: .seconds(2)) { await developerMonitor.poll() }
+        let scanner = PackagesScanner()
+        packages = ModuleStore(interval: .seconds(600)) {
+            async let caches = scanner.caches(measure: true)
+            async let toolchains = scanner.toolchains(measure: true)
+            return PackagesInventory(caches: await caches.caches, toolchains: await toolchains.toolchains,
+                                     runningJobs: await scanner.runningJobs())
+        }
+        let networkMonitor = NetworkMonitor()
+        network = ModuleStore(interval: .seconds(1)) { await networkMonitor.sample() }
+        let aiMonitor = AIMonitor()
+        ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.poll() }
+        insights = InsightsStore(history: historyStore)
+    }
+}

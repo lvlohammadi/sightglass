@@ -1,5 +1,8 @@
 import Foundation
 import Observation
+import SightglassAI
+import SightglassDeveloper
+import SightglassPackages
 import SightglassEngine
 import SightglassNetwork
 
@@ -30,6 +33,16 @@ final class AppModel {
 
     let settings: AppSettings
     let sampler: Sampler
+
+    /// Module stores, created on first use so a menu-bar-only app builds none of them.
+    @ObservationIgnored private lazy var stores = ModuleStores()
+    /// Recorded history on disk. (`history` is the engine's in-memory hour of vitals.)
+    var historyStore: RecordedHistoryStore { stores.historyStore }
+    var developer: ModuleStore<DeveloperSnapshot> { stores.developer }
+    var packages: ModuleStore<PackagesInventory> { stores.packages }
+    var network: ModuleStore<NetworkSample> { stores.network }
+    var ai: ModuleStore<AISnapshot> { stores.ai }
+    var insights: InsightsStore { stores.insights }
 
     /// How many panels and windows are showing per-process data right now.
     private var viewers = 0
