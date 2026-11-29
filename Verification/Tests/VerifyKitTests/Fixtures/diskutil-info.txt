@@ -1,0 +1,4 @@
+   Disk Size:                 494.4 GB (494384795648 Bytes) (exactly 965595304 512-Byte-Units)
+   Volume Used Space:         13.8 GB (13755850752 Bytes) (exactly 26866896 512-Byte-Units)
+   Container Total Space:     494.4 GB (494384795648 Bytes) (exactly 965595304 512-Byte-Units)
+   Container Free Space:      74.5 GB (74525884416 Bytes) (exactly 145558368 512-Byte-Units)

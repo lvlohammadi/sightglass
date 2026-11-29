@@ -1,0 +1,25 @@
+Power:
+
+    Battery Information:
+
+      Model Information:
+      Charge Information:
+          The battery’s charge is below the warning level: No
+          Fully Charged: Yes
+          Charging: No
+          State of Charge (%): 100
+      Health Information:
+          Cycle Count: 211
+          Condition: Normal
+          Maximum Capacity: 93%
+
+    System Power Settings:
+
+      AC Power:
+          System Sleep Timer (Minutes): 0
+          Disk Sleep Timer (Minutes): 10
+          Display Sleep Timer (Minutes): 0
+          Sleep on Power Button: Yes
+          Wake on LAN: Yes
+          Current Power Source: Yes
+          Hibernate Mode: 3
