@@ -138,6 +138,7 @@ struct OverviewPanel: View {
             HStack {
                 SelfCostLine(cost: s?.selfCost)
                 Spacer()
+                WhyEntry(model: model)
                 if model.isPaused { Chip(text: "Paused", style: .plain) }
             }
         }

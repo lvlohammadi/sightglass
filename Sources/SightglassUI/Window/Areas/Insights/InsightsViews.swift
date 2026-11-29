@@ -176,8 +176,12 @@ struct FindingCard: View {
 /// Every rule with its switch and, when it could not judge, why.
 struct RuleList: View {
     var vm: InsightsViewModel
+    @State private var notify = InsightsPreferences.notifyFindings
     var body: some View {
         AreaSection(title: "Rules") {
+            Toggle("Notify for critical findings", isOn: $notify)
+                .toggleStyle(.checkbox).font(Tokens.Typography.small)
+                .onChange(of: notify) { InsightsPreferences.notifyFindings = notify }
             ForEach(FindingRule.allCases, id: \.self) { rule in
                 VStack(alignment: .leading, spacing: 2) {
                     Toggle(isOn: Binding(get: { !vm.disabled.contains(rule) }, set: { vm.setRule(rule, on: $0) })) {

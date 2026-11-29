@@ -129,6 +129,7 @@ struct MemoryDetailView: View {
             MemoryPanel(model: model, coordinator: coordinator)
                 .frame(width: 420)
             VStack(alignment: .leading, spacing: 0) {
+                PanelFindings(model: model, rules: PanelFindings.memory).padding(.horizontal, 16).padding(.top, 14)
                 Text("Holding memory").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
                 OwnersTable(owners: Array(model.memoryOwners.prefix(14)), columns: [.memory, .cpu, .energy], barColor: Tokens.Palette.memory,
                             cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)

@@ -28,6 +28,29 @@ final class TimelineFocus {
 enum InsightsPreferences {
     private static let rulesKey = "insights.disabledRules"
     private static let ledgerKey = "insights.ledger"
+    private static let notifyKey = "insights.notifyCritical"
+    private static let notifierLedgerKey = "insights.notifierLedger"
+    private static let postedKey = "insights.posted"
+
+    /// "Notify for critical findings", on unless turned off.
+    static var notifyFindings: Bool {
+        get { UserDefaults.standard.object(forKey: notifyKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: notifyKey) }
+    }
+
+    static var notifierLedger: FindingLedger {
+        get {
+            guard let data = UserDefaults.standard.data(forKey: notifierLedgerKey),
+                  let ledger = try? JSONDecoder().decode(FindingLedger.self, from: data) else { return FindingLedger() }
+            return ledger
+        }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: notifierLedgerKey) }
+    }
+
+    static var posted: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: postedKey) ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: postedKey) }
+    }
 
     static var disabledRules: Set<FindingRule> {
         get { Set((UserDefaults.standard.stringArray(forKey: rulesKey) ?? []).compactMap(FindingRule.init(rawValue:))) }

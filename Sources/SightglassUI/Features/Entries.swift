@@ -19,14 +19,32 @@ struct BatteryImpactEntry: View {
     var body: some View { BatteryImpactColumn(model: impact) }
 }
 
-/// Share a moment (DESIGN 15.8) for the last `length` seconds.
+/// Share a moment (DESIGN 15.8): the stretch given, or the last `length` seconds. A host that
+/// shows a selection passes it and adds `.id(range)`, so a new stretch builds a new moment.
 struct ShareEntry: View {
     @State private var share: ShareMomentModel
     init(model: AppModel, length: TimeInterval = 3_600) {
         let end = Date()
-        _share = State(initialValue: ShareMomentModel.recorded(DateInterval(start: end.addingTimeInterval(-length), end: end), model: model))
+        self.init(model: model, range: DateInterval(start: end.addingTimeInterval(-length), end: end))
+    }
+    init(model: AppModel, range: DateInterval) {
+        _share = State(initialValue: ShareMomentModel.recorded(range, model: model))
     }
     var body: some View { ShareMomentButton(model: share) }
+}
+
+/// Share on a receipt: the receipt's figures as an image or JSON, once it has loaded.
+struct ReceiptShareButton: View {
+    var receipt: ReceiptModel
+    @State private var share: ShareMomentModel?
+    var body: some View {
+        Group {
+            if let share { ShareMomentButton(model: share) }
+        }
+        .task(id: receipt.current != nil) {
+            if receipt.current != nil, share == nil { share = ShareMomentModel(moment: .receipt(receipt)) }
+        }
+    }
 }
 
 /// Receipts (DESIGN 15.5): the last finished work units, one card each, beside the previous
