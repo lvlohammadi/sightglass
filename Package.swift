@@ -124,5 +124,19 @@ let package = Package(
             dependencies: ["SightglassPackages", "SightglassEngine"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // AI module: local model servers, coding-tool usage, provider status.
+        .target(
+            name: "SightglassAI",
+            dependencies: ["SightglassEngine", "SightglassDeveloper"],
+            exclude: ["README.md"],
+            swiftSettings: [.swiftLanguageMode(.v6)],
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .testTarget(
+            name: "SightglassAITests",
+            dependencies: ["SightglassAI", "SightglassEngine", "SightglassDeveloper"],
+            resources: [.copy("Fixtures")],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
     ]
 )

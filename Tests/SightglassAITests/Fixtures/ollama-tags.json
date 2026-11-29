@@ -1,0 +1,1 @@
+{"models":[{"name":"llama3.2:3b","model":"llama3.2:3b","modified_at":"2026-11-01T10:00:00Z","size":2019393189,"digest":"a80c4f17acd5"},{"name":"nomic-embed-text:latest","model":"nomic-embed-text:latest","size":274302450},{"name":"broken","size":-5}]}
