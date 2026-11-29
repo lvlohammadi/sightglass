@@ -29,6 +29,7 @@ enum DeveloperSelection: Hashable {
 struct DeveloperAreaContent: View {
     @Bindable var vm: DeveloperViewModel
     @State var selection: DeveloperSelection?
+    @State private var diskLoaded = false
 
     var body: some View {
         let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query)
@@ -53,8 +54,9 @@ struct DeveloperAreaContent: View {
                         AgentCards(agents: rows.agents)
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
-                        }
+                        } request: { a in Task { await vm.request(a) } }
                         PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
+                        RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded)
                         WorkUnitsSection(running: rows.running, receipts: rows.receipts)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -65,6 +67,14 @@ struct DeveloperAreaContent: View {
         }
         .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        // Runtime disk use: once the runtimes are known, then every minute while the area is open.
+        .task(id: rows.runtimes.map(\.endpoint.resolvedPath)) {
+            while !Task.isCancelled {
+                await vm.refreshDisk()
+                diskLoaded = vm.update != nil
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
     }
 
     @ViewBuilder private func detail(_ rows: DeveloperAreaRows) -> some View {
@@ -76,7 +86,9 @@ struct DeveloperAreaContent: View {
         case .container(let id):
             if let c = rows.groups.flatMap(\.containers).first(where: { $0.id == id }),
                let runtime = rows.runtimes.first(where: { $0.containers.contains { $0.id == id } }) {
-                ContainerDetail(container: c, runtime: runtime) { vm.pending = .stopContainer(id: c.id, name: c.name, runtime: runtime.endpoint) }
+                ContainerDetail(container: c, runtime: runtime, onStop: { vm.pending = .stopContainer(id: c.id, name: c.name, runtime: runtime.endpoint) },
+                                request: { a in Task { await vm.request(a) } },
+                                logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) })
             }
         case nil:
             QuietNote(text: "Select a worktree or a container.")

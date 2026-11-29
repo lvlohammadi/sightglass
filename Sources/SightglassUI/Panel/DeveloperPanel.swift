@@ -29,6 +29,8 @@ struct DeveloperPanel: View {
         }
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
+            // Disk use once per opening, after the first snapshot names the runtimes.
+            .task(id: vm.update?.snapshot.runtimes.map(\.endpoint.resolvedPath) ?? []) { await vm.refreshDisk() }
     }
 }
 
@@ -133,6 +135,7 @@ struct DeveloperPanelContent: View {
                 if let reason = rows.gitUnavailable { QuietNote(text: reason) }
                 ForEach(rows.worktrees.prefix(6)) { w in
                     WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
+                        .contextMenu { WorktreeOpenButtons(path: w.id) }
                 }
             }
         }
@@ -142,13 +145,16 @@ struct DeveloperPanelContent: View {
                 ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
                 ForEach(rows.containers.prefix(6)) { c in
                     ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
+                        .contextMenu {
+                            ContainerActionButtons(id: c.id, name: c.name, running: c.running, runtime: c.runtime) { a in Task { await vm.request(a) } }
+                        }
                 }
             }
         }
         if !rows.ports.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 SectionTitle("Listening ports")
-                PortChips(ports: rows.ports)
+                PortChips(ports: rows.ports) { a in Task { await vm.request(a) } }
             }
         }
     }
@@ -158,6 +164,11 @@ struct DeveloperPanelContent: View {
             HStack {
                 Image(systemName: "shippingbox").foregroundStyle(Tokens.Palette.text2)
                 Text("Reclaim space").foregroundStyle(Tokens.Palette.text1)
+                if let free = vm.reclaimableInRuntimes {
+                    // What the container runtimes could free, as they report it; a dash while unknown.
+                    InlineValue(shown: Shown.from(free) { Format.diskBytes($0).text }).help("Unused images, stopped containers, volumes and build cache")
+                    Text("in containers").foregroundStyle(Tokens.Palette.text3)
+                }
                 Spacer()
                 Text("Packages ›").foregroundStyle(Tokens.Palette.text2)
             }
@@ -292,6 +303,7 @@ struct ContainerLine: View {
 struct PortChips: View {
     var ports: [DeveloperRows.PortChip]
     var limit = 12
+    var request: ((DeveloperAction) -> Void)? = nil
     var body: some View {
         // Network-reachable ports first; at most `limit`, the rest counted.
         let ordered = ports.sorted { ($0.reachable ? 0 : 1, $0.port) < ($1.reachable ? 0 : 1, $1.port) }
@@ -299,6 +311,7 @@ struct PortChips: View {
             ForEach(ordered.prefix(limit)) { p in
                 Chip(text: "\(p.port) \(p.process)", style: p.reachable ? .warn : .outline)
                     .help(p.reachable ? "Reachable from the network" : "This Mac only")
+                    .contextMenu { if let port = p.source { PortActionButtons(port: port, request: request) } }
             }
             if ordered.count > limit { Chip(text: "+\(ordered.count - limit)", style: .plain) }
         }

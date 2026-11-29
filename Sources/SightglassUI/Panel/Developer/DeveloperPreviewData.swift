@@ -62,6 +62,15 @@ enum DeveloperPreviewData {
          unit("u4", .build, ["swift", "build"], worktree: "/Users/dev/shop-wt/search", start: -120, seconds: 58, processes: 59)]
     }
 
+    /// Disk use as the runtime reports it, decoded the way a real response is.
+    static var disk: RuntimeDisk {
+        let json = #"{"ImageUsage":{"ActiveCount":11,"TotalCount":16,"TotalSize":13724272212,"Reclaimable":904707212},"#
+            + #""ContainerUsage":{"ActiveCount":6,"TotalCount":13,"TotalSize":13066240,"Reclaimable":13017088},"#
+            + #""VolumeUsage":{"ActiveCount":15,"TotalCount":20,"TotalSize":12337157594,"Reclaimable":363021534},"#
+            + #""BuildCacheUsage":{"TotalCount":45,"TotalSize":298435443,"Reclaimable":222420158}}"#
+        return (try? DockerClient.decodeDiskUsage(Data(json.utf8))) ?? DockerClient.emptyDisk
+    }
+
     static var update: DeveloperUpdate {
         let snapshot = DeveloperSnapshot(
             takenAt: now, windowSeconds: 2,

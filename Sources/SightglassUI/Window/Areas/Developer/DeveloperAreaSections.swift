@@ -56,6 +56,7 @@ struct WorktreesTable: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { WorktreeOpenButtons(path: w.path) }
                         Hairline()
                     }
                 }
@@ -123,6 +124,7 @@ struct ContainersTable: View {
     var runtimes: [RuntimeState]
     @Binding var selection: DeveloperSelection?
     var onRestart: (ContainerInfo, ContainerRuntimeEndpoint) -> Void
+    var request: (DeveloperAction) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -161,6 +163,9 @@ struct ContainersTable: View {
                         .background(selection == .container(c.id) ? Tokens.Palette.accent.opacity(0.14) : .clear)
                         .contentShape(Rectangle())
                         .onTapGesture { selection = .container(c.id) }
+                        .contextMenu {
+                            if let runtime { ContainerActionButtons(id: c.id, name: c.name, running: c.state == "running", runtime: runtime.endpoint, request: request) }
+                        }
                         Hairline()
                     }
                 }
@@ -184,6 +189,8 @@ struct PortsTable: View {
                             Text(p.processName).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
                             Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).frame(width: 140, alignment: .trailing)
                             Chip(text: p.isLocalOnly ? "this Mac" : "network", style: p.isLocalOnly ? .outline : .warn)
+                            IconButton(symbol: "safari", label: "Open \(DeveloperOpener.url(for: p).absoluteString) in the browser") { DeveloperOpener.run(.openInBrowser(port: p)) }
+                            IconButton(symbol: "doc.on.doc", label: "Copy \(DeveloperOpener.url(for: p).absoluteString)") { DeveloperOpener.run(.copyURL(port: p)) }
                             IconButton(symbol: "xmark.circle", label: "Quit \(p.processName)…") { onQuit(p) }
                         }
                         .font(Tokens.Typography.small)
@@ -251,6 +258,47 @@ struct ReceiptCard: View {
             Text(label).foregroundStyle(Tokens.Palette.text2)
             InlineValue(shown: now)
             InlineValue(shown: before ?? .dash(receipt.previousDuration == nil ? "No earlier similar run" : Receipt.needsHistory), color: Tokens.Palette.text2)
+        }
+    }
+}
+
+/// Container images, volumes and build caches per runtime, as the runtime reports them (`/system/df`).
+struct RuntimeDiskSection: View {
+    var rows: [RuntimeDiskRow]
+    var loaded: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Runtime disk")
+            if !loaded { EmptyLine(text: "Reading images, volumes and build cache…") }
+            else if rows.isEmpty { EmptyLine(text: "No container runtime found.") }
+            ForEach(rows) { row in
+                Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
+                if let disk = row.disk.value {
+                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)])
+                    VStack(spacing: 0) {
+                        ForEach(disk.categories, id: \.name) { c in
+                            HStack(spacing: 10) {
+                                Text(c.name).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(String(c.count)).frame(width: 60, alignment: .trailing)
+                                Text(String(c.active)).foregroundStyle(Tokens.Palette.text2).frame(width: 60, alignment: .trailing)
+                                InlineValue(shown: Shown.from(c.size) { Format.diskBytes($0).text }).frame(width: 90, alignment: .trailing)
+                                InlineValue(shown: Shown.from(c.reclaimable) { Format.diskBytes($0).text }).frame(width: 100, alignment: .trailing)
+                            }
+                            .font(Tokens.Typography.small).monospacedDigit().padding(.horizontal, 10).padding(.vertical, 4)
+                            Hairline()
+                        }
+                        HStack {
+                            Text("Reclaimable").font(Tokens.Typography.smallSemibold)
+                            Spacer()
+                            InlineValue(shown: Shown.from(disk.reclaimable) { Format.diskBytes($0).text }).font(Tokens.Typography.smallSemibold)
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                    }
+                    .card(radius: 12)
+                } else {
+                    InlineValue(shown: .dash(row.disk.reason ?? "")).padding(.horizontal, 4)
+                }
+            }
         }
     }
 }

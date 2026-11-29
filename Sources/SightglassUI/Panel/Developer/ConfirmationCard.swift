@@ -17,6 +17,9 @@ struct Confirmation: Equatable {
     /// The confirmation for a developer action.
     static func of(_ action: DeveloperAction) -> Confirmation {
         switch action {
+        case .startContainer(let id, let name, let runtime):
+            Confirmation(title: "Start \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/start", "on \(runtime.kind.displayName)"],
+                         total: nil, verb: "Start", irreversible: false)
         case .restartContainer(let id, let name, let runtime):
             Confirmation(title: "Restart \(name)?", lines: ["POST /containers/\(String(id.prefix(12)))/restart", "on \(runtime.kind.displayName)"],
                          total: nil, verb: "Restart", irreversible: false)
