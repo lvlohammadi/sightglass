@@ -57,15 +57,15 @@ enum ReadmeComposer {
     static func wiki(captures: URL, to out: URL) {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         var names: [(from: String, to: String)] = Module.allCases.map { ("panel-\($0.rawValue)", "panel-\($0.rawValue)") }
-        // Left out: the Apps area (its AppKit table loses its name column in a capture without
-        // Screen Recording permission) and the Timeline and Alerts areas (their history loads do
-        // not finish inside an off-screen capture, so they would show their loading state).
+        // Apps, Timeline and Alerts come from `ReadmeAreaGallery` below, drawn by the image renderer
+        // with their models loaded first; a window capture misses their tables and history.
         for area in ["overview", "insights", "ai", "network"] {
             names.append(("readme-window-\(area)", "area-\(area)"))
         }
         // The Developer and Packages areas from their own gallery views (the window capture draws
         // the Developer tables without their name column).
-        names += [("area-developer", "area-developer"), ("area-packages", "area-packages")]
+        names += [("area-developer", "area-developer"), ("area-packages", "area-packages"),
+                  ("readme-area-apps", "area-apps"), ("readme-area-timeline", "area-timeline"), ("readme-area-alerts", "area-alerts")]
         names += [("panel-layout-custom", "panel-layout-custom"), ("panel-layout-edit", "panel-layout-edit"),
                   ("feature-rewind", "feature-rewind"), ("feature-receipt-card", "feature-receipt"),
                   ("feature-share-card", "feature-share-card"), ("shell-lens", "feature-lens"),

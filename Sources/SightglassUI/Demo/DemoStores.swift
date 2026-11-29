@@ -628,6 +628,9 @@ final class DemoNetworkSource: NetworkFeedSource {
     }
 
     func setDNSHost(_ host: String?) async { state.withLock { $0.dnsHost = host } }
+    func setPublicTarget(_ target: String?) async {}
+    func archive() async -> TrafficArchive { TrafficArchive(buckets: []) }
+    func restore(_ archive: TrafficArchive) async {}
 
     func speedTest() async -> Reading<SightglassNetwork.SpeedTestResult> {
         try? await Task.sleep(for: .seconds(2))

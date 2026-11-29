@@ -46,6 +46,7 @@ public enum SnapshotRenderer {
                 // Active, so their state is current rather than stale since the last read.
                 model.developer.activate(); model.ai.activate(); model.packages.activate()
                 await model.developer.refresh()
+                await model.network.refresh()
                 await model.ai.refresh()
                 await model.packages.refresh()
                 await model.insights.findings.refresh()
@@ -54,6 +55,7 @@ public enum SnapshotRenderer {
                 if let reader = model.historyStore.reader {
                     _ = try? await reader.series(.cpuTotal, in: DateInterval(start: Date().addingTimeInterval(-3_600), end: Date()), step: 60)
                 }
+                if gallery { await ReadmeAreaModels.prepare(model: model) }
             }
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
