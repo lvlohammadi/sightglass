@@ -73,3 +73,33 @@ import Testing
         defaults.removePersistentDomain(forName: name)
     }
 }
+
+@MainActor @Suite struct PublicAddressSwitchTests {
+    @Test func oneStoredValueTwoPlacesToChangeIt() throws {
+        let name = "sightglass.test.publicswitch"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        let outbound = OutboundConnections(defaults: defaults)
+        let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults, outbound: outbound)
+        #expect(!explorer.publicSettings.enabled)
+        outbound.set(.publicAddress, true)                       // Settings or first run
+        #expect(explorer.publicSettings.enabled)
+        explorer.publicSettings.enabled = false                  // the Network window
+        #expect(!outbound.isOn(.publicAddress))
+        #expect(defaults.object(forKey: OutboundConnections.key(.publicAddress)) as? Bool == false)
+        defaults.removePersistentDomain(forName: name)
+    }
+
+    @Test func anEarlierSwitchIsAdoptedOnce() throws {
+        let name = "sightglass.test.publiclegacy"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        defaults.set(true, forKey: NetworkExplorer.legacyEnabledKey)
+        let outbound = OutboundConnections(defaults: defaults)
+        let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults, outbound: outbound)
+        #expect(explorer.publicSettings.enabled)
+        #expect(outbound.isOn(.publicAddress))
+        #expect(defaults.object(forKey: NetworkExplorer.legacyEnabledKey) == nil)
+        defaults.removePersistentDomain(forName: name)
+    }
+}
