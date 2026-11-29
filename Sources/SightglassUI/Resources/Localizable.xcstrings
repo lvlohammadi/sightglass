@@ -870,6 +870,9 @@
     "Interface" : {
 
     },
+    "Internet" : {
+
+    },
     "Internet quality" : {
 
     },
@@ -988,9 +991,6 @@
 
     },
     "Lookup" : {
-
-    },
-    "Lookups go to the DNS servers while Sightglass is open" : {
 
     },
     "Loss" : {
@@ -1480,6 +1480,9 @@
     "Privileged helper" : {
 
     },
+    "Probes go out of this Mac every few seconds while Sightglass is open" : {
+
+    },
     "Probes go to the router %arg" : {
 
     },
@@ -1505,6 +1508,9 @@
 
     },
     "Public address lookup" : {
+
+    },
+    "Public target" : {
 
     },
     "Pull" : {
