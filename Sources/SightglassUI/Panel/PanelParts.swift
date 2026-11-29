@@ -4,24 +4,43 @@ import SwiftUI
 
 /// The time span a panel's graphs show.
 enum GraphRange: String, CaseIterable, Hashable {
-    case live, hour, day
+    case live, hour, sixHours, day, week
 
     var label: String {
         switch self {
         case .live: "Live"
         case .hour: "1 h"
+        case .sixHours: "6 h"
         case .day: "24 h"
+        case .week: "7 d"
         }
     }
 
-    /// Samples kept in memory cover the last hour; a day needs the on-disk history.
-    var isAvailable: Bool { self != .day }
+    /// Live and the last hour come from the engine's memory; longer ranges from the recorded
+    /// history on disk (`RecordedSeries`).
+    var isRecorded: Bool { self == .sixHours || self == .day || self == .week }
 
-    /// Picks the part of a one-second series this range shows, sized for drawing.
+    /// Every range is offered; a recorded range with nothing behind it says so in its graph.
+    var isAvailable: Bool { true }
+
+    /// Seconds the range covers.
+    var span: TimeInterval {
+        switch self {
+        case .live: 120
+        case .hour: 3_600
+        case .sixHours: 6 * 3_600
+        case .day: 24 * 3_600
+        case .week: 7 * 24 * 3_600
+        }
+    }
+
+    /// Picks the part of a one-second series this range shows, sized for drawing. Recorded
+    /// series already come in `slots` buckets.
     func slice(_ values: [Double?]) -> [Double?] {
         switch self {
         case .live: Array(values.suffix(120))
-        case .hour, .day: Downsample.buckets(values, count: 180)
+        case .hour: Downsample.buckets(values, count: 180)
+        case .sixHours, .day, .week: values.count == slots ? values : Downsample.buckets(values, count: slots)
         }
     }
 
@@ -31,12 +50,32 @@ enum GraphRange: String, CaseIterable, Hashable {
     func sliceTimes(_ times: [Date]) -> [Date] {
         switch self {
         case .live: return Array(times.suffix(120))
-        case .hour, .day:
+        case _ where isRecorded && times.count == slots: return times
+        default:
             return Downsample.buckets(times.map { $0.timeIntervalSince1970 }, count: 180).map { Date(timeIntervalSince1970: $0 ?? 0) }
         }
     }
 
-    var spokenSpan: String { self == .live ? "the last two minutes" : "the last hour" }
+    /// A graph's section title.
+    var title: String {
+        switch self {
+        case .live: "Last two minutes"
+        case .hour: "Last hour"
+        case .sixHours: "Last 6 hours"
+        case .day: "Last 24 hours"
+        case .week: "Last 7 days"
+        }
+    }
+
+    var spokenSpan: String {
+        switch self {
+        case .live: "the last two minutes"
+        case .hour: "the last hour"
+        case .sixHours: "the last six hours"
+        case .day: "the last day"
+        case .week: "the last week"
+        }
+    }
 }
 
 /// Environment flag: the panel content is shown inside the main window, not in a panel.
@@ -195,7 +234,26 @@ struct PanelGraph: View {
     }
 }
 
-/// Live, 1 h and 24 h. A range whose data does not exist yet is shown but cannot be chosen.
+/// Over a recorded range's graph: loading, or why there is nothing to draw.
+struct RecordedNote: View {
+    var series: RecordedSeries
+    var range: GraphRange
+
+    var body: some View {
+        if range.isRecorded {
+            switch series.state {
+            case .unavailable(let reason):
+                Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            case .loading where series.times.isEmpty:
+                ProgressView().controlSize(.small)
+            default:
+                EmptyView()
+            }
+        }
+    }
+}
+
+/// Live, 1 h, 6 h, 24 h and 7 d (DESIGN.md 7.1.1).
 struct RangeControl: View {
     @Binding var range: GraphRange
 
@@ -245,7 +303,8 @@ struct OwnerIcon: View {
         case .app: "app.dashed"
         case .appExtension: "puzzlepiece.extension"
         case .process: "terminal"
-        case .system: "apple.logo"
+        // A neutral mark: the Apple logo is not a generic symbol for the system.
+        case .system: "gearshape.2"
         case .other: "ellipsis"
         }
     }
@@ -341,8 +400,11 @@ private struct OwnerRowContent: View, Equatable {
                 HStack(spacing: 6) {
                     let name = Text(owner.owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                     let qualifier = Text(detail.map { " · \($0)" } ?? "").font(.system(size: 13, weight: .medium)).foregroundStyle(Tokens.Palette.text3)
-                    Text("\(name)\(qualifier)")
-                        .lineLimit(1).truncationMode(.tail)
+                    // The qualifier goes whole or not at all: "Docker · container r…" says less than "Docker".
+                    ViewThatFits(in: .horizontal) {
+                        Text("\(name)\(qualifier)").lineLimit(1)
+                        name.lineLimit(1).truncationMode(.tail)
+                    }
                     Spacer(minLength: 6)
                     if let note {
                         Text(note.text).font(Tokens.Typography.small).foregroundStyle(note.warn ? Tokens.Palette.warn : Tokens.Palette.text3)

@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 @testable import SightglassEngine
 @testable import SightglassUI
+@testable import SightglassHistory
 
 @MainActor
 @Suite(.serialized) struct StyleSettingsTests {
@@ -204,5 +205,38 @@ import Testing
         #expect(feeds.isSuperset(of: [.battery, .diskSpace, .gpu, .cpu, .memory]))
         for metric in ItemMetric.allCases { #expect(!ScreenDemand.feeds(for: metric).isEmpty) }
         Look.current = .standard
+    }
+}
+
+/// Recorded history laid out for the long ranges (DESIGN.md 7.1.1).
+@Suite struct RecordedSeriesTests {
+    func point(_ start: Double, width: Double, _ value: Double) -> SeriesPoint {
+        SeriesPoint(start: Date(timeIntervalSince1970: start), width: width, average: value, minimum: value, maximum: value,
+                    maximumAt: Date(timeIntervalSince1970: start), sampleCount: 1, coveredSeconds: width, estimated: false)
+    }
+
+    @Test func pointsLandInTheirBucketsAndGapsStayNil() {
+        let interval = DateInterval(start: Date(timeIntervalSince1970: 0), duration: 1_800)
+        let out = RecordedSeries.bucket([point(0, width: 10, 1), point(25, width: 10, 3), point(1_790, width: 10, 5)], in: interval, slots: 180)
+        #expect(out.count == 180)
+        #expect(out[0] == 1)
+        #expect(out[1] == nil)
+        #expect(out[2] == 3 && out[3] == 3)
+        #expect(out[179] == 5)
+        #expect(out.compactMap { $0 }.count == 4)
+    }
+
+    @Test func widerPointsFillEveryBucketTheyCover() {
+        let interval = DateInterval(start: Date(timeIntervalSince1970: 0), duration: 180)
+        let out = RecordedSeries.bucket([point(30, width: 30, 2)], in: interval, slots: 18)
+        #expect(out[3...5].allSatisfy { $0 == 2 })
+        #expect(out[2] == nil && out[6] == nil)
+    }
+
+    @Test func everyRangeHasItsSpanAndSlots() {
+        #expect(GraphRange.allCases.map(\.label) == ["Live", "1 h", "6 h", "24 h", "7 d"])
+        #expect(GraphRange.allCases.filter(\.isRecorded) == [.sixHours, .day, .week])
+        let values: [Double?] = (0..<180).map { Double($0) }
+        #expect(GraphRange.week.slice(values) == values)
     }
 }

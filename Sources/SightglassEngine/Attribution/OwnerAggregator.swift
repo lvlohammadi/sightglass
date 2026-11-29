@@ -7,6 +7,9 @@ public struct OwnerAggregator: Sendable {
     private var previous: [ProcessKey: ProcessCounters] = [:]
     private var previousTime: MonotonicTime?
     private var previousTakenAt: UInt64 = 0
+    /// How many processes `Attribution.processes` keeps; 0 builds no list at all.
+    public var processLimit = 0
+    public static let defaultProcessLimit = 200
 
     public init(classifier: OwnerClassifier = OwnerClassifier(), worktrees: WorktreeResolver = WorktreeResolver()) {
         self.classifier = classifier
@@ -62,6 +65,9 @@ public struct OwnerAggregator: Sendable {
         var ownerInfo: [OwnerID: Owner] = [:]
         var perWorktree: [String: (ref: WorktreeRef?, sums: Sums, owners: [String: Double])] = [:]
         var totalThreads = 0
+        let listing = processLimit > 0
+        var listed: [(p: ProcessCounters, owner: OwnerID, delta: Delta?)] = []
+        if listing { listed.reserveCapacity(sweep.processes.count) }
 
         for p in sweep.processes {
             guard let owner = classification.owners[p.pid] else { continue }
@@ -105,6 +111,7 @@ public struct OwnerAggregator: Sendable {
 
             add(to: &perOwner[owner.id, default: Sums()])
             totalThreads += p.threadCount
+            if listing { listed.append((p, owner.id, delta)) }
 
             let ref = p.workingDirectory.flatMap { worktrees.worktree(for: $0) }
             let slot = ref?.path ?? ""
@@ -158,9 +165,34 @@ public struct OwnerAggregator: Sendable {
             busy > 0.001 ? min(1, attributedCores / busy) : 1
         }
 
-        return Attribution(owners: owners, worktrees: slices, totalProcessCount: sweep.totalCount,
-                           unreadableProcessCount: sweep.unreadableCount, threadCount: totalThreads,
-                           attributedCPUFraction: coverage, elapsedSeconds: elapsed)
+        var result = Attribution(owners: owners, worktrees: slices, totalProcessCount: sweep.totalCount,
+                                 unreadableProcessCount: sweep.unreadableCount, threadCount: totalThreads,
+                                 attributedCPUFraction: coverage, elapsedSeconds: elapsed)
+        if listing {
+            // The same deltas the owner sums used, divided by the same window.
+            func measured(_ delta: Delta?, _ value: (Delta) -> UInt64, scale: Double = 1) -> Reading<Double> {
+                delta.map { .measured(Double(value($0)) / scale / elapsed) } ?? .unavailable(waiting)
+            }
+            var processes = listed.map { entry in
+                ProcessUsage(pid: entry.p.pid, name: entry.p.name, ownerID: entry.owner,
+                             cpu: measured(entry.delta, { $0.cpuNanoseconds }, scale: 1e9),
+                             memoryBytes: entry.p.footprintBytes,
+                             energyWatts: sweep.energyUnavailableReason.map { .unavailable($0) }
+                                 ?? measured(entry.delta, { $0.energyNanojoules }, scale: 1e9),
+                             diskReadBytesPerSecond: measured(entry.delta, { $0.read }),
+                             diskWriteBytesPerSecond: measured(entry.delta, { $0.written }),
+                             threadCount: entry.p.threadCount)
+            }
+            processes.sort {
+                let a = $0.cpu.value ?? 0, b = $1.cpu.value ?? 0
+                if a != b { return a > b }
+                if $0.memoryBytes != $1.memoryBytes { return $0.memoryBytes > $1.memoryBytes }
+                return $0.pid < $1.pid
+            }
+            result.processesOmitted = max(processes.count - processLimit, 0)
+            result.processes = Array(processes.prefix(processLimit))
+        }
+        return result
     }
 
     static func busierFirst(_ a: OwnerUsage, _ b: OwnerUsage) -> Bool {

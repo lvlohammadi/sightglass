@@ -66,3 +66,54 @@ final class OwnerTrends {
         }
     }
 }
+
+/// The last minute of each listed process, for the trend in a process row. Fed only while the
+/// engine builds the process list (a Processes view is open); bounded to the busiest processes
+/// per resource and to 60 s, and emptied when the list stops.
+@MainActor @Observable
+final class ProcessTrends {
+    static let shared = ProcessTrends()
+    static let processesPerResource = 40
+
+    private(set) var points: [OwnerTrends.Resource: [Int32: [OwnerTrends.Point]]] = [:]
+    @ObservationIgnored private var lastSequence: UInt64 = 0
+
+    func record(_ snapshot: Snapshot?) {
+        guard let snapshot, snapshot.attributionSequence != lastSequence else { return }
+        lastSequence = snapshot.attributionSequence
+        guard let processes = snapshot.attribution?.processes else {
+            if !points.isEmpty { points = [:] }
+            return
+        }
+        record(processes, at: snapshot.timestamp)
+    }
+
+    func record(_ processes: [ProcessUsage], at now: Date) {
+        var next: [OwnerTrends.Resource: [Int32: [OwnerTrends.Point]]] = [:]
+        for resource in OwnerTrends.Resource.allCases {
+            let old = points[resource] ?? [:]
+            var table: [Int32: [OwnerTrends.Point]] = [:]
+            let busiest = processes.sorted { Self.value(resource, $0) ?? -1 > Self.value(resource, $1) ?? -1 }
+                .prefix(Self.processesPerResource)
+            for p in busiest {
+                var list = old[p.pid] ?? []
+                list.append(OwnerTrends.Point(time: now, value: Self.value(resource, p)))
+                list.removeAll { now.timeIntervalSince($0.time) > OwnerTrends.window }
+                table[p.pid] = list
+            }
+            next[resource] = table
+        }
+        points = next
+    }
+
+    func trend(_ resource: OwnerTrends.Resource, _ pid: Int32) -> [OwnerTrends.Point] { points[resource]?[pid] ?? [] }
+
+    static func value(_ resource: OwnerTrends.Resource, _ p: ProcessUsage) -> Double? {
+        switch resource {
+        case .cpu: p.cpu.value
+        case .memory: Double(p.memoryBytes)
+        case .energy: p.energyWatts.value
+        case .disk: p.diskReadBytesPerSecond.value.map { $0 + (p.diskWriteBytesPerSecond.value ?? 0) }
+        }
+    }
+}

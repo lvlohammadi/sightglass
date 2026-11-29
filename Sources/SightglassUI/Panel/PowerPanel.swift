@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Power and heat: `design/PanelPower.dc.html`. Fan speed is shown, never changed.
@@ -6,6 +7,9 @@ struct PowerPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -20,9 +24,11 @@ struct PowerPanel: View {
                     InlineValue(shown: .watts(b?.systemPowerWatts ?? .unavailable("")), color: Tokens.Palette.power)
                         .font(Tokens.Typography.h3)
                 }
-                PanelGraph(values: model.history.systemPowerWatts, color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
-                           label: "System power over \(range.spokenSpan)", times: model.history.times,
+                PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
+                           color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
+                           label: "System power over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times,
                            format: { Format.power($0).text })
+                    .overlay { RecordedNote(series: recorded, range: range) }
                 KeyValueCard {
                     KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
                     KeyValueRow(key: "GPU power", value: .dash("Not read yet: the GPU energy counter works on this chip but is not wired in"))
@@ -57,20 +63,25 @@ struct PowerPanel: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 SectionTitle(title: "Using energy") {
+                    OwnerListSwitch(mode: $listMode)
                     Button("All ›") { coordinator.openInWindow(.power) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
                 let rows = Array(model.energyOwners.prefix(Look.current.ownerRows - 1))
-                if rows.isEmpty {
+                if listMode == .processes {
+                    ProcessRows(attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power, limit: Look.current.ownerRows - 1)
+                } else if rows.isEmpty {
                     QuietNote(text: "Measuring energy per app…")
                 } else {
                     let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
                     let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
                     ForEach(rows) { o in
-                        OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
-                                 fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
-                                 trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
-                            .help("CPU energy of this owner's processes")
+                        ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power) {
+                            OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
+                                     fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
+                                     trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
+                                .help("CPU energy of this owner's processes")
+                        }
                     }
                     if let r = model.snapshot?.attribution?.remainder {
                         RemainderRow(title: "Rest of the system", value: .watts(r.energyWatts),
@@ -80,6 +91,7 @@ struct PowerPanel: View {
                     BatteryImpactEntry(model: model)
                 }
             }
+            .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         } footer: {
             HStack {
                 RangeControl(range: $range)
@@ -88,6 +100,8 @@ struct PowerPanel: View {
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
         }
+        .onChange(of: range, initial: true) { _, new in recorded.load([.systemEnergy], range: new, store: model.historyStore) }
+        .onDisappear { recorded.clear() }
     }
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.

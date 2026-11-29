@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// CPU and GPU: `design/PanelCPU.dc.html`.
@@ -8,6 +9,9 @@ struct CPUPanel: View {
     @State private var range: GraphRange = LaunchOptions.initialRange
     @State private var playhead: Int?
     @State private var pinned = false
+    @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
 
     var body: some View {
         let s = model.snapshot
@@ -15,7 +19,12 @@ struct CPUPanel: View {
         PanelFrame(module: .cpu, subtitle: machine.map { "\($0.shortChip) · \($0.performanceCores) performance + \($0.efficiencyCores) efficiency" } ?? "",
                    coordinator: coordinator) {
             headline(s)
-            if range == .live || model.ownerWindow == nil {
+            if range.isRecorded {
+                let cores = Double(max(s?.machine.coreCount ?? 1, 1))
+                PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
+                           label: "CPU use over \(range.spokenSpan)", times: recorded.times)
+                    .overlay { RecordedNote(series: recorded, range: range) }
+            } else if range == .live || model.ownerWindow == nil {
                 PanelGraph(values: model.history.cpuTotal, color: Tokens.Palette.cpu, range: range,
                            label: "CPU use over \(range.spokenSpan), now \(Shown.percent(s?.cpu.total ?? .unavailable("")).spoken())",
                            times: model.history.times)
@@ -35,9 +44,11 @@ struct CPUPanel: View {
         }
         .onChange(of: range, initial: true) { _, new in
             playhead = nil; pinned = false
-            model.requestOwnerWindow(new == .live ? nil : .cpu)
+            model.requestOwnerWindow(new == .hour ? .cpu : nil)
+            recorded.load([.cpuTotal, .gpuUtilization], range: new, store: model.historyStore)
         }
-        .onDisappear { model.requestOwnerWindow(nil) }
+        .onDisappear { model.requestOwnerWindow(nil); recorded.clear() }
+        .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
     }
 
     /// The last hour stacked by owner, with a playhead and one activity strip per owner.
@@ -62,6 +73,11 @@ struct CPUPanel: View {
 
     /// What the hero shows: now, the average of the range, or the moment under the playhead.
     private func heroFigure(_ s: Snapshot?) -> Reading<Double> {
+        if range.isRecorded, let s {
+            let cores = Double(max(s.machine.coreCount, 1))
+            let values = recorded.values(.cpuTotal).compactMap { $0 }
+            return values.isEmpty ? .unavailable("Nothing recorded in this range yet") : .measured(values.reduce(0, +) / Double(values.count) / cores)
+        }
         guard range != .live, let window = model.ownerWindow, let s else { return s?.cpu.total ?? .unavailable("Starting") }
         let cores = Double(max(s.machine.coreCount, 1))
         if let playhead {
@@ -151,18 +167,26 @@ struct CPUPanel: View {
     private func owners(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: "Using the CPU") {
+                OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.cpu) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             let rows = rowsForRange()
-            if rows.isEmpty {
+            let measure = ProcessMeasure.cpu(cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
+            if listMode == .processes {
+                // Single processes are measured live; the range's history is kept per app.
+                ProcessRows(attribution: s?.attribution, measure: measure, color: Tokens.Palette.cpu, limit: Look.current.ownerRows)
+                remainder(s, top: max(s?.attribution?.processes?.compactMap(\.cpu.value).max() ?? 1, 0.25))
+            } else if rows.isEmpty {
                 QuietNote(text: "Measuring who is using the CPU…")
             } else {
                 let top = max(rows.compactMap(\.cpu.value).max() ?? 1, 0.25)
                 ForEach(rows) { o in
-                    OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
-                             detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
-                             trend: range == .live ? .cpu : nil)
+                    ExpandableOwner(id: o.id, expanded: $expanded, attribution: s?.attribution, measure: measure, color: Tokens.Palette.cpu) {
+                        OwnerRow(owner: o, value: CPUFigures.owner(o.cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale),
+                                 detail: ownerDetail(o), fraction: (o.cpu.value ?? 0) / top, color: Tokens.Palette.cpu,
+                                 trend: range == .live ? .cpu : nil)
+                    }
                 }
                 if range == .live { remainder(s, top: top) }
             }
@@ -205,7 +229,7 @@ struct CPUPanel: View {
                     Text("· \(Shown.bytes(s?.gpu.memoryInUseBytes ?? .unavailable("")).inline)")
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                 }
-                Sparkline(values: range.slice(model.history.gpu), color: Tokens.Palette.gpu, slots: range.slots, lineWidth: 1.4, fillOpacity: 0.3)
+                Sparkline(values: range.slice(range.isRecorded ? recorded.values(.gpuUtilization) : model.history.gpu), color: Tokens.Palette.gpu, slots: range.slots, lineWidth: 1.4, fillOpacity: 0.3)
                     .frame(height: 26 * Look.current.graphScale)
                     .accessibilityLabel("GPU use over \(range.spokenSpan)")
             }

@@ -124,6 +124,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let s = model.snapshot
         history.record(s)
         OwnerTrends.shared.record(s)
+        ProcessTrends.shared.record(s)
         MenuBarPreviewFeed.shared.update(s, health: model.health, history: history)
         for (module, entry) in items {
             let content = entry.spec.content(s, health: model.health, open: panels.openModules, history: history)

@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Memory: `design/PanelMemory.dc.html`.
@@ -6,6 +7,9 @@ struct MemoryPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
 
     var body: some View {
         let s = model.snapshot
@@ -13,19 +17,23 @@ struct MemoryPanel: View {
         PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator) {
             hero(m)
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(title: range == .live ? "Last two minutes" : "Last hour") {
+                SectionTitle(title: range.title) {
                     HStack(spacing: 10) {
                         legend("In use", Tokens.Palette.memory)
                         legend("Swap", Tokens.Palette.warn)
                     }
                 }
                 ZStack {
-                    PanelGraph(values: model.history.memoryUsedFraction, color: Tokens.Palette.memory, range: range,
-                               label: "Memory in use over \(range.spokenSpan)", times: model.history.times)
-                    SeriesLine(values: range.slice(swapFractions(m)), slots: range.slots, ceiling: 1)
+                    let total = Double(max(m?.totalBytes ?? 1, 1))
+                    PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
+                               color: Tokens.Palette.memory, range: range,
+                               label: "Memory in use over \(range.spokenSpan)", times: range.isRecorded ? recorded.times : model.history.times)
+                    SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
+                               slots: range.slots, ceiling: 1)
                         .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
                         .frame(height: 64 * Look.current.graphScale)
                         .allowsHitTesting(false)
+                    RecordedNote(series: recorded, range: range)
                 }
             }
             KeyValueCard {
@@ -41,6 +49,8 @@ struct MemoryPanel: View {
                 SelfCostLine(cost: s?.selfCost)
             }
         }
+        .onChange(of: range, initial: true) { _, new in recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore) }
+        .onDisappear { recorded.clear() }
     }
 
     private func legend(_ title: String, _ color: Color) -> some View {
@@ -163,26 +173,37 @@ struct MemoryPanel: View {
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: "Holding memory") {
+                OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.memory) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             let rows = Array(model.memoryOwners.prefix(Look.current.ownerRows))
-            if rows.isEmpty {
+            if listMode == .processes {
+                ProcessRows(attribution: model.snapshot?.attribution, measure: .memory, color: Tokens.Palette.memory, limit: Look.current.ownerRows)
+                remainderRow(top: Double(max(model.snapshot?.attribution?.processes?.map(\.memoryBytes).max() ?? 1, 1)))
+            } else if rows.isEmpty {
                 QuietNote(text: "Measuring who is holding memory…")
             } else {
                 let top = Double(max(rows.map(\.memoryBytes).max() ?? 1, 1))
                 ForEach(rows) { o in
-                    OwnerRow(owner: o, value: .bytes(.measured(o.memoryBytes)), detail: ownerDetail(o),
-                             fraction: Double(o.memoryBytes) / top, color: Tokens.Palette.memory,
-                             trailingNote: growthNote(o), trend: .memory)
-                        .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
+                    ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .memory, color: Tokens.Palette.memory) {
+                        OwnerRow(owner: o, value: .bytes(.measured(o.memoryBytes)), detail: ownerDetail(o),
+                                 fraction: Double(o.memoryBytes) / top, color: Tokens.Palette.memory,
+                                 trailingNote: growthNote(o), trend: .memory)
+                            .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
+                    }
                 }
-                if let s = model.snapshot, let r = s.attribution?.remainder {
-                    RemainderRow(value: .bytes(r.memoryBytes), fraction: Double(r.memoryBytes.value ?? 0) / top,
-                                 color: Tokens.Palette.memory,
-                                 help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
-                }
+                remainderRow(top: top)
             }
+        }
+        .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
+    }
+
+    @ViewBuilder private func remainderRow(top: Double) -> some View {
+        if let s = model.snapshot, let r = s.attribution?.remainder {
+            RemainderRow(value: .bytes(r.memoryBytes), fraction: min(Double(r.memoryBytes.value ?? 0) / top, 1),
+                         color: Tokens.Palette.memory,
+                         help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
         }
     }
 

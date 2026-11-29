@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Disk: `design/PanelDisk.dc.html`.
@@ -6,6 +7,9 @@ struct DiskPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
+    @State private var recorded = RecordedSeries()
+    @State private var listMode: OwnerListMode = .apps
+    @State private var expanded: Set<OwnerID> = []
 
     var body: some View {
         let s = model.snapshot
@@ -22,31 +26,40 @@ struct DiskPanel: View {
                     }
                     .font(Tokens.Typography.small).monospacedDigit()
                 }
-                MirroredGraph(down: range.slice(model.history.diskRead), up: range.slice(model.history.diskWrite), slots: range.slots,
-                              times: range.sliceTimes(model.history.times), downColor: Tokens.Palette.disk, floor: 100_000)
+                let recordedRange = range.isRecorded
+                MirroredGraph(down: range.slice(recordedRange ? recorded.values(.diskRead) : model.history.diskRead),
+                              up: range.slice(recordedRange ? recorded.values(.diskWrite) : model.history.diskWrite), slots: range.slots,
+                              times: range.sliceTimes(recordedRange ? recorded.times : model.history.times), downColor: Tokens.Palette.disk, floor: 100_000)
                     .frame(height: 64 * Look.current.graphScale)
                     .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .accessibilityElement()
                     .accessibilityLabel("Disk reads and writes over \(range.spokenSpan)")
+                    .overlay { RecordedNote(series: recorded, range: range) }
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 SectionTitle(title: "Reading and writing") {
+                    OwnerListSwitch(mode: $listMode)
                     Button("All ›") { coordinator.openInWindow(.disk) }
                         .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
                 let rows = model.diskOwners.filter { total($0) > 0 }.prefix(Look.current.ownerRows - 1)
-                if rows.isEmpty, model.diskOwners.isEmpty {
+                if listMode == .processes {
+                    ProcessRows(attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk, limit: Look.current.ownerRows - 1)
+                } else if rows.isEmpty, model.diskOwners.isEmpty {
                     QuietNote(text: "Measuring…")
                 } else if !rows.isEmpty {
                     let top = max(rows.map(total).max() ?? 1, 1)
                     ForEach(Array(rows)) { o in
-                        OwnerRow(owner: o, value: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), detail: ownerDetail(o),
-                                 fraction: total(o) / top, color: Tokens.Palette.disk, trend: .disk)
+                        ExpandableOwner(id: o.id, expanded: $expanded, attribution: s?.attribution, measure: .disk, color: Tokens.Palette.disk) {
+                            OwnerRow(owner: o, value: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), detail: ownerDetail(o),
+                                     fraction: total(o) / top, color: Tokens.Palette.disk, trend: .disk)
+                        }
                     }
                 }
             }
+            .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         } footer: {
             HStack {
                 RangeControl(range: $range)
@@ -56,6 +69,8 @@ struct DiskPanel: View {
                 }
             }
         }
+        .onChange(of: range, initial: true) { _, new in recorded.load([.diskRead, .diskWrite], range: new, store: model.historyStore) }
+        .onDisappear { recorded.clear() }
     }
 
     private func total(_ o: OwnerUsage) -> Double {

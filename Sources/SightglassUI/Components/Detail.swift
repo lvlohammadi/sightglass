@@ -205,7 +205,7 @@ struct MiniTrend: View {
         let values = Self.slots(points)
         ZStack {
             SeriesArea(values: values, slots: values.count, ceiling: nil)
-                .fill(LinearGradient(colors: [color.opacity(0.35), color.opacity(0)], startPoint: .top, endPoint: .bottom))
+                .fill(color.opacity(0.18))
             SeriesLine(values: values, slots: values.count, ceiling: nil)
                 .stroke(color, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
         }

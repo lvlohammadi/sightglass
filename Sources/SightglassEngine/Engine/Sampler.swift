@@ -39,6 +39,8 @@ public actor Sampler: HistoryReading {
     /// Wall-clock span of each feed's latest read, published with every snapshot.
     private var windows: [Feed: FeedWindow] = [:]
     private var processViewActive = false
+    /// Views listing single processes; the per-process list is built only while one is open.
+    private var processListViewers = 0
     private var historyActive = true
     /// How many times each feed was read: for tests and the cost of a tick.
     public private(set) var readCounts: [Feed: Int] = [:]
@@ -136,6 +138,15 @@ public actor Sampler: HistoryReading {
 
     /// Tells the engine a view is listing threads. Kept for callers without a full plan.
     public func setProcessViewActive(_ active: Bool) { processViewActive = active }
+
+    /// A view that lists single processes opened (true) or closed (false). Counted, so two
+    /// views can be open; while none is, `Attribution.processes` is nil and costs nothing.
+    public func setProcessListActive(_ active: Bool) {
+        processListViewers = max(0, processListViewers + (active ? 1 : -1))
+    }
+
+    /// Whether a view is listing single processes.
+    public var processListActive: Bool { processListViewers > 0 }
 
     /// A stream of snapshots that keeps only the newest one for a slow consumer.
     public func snapshots() -> AsyncStream<Snapshot> {
@@ -342,6 +353,7 @@ public actor Sampler: HistoryReading {
         if !threads { threadsRead = false }
         let sweep = source.sweep(includeThreads: threads && (processSweeps % 3 == 1 || !threadsRead))
         if threads { threadsRead = true }
+        aggregator.processLimit = processListViewers > 0 ? OwnerAggregator.defaultProcessLimit : 0
         attribution = aggregator.aggregate(sweep: sweep, at: now, systemBusyCores: busyCores)
         attribution?.busyCores = busyCores
         attribution?.windowStart = window?.start

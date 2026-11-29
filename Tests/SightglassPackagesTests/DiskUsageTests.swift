@@ -162,7 +162,7 @@ struct DiskUsageTests {
         let during = DiskUsage.measure(f.path("a"))
         await writer.value
         #expect(during.complete)
-        let after = DiskUsage.measure(f.path("a"))
+        _ = DiskUsage.measure(f.path("a"))
         expectMatchesDu(f.path("a"))
         // Files removed mid-walk may vanish between listing and stat; that is reported, never invented.
         #expect(during.unreadableCount <= 400)

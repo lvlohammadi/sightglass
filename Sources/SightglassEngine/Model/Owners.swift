@@ -89,6 +89,32 @@ public struct OwnerUsage: Sendable, Codable, Equatable, Identifiable {
     }
 }
 
+/// One process over the same window as the owner rows, from the same sweep, so an owner's
+/// processes add up to the owner. A figure that was not measured for this process is
+/// unavailable, never zero.
+public struct ProcessUsage: Sendable, Codable, Equatable, Identifiable {
+    public var pid: Int32
+    public var name: String
+    public var ownerID: OwnerID
+    /// Share of one core; unavailable until the process has been seen twice.
+    public var cpu: Reading<Double>
+    public var memoryBytes: UInt64
+    public var energyWatts: Reading<Double>
+    public var diskReadBytesPerSecond: Reading<Double>
+    public var diskWriteBytesPerSecond: Reading<Double>
+    public var threadCount: Int
+
+    public var id: Int32 { pid }
+
+    public init(pid: Int32, name: String, ownerID: OwnerID, cpu: Reading<Double>, memoryBytes: UInt64,
+                energyWatts: Reading<Double>, diskReadBytesPerSecond: Reading<Double>,
+                diskWriteBytesPerSecond: Reading<Double>, threadCount: Int) {
+        self.pid = pid; self.name = name; self.ownerID = ownerID; self.cpu = cpu; self.memoryBytes = memoryBytes
+        self.energyWatts = energyWatts; self.diskReadBytesPerSecond = diskReadBytesPerSecond
+        self.diskWriteBytesPerSecond = diskWriteBytesPerSecond; self.threadCount = threadCount
+    }
+}
+
 /// A git worktree a process is running in.
 public struct WorktreeRef: Sendable, Hashable, Codable {
     public var path: String
@@ -145,6 +171,11 @@ public struct Attribution: Sendable, Codable, Equatable {
     public var windowStart: Date?
     public var windowEnd: Date?
     public var remainder: Remainder?
+    /// The busiest processes (CPU, then memory), at most the aggregator's `processLimit`;
+    /// nil when no view asked for them. Never the whole list when `processesOmitted` > 0.
+    public var processes: [ProcessUsage]? = nil
+    /// Readable processes that `processes` leaves out because of the limit.
+    public var processesOmitted: Int = 0
 }
 
 /// The part of the machine's measured totals that no row accounts for: processes that
