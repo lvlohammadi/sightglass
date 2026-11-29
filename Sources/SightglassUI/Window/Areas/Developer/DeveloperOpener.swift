@@ -52,6 +52,9 @@ enum DeveloperOpener {
             return OpenPlan(kind: .copy(url(for: port).absoluteString))
         case .copyContainerID(let id):
             return OpenPlan(kind: .copy(id))
+        case .openLogs(let id, let socket) where socket.hasSuffix("/container"):
+            // Apple's tool: its own logs command (the endpoint's path is the binary).
+            return OpenPlan(kind: .runInTerminal(script: "#!/bin/sh\nexec \(quote(socket)) logs --follow -n 200 \(quote(id))\n"))
         case .openLogs(let id, let socket):
             let docker = dockerPaths.first(where: exists) ?? "docker"
             let script = "#!/bin/sh\nexec \(quote(docker)) -H \(quote("unix://" + socket)) logs --tail 200 --follow \(quote(id))\n"

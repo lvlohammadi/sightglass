@@ -6,6 +6,8 @@ public struct ContainerRuntimeEndpoint: Sendable, Codable, Equatable, Hashable {
     /// Which product the socket belongs to.
     public enum Kind: String, Sendable, Codable, CaseIterable {
         case dockerDesktop, orbStack, colima, rancherDesktop, podman, other
+        /// Apple's `container` tool: no socket; read through its command line (`AppleContainerRuntime`).
+        case appleContainer
 
         /// The product's name.
         public var displayName: String {
@@ -16,6 +18,7 @@ public struct ContainerRuntimeEndpoint: Sendable, Codable, Equatable, Hashable {
             case .rancherDesktop: "Rancher Desktop"
             case .podman: "Podman"
             case .other: "Docker-compatible runtime"
+            case .appleContainer: "Apple container"
             }
         }
 
@@ -27,6 +30,7 @@ public struct ContainerRuntimeEndpoint: Sendable, Codable, Equatable, Hashable {
             case .colima: "colima"
             case .rancherDesktop: "rancher-desktop"
             case .podman: "podman"
+            case .appleContainer: "apple-container"
             case .other: nil
             }
         }

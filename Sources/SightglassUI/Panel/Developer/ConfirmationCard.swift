@@ -14,17 +14,27 @@ struct Confirmation: Equatable {
     /// Shown above the button when the action cannot be undone.
     var irreversible: Bool
 
+    /// The exact request: the Docker API call, or Apple's command (restart there is stop, then start).
+    static func request(_ verb: String, id: String, runtime: ContainerRuntimeEndpoint) -> [String] {
+        if runtime.kind == .appleContainer {
+            let commands = verb == "restart" ? ["\(runtime.socketPath) stop \(id)", "\(runtime.socketPath) start \(id)"]
+                : ["\(runtime.socketPath) \(verb) \(id)"]
+            return commands + ["on \(runtime.kind.displayName)"]
+        }
+        return ["POST /containers/\(String(id.prefix(12)))/\(verb)", "on \(runtime.kind.displayName)"]
+    }
+
     /// The confirmation for a developer action.
     static func of(_ action: DeveloperAction) -> Confirmation {
         switch action {
         case .startContainer(let id, let name, let runtime):
-            Confirmation(title: String(localized: "Start \(name)?"), lines: ["POST /containers/\(String(id.prefix(12)))/start", "on \(runtime.kind.displayName)"],
+            Confirmation(title: String(localized: "Start \(name)?"), lines: Self.request("start", id: id, runtime: runtime),
                          total: nil, verb: "Start", irreversible: false)
         case .restartContainer(let id, let name, let runtime):
-            Confirmation(title: String(localized: "Restart \(name)?"), lines: ["POST /containers/\(String(id.prefix(12)))/restart", "on \(runtime.kind.displayName)"],
+            Confirmation(title: String(localized: "Restart \(name)?"), lines: Self.request("restart", id: id, runtime: runtime),
                          total: nil, verb: "Restart", irreversible: false)
         case .stopContainer(let id, let name, let runtime):
-            Confirmation(title: String(localized: "Stop \(name)?"), lines: ["POST /containers/\(String(id.prefix(12)))/stop", "on \(runtime.kind.displayName)"],
+            Confirmation(title: String(localized: "Stop \(name)?"), lines: Self.request("stop", id: id, runtime: runtime),
                          total: nil, verb: "Stop", irreversible: false)
         case .removeWorktree(let path, let branch):
             Confirmation(title: String(localized: "Remove worktree?"), lines: ["git worktree remove \(path)", "Branch \(branch ?? "—") is kept"],
