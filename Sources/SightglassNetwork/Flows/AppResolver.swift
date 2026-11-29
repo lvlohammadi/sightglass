@@ -70,16 +70,19 @@ public struct AppRef: Hashable, Sendable, Codable, Identifiable {
     public var key: String
     public var name: String
     public var kind: OwnerKind
+    /// The app bundle the owner lives in, for its icon; nil for a plain process.
+    public var bundlePath: String?
     public var id: String { key }
 
     /// Creates a reference.
-    public init(key: String, name: String, kind: OwnerKind) {
-        self.key = key; self.name = name; self.kind = kind
+    public init(key: String, name: String, kind: OwnerKind, bundlePath: String? = nil) {
+        self.key = key; self.name = name; self.kind = kind; self.bundlePath = bundlePath
     }
 
     /// From an engine owner.
     public init(_ owner: Owner) {
         self.init(key: "\(owner.id.kind.rawValue):\(owner.id.key)", name: owner.name, kind: owner.id.kind)
+        bundlePath = owner.bundlePath
     }
 
     /// For a process that has exited or cannot be read: charged under its own name.

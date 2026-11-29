@@ -1152,6 +1152,9 @@
     "Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look." : {
 
     },
+    "Month" : {
+
+    },
     "Move %arg down" : {
 
     },
@@ -1219,6 +1222,9 @@
 
     },
     "No listening ports visible. Other users' ports need elevated access." : {
+
+    },
+    "No network connection" : {
 
     },
     "No output." : {
@@ -1554,10 +1560,16 @@
     "Privileged helper" : {
 
     },
+    "Probe runs while open" : {
+
+    },
     "Probes go out of this Mac every few seconds while Sightglass is open" : {
 
     },
     "Probes go to the router %arg" : {
+
+    },
+    "Probing" : {
 
     },
     "Process" : {
@@ -1662,6 +1674,9 @@
     "Reclaimable" : {
 
     },
+    "Recorded since %arg" : {
+
+    },
     "Recorded top processes · %arg" : {
 
     },
@@ -1741,6 +1756,9 @@
 
     },
     "Run" : {
+
+    },
+    "Run test" : {
 
     },
     "Running" : {
@@ -2024,6 +2042,9 @@
     "Terminal" : {
 
     },
+    "Testing…" : {
+
+    },
     "Tests" : {
 
     },
@@ -2220,6 +2241,9 @@
 
     },
     "Why?" : {
+
+    },
+    "Wi-Fi is off" : {
 
     },
     "Wi-Fi network name" : {

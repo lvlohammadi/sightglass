@@ -10,6 +10,8 @@ struct NetworkQualityCard: View {
     var dropsToday = 0
     var dns: Shown = .dash("Off")
     var target: Shown?
+    /// Why nothing can be probed (no connection, Wi-Fi off), or nil.
+    var offline: String? = nil
 
     var body: some View {
         let stats = quality?.routerStats
@@ -20,13 +22,20 @@ struct NetworkQualityCard: View {
                 if let stats { Chip(text: Self.label(stats.rating), style: Self.style(stats.rating)) }
             }
             if let stats {
-                HStack(spacing: 14) {
+                // Three figures share the card; DNS sits on its own line below, so no label ever
+                // has to break inside a word.
+                HStack(alignment: .top, spacing: 10) {
                     figure(String(localized: "Latency"), NetworkRows.milliseconds(stats.median))
                     figure(String(localized: "Jitter"), NetworkRows.milliseconds(stats.jitter))
                     figure(String(localized: "Loss"), stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
-                    figure(String(localized: "DNS"), dns)
                     Spacer(minLength: 0)
                 }
+                HStack {
+                    Text("DNS").foregroundStyle(Tokens.Palette.text3).lineLimit(1).fixedSize()
+                    Spacer()
+                    InlineValue(shown: dns)
+                }
+                .font(Tokens.Typography.small)
                 LatencyLine(values: latencies)
                     .frame(height: 22)
                 if let target, target.text != String(localized: "Off") {
@@ -43,7 +52,7 @@ struct NetworkQualityCard: View {
                     .foregroundStyle(dropsToday == 0 ? Tokens.Palette.text3 : Tokens.Palette.warn)
                     .help("Probes go to the router \(quality?.router?.description ?? "")")
             } else {
-                QuietNote(text: isActive ? "Probing" : "Probe runs while open")
+                QuietNote(text: offline ?? (isActive ? String(localized: "Probing") : String(localized: "Probe runs while open")))
             }
         }
         .padding(10)
@@ -54,8 +63,10 @@ struct NetworkQualityCard: View {
     private func figure(_ title: String, _ shown: Shown) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            ValueText.mid(shown)
+                .lineLimit(1).fixedSize()
+            ValueText(shown: shown, font: Tokens.Typography.figure(17), size: 17, tracking: Tokens.Typography.midTracking)
         }
+        .fixedSize()
     }
 
     static func label(_ r: QualityRating) -> String {
@@ -84,29 +95,32 @@ struct NetworkSpeedCard: View {
     var running: Bool
     var error: String?
     var linkRate: Reading<UInt64>?
+    var offline = false
     var run: () -> Void
 
     var body: some View {
         let last = history.results.last
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Speed").capStyle()
-                Spacer()
-                Button(running ? "Testing…" : "Run test", action: run)
+            HStack(spacing: 6) {
+                Text("Speed").capStyle().lineLimit(1).fixedSize()
+                Spacer(minLength: 4)
+                Button(running ? String(localized: "Testing…") : String(localized: "Run test"), action: run)
                     .controlSize(.small)
-                    .disabled(running)
+                    .fixedSize()
+                    .layoutPriority(1)
+                    .disabled(running || offline)
                     .help("Loads the connection for about 15 seconds")
             }
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
                 figure("↓", Self.mbps(last?.downloadBitsPerSecond))
                 figure("↑", Self.mbps(last?.uploadBitsPerSecond))
                 Spacer(minLength: 0)
-                if history.results.count > 1 {
-                    Sparkline(values: history.results.map(\.downloadBitsPerSecond), color: Tokens.Palette.network, ceiling: nil,
-                              slots: history.capacity, fillOpacity: 0.2)
-                        .frame(width: 60, height: 20)
-                        .accessibilityLabel("Download over the last \(history.results.count) tests")
-                }
+            }
+            if history.results.count > 2 {
+                Sparkline(values: history.results.map(\.downloadBitsPerSecond), color: Tokens.Palette.network, ceiling: nil,
+                          slots: history.capacity, fillOpacity: 0.2)
+                    .frame(height: 18)
+                    .accessibilityLabel("Download over the last \(history.results.count) tests")
             }
             HStack(spacing: 4) {
                 Text("Link").foregroundStyle(Tokens.Palette.text3)
@@ -128,10 +142,11 @@ struct NetworkSpeedCard: View {
     }
 
     private func figure(_ arrow: String, _ shown: Shown) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(arrow).font(Tokens.Typography.mid).foregroundStyle(Tokens.Palette.text2)
-            ValueText.mid(shown)
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(arrow).font(Tokens.Typography.figure(15)).foregroundStyle(Tokens.Palette.text2)
+            ValueText(shown: shown, font: Tokens.Typography.figure(17), size: 17, tracking: Tokens.Typography.midTracking)
         }
+        .fixedSize()
     }
 
     static func mbps(_ bits: Double?) -> Shown {
@@ -172,16 +187,17 @@ struct NetworkTrafficList: View {
             } label: {
                 HStack(spacing: 8) {
                     if let kind = row.kind {
-                        OwnerIcon(owner: Owner(id: OwnerID(kind: kind, key: row.id), name: row.name), size: 20)
+                        OwnerIcon(owner: Owner(id: OwnerID(kind: kind, key: row.id), name: row.name, bundlePath: row.bundlePath), size: 20)
                     }
                     VStack(alignment: .leading, spacing: 3) {
                         Text((row.isEstimated ? "≈ " : "") + row.name).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
                         ShareBar(fraction: row.share, color: Tokens.Palette.network, height: 3)
                     }
                     Spacer(minLength: 8)
+                    // The figure beside the bar is the bar's own measure: the total today. The rate now sits under it.
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text(row.rate.map { "↓ " + Format.rate(bytesPerSecond: $0.rxBytesPerSecond).text } ?? "—")
-                        Text(NetworkRows.bytes(row.total)).foregroundStyle(Tokens.Palette.text2)
+                        Text(NetworkRows.bytes(row.total))
+                        Text(NetworkRows.rateText(row.rate)).foregroundStyle(Tokens.Palette.text3)
                     }
                     .font(.system(size: 10.5, weight: .medium)).monospacedDigit()
                     .frame(width: 78, alignment: .trailing)
@@ -218,17 +234,21 @@ struct NetworkUsageCard: View {
             if usage.isEmpty || usage.allSatisfy({ $0.total.totalBytes == 0 }) {
                 QuietNote(text: String(localized: "Counted while Sightglass is open"))
             } else {
-                ForEach(usage) { p in
+                let shown = NetworkRows.visibleUsage(usage)
+                let interfaces = NetworkRows.showsInterfaces(shown)
+                ForEach(shown) { p in
                     HStack {
-                        Text(p.label).foregroundStyle(Tokens.Palette.text2).frame(width: 46, alignment: .leading)
+                        Text(p.label).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize().frame(minWidth: 46, alignment: .leading)
                         Text(Format.bytes(p.total.totalBytes).text).monospacedDigit().foregroundStyle(Tokens.Palette.text1)
                         Spacer()
-                        Text(p.byInterface.prefix(2).map { "\($0.name) \(Format.bytes($0.amount.totalBytes).text)" }.joined(separator: " · "))
-                            .foregroundStyle(Tokens.Palette.text3).lineLimit(1)
+                        if interfaces {
+                            Text(p.byInterface.prefix(2).map { "\($0.name) \(Format.bytes($0.amount.totalBytes).text)" }.joined(separator: " · "))
+                                .foregroundStyle(Tokens.Palette.text3).lineLimit(1)
+                        }
                     }
                     .font(.system(size: 12))
                     .padding(.horizontal, 4)
-                    .help(p.since.map { "Recorded since \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "")
+                    .help(p.since.map { String(localized: "Recorded since \($0.formatted(date: .abbreviated, time: .shortened))") } ?? "")
                 }
             }
         }

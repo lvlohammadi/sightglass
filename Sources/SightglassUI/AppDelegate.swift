@@ -47,7 +47,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             alerts = AlertNotifier(history: model.historyStore)
             alerts?.start()
             // Provider status, when the owner turned it on, keeps reading and notifies on incidents.
-            if UserDefaults.standard.bool(forKey: AIPanelModel.providerStatusKey) { AIPanelModel.shared.resume() }
+            if OutboundConnections.shared.isOn(.providerStatus) { AIPanelModel.shared.resume() }
         }
 
         let arguments = ProcessInfo.processInfo.arguments
