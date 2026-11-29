@@ -10,6 +10,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
     private var performance: PerformanceController!
+    private var alerts: AlertNotifier?
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
@@ -32,6 +33,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
                 configuration = HistoryConfiguration(fileURL: URL(fileURLWithPath: args[i + 1]))
             }
             model.historyStore.startRecording(from: model.sampler, configuration: configuration)
+            // Alert rules saved in the Alerts area are evaluated once a minute and notify.
+            alerts = AlertNotifier(history: model.historyStore)
+            alerts?.start()
         }
 
         let arguments = ProcessInfo.processInfo.arguments
