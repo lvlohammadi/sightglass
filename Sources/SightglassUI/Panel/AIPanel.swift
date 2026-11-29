@@ -212,6 +212,14 @@ struct AIProvidersSection: View {
                 DrawnSwitch(isOn: $feed.providerStatusOn, label: "Provider status")
                     .help("Reads the providers' public status pages every 5 minutes")
             }
+            if feed.providerStatusOn {
+                HStack {
+                    Text("Notify on incidents").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    Spacer()
+                    DrawnSwitch(isOn: $feed.notifyIncidents, label: "Notify on provider incidents")
+                }
+                .padding(.horizontal, 4)
+            }
             if !feed.providerStatusOn {
                 QuietNote(text: "Off")
             } else if feed.providers.isEmpty {

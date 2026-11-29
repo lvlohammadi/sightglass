@@ -124,11 +124,59 @@ final class AIPanelModel {
     private(set) var actionNote: String?
     private(set) var isActive = false
     /// Provider status pages are contacted only when this is on (off by default).
+    /// Remembered across launches; while on, the status pages are read every 5 minutes, and new
+    /// incidents are posted as notifications when `notifyIncidents` is on.
     var providerStatusOn = false {
         didSet {
-            let on = providerStatusOn
-            Task { await source.setProviders(on ? StatusProvider.known : []); if on { providers = await source.providerStatuses() } else { providers = [] } }
+            guard providerStatusOn != oldValue else { return }
+            defaults.set(providerStatusOn, forKey: Self.providerStatusKey)
+            providerStatusOn ? startProviderLoop() : stopProviderLoop()
         }
+    }
+    var notifyIncidents = true {
+        didSet { defaults.set(notifyIncidents, forKey: Self.notifyKey) }
+    }
+    static let providerStatusKey = "ai.providerStatus.on.v1"
+    static let notifyKey = "ai.providerStatus.notify.v1"
+    @ObservationIgnored private var providerLoop: Task<Void, Never>?
+    @ObservationIgnored var notifier: ProviderIncidentNotifier?
+    /// Seconds between status reads while provider status is on.
+    @ObservationIgnored var providerInterval: Double = 300
+
+    private func startProviderLoop() {
+        guard providerLoop == nil else { return }
+        let source = self.source
+        providerLoop = Task { [weak self] in
+            await source.setProviders(StatusProvider.known)
+            var first = true
+            while !Task.isCancelled {
+                let list = await source.providerStatuses()
+                guard let self else { return }
+                self.providers = list
+                if self.notifyIncidents { (self.notifier ?? self.makeNotifier()).consider(list, firstLook: first) }
+                first = false
+                try? await Task.sleep(for: .seconds(self.providerInterval))
+            }
+        }
+    }
+
+    private func makeNotifier() -> ProviderIncidentNotifier {
+        let n = ProviderIncidentNotifier(defaults: defaults)
+        notifier = n
+        return n
+    }
+
+    private func stopProviderLoop() {
+        providerLoop?.cancel()
+        providerLoop = nil
+        providers = []
+        let source = self.source
+        Task { await source.setProviders([]) }
+    }
+
+    /// Resumes provider status after launch when the owner had it on. Reads nothing otherwise.
+    func resume() {
+        if providerStatusOn { startProviderLoop() }
     }
 
     private let source: any AIFeedSource
@@ -212,6 +260,8 @@ final class AIPanelModel {
 
     func load(from defaults: UserDefaults) {
         self.defaults = defaults
+        notifyIncidents = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
+        providerStatusOn = defaults.bool(forKey: Self.providerStatusKey)
         endpoints = defaults.data(forKey: Self.endpointsKey).flatMap { try? JSONDecoder().decode([ModelServerEndpoint].self, from: $0) } ?? []
     }
 
