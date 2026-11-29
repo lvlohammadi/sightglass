@@ -21,9 +21,18 @@ env:
   # default) and 27.2. Package.swift needs Swift 6.4 tools and the macOS 27 SDK;
   # Xcode 27.2 is the version the project is developed with (Swift 6.4.2).
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-  # Tests that need a real Mac rather than a virtual machine (performance cores,
-  # sensors). They run on the developer's Mac with `./scripts/test.sh`.
-  HARDWARE_TESTS: ""
+  # Tests skipped on the hosted runner: a regular expression for `swift test --skip`.
+  # They still run on a developer's Mac with `./scripts/test.sh`. Each entry says why.
+  #
+  # SightglassNetworkTests.LiveFlowSourceTests: both tests move real bytes over loopback
+  # TCP, reading on a `Task.detached` that blocks in accept/recv on the cooperative
+  # thread pool. On a 3-core runner (worse under Thread Sanitizer, with the other test
+  # binaries running) the pool has no thread free for the reader:
+  # manyShortConnectionsBetweenPollsAreAllCounted overflows its listen backlog of 64, a
+  # dropped connection resets, and the next send raises SIGPIPE, killing the whole test
+  # process; loopbackTransferBetweenPollsIsCountedExactly blocks in send forever.
+  # Reproduced on a Mac with LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 (one pool thread).
+  RUNNER_SKIPPED_TESTS: 'SightglassNetworkTests\.LiveFlowSourceTests'
 
 jobs:
   test:
@@ -57,7 +66,7 @@ jobs:
       - name: Test
         run: |
           skip=()
-          [ -n "$HARDWARE_TESTS" ] && skip=(--skip "$HARDWARE_TESTS")
+          [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
           swift test --skip-build "${skip[@]}"
 
   sanitizer:
@@ -77,7 +86,7 @@ jobs:
       - name: Test under Thread Sanitizer
         run: |
           skip=()
-          [ -n "$HARDWARE_TESTS" ] && skip=(--skip "$HARDWARE_TESTS")
+          [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
           swift test --sanitize=thread --scratch-path .build/tsan "${skip[@]}"
 
   app:
