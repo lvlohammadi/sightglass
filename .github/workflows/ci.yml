@@ -61,7 +61,10 @@ jobs:
           swift test --skip-build --skip SightglassNetworkTests "${skip[@]}"
 
       - name: Test the network module, one test at a time
-        # Its live tests use loopback sockets; run serially, a crash names its test.
+        # Its live tests open loopback sockets and a mock HTTP server on a detached thread.
+        # Run in parallel on the hosted runner, the binary sometimes dies of SIGPIPE
+        # (writes to a peer that another test's clean-up has closed); run serially, a
+        # failure is a test's own and names it.
         run: |
           skip=()
           [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
@@ -85,7 +88,8 @@ jobs:
         run: |
           skip=()
           [ -n "$RUNNER_SKIPPED_TESTS" ] && skip=(--skip "$RUNNER_SKIPPED_TESTS")
-          swift test --sanitize=thread --scratch-path .build/tsan "${skip[@]}"
+          swift test --sanitize=thread --scratch-path .build/tsan --skip SightglassNetworkTests "${skip[@]}"
+          swift test --sanitize=thread --scratch-path .build/tsan --no-parallel --filter SightglassNetworkTests "${skip[@]}"
 
   app:
     name: App bundle
