@@ -59,7 +59,7 @@ import Testing
     @Test(arguments: [
         ("www.example.com", "example.com"), ("example.com", "example.com"), ("a.b.c.example.co.uk", "example.co.uk"),
         ("cdn.example.com.au", "example.com.au"), ("foo.github.io", "foo.github.io"), ("x.y.foo.github.io", "foo.github.io"),
-        ("api.digikala.co.ir", "digikala.co.ir"), ("WWW.Example.COM.", "example.com"),
+        ("api.example.co.ir", "example.co.ir"), ("WWW.Example.COM.", "example.com"),
     ])
     func registrableDomain(host: String, expected: String) {
         #expect(RegistrableDomain.of(host) == expected)
