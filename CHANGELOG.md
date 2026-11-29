@@ -7,7 +7,32 @@ version being released into the release notes.
 
 ## [Unreleased]
 
-Nothing has been released yet. This is what exists on `main`.
+## [0.1.0-beta.1] - 2026-11-29
+
+The first pre-release, for testing on Apple silicon Macs with macOS 27. It is signed ad hoc,
+not by Apple: Sightglass has no Apple Developer membership, so the first launch needs one
+approval in System Settings (see Install below). It was built locally on the owner's Mac.
+
+### Known gaps
+
+- **Own cost, measured over five minutes each on the owner's M3 Pro** (`docs/overhead.md`):
+  menu bar only in Efficient mode (the default) 0.50% of one core and 21 MB, at its 0.5%
+  budget; main window 3.38% and 59 MB, within 5%; one CPU panel pinned 4.37% and 94 MB,
+  **over its 2% budget**. Balanced mode with only the menu bar costs 2.18%.
+- Not yet checked by hand in the running app: Lens, Open at Login, the update check, the
+  permission prompts and alert notifications on screen. Each is covered by tests.
+- No accessibility pass yet; no Homebrew tap published.
+
+### Build from source
+
+```bash
+git clone https://github.com/lvlohammadi/sightglass.git
+cd sightglass
+scripts/make-app.sh            # build/Sightglass.app, signed ad hoc and checked
+```
+
+A copy built on your own Mac opens without the approval step. Needs the Swift 6.4
+toolchain (Xcode 27.2 or its Command Line Tools).
 
 ### Added
 
@@ -39,8 +64,16 @@ Nothing has been released yet. This is what exists on `main`.
 - **AI module.** Local model servers (Ollama, LM Studio, llama.cpp, MLX), coding-tool
   usage and limits read from local files after opt-in, and provider status pages (off by
   default).
-- **History store.** An exact, tiered SQLite history of vitals and per-owner use, with
-  baselines, receipts and replay (not yet used by the app).
+- **History on disk.** The app records an exact, tiered SQLite history of vitals and
+  per-owner use while it runs. The window's Timeline, Apps and Insights areas read it, as
+  do `sightglass insights` and `sightglass why`. Rewind replays the last hour, Receipts sum
+  up finished work, Battery impact estimates each app's cost in battery time, and Share a
+  moment saves a PNG or JSON.
+- **Performance modes.** Efficient (default), Balanced and Detailed decide what is read and
+  how often; Efficient reads little more than the menu bar shows until a panel opens.
+- **Alerts.** Rules set in the Alerts area are checked once a minute against recorded
+  history and arrive as notifications.
+- **Window areas.** Developer, Packages, AI and Network areas and panels.
 - **Verification.** `sightglass-verify`, an independent check of the figures against the
   system's own tools, and `scripts/accuracy-check.sh` against `top(1)`. Results are in
   `docs/accuracy-audit.md`.
@@ -73,4 +106,5 @@ Nothing has been released yet. This is what exists on `main`.
 - Flows were lost when the network statistics framework reused a source's address.
 - Unavailable readings were shown as zero in some sums; partial sums are now marked.
 
-[Unreleased]: https://github.com/lvlohammadi/sightglass/commits/main
+[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v0.1.0-beta.1...main
+[0.1.0-beta.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.1

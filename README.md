@@ -10,7 +10,7 @@ apps, container runtimes, coding-agent sessions, local model servers and git wor
 </p>
 <img src="docs/screenshots/menubar.png" width="400" alt="The combined menu bar item: the Sightglass glyph, CPU 17%, memory 76%, download 32 KB/s">
 
-> **Status: early development, version 0.1.0-dev.** Nothing has been released yet.
+> **Status: pre-release 0.1.0-beta.1** (signed ad hoc, not by Apple; see Install).
 > Everything below works on the owner's M3 Pro with macOS 27.2. [What works on which
 > hardware](docs/capabilities.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
@@ -101,7 +101,7 @@ your path. Real output on the owner's Mac:
 
 ```text
 $ sightglass vitals
-Sightglass 0.1.0-dev · MacBook Pro · M3 Pro · 18 GB · macOS 27.2.1 · up 1 d 0 h
+Sightglass 0.1.0-beta.1 · MacBook Pro · M3 Pro · 18 GB · macOS 27.2.1 · up 1 d 0 h
 
 CPU       20%   user 11%  system 9%   load 3.07 5.38 7.51
           performance 12%  efficiency 27%   5 performance + 6 efficiency cores
