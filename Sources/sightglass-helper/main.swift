@@ -3,15 +3,16 @@ import Foundation
 import SightglassHelperKit
 
 // sightglass-helper: the optional privileged helper (PRD 7.10, 10, 11). Started by launchd as
-// root, it answers two read-only questions over a Unix socket, about the processes the
+// root, it answers three read-only questions over a Unix socket, about the processes the
 // installing user cannot read (root's and other accounts'): their counters and working
-// directories, and the ports they listen on. It never writes outside its
-// socket, signals nothing and runs nothing.
+// directories, the ports they listen on, and their network byte counters per interface
+// (counters only, no addresses or traffic). It never writes outside its socket, signals
+// nothing and runs nothing.
 //
 //   sightglass-helper --allowed-uid <uid>     (from the launchd plist the installer writes)
 //   sightglass-helper --version
 
-let version = "1"
+let version = "2"
 let arguments = CommandLine.arguments
 
 if arguments.contains("--version") {
@@ -36,7 +37,11 @@ do {
     FileHandle.standardError.write(Data("sightglass-helper: cannot listen on \(HelperProtocol.socketPath): \(error)\n".utf8))
     exit(1)
 }
+// The flow client lives as long as the helper, so flows that open and close between two
+// requests are still counted.
+let statistics = NetworkStatisticsClient()
+let network = HelperNetworkAccount(poll: { statistics.poll() })
 let server = HelperServer(policy: CallerPolicy(allowedUID: allowed), signingIdentifier: CodeIdentity.signingIdentifier) { request, _ in
-    HelperProcessReader.answer(request, helperVersion: version)
+    HelperProcessReader.answer(request, helperVersion: version, network: network)
 }
 server.run(listener: listener)

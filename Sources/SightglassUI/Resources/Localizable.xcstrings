@@ -2930,6 +2930,12 @@
     "The sync folder is missing. Choose it again, or another folder." : {
 
     },
+    "The system network statistics interface changed in this macOS release" : {
+
+    },
+    "The system network statistics interface could not be loaded on this macOS" : {
+
+    },
     "The system network statistics interface did not answer within %arg s" : {
 
     },
