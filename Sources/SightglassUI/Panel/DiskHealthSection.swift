@@ -6,7 +6,8 @@ import SwiftUI
 /// ten minutes while it is on screen; the figures change over days.
 @MainActor @Observable
 final class DiskHealthModel {
-    static let shared = DiskHealthModel()
+    /// The app's drives; in demo mode an invented internal drive, never this Mac's own.
+    static let shared = DemoMode.isOn ? DiskHealthModel(read: { DemoMode.drives }) : DiskHealthModel()
     private(set) var drives: [DriveHealth]?
     private let read: @Sendable () -> [DriveHealth]
     @ObservationIgnored private var viewers = 0
@@ -31,6 +32,12 @@ final class DiskHealthModel {
                 try? await Task.sleep(for: .seconds(600), tolerance: .seconds(60))
             }
         }
+    }
+
+    /// Reads once now and waits for it, so a render draws the log and not its loading line.
+    func loadOnce() async {
+        let read = self.read
+        drives = await Task.detached(priority: .utility) { read() }.value
     }
 
     func deactivate() {
@@ -109,16 +116,15 @@ struct DriveHealthRows: View {
     }
 }
 
-/// `panel-disk-health-dark.png` and `-light.png`: the section with this Mac's own drive.
+/// `panel-disk-health-dark.png` and `-light.png`: the section with the app's drives (demo data under `--demo`).
 final class DiskHealthGallery: GalleryEntries {
-    @MainActor private static let live = DiskHealthModel()
+    @MainActor private static var shared: DiskHealthModel { .shared }
 
     override class var entries: [GalleryEntry] {
         [GalleryEntry("panel-disk-health", size: CGSize(width: 340, height: 290), prepare: { _ in
-            live.activate()
-            try? await Task.sleep(for: .seconds(1))
+            await shared.loadOnce()
         }) { _ in
-            DiskHealthSection(feed: live).padding(14)
+            DiskHealthSection(feed: shared).padding(14)
         }]
     }
 }

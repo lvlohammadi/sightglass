@@ -90,6 +90,9 @@ public enum SnapshotRenderer {
                 }
                 if gallery { await ReadmeAreaModels.prepare(model: model) }
             }
+            // Stores the Disk panel reads asynchronously, read first so its capture shows them.
+            await DiskHealthModel.shared.loadOnce()
+            await DiskTimeLeft.preload(model)
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
                 for module in Module.allCases {
