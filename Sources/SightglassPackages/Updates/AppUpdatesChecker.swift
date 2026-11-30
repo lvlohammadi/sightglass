@@ -112,6 +112,12 @@ public struct AppUpdatesChecker: Sendable {
             return ([], UpdateSourceStatus(source: .appStore, state: .checked, itemsChecked: 0, checkedAt: at))
         }
         let mas = environment.which("mas")
+        // With mas installed, its answer wins: it asks the App Store for the signed-in account's own
+        // storefront, where versions can differ from the default one the lookup API answers for.
+        let masOutdated: [Int: String]? = mas.flatMap { path in
+            let r = environment.commands.run(path, ["outdated"], searchPath: [], timeout: 60)
+            return r.status == 0 ? UpdateParsers.masOutdated(r.output) : nil
+        }
         var out: [AppUpdate] = []
         var failures = 0
         for (index, app) in storeApps.enumerated() {
@@ -127,7 +133,17 @@ public struct AppUpdatesChecker: Sendable {
                 failures += 1
                 continue
             }
-            guard let installed = app.shortVersion, AppVersion.isNewer(store.version, than: installed) else { continue }
+            guard let installed = app.shortVersion else { continue }
+            if let masOutdated {
+                guard let newer = masOutdated[store.trackID] else { continue }
+                out.append(AppUpdate(id: "appstore:\(bundle)", name: app.name, appPath: app.path, bundleID: bundle, installed: .measured(installed),
+                                     available: .measured(newer), source: .appStore,
+                                     sizeBytes: newer == store.version ? store.sizeBytes : nil, checkedAt: at,
+                                     action: .command(ToolCommand(executable: mas ?? "mas", arguments: ["upgrade", String(store.trackID)],
+                                                                  effect: "Updates \(app.name) through the App Store"))))
+                continue
+            }
+            guard AppVersion.isNewer(store.version, than: installed) else { continue }
             if let minimum = store.minimumSystemVersion, AppVersion.compare(minimum, systemVersion) == .orderedDescending { continue }
             let action: UpdateAction = if let mas {
                 .command(ToolCommand(executable: mas, arguments: ["upgrade", String(store.trackID)], effect: "Updates \(app.name) through the App Store"))

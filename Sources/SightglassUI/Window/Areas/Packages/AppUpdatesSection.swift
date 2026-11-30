@@ -149,7 +149,7 @@ enum AppUpdatesRows {
     static func hosts(_ s: UpdateSourceKind) -> String {
         switch s {
         case .homebrew: String(localized: "Runs brew outdated. Homebrew itself refreshes its index from formulae.brew.sh when it is older than its own interval; nothing about your packages is sent.")
-        case .appStore: String(localized: "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute.")
+        case .appStore: String(localized: "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App), no region, at most 20 a minute. With mas installed, mas outdated decides which apps have an update.")
         case .appFeed: String(localized: "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent.")
         case .macOS: String(localized: "Runs softwareupdate --list, which contacts Apple's software update servers; Sightglass sends nothing itself.")
         }
