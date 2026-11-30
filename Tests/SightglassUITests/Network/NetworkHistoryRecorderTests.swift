@@ -47,12 +47,28 @@ import Testing
         #expect(HistorySettings(defaults: UserDefaults(suiteName: "sightglass.test.\(UUID().uuidString)")!).recordNetworkInBackground == false)
     }
 
+    /// Only the menu bar shown: the saved per-site history is neither loaded nor overwritten.
+    @Test func menuBarOnlyLeavesTheSavedHistoryOnDisk() async throws {
+        let url = temporaryFile("network.json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let saved = Data("saved".utf8)
+        try saved.write(to: url)
+        let recorder = NetworkHistoryRecorder(source: FakeNetworkSource(), isViewOpen: { false }, privacy: { PrivacySettings() }, archiveURL: url)
+        let writer: NetworkHistoryRecorder.Writer = { _ in }
+        let t0 = Date(timeIntervalSince1970: 1_800_000_030)
+        for i in 0..<40 { await recorder.tick(now: t0.addingTimeInterval(Double(i) * 10), writer: writer) }   // past a save interval
+        await recorder.stop()
+        #expect(!recorder.hasRestored)
+        #expect(try Data(contentsOf: url) == saved)
+    }
+
     @Test func savesAndRestoresTheSiteHistory() async throws {
         let url = temporaryFile("network.json")
         defer { try? FileManager.default.removeItem(at: url) }
         let source = FakeNetworkSource()
         let privacy = PrivacySettings(siteHistory: .hours(48), excludedApps: ["app:chat"])
         let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { true }, privacy: { privacy }, archiveURL: url)
+        await recorder.restoreIfNeeded()                            // a view read the network: the history is loaded (none saved yet)
         await recorder.save(now: Date())
         #expect(FileManager.default.fileExists(atPath: url.path))
         #expect(source.privacySet.withLock { $0 }.last == privacy) // retention applied before saving

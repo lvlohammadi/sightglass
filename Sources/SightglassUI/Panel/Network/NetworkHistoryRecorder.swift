@@ -55,7 +55,6 @@ final class NetworkHistoryRecorder {
         guard loop == nil else { return }
         self.attribution = attribution
         loop = Task { [weak self] in
-            await self?.restore()
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.tick(now: Date(), writer: writer)
@@ -70,6 +69,18 @@ final class NetworkHistoryRecorder {
         await save(now: Date())
     }
 
+    private var restored = false
+
+    /// Loads the saved per-site history once, when something first reads the network.
+    func restoreIfNeeded() async {
+        guard !restored else { return }
+        restored = true
+        await restore()
+    }
+
+    /// Whether the saved history is in memory (tests: the menu bar alone does not load it).
+    var hasRestored: Bool { restored }
+
     func restore() async {
         guard let url = archiveURL, let data = try? Data(contentsOf: url),
               let archive = try? JSONDecoder.history.decode(TrafficArchive.self, from: data), archive.version == 1 else { return }
@@ -80,6 +91,10 @@ final class NetworkHistoryRecorder {
     /// minute, save every five minutes. With background recording off and no view open, the
     /// per-connection feed is not polled: only minutes a view sampled are recorded.
     func tick(now: Date, writer: Writer) async {
+        // Nothing reads the network: the saved per-site history (several MB) stays on disk and
+        // nothing is written or saved.
+        guard isViewOpen() || inBackground() else { return }
+        await restoreIfNeeded()
         if !isViewOpen() && inBackground() { _ = await source.sample() }
         let minute = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970 / 60) * 60)
         if let current = attribution() { placements[minute, default: Placements()].record(current) }
@@ -97,6 +112,7 @@ final class NetworkHistoryRecorder {
 
     func save(now: Date) async {
         lastSave = now
+        guard restored else { return }   // never overwrite the saved history with an unloaded one
         guard let url = archiveURL else { return }
         let settings = privacy()
         await source.setPrivacy(settings) // applies the site retention before saving

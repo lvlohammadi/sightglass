@@ -151,6 +151,8 @@ final class NetworkPanelModel {
     private let source: any NetworkFeedSource
     private var loop: Task<Void, Never>?
     private var users = 0
+    /// Runs once before reading starts: the app's model loads the saved per-site history here.
+    @ObservationIgnored var beforeFirstRead: @MainActor () async -> Void = {}
     /// Views that show only owners' per-app network (the Overview's owner rows, the Apps area):
     /// they need the flow sample, not the quality probes, link or totals, and every 2 s.
     private var ownerUsers = 0
@@ -227,6 +229,7 @@ final class NetworkPanelModel {
         // A render run draws fixture data, never this Mac's traffic.
         if RenderPrefill.isRendering && !DemoMode.isOn { return .demo() }
         let model = NetworkPanelModel(source: sharedSource)
+        model.beforeFirstRead = { await NetworkHistoryRecorder.shared.restoreIfNeeded() }
         model.publishesOwnerNetwork = true
         if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }
         // The demo has one canned speed test in its history, so the card shows a result.
@@ -321,6 +324,8 @@ final class NetworkPanelModel {
     }
 
     private func run() async {
+        // The saved per-site history, so today's totals include earlier runs.
+        await beforeFirstRead()
         var tick = 0
         while !Task.isCancelled {
             if ownersOnly {
