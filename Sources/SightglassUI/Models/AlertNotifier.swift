@@ -73,13 +73,34 @@ final class AlertNotifier {
     /// in a bundled app: the notification centre needs a bundle identifier.
     static let systemPost: Post = { title, body, id in
         guard Bundle.main.bundleIdentifier != nil else { return }
-        let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        post(through: SystemNotificationCentre(), title: title, body: body, id: id)
+    }
+
+    /// Asks the centre for permission (the system shows its prompt only the first time), and
+    /// adds one notification with `id` only if permission is granted.
+    nonisolated static func post(through centre: any NotificationCentre, title: String, body: String, id: String) {
+        centre.requestAuthorization { granted in
             guard granted else { return }
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+            centre.add(id: id, title: title, body: body)
         }
+    }
+}
+
+/// The part of the user notification centre the notifiers use, so a test can stand in for it.
+protocol NotificationCentre: Sendable {
+    func requestAuthorization(_ done: @escaping @Sendable (Bool) -> Void)
+    func add(id: String, title: String, body: String)
+}
+
+struct SystemNotificationCentre: NotificationCentre {
+    func requestAuthorization(_ done: @escaping @Sendable (Bool) -> Void) {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in done(granted) }
+    }
+
+    func add(id: String, title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 }

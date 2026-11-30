@@ -2915,10 +2915,19 @@
     "The server reports no memory for this model" : {
 
     },
+    "The settings file could not be written: %arg" : {
+
+    },
+    "The settings file in the sync folder cannot be read. It is read again when it changes." : {
+
+    },
     "The sightglass command was not found" : {
 
     },
     "The source does not say the download size" : {
+
+    },
+    "The sync folder is missing. Choose it again, or another folder." : {
 
     },
     "The system network statistics interface did not answer within %arg s" : {
