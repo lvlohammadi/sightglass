@@ -704,6 +704,8 @@ final class DemoDeveloperFeed: DeveloperFeed {
         PreviewDeveloperFeed.sampleProcesses
     }
 
+    func kubernetes() async -> KubernetesState? { nil }
+
     /// Demo never runs a command: fixed output only.
     func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32 {
         ["Total reclaimed space: 0B (demo: nothing was run)"].forEach(line)

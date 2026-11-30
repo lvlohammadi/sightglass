@@ -62,6 +62,7 @@ final class DeveloperGallery: GalleryEntries {
         } else {
             vm.receive(DeveloperPreviewData.update)
             vm.receiveDisk(DeveloperPreviewData.update.snapshot.runtimes.map { RuntimeDiskRow(runtime: $0.endpoint, disk: .measured(DeveloperPreviewData.disk)) })
+            vm.receiveKubernetes(DeveloperPreviewData.kubernetes)
         }
         developer = vm
         return vm

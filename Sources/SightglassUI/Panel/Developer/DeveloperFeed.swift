@@ -60,6 +60,8 @@ protocol DeveloperFeed: Sendable {
     func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess]
     /// Runs a confirmed prune command, handing each output line to `line`; returns the exit status.
     func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32
+    /// The current Kubernetes context through `kubectl`; nil when it is not installed or no context is set.
+    func kubernetes() async -> KubernetesState?
 }
 
 /// One runtime's disk use, or why it could not be read.
@@ -70,6 +72,10 @@ struct RuntimeDiskRow: Identifiable, Sendable {
 }
 
 extension DeveloperFeed {
+    func kubernetes() async -> KubernetesState? {
+        await Task.detached(priority: .utility) { KubernetesReader.installed()?.read() }.value
+    }
+
     func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] {
         if runtime.kind == .appleContainer { throw CommandError("Apple container does not list the processes inside a container") }
         return try await Task.detached(priority: .utility) {
@@ -205,6 +211,8 @@ final class PreviewDeveloperFeed: DeveloperFeed {
 
     func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] { Self.sampleProcesses }
 
+    func kubernetes() async -> KubernetesState? { DeveloperPreviewData.kubernetes }
+
     /// Records the command and answers with fixed lines; nothing runs.
     func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32 {
         performed.withLock { $0.append(.prune(kind: .buildCache, runtime: DeveloperPreviewData.runtime, command: command, reclaimable: nil)) }
@@ -295,6 +303,14 @@ final class DeveloperViewModel {
 
     /// Sets the disk rows directly, for renders and tests.
     func receiveDisk(_ rows: [RuntimeDiskRow]) { disk = rows }
+
+    /// The current Kubernetes context, read with the disk use; nil hides the section.
+    private(set) var kubernetes: KubernetesState?
+
+    func refreshKubernetes() async { kubernetes = await feed.kubernetes() }
+
+    /// Sets the Kubernetes state directly, for renders and tests.
+    func receiveKubernetes(_ state: KubernetesState?) { kubernetes = state }
 
     func refreshDisk() async {
         let runtimes = update?.snapshot.runtimes.filter { $0.error == nil }.map(\.endpoint) ?? []

@@ -57,6 +57,7 @@ struct DeveloperAreaContent: View {
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
                         } request: { a in Task { await vm.request(a) } }
+                        if let k8s = vm.kubernetes { KubernetesSection(state: k8s) }
                         PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
                         RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded, output: vm.pruneOutput, running: vm.pruneRunning) { kind, runtime, reclaimable in
                             guard let docker = RuntimeDiskSection.docker() else { return }
@@ -79,6 +80,7 @@ struct DeveloperAreaContent: View {
         .task(id: rows.runtimes.map(\.endpoint.resolvedPath)) {
             while !Task.isCancelled {
                 await vm.refreshDisk()
+                await vm.refreshKubernetes()
                 diskLoaded = vm.update != nil
                 try? await Task.sleep(for: .seconds(60))
             }

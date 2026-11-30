@@ -196,6 +196,45 @@ extension ContainersTable {
     }
 }
 
+/// The current Kubernetes context through `kubectl`: namespaces and pods with state, and CPU and
+/// memory when the metrics API answers. Absent when `kubectl` is not installed.
+struct KubernetesSection: View {
+    var state: KubernetesState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: String(localized: "Kubernetes")) {
+                Text("\(state.context) · \(state.namespaces.count) namespaces").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            }
+            if let reason = state.unreadReason {
+                EmptyLine(text: reason)
+            } else if state.pods.isEmpty {
+                EmptyLine(text: String(localized: "No pods."))
+            } else {
+                TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
+                                      ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
+                VStack(spacing: 0) {
+                    ForEach(state.pods) { p in
+                        HStack(spacing: 10) {
+                            Text(p.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.namespace).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 100, alignment: .leading)
+                            Text(p.state).foregroundStyle(p.state == "Running" || p.state == "Succeeded" ? Tokens.Palette.text2 : Tokens.Palette.crit)
+                                .lineLimit(1).frame(width: 130, alignment: .leading)
+                            Text(p.ready).frame(width: 50, alignment: .trailing)
+                            Text(String(p.restarts)).foregroundStyle(p.restarts > 0 ? Tokens.Palette.warn : Tokens.Palette.text2).frame(width: 70, alignment: .trailing)
+                            InlineValue(shown: Shown.from(p.cpu, unit: "%") { Format.cpuPercent($0) }).frame(width: 60, alignment: .trailing)
+                            InlineValue(shown: .bytes(p.memoryBytes)).frame(width: 70, alignment: .trailing)
+                        }
+                        .font(Tokens.Typography.small).monospacedDigit()
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+}
+
 struct PortsTable: View {
     var ports: [ListeningPort]
     var onQuit: (ListeningPort) -> Void

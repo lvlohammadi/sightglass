@@ -75,6 +75,16 @@ enum DeveloperPreviewData {
         return (try? DockerClient.decodeDiskUsage(Data(json.utf8))) ?? DockerClient.emptyDisk
     }
 
+    /// A local cluster with two namespaces; the metrics API answers for one pod only.
+    static var kubernetes: KubernetesState {
+        KubernetesState(context: "kind-shop", server: "https://127.0.0.1:6443", namespaces: ["default", "shop"], pods: [
+            KubernetesPod(namespace: "shop", name: "api-7d9f8b6c5d-x2k4p", state: "Running", ready: "1/1", restarts: 0,
+                          cpu: .measured(0.012), memoryBytes: .measured(96 << 20)),
+            KubernetesPod(namespace: "shop", name: "worker-5c6b7d8e9f-q8r7s", state: "CrashLoopBackOff", ready: "0/1", restarts: 7,
+                          cpu: .unavailable("The metrics API did not answer"), memoryBytes: .unavailable("The metrics API did not answer")),
+        ])
+    }
+
     static var update: DeveloperUpdate {
         let snapshot = DeveloperSnapshot(
             takenAt: now, windowSeconds: 2,
