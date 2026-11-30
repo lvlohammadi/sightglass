@@ -41,7 +41,7 @@ struct OverviewPanel: View {
             GlyphView(health: model.health, size: 18,
                       level: Double(GlyphLevel.step(GlyphLevel.pressure(cpu: model.snapshot?.cpu.total.value, memory: model.snapshot?.memory.pressure.value,
                                                                          thermal: model.snapshot?.thermal.pressure.value))) / Double(GlyphLevel.steps),
-                      wave: GlyphLevel.wave(cpu: model.snapshot?.cpu.total.value))
+                      wave: GlyphLevel.wave(cpu: model.snapshot?.cpu.total.value), settles: true)
                 .frame(width: 26, height: 26)
                 .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))

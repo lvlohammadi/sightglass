@@ -81,7 +81,7 @@ struct AIToolsSection: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Coding tools")
             if tools.isEmpty {
-                if loading { SkeletonRows(count: 2) } else { QuietNote(text: "No coding tool found") }
+                if loading { SkeletonRows(count: 2) } else { QuietNote(text: String(localized: "No coding tool found")) }
             }
             if !waiting.isEmpty { consentRow(waiting.map(\.tool)) }
             ForEach(tools.filter { feed.consent.isAllowed($0.tool) }) { tool in allowedCard(tool) }

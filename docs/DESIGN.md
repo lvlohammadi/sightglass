@@ -155,10 +155,10 @@ Use SF Symbols. Suggested symbols (check that each exists in the current SF Symb
 |---|---|
 | Calm | Ring and wave in the menu bar text colour. No colour, no motion. |
 | Notice | A filled amber dot cuts into the ring at the top right, with a 1 pt gap. |
-| Critical | The dot becomes a red triangle and pulses once every 1.6 s. Shape changes as well as colour. |
+| Critical | The dot becomes a red triangle. Shape changes as well as colour. |
 | Paused | Dashed ring with a pause mark. |
 
-While its panel is open, the wave may bob 1.5 pt every 1.6 s.
+The glyph never moves continuously, in the menu bar or in a panel: a loop that runs for as long as something is open costs a redraw every frame and draws the eye from the figures. The one motion is a settle when its panel opens: the liquid starts 1.5 pt high and comes to rest in a single spring (about 0.7 s). Under Reduce Motion it does not move at all.
 
 ## 6. Menu bar items
 
@@ -343,7 +343,7 @@ The app should look like a precise instrument, not a dashboard. What that means 
 - **Rhythm.** Everything sits on the 4-point scale. Edges align across sections; a row's figure column lines up with the rows above and below it.
 - **Tinted identity.** Each panel's header tile sits on a very soft glow of its module hue, the only place the hue appears outside graphs.
 - **Rings and bars.** Rings have round caps and a subtle gradient along the stroke. Bars animate from their previous width.
-- **Living details.** Running dots pulse, the glyph's liquid line moves, numbers roll. Each motion is small, and each stops under Reduce Motion.
+- **Living details.** Running dots pulse, the glyph's liquid settles once when its panel opens, numbers roll. Each motion is small, and each stops under Reduce Motion.
 - **Symbols.** SF Symbols in hierarchical rendering, medium weight, sized to the text beside them.
 - **Empty space is fine.** Do not fill a quiet panel with text.
 
