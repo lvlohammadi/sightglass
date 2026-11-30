@@ -221,6 +221,7 @@ private struct Sidebar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .focusRing { state.area = area }
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .keyboardShortcut(shortcut(area), modifiers: .command)
             }
@@ -336,6 +337,7 @@ struct SidebarSearchField: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusRing(action: open)
         .onHover { hovering = $0 }
         .accessibilityLabel(String(localized: "Search"))
         .accessibilityHint(String(localized: "Opens search for apps, areas and actions"))

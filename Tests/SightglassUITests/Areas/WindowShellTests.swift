@@ -50,3 +50,9 @@ import Testing
         #expect(abs(rows[1].usedFraction - 0.75) < 1e-9)
     }
 }
+
+@MainActor @Suite struct FocusRingTests {
+    @Test func ringIsTwoPointsWide() {
+        #expect(FocusRing.width == 2)
+    }
+}
