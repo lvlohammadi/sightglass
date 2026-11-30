@@ -30,8 +30,7 @@ enum FirstRunFlow {
         }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560),
                               styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        style(window)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)
         window.center()
@@ -45,6 +44,12 @@ enum FirstRunFlow {
         self.window = window
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// The first-run window's chrome, shared with `--render`.
+    static func style(_ window: NSWindow) {
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
     }
 
     private static func finish() {
@@ -133,12 +138,7 @@ struct PermissionsSection: View {
                 HStack {
                     Label(kind.title, systemImage: kind.symbol)
                     Spacer()
-                    switch center.state(kind) {
-                    case .granted: Text("Allowed").foregroundStyle(.secondary)
-                    case .notAsked: Button("Allow") { Task { await center.allow(kind) } }
-                    case .denied: Button("Open System Settings") { center.openSettings(kind) }
-                    case .unavailable(let reason): Text(reason).foregroundStyle(.secondary)
-                    }
+                    PermissionControl(kind: kind, center: center)
                 }
                 .task { await center.refresh(kind) }
             }

@@ -31,18 +31,28 @@ struct GalleryEntry {
     let frame: Frame
     /// Whether this entry waits for `--gallery` (a minute of history) or is drawn on every `--render`.
     let galleryOnly: Bool
+    /// `window` only: the window's title, when it shows one.
+    var title: String?
+    /// `window` only: the height follows the content at the entry's width.
+    var fit: Bool
+    /// `window` only: styles the window as the app styles that particular window.
+    var configure: (@MainActor (NSWindow) -> Void)?
     let build: @MainActor (GalleryContext) -> AnyView
     /// Awaited before `build`, outside any capture: loads data the view needs (a history read),
     /// so the image shows the loaded view and not its loading state.
     let prepare: (@MainActor (GalleryContext) async -> Void)?
 
     init<V: View>(_ name: String, size: CGSize? = nil, frame: Frame = .panel, galleryOnly: Bool = false,
+                  title: String? = nil, fit: Bool = false, configure: (@MainActor (NSWindow) -> Void)? = nil,
                   prepare: (@MainActor (GalleryContext) async -> Void)? = nil,
                   @ViewBuilder build: @escaping @MainActor (GalleryContext) -> V) {
         self.name = name
         self.size = size
         self.frame = frame
         self.galleryOnly = galleryOnly
+        self.title = title
+        self.fit = fit
+        self.configure = configure
         self.prepare = prepare
         self.build = { AnyView(build($0)) }
     }
