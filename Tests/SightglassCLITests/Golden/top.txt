@@ -1,0 +1,19 @@
+OWNER                           KIND         CPU     MEM  ENERGY    DISK R    DISK W  PROCS  TOP PROCESS
+c31                             app         543%  7.4 GB  10.4 W  3.2 MB/s  1.9 MB/s     88  c1
+c333                            app        14.2%  4.6 GB   49 mW  7.6 KB/s    0 KB/s     11  c341
+macOS                           macOS      11.8%  2.5 GB   45 mW  1.5 MB/s    0 KB/s    198  c554
+c603                            app         7.5%  180 MB   54 mW  2.6 MB/s    0 KB/s      1  c603
+c33                             app         3.0%  2.1 GB   41 mW  325 KB/s    0 KB/s     39  c33
+c576                            app         2.4%   30 MB    8 mW    0 KB/s    0 KB/s      1  c576
+c210                            app         1.9%  2.2 GB    6 mW    1 MB/s    0 KB/s     20  c209
+c23                             app         1.5%  3.6 GB    4 mW  714 KB/s   26 KB/s     30  c23
+c574                            app         0.9%  157 MB    5 mW    0 KB/s    0 KB/s      1  c574
+c137                            app         0.9%   41 MB    6 mW    0 KB/s    0 KB/s      1  c137
+c579                            app         0.6%   63 MB    2 mW  191 KB/s    0 KB/s      1  c579
+c199                            app         0.4%  524 MB    1 mW  1.3 MB/s    0 KB/s      6  c198
+Other                           other       1.7%  5.7 GB    5 mW  1.1 MB/s    0 KB/s    106
+Other users and ended process…  remainder  ≈510%       —       —         —         —    175
+
+busy 1100% (11.00 cores) · 54% of CPU activity attributed · 678 processes, 175 not readable without elevated access · window 2.17 s
+CPU is a share of one core (100% = one core busy). Rows plus the remainder add up to the machine's total.
+Energy per row is CPU energy; the remainder's power includes display, GPU and memory.

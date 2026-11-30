@@ -1,0 +1,191 @@
+# HELP sightglass_cpu_usage_ratio Share of all CPU cores busy, 0 to 1
+# TYPE sightglass_cpu_usage_ratio gauge
+sightglass_cpu_usage_ratio 1
+# HELP sightglass_cpu_user_ratio Share of all CPU cores in user code
+# TYPE sightglass_cpu_user_ratio gauge
+sightglass_cpu_user_ratio 0.8336824465856724
+# HELP sightglass_cpu_system_ratio Share of all CPU cores in the kernel
+# TYPE sightglass_cpu_system_ratio gauge
+sightglass_cpu_system_ratio 0.1663175534143276
+# HELP sightglass_load_average Load average over 1, 5 and 15 minutes
+# TYPE sightglass_load_average gauge
+sightglass_load_average{period="1m"} 46.43505859375
+sightglass_load_average{period="5m"} 34.486328125
+sightglass_load_average{period="15m"} 30.34375
+# HELP sightglass_memory_total_bytes Physical memory
+# TYPE sightglass_memory_total_bytes gauge
+sightglass_memory_total_bytes 19327352832
+# HELP sightglass_memory_used_bytes Memory in use, as Activity Monitor counts it
+# TYPE sightglass_memory_used_bytes gauge
+sightglass_memory_used_bytes 8.0417912617e-314
+# HELP sightglass_memory_compressed_bytes Memory held by the compressor
+# TYPE sightglass_memory_compressed_bytes gauge
+sightglass_memory_compressed_bytes 3.9686641175e-314
+# HELP sightglass_swap_used_bytes Swap in use
+# TYPE sightglass_swap_used_bytes gauge
+sightglass_swap_used_bytes 3.45675886e-314
+# HELP sightglass_memory_pressure 1 for the current memory pressure level
+# TYPE sightglass_memory_pressure gauge
+sightglass_memory_pressure{level="warning"} 1
+# HELP sightglass_network_receive_bytes_per_second Bytes received per second on the primary interfaces
+# TYPE sightglass_network_receive_bytes_per_second gauge
+sightglass_network_receive_bytes_per_second 8189.608960929748
+# HELP sightglass_network_transmit_bytes_per_second Bytes sent per second on the primary interfaces
+# TYPE sightglass_network_transmit_bytes_per_second gauge
+sightglass_network_transmit_bytes_per_second 32579.387650962988
+# HELP sightglass_owner_cpu_cores CPU use per owner (app, agent, runtime), in cores
+# TYPE sightglass_owner_cpu_cores gauge
+sightglass_owner_cpu_cores{kind="app",owner="c31"} 5.429113948089424
+sightglass_owner_cpu_cores{kind="app",owner="c333"} 0.14185183379680028
+sightglass_owner_cpu_cores{kind="system",owner="macOS"} 0.11811512508348508
+sightglass_owner_cpu_cores{kind="app",owner="c603"} 0.07539221015387719
+sightglass_owner_cpu_cores{kind="app",owner="c33"} 0.029969479671180375
+sightglass_owner_cpu_cores{kind="app",owner="c576"} 0.024214287926447232
+sightglass_owner_cpu_cores{kind="app",owner="c210"} 0.018819211474038734
+sightglass_owner_cpu_cores{kind="app",owner="c23"} 0.014819525884511074
+sightglass_owner_cpu_cores{kind="app",owner="c574"} 0.00854924386879909
+sightglass_owner_cpu_cores{kind="app",owner="c137"} 0.008505788687831443
+sightglass_owner_cpu_cores{kind="app",owner="c579"} 0.006259034282077358
+sightglass_owner_cpu_cores{kind="app",owner="c199"} 0.003986571693801529
+sightglass_owner_cpu_cores{kind="app",owner="c348"} 0.0037358622306814253
+sightglass_owner_cpu_cores{kind="app",owner="c361"} 0.0026625149230150476
+sightglass_owner_cpu_cores{kind="extension",owner="c2 (extension)"} 0.002286267757694614
+sightglass_owner_cpu_cores{kind="app",owner="c491"} 0.0016336417097431353
+sightglass_owner_cpu_cores{kind="app",owner="c351"} 0.0015786120783355243
+sightglass_owner_cpu_cores{kind="app",owner="c279"} 0.0015218321124043992
+sightglass_owner_cpu_cores{kind="app",owner="c368"} 0.0012143629877874001
+sightglass_owner_cpu_cores{kind="process",owner="c485"} 0.001128338176063185
+sightglass_owner_cpu_cores{kind="app",owner="c538"} 0.000942733496908532
+sightglass_owner_cpu_cores{kind="app",owner="c163"} 0.0001667617027247415
+sightglass_owner_cpu_cores{kind="app",owner="c505"} 0.00012336466627329873
+sightglass_owner_cpu_cores{kind="app",owner="c226"} 0.00010796375290979675
+sightglass_owner_cpu_cores{kind="app",owner="c551"} 0.00010467535749335535
+sightglass_owner_cpu_cores{kind="app",owner="c522"} 0.00010056047931086757
+sightglass_owner_cpu_cores{kind="process",owner="c283"} 5.641402465056976e-05
+sightglass_owner_cpu_cores{kind="process",owner="c41"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c296"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c276"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c557"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c188"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c191"} 0
+sightglass_owner_cpu_cores{kind="process",owner="c170"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c362"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c353"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c599"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c508"} 0
+sightglass_owner_cpu_cores{kind="extension",owner="c235 (extension)"} 0
+sightglass_owner_cpu_cores{kind="extension",owner="c324 (extension)"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c544"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c583"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c516"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c575"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c383"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c190"} 0
+sightglass_owner_cpu_cores{kind="process",owner="c243"} 0
+sightglass_owner_cpu_cores{kind="process",owner="c248"} 0
+sightglass_owner_cpu_cores{kind="extension",owner="c329 (extension)"} 0
+sightglass_owner_cpu_cores{kind="app",owner="c528"} 0
+# HELP sightglass_owner_memory_bytes Memory per owner
+# TYPE sightglass_owner_memory_bytes gauge
+sightglass_owner_memory_bytes{kind="app",owner="c31"} 7971260056
+sightglass_owner_memory_bytes{kind="app",owner="c333"} 4900473096
+sightglass_owner_memory_bytes{kind="system",owner="macOS"} 2673336784
+sightglass_owner_memory_bytes{kind="app",owner="c603"} 188417104
+sightglass_owner_memory_bytes{kind="app",owner="c33"} 2292549688
+sightglass_owner_memory_bytes{kind="app",owner="c576"} 31654512
+sightglass_owner_memory_bytes{kind="app",owner="c210"} 2360223664
+sightglass_owner_memory_bytes{kind="app",owner="c23"} 3826795072
+sightglass_owner_memory_bytes{kind="app",owner="c574"} 164676400
+sightglass_owner_memory_bytes{kind="app",owner="c137"} 43271104
+sightglass_owner_memory_bytes{kind="app",owner="c579"} 65831656
+sightglass_owner_memory_bytes{kind="app",owner="c199"} 549542248
+sightglass_owner_memory_bytes{kind="app",owner="c348"} 689990120
+sightglass_owner_memory_bytes{kind="app",owner="c361"} 491162624
+sightglass_owner_memory_bytes{kind="extension",owner="c2 (extension)"} 156681104
+sightglass_owner_memory_bytes{kind="app",owner="c491"} 14222080
+sightglass_owner_memory_bytes{kind="app",owner="c351"} 469472848
+sightglass_owner_memory_bytes{kind="app",owner="c279"} 401843152
+sightglass_owner_memory_bytes{kind="app",owner="c368"} 1846186192
+sightglass_owner_memory_bytes{kind="process",owner="c485"} 140872440
+sightglass_owner_memory_bytes{kind="app",owner="c538"} 16056944
+sightglass_owner_memory_bytes{kind="app",owner="c163"} 17056272
+sightglass_owner_memory_bytes{kind="app",owner="c505"} 97289728
+sightglass_owner_memory_bytes{kind="app",owner="c226"} 66356208
+sightglass_owner_memory_bytes{kind="app",owner="c551"} 108529320
+sightglass_owner_memory_bytes{kind="app",owner="c522"} 120111992
+sightglass_owner_memory_bytes{kind="process",owner="c283"} 1868184
+sightglass_owner_memory_bytes{kind="process",owner="c41"} 461527256
+sightglass_owner_memory_bytes{kind="app",owner="c296"} 252216832
+sightglass_owner_memory_bytes{kind="app",owner="c276"} 123814680
+sightglass_owner_memory_bytes{kind="app",owner="c557"} 105679368
+sightglass_owner_memory_bytes{kind="app",owner="c188"} 86116608
+sightglass_owner_memory_bytes{kind="app",owner="c191"} 52462672
+sightglass_owner_memory_bytes{kind="process",owner="c170"} 45025104
+sightglass_owner_memory_bytes{kind="app",owner="c362"} 32244312
+sightglass_owner_memory_bytes{kind="app",owner="c353"} 25281160
+sightglass_owner_memory_bytes{kind="app",owner="c599"} 25264560
+sightglass_owner_memory_bytes{kind="app",owner="c508"} 24330864
+sightglass_owner_memory_bytes{kind="extension",owner="c235 (extension)"} 23299440
+sightglass_owner_memory_bytes{kind="extension",owner="c324 (extension)"} 22791080
+sightglass_owner_memory_bytes{kind="app",owner="c544"} 19743488
+sightglass_owner_memory_bytes{kind="app",owner="c583"} 19120584
+sightglass_owner_memory_bytes{kind="app",owner="c516"} 18301480
+sightglass_owner_memory_bytes{kind="app",owner="c575"} 15270440
+sightglass_owner_memory_bytes{kind="app",owner="c383"} 14598672
+sightglass_owner_memory_bytes{kind="app",owner="c190"} 14271040
+sightglass_owner_memory_bytes{kind="process",owner="c243"} 14189048
+sightglass_owner_memory_bytes{kind="process",owner="c248"} 14057856
+sightglass_owner_memory_bytes{kind="extension",owner="c329 (extension)"} 12862208
+sightglass_owner_memory_bytes{kind="app",owner="c528"} 12026624
+# HELP sightglass_owner_energy_watts CPU energy per owner
+# TYPE sightglass_owner_energy_watts gauge
+sightglass_owner_energy_watts{kind="app",owner="c31"} 10.391760523256307
+sightglass_owner_energy_watts{kind="app",owner="c333"} 0.04949649726197727
+sightglass_owner_energy_watts{kind="system",owner="macOS"} 0.045146527879472036
+sightglass_owner_energy_watts{kind="app",owner="c603"} 0.05439712797691034
+sightglass_owner_energy_watts{kind="app",owner="c33"} 0.041191141950790225
+sightglass_owner_energy_watts{kind="app",owner="c576"} 0.00837339316296991
+sightglass_owner_energy_watts{kind="app",owner="c210"} 0.005908235494813407
+sightglass_owner_energy_watts{kind="app",owner="c23"} 0.003974223829003165
+sightglass_owner_energy_watts{kind="app",owner="c574"} 0.0051667466289896475
+sightglass_owner_energy_watts{kind="app",owner="c137"} 0.00571591604696599
+sightglass_owner_energy_watts{kind="app",owner="c579"} 0.001565465880100388
+sightglass_owner_energy_watts{kind="app",owner="c199"} 0.0010595513675358786
+sightglass_owner_energy_watts{kind="app",owner="c348"} 0.000984440189210322
+sightglass_owner_energy_watts{kind="app",owner="c361"} 0.0006999833720066124
+sightglass_owner_energy_watts{kind="extension",owner="c2 (extension)"} 0.0006519486181912577
+sightglass_owner_energy_watts{kind="app",owner="c491"} 0.00041076331911829583
+sightglass_owner_energy_watts{kind="app",owner="c351"} 0.00028238622637665774
+sightglass_owner_energy_watts{kind="app",owner="c279"} 0.00041564699701504006
+sightglass_owner_energy_watts{kind="app",owner="c368"} 0.0006509333964797547
+sightglass_owner_energy_watts{kind="process",owner="c485"} 0.0006385236954498722
+sightglass_owner_energy_watts{kind="app",owner="c538"} 0.0002432752714054153
+sightglass_owner_energy_watts{kind="app",owner="c163"} 4.457838535210094e-05
+sightglass_owner_energy_watts{kind="app",owner="c505"} 2.645021729997021e-05
+sightglass_owner_energy_watts{kind="app",owner="c226"} 2.6564660474721466e-05
+sightglass_owner_energy_watts{kind="app",owner="c551"} 2.3225042508290598e-05
+sightglass_owner_energy_watts{kind="app",owner="c522"} 1.6656558034865568e-05
+sightglass_owner_energy_watts{kind="process",owner="c283"} 1.848395711557114e-05
+sightglass_owner_energy_watts{kind="process",owner="c41"} 0
+sightglass_owner_energy_watts{kind="app",owner="c296"} 0
+sightglass_owner_energy_watts{kind="app",owner="c276"} 0
+sightglass_owner_energy_watts{kind="app",owner="c557"} 0
+sightglass_owner_energy_watts{kind="app",owner="c188"} 0
+sightglass_owner_energy_watts{kind="app",owner="c191"} 0
+sightglass_owner_energy_watts{kind="process",owner="c170"} 0
+sightglass_owner_energy_watts{kind="app",owner="c362"} 0
+sightglass_owner_energy_watts{kind="app",owner="c353"} 0
+sightglass_owner_energy_watts{kind="app",owner="c599"} 0
+sightglass_owner_energy_watts{kind="app",owner="c508"} 0
+sightglass_owner_energy_watts{kind="extension",owner="c235 (extension)"} 0
+sightglass_owner_energy_watts{kind="extension",owner="c324 (extension)"} 0
+sightglass_owner_energy_watts{kind="app",owner="c544"} 0
+sightglass_owner_energy_watts{kind="app",owner="c583"} 0
+sightglass_owner_energy_watts{kind="app",owner="c516"} 0
+sightglass_owner_energy_watts{kind="app",owner="c575"} 0
+sightglass_owner_energy_watts{kind="app",owner="c383"} 0
+sightglass_owner_energy_watts{kind="app",owner="c190"} 0
+sightglass_owner_energy_watts{kind="process",owner="c243"} 0
+sightglass_owner_energy_watts{kind="process",owner="c248"} 0
+sightglass_owner_energy_watts{kind="extension",owner="c329 (extension)"} 0
+sightglass_owner_energy_watts{kind="app",owner="c528"} 0

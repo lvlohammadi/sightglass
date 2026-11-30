@@ -20,6 +20,7 @@ public enum SightglassCommand {
         }
         if let first = argv.first, HistoryCLI.commands.contains(first) { exit(await HistoryCLI.run(argv)) }
         if argv.first == MetricsCLI.command { exit(await MetricsCLI.run(Array(argv.dropFirst()))) }
+        if argv.first == CaptureCLI.command { exit(await CaptureCLI.run(Array(argv.dropFirst()))) }
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))
             switch arguments.command {
