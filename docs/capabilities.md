@@ -176,3 +176,28 @@ Version comparison (`AppVersion`): numbers by value, pre-release words (dev, alp
 Not checked by hand: the actions appearing in the Shortcuts app and in Spotlight. That needs
 the built app registered with Launch Services (run from Applications), which was not done on
 this Mac. The metadata in the bundle lists all five actions and their phrases.
+
+### Desktop widgets and Control Center controls: blocked
+
+Not built. Packaging is not the obstacle: an extension can be built with SwiftPM (an executable
+linked with `-e _NSExtensionMain`, an `NSExtension` Info.plist with
+`com.apple.widgetkit-extension`, placed in `Contents/PlugIns` and signed before the app). The
+blockers are these:
+
+1. **The extension must be sandboxed.** Every macOS app extension runs in the App Sandbox, and
+   Xcode 27's macOS Widget Extension template turns it on (`ENABLE_APP_SANDBOX = YES`). In the
+   sandbox the widget cannot read the process table, the SMC or Sightglass's history file, so
+   it can only show what the app hands it.
+2. **Handing it data needs an App Group, and an App Group needs a Team ID.** The app and the
+   widget would share a group container. Since macOS 15, a group container is granted only
+   when the group identifier carries the signer's Team ID and the signature or provisioning
+   profile authorises it; otherwise macOS asks the user whether the app may access data from
+   other apps. An ad-hoc signature has no Team ID, and getting one needs a paid Apple Developer
+   membership (see `docs/PRD.md`, decision 3). This point is Apple's documented behaviour; it
+   was not tried here.
+3. **Not verified on this Mac.** Trying it means registering an extension with the system
+   (Launch Services and `pluginkit`), a system-wide change this project does not make on the
+   author's Mac without asking.
+
+Control Center controls (`ControlWidget`) live in the same extension and have the same
+blockers. Shortcuts and Spotlight cover the same questions without an extension (see App Intents above).
