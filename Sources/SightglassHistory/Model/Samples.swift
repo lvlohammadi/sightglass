@@ -172,6 +172,8 @@ public enum MarkerKind: Int, Sendable, Codable, CaseIterable {
     case clockChange = 4
     /// A user's alert rule fired; `value` is the level it fired at, `detail` names the rule.
     case alert = 5
+    /// The internet stopped answering; `value` is the drop's length in seconds once it ended.
+    case drop = 6
 }
 
 /// A moment on the time axis.

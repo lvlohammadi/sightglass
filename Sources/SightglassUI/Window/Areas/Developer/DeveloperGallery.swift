@@ -38,8 +38,15 @@ final class DeveloperGallery: GalleryEntries {
                               : runtimes.isEmpty ? "No container runtime found." : "No running containers.").padding(16)
                 }
             },
+            // From fixture data: no host is contacted to draw these.
+            GalleryEntry("section-updates") { _ in
+                AppUpdatesSection(store: AppUpdatesPreviewData.store()).frame(width: 980).padding(20)
+            },
+            GalleryEntry("section-updates-first-use") { _ in
+                AppUpdatesSection(store: AppUpdatesPreviewData.store(on: false)).frame(width: 980).padding(20)
+            },
             GalleryEntry("area-packages") { _ in
-                PackagesAreaContent(vm: packagesModel()).frame(width: 1100).frame(maxHeight: .infinity, alignment: .top)
+                PackagesAreaContent(vm: packagesModel(), updates: AppUpdatesPreviewData.store()).frame(width: 1100).frame(maxHeight: .infinity, alignment: .top)
             },
         ]
     }
@@ -50,8 +57,12 @@ final class DeveloperGallery: GalleryEntries {
     @MainActor static func developerModel() -> DeveloperViewModel {
         if let developer { return developer }
         let vm = DeveloperViewModel(feed: PreviewDeveloperFeed())
-        vm.receive(DeveloperPreviewData.update)
-        vm.receiveDisk(DeveloperPreviewData.update.snapshot.runtimes.map { RuntimeDiskRow(runtime: $0.endpoint, disk: .measured(DeveloperPreviewData.disk)) })
+        if DemoMode.isOn {
+            vm.receive(DeveloperUpdate(snapshot: DemoFixtures.developer(now: Date()), ports: DemoMode.listeningPorts))
+        } else {
+            vm.receive(DeveloperPreviewData.update)
+            vm.receiveDisk(DeveloperPreviewData.update.snapshot.runtimes.map { RuntimeDiskRow(runtime: $0.endpoint, disk: .measured(DeveloperPreviewData.disk)) })
+        }
         developer = vm
         return vm
     }
@@ -59,7 +70,7 @@ final class DeveloperGallery: GalleryEntries {
     /// The fixture packages scan.
     @MainActor static func packagesModel() -> PackagesViewModel {
         let vm = PackagesViewModel(feed: PreviewPackagesFeed())
-        vm.receive(PackagesPreviewData.update)
+        vm.receive(DemoMode.isOn ? DemoFixtures.packagesUpdate(now: Date()) : PackagesPreviewData.update)
         return vm
     }
 }

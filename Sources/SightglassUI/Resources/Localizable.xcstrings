@@ -42,6 +42,12 @@
     "%arg already uses it" : {
 
     },
+    "%arg app updates" : {
+
+    },
+    "%arg app updates available" : {
+
+    },
     "%arg apps excluded" : {
 
     },
@@ -78,6 +84,9 @@
 
     },
     "%arg is available" : {
+
+    },
+    "%arg is running. Quit it first, or it finishes updating the next time it opens." : {
 
     },
     "%arg led with %arg of CPU" : {
@@ -300,6 +309,9 @@
         }
       }
     },
+    ", index from %arg" : {
+
+    },
     "/" : {
 
     },
@@ -393,7 +405,28 @@
     "App" : {
 
     },
+    "App Store" : {
+
+    },
+    "App updates: App Store" : {
+
+    },
+    "App updates: Homebrew" : {
+
+    },
+    "App updates: apps' own feeds" : {
+
+    },
+    "App updates: macOS" : {
+
+    },
+    "App's own feed" : {
+
+    },
     "Appearance" : {
+
+    },
+    "Apple's software update servers, through softwareupdate" : {
 
     },
     "Apps" : {
@@ -433,6 +466,9 @@
 
     },
     "Available when Sightglass runs from Applications" : {
+
+    },
+    "Average load of the performance and efficiency cores. The line under each cluster is its frequency, read from IOReport while this panel is open." : {
 
     },
     "Average running frequency of the performance and efficiency cores, read only while this view is open." : {
@@ -553,6 +589,12 @@
     "Check for updates once a day" : {
 
     },
+    "Check now" : {
+
+    },
+    "Checked %arg" : {
+
+    },
     "Checking…" : {
 
     },
@@ -572,9 +614,6 @@
 
     },
     "Cluster frequency" : {
-
-    },
-    "Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open." : {
 
     },
     "Codex live limits" : {
@@ -602,6 +641,12 @@
 
     },
     "Connections" : {
+
+    },
+    "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent." : {
+
+    },
+    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute." : {
 
     },
     "Container" : {
@@ -733,6 +778,9 @@
     "Download rate" : {
 
     },
+    "Downloads about %arg" : {
+
+    },
     "Drag to reorder" : {
 
     },
@@ -760,10 +808,19 @@
     "Events in range" : {
 
     },
+    "Every module, one click from the menu bar" : {
+
+    },
+    "Everything checked is up to date." : {
+
+    },
     "Everything stays on this Mac." : {
 
     },
     "Excluded apps keep their totals but no sites" : {
+
+    },
+    "Exited with status %arg." : {
 
     },
     "Export" : {
@@ -797,6 +854,9 @@
 
     },
     "Findings" : {
+
+    },
+    "Finished." : {
 
     },
     "Fit value" : {
@@ -871,6 +931,9 @@
     "Holding memory" : {
 
     },
+    "Homebrew" : {
+
+    },
     "Host" : {
 
     },
@@ -930,6 +993,19 @@
     },
     "Internet" : {
 
+    },
+    "Internet dropped" : {
+
+    },
+    "Internet dropped for %arg · %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Internet dropped for %1$arg · %2$arg"
+          }
+        }
+      }
     },
     "Internet quality" : {
 
@@ -1206,6 +1282,9 @@
     "No container runtime found." : {
 
     },
+    "No data to judge" : {
+
+    },
     "No dependency folders under the scanned folders." : {
 
     },
@@ -1290,6 +1369,9 @@
     "Not among this hour's busiest" : {
 
     },
+    "Not checked yet." : {
+
+    },
     "Not connected" : {
 
     },
@@ -1330,6 +1412,9 @@
 
     },
     "Notify for critical findings" : {
+
+    },
+    "Notify me when updates are found" : {
 
     },
     "Notify on incidents" : {
@@ -1389,10 +1474,16 @@
     "Open a terminal here" : {
 
     },
+    "Open app…" : {
+
+    },
     "Open at Login" : {
 
     },
     "Open at login" : {
+
+    },
+    "Open in App Store…" : {
 
     },
     "Open in Browser" : {
@@ -1755,7 +1846,13 @@
     "Running, version %arg" : {
 
     },
+    "Runs brew outdated. Homebrew itself refreshes its index from formulae.brew.sh when it is older than its own interval; nothing about your packages is sent." : {
+
+    },
     "Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in" : {
+
+    },
+    "Runs softwareupdate --list, which contacts Apple's software update servers; Sightglass sends nothing itself." : {
 
     },
     "S" : {
@@ -1783,6 +1880,9 @@
 
     },
     "Searched for worktrees and dependency folders" : {
+
+    },
+    "See what your Mac is doing, and who is doing it." : {
 
     },
     "Segments" : {
@@ -1860,6 +1960,9 @@
     "Sightglass Settings" : {
 
     },
+    "Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click." : {
+
+    },
     "Sightglass is hidden from the menu bar" : {
 
     },
@@ -1907,10 +2010,16 @@
     "Slice" : {
 
     },
+    "Software Update…" : {
+
+    },
     "Solid" : {
 
     },
     "Source code" : {
+
+    },
+    "Sources and what they contact" : {
 
     },
     "Space" : {
@@ -2045,6 +2154,9 @@
     "The sightglass command was not found" : {
 
     },
+    "The source does not say the download size" : {
+
+    },
     "Theme" : {
 
     },
@@ -2129,7 +2241,22 @@
     "Up to date, checked %arg" : {
 
     },
+    "Update" : {
+
+    },
+    "Update %arg items?" : {
+
+    },
+    "Update %arg?" : {
+
+    },
+    "Update all (%arg)…" : {
+
+    },
     "Update rate" : {
+
+    },
+    "Updates" : {
 
     },
     "Update…" : {
@@ -2276,6 +2403,15 @@
     "cache write %arg" : {
 
     },
+    "checked %arg" : {
+
+    },
+    "each app's own update feed host, one request per app" : {
+
+    },
+    "formulae.brew.sh, by Homebrew itself; nothing about your packages is sent" : {
+
+    },
     "free of %arg" : {
 
     },
@@ -2291,10 +2427,16 @@
     "in containers" : {
 
     },
+    "itunes.apple.com, with your App Store apps' bundle identifiers only" : {
+
+    },
     "left" : {
 
     },
     "loss %arg%%" : {
+
+    },
+    "macOS" : {
 
     },
     "macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected." : {
@@ -2330,6 +2472,18 @@
     "out %arg" : {
 
     },
+    "router answered" : {
+
+    },
+    "router did not answer" : {
+
+    },
+    "running" : {
+
+    },
+    "some running" : {
+
+    },
     "step %arg" : {
 
     },
@@ -2355,6 +2509,9 @@
 
     },
     "…" : {
+
+    },
+    "→" : {
 
     },
     "↓ %arg  ↑ %arg" : {

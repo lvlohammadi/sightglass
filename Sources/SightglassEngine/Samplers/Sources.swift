@@ -123,6 +123,11 @@ public protocol NetworkSource: Sendable {
     func readInterfaces() throws -> [InterfaceCounters]
 }
 
+/// A network source that also knows the default route's router and the DNS servers.
+public protocol NetworkRouteSource: NetworkSource {
+    func routeDetails() -> (router: String?, dns: [String])
+}
+
 public protocol GPUSource: Sendable {
     func readGPU() -> GPUVitals
 }

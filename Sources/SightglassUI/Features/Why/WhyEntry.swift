@@ -8,6 +8,8 @@ import SwiftUI
 struct WhyEntry: View {
     @State private var vm: InsightsViewModel
     @State private var open = false
+    /// The image renderer cannot draw a popover anchor; a snapshot shows the button alone.
+    @Environment(\.isSnapshot) private var isSnapshot
 
     init(model: AppModel) {
         let history = model.historyStore
@@ -15,12 +17,25 @@ struct WhyEntry: View {
     }
 
     var body: some View {
+        if isSnapshot {
+            // The borderless button is drawn by AppKit, which the image renderer cannot draw.
+            Label("Why?", systemImage: "questionmark.bubble").font(Tokens.Typography.smallSemibold)
+                .foregroundStyle(Tokens.Palette.accentText)
+        } else {
+            button.popover(isPresented: $open, arrowEdge: .bottom) { popover }
+        }
+    }
+
+    private var button: some View {
         Button { open.toggle() } label: {
             Label("Why?", systemImage: "questionmark.bubble").font(Tokens.Typography.smallSemibold)
         }
         .buttonStyle(.borderless)
         .help("Why is it slow, hot, draining or filling?")
-        .popover(isPresented: $open, arrowEdge: .bottom) {
+    }
+
+    private var popover: some View {
+        Group {
             WhyControl(vm: vm, openTimeline: { range in open = false; TimelineFocus.shared.show(range) })
                 .frame(width: 520)
                 .padding(8)

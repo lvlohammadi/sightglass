@@ -40,16 +40,19 @@ stretches them. One missing step with no recorded gap is jitter.
 | `network-dominance` | per-owner traffic ≥ 100 MB and one owner ≥ 70% of it | owner, bytes, share | info |
 | `idle-cost` | a container runtime or model server holding ≥ 512 MB in every 5-min step of the last 30 min with ≤ 1% of a core; or a worktree, dependency folder or model (sized by its module, `DiskHolding`; the app passes the latest developer and Packages sizes, `sightglass insights --folder <path>` measures them) holding ≥ 1 GB with no activity | memory or disk held, CPU (an upper bound when the owner was never kept by name) | info |
 | `connectivity-drops` | stretches of ≥ 30 s with no connection | count, total time, longest | info; warning from 3 drops |
+| `poor-internet` | ≥ 10 min of 1-min steps where loss to the user's public target is ≥ 5% or its round trip ≥ 150 ms (recorded probe rounds) | loss, how long, highest round trip | info; warning from 20% loss |
 
 A rule whose data is missing produces a `RuleNote`, so silence is never "all clear".
 
-### Series the recorder does not store yet
+### Where the series come from
 
 `disk-filling`, the disk "why", `connectivity-drops` and the fans in the hot "why" read
-`InsightSeries.diskAvailable` (`disk.available`), `networkConnected` (`network.connected`) and
-`fanSpeed` (`thermal.fan`). `SnapshotBridge` does not record them on `main`; until it does these
-rules return a note. Per-owner network traffic is not reported by this macOS without elevated
-access, so `network-dominance` returns a note on a real Mac today.
+`disk.available`, `network.connected` and `thermal.fan`, which `SnapshotBridge` records with the
+vitals. `network-dominance` reads per-owner `networkIn`/`networkOut`, which the app records from
+the network module's per-app traffic (`NetworkHistoryRecorder`, your own processes only; other
+users' traffic needs elevated access). `poor-internet` reads `quality.loss` and `quality.internet`,
+recorded by the app's quality recorder only when the user has set a public target. Where a series
+has no samples in the window, the rule returns a note, so silence is never "all clear".
 
 ## Findings across evaluations
 

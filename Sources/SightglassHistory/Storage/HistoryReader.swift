@@ -292,6 +292,11 @@ public actor HistoryReader: HistoryQuerying {
         try snapshot { try QueryFront.receipt($0, subject, in: range) }
     }
 
+    /// See `HistoryQuerying.ownerTimeline(_:in:step:top:)`.
+    public func ownerTimeline(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> OwnerTimeline {
+        try snapshot { try QueryFront.ownerTimeline($0, measure, in: range, step: step, top: top) }
+    }
+
     /// See `HistoryQuerying.findOwners(matching:)`.
     public func findOwners(matching text: String) async throws -> [Owner] {
         try snapshot { source in

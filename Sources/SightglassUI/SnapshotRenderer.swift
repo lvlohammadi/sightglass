@@ -1,5 +1,6 @@
 import AppKit
 import SightglassEngine
+import SightglassHistory
 import SwiftUI
 
 /// Renders every panel to a PNG from live data on this Mac. The panels' real glass
@@ -16,17 +17,23 @@ public enum SnapshotRenderer {
         defaults.removeObject(forKey: "menuBar.combined.v1")
         defaults.removeObject(forKey: "menuBar.modules.v1")
         StyleSettings.register(StyleSettings(defaults: defaults, legacy: settings.combinedValues), for: settings)
-        let model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
+        let model = AppModel(settings: settings, sampler: DemoMode.isOn ? DemoMode.sampler() : Sampler(sources: .withNetwork()))
         let coordinator = PanelCoordinator(model: model)
         PanelPreviewSource.shared.model = model
         PanelPreviewSource.shared.coordinator = coordinator
         model.start()
         model.viewerAppeared()
+        // The demo network model runs its canned speed test when first made; make it now, so the
+        // result is in before the first image.
+        if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared }
         // Developer views draw fixture data: no folder, branch or container of this Mac appears
         // in an image, and every capture (the look variants too) shows the data, not "Reading…".
-        model.developer.seed(DeveloperPreviewData.update.snapshot)
-        DeveloperPortCache.latest = DeveloperPreviewData.update.ports
-        DeveloperRows.displayHome = DeveloperPreviewData.home
+        // (Demo mode has its own developer data.)
+        if !DemoMode.isOn {
+            model.developer.seed(DeveloperPreviewData.update.snapshot)
+            DeveloperPortCache.latest = DeveloperPreviewData.update.ports
+            DeveloperRows.displayHome = DeveloperPreviewData.home
+        }
         // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
         Task { @MainActor in
             while true {
@@ -42,6 +49,22 @@ public enum SnapshotRenderer {
             // waits a minute so the menu bar graphs and owner trends are full.
             let gallery = ProcessInfo.processInfo.arguments.contains("--gallery")
             try? await Task.sleep(for: .seconds(gallery ? 64 : 14))
+            // The demo stores are read once before drawing, so no view shows a loading state.
+            if DemoMode.isOn {
+                // Active, so their state is current rather than stale since the last read.
+                model.developer.activate(); model.ai.activate(); model.packages.activate()
+                await model.developer.refresh()
+                await model.network.refresh()
+                await model.ai.refresh()
+                await model.packages.refresh()
+                await model.insights.findings.refresh()
+                // The week of demo history is written in the background; wait for it, so the
+                // Timeline and Alerts captures show it instead of their loading state.
+                if let reader = model.historyStore.reader {
+                    _ = try? await reader.series(.cpuTotal, in: DateInterval(start: Date().addingTimeInterval(-3_600), end: Date()), step: 60)
+                }
+                if gallery { await ReadmeAreaModels.prepare(model: model) }
+            }
             for appearance in [NSAppearance.Name.darkAqua, .aqua] {
                 let scheme: ColorScheme = appearance == .darkAqua ? .dark : .light
                 for module in Module.allCases {
@@ -51,13 +74,21 @@ public enum SnapshotRenderer {
                 }
             }
             writeStatusItems(model: model, to: directory)
-            writeRegistered(model: model, coordinator: coordinator, gallery: gallery, to: directory)
+            await writeRegistered(model: model, coordinator: coordinator, gallery: gallery, to: directory)
             if gallery {
                 Gallery.writeMenuBar(model: model, to: directory)
                 writePanelGallery(model: model, coordinator: coordinator, to: directory)
                 MenuBarPreviewFeed.shared.update(model.snapshot, health: model.health, history: Gallery.history(from: model.history))
                 write(SymbolSheet(model: model), scheme: .dark, appearance: .darkAqua, to: directory.appendingPathComponent("symbols-dark.png"))
                 write(SymbolSheet(model: model), scheme: .light, appearance: .aqua, to: directory.appendingPathComponent("symbols-light.png"))
+            }
+            // --readme <folder>: the README's composed images, from the captures just written.
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "--readme-candidates"), i + 1 < args.count {
+                ReadmeComposer.candidates(model: model, coordinator: coordinator, to: URL(fileURLWithPath: args[i + 1]))
+            }
+            if let i = args.firstIndex(of: "--readme"), i + 1 < args.count {
+                ReadmeComposer.run(model: model, coordinator: coordinator, captures: directory, to: URL(fileURLWithPath: args[i + 1]))
             }
             print("Rendered panels to \(directory.path)")
             exit(0)
@@ -89,11 +120,12 @@ public enum SnapshotRenderer {
     }
 
     /// Every view another file added through `GalleryRegistry`, in dark and light.
-    private static func writeRegistered(model: AppModel, coordinator: PanelCoordinator, gallery: Bool, to directory: URL) {
+    private static func writeRegistered(model: AppModel, coordinator: PanelCoordinator, gallery: Bool, to directory: URL) async {
         for entry in GalleryRegistry.all where gallery || !entry.galleryOnly {
             for dark in [true, false] {
                 let scheme: ColorScheme = dark ? .dark : .light
                 let context = GalleryContext(model: model, coordinator: coordinator, scheme: scheme)
+                if let prepare = entry.prepare { await prepare(context) }
                 let url = directory.appendingPathComponent("\(entry.name)-\(dark ? "dark" : "light").png")
                 switch entry.frame {
                 case .panel:
@@ -233,7 +265,8 @@ public enum SnapshotRenderer {
         // `OffscreenWindow` keeps it (AppKit would otherwise move a titled window on screen).
         window.setFrameOrigin(OffscreenWindow.farAway(size: window.frame.size))
         window.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        // Demo areas read their week of history when they appear; give them time to draw it.
+        RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.0))
         // screencapture draws exactly what the window server shows; it needs Screen Recording
         // permission for the terminal. Without it, AppKit's own cache drawing is the fallback.
         let capture = Process()

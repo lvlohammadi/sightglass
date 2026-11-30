@@ -20,12 +20,16 @@ struct NetworkQualityCard: View {
                 if let stats { Chip(text: Self.label(stats.rating), style: Self.style(stats.rating)) }
             }
             if let stats {
-                HStack(spacing: 14) {
-                    figure(String(localized: "Latency"), NetworkRows.milliseconds(stats.median))
-                    figure(String(localized: "Jitter"), NetworkRows.milliseconds(stats.jitter))
-                    figure(String(localized: "Loss"), stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
-                    figure(String(localized: "DNS"), dns)
-                    Spacer(minLength: 0)
+                // Two by two: at the panel's half-card width four figures in a row wrapped "Latency".
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                    GridRow {
+                        figure(String(localized: "Latency"), NetworkRows.milliseconds(stats.median))
+                        figure(String(localized: "Jitter"), NetworkRows.milliseconds(stats.jitter))
+                    }
+                    GridRow {
+                        figure(String(localized: "Loss"), stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
+                        figure(String(localized: "DNS"), dns)
+                    }
                 }
                 LatencyLine(values: latencies)
                     .frame(height: 22)
@@ -53,7 +57,7 @@ struct NetworkQualityCard: View {
 
     private func figure(_ title: String, _ shown: Shown) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            Text(title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).fixedSize()
             ValueText.mid(shown)
         }
     }
@@ -92,8 +96,12 @@ struct NetworkSpeedCard: View {
             HStack {
                 Text("Speed").capStyle()
                 Spacer()
+                // A plain text button: the bordered one was cut at the card's edge at panel width.
                 Button(running ? "Testing…" : "Run test", action: run)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .font(Tokens.Typography.smallSemibold)
+                    .foregroundStyle(running ? Tokens.Palette.text3 : Tokens.Palette.accentText)
+                    .lineLimit(1).fixedSize()
                     .disabled(running)
                     .help("Loads the connection for about 15 seconds")
             }
