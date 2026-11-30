@@ -31,8 +31,9 @@ profile and counts each source line once).
   `--render` gallery, which is not counted here.
 - **SightglassNetwork (57.6%)**: the live per-connection statistics feed is skipped on CI
   runners and needs this Mac's network; parsing and attribution are tested.
-- **SightglassCLI (39.4%)**: commands are tested by their output for the main paths (vitals,
-  top, insights, packages, developer); many flag combinations and error messages are not.
+- **SightglassCLI (39.4%)**: 27 tests cover argument parsing and the output of `vitals`, `top`,
+  `insights`, `receipt`, `history`, `ports`, `worktrees` and the metrics endpoint; the other
+  commands, many flag combinations and error messages are not covered.
 
 Not counted: `SightglassApp` (the app's entry point and its App Intents), the command-line and
 helper executables' entry points, and the benchmark tool, which have no test bundle.
