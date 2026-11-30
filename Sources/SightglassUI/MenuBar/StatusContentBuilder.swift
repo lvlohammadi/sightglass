@@ -29,7 +29,9 @@ enum StatusContentBuilder {
     /// One cell: the number as text, then the graphic its style draws.
     static func cell(_ spec: CellSpec, _ s: Snapshot?, history: MenuBarHistory?, moduleLabel: String? = nil) -> Cell {
         var c = text(spec.metric, s)
-        if let moduleLabel, spec.metric != .pressure { c.label = moduleLabel }
+        // A module's own item names the module, except for a figure that belongs to another
+        // measure: the Power item showing a temperature says TMP, not PWR.
+        if let moduleLabel, spec.metric != .pressure, !spec.metric.keepsOwnLabel { c.label = moduleLabel }
         c.style = spec.style
         c.options = spec.options
         c.resource = spec.metric.resource

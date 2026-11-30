@@ -51,7 +51,8 @@ public enum StatusItemMetrics {
         case .short: break
         case .off: cell.label = ""
         case .icon:
-            guard !cell.label.isEmpty else { return }
+            // A symbol this macOS lacks keeps no empty slot: the cell keeps its short label.
+            guard !cell.label.isEmpty, StatusItemRenderer.hasSymbol(metric.icon) else { return }
             cell.label = ""
             cell.icon = metric.icon
         }
@@ -65,7 +66,7 @@ public enum StatusItemMetrics {
 
     /// The label a cell draws: a module's own item uses the module's short label.
     static func label(_ spec: CellSpec, module: Module) -> String {
-        module == .overview ? spec.metric.label : module.menuLabel
+        module == .overview || spec.metric.keepsOwnLabel ? spec.metric.label : module.menuLabel
     }
 
     /// Width of the graphic a style draws, without text.

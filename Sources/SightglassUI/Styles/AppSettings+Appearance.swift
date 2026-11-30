@@ -27,7 +27,7 @@ final class StyleSettings {
         .glyph,
         CellSpec(.cpu, .bars, options: ItemOptions(showLabel: false, compact: true)),
         CellSpec(.memory, .segments, options: ItemOptions(showLabel: false, compact: true)),
-        CellSpec(.network, .graph, options: ItemOptions(showLabel: false, showValue: false, compact: true)),
+        CellSpec(.network, .graph, options: ItemOptions(showLabel: false, compact: true)),
     ]
 
     private let defaults: UserDefaults
