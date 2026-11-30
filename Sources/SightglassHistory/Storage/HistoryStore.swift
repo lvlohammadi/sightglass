@@ -462,6 +462,7 @@ public actor HistoryStore: HistoryWriting {
     func pruneInstances(_ db: Connection, newest: Int64) throws -> Int {
         let fine = configuration.ownerTiers.tiers[0]
         let cutoff = newest - fine.retentionMilliseconds
+        let orphansBefore = try Self.orphanCount(db)
         var referenced = Set<Int64>()
         let used = try db.statement("SELECT DISTINCT owner FROM usage WHERE measure IN (?, ?)")
         used.bind(1, UsageKey.processes(.cpuTime).code).bind(2, UsageKey.processes(.memory).code)
@@ -476,14 +477,23 @@ public actor HistoryStore: HistoryWriting {
         }
         candidates.reset()
         let delete = try db.statement("DELETE FROM owners WHERE id = ?")
+        var deleted: [Int64] = []
         for slot in gone where !unsavedOwners.contains(slot) {
             delete.bind(1, slot)
             try delete.run()
+            deleted.append(slot)
+        }
+        // The foreign-key check: no kept usage row may lose its owner. Runs inside the
+        // maintenance transaction, so a violation rolls every deletion back.
+        if try Self.orphanCount(db) > orphansBefore {
+            throw HistoryDatabaseError(code: 19, message: "pruning would orphan usage rows; nothing was pruned")
+        }
+        for slot in deleted {
             if let info = ownerInfo.removeValue(forKey: slot) { ownerSlots[info.identity] = nil }
             cachedInstances[slot] = nil
             seenOwners[slot] = nil
         }
-        return gone.count
+        return deleted.count
     }
 
     /// Adds one vitals sample.
@@ -1032,8 +1042,29 @@ public actor HistoryStore: HistoryWriting {
     /// Row counts per tier, for diagnostics and benchmarks.
     /// Usage rows whose owner has no row in `owners`: the reader cannot name them, so their data
     /// is lost to every query. Zero in a file only this store writes.
-    func orphanUsageRows() throws -> Int {
-        Int(try connection().integer("SELECT count(*) FROM usage u WHERE NOT EXISTS (SELECT 1 FROM owners o WHERE o.id = u.owner) AND u.owner > 0") ?? 0)
+    func orphanUsageRows() throws -> Int { try Self.orphanCount(connection()) }
+
+    static func orphanCount(_ db: Connection) throws -> Int {
+        Int(try db.integer("SELECT count(*) FROM usage u WHERE u.owner > 0 AND NOT EXISTS (SELECT 1 FROM owners o WHERE o.id = u.owner)") ?? 0)
+    }
+
+    /// A one-time repair of usage rows that lost their owner row (two copies of the app wrote
+    /// one file, one from before the recorder lock). Nothing in the file says whose they were,
+    /// so they cannot be restored: they are removed, and how many is recorded in `meta`
+    /// (`orphans_removed`) and returned, so the app can say so once.
+    @discardableResult
+    public func repairOrphans() throws -> Int {
+        let db = try connection()
+        if let done = try db.text("SELECT value FROM meta WHERE key = 'orphans_removed'") { return Int(done) ?? 0 }
+        var removed = 0
+        try db.transaction {
+            try db.execute("DELETE FROM usage WHERE owner > 0 AND NOT EXISTS (SELECT 1 FROM owners o WHERE o.id = usage.owner)")
+            removed = Int(db.changes())
+            let s = try db.statement("INSERT OR REPLACE INTO meta(key, value) VALUES ('orphans_removed', ?)")
+            s.bind(1, String(removed))
+            try s.run()
+        }
+        return removed
     }
 
     /// Process instances held in memory (tests: the menu-bar-only memory bound).
