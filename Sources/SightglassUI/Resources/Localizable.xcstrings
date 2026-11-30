@@ -824,7 +824,7 @@
     "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent." : {
 
     },
-    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute." : {
+    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App), no region, at most 20 a minute. With mas installed, mas outdated decides which apps have an update." : {
 
     },
     "Container" : {

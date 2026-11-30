@@ -52,8 +52,9 @@ private final class CountingChecker: AppUpdatesChecking, @unchecked Sendable {
         #expect(checker.calls == [[.homebrew, .appFeed]])
         #expect(Set(store.updates.map(\.source)) == [.homebrew, .appFeed])
         #expect(store.lastCheck != nil)
-        // A second automatic look right after is not due.
-        await store.checkIfDue()
+        // A second automatic look right after is not due. "Right after" is a minute after the report's
+        // own check time, which is fixed: the wall clock would make this fail once that date passes.
+        await store.checkIfDue(now: (store.lastCheck ?? Date()).addingTimeInterval(60))
         #expect(checker.calls.count == 1)
         // The report survives a relaunch.
         #expect(AppUpdatesStore(connections: connections, checker: checker, defaults: defaults).updates.count == store.updates.count)
