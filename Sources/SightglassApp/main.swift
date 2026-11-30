@@ -4,7 +4,10 @@ import SightglassUI
 // Sightglass: what is using this Mac, and why. A menu bar app: no Dock icon
 // unless the main window is open.
 let arguments = ProcessInfo.processInfo.arguments
-if let index = arguments.firstIndex(of: "--render"), index + 1 < arguments.count {
+if arguments.contains("--check-login-item") {
+    // Registers this copy as a login item and unregisters it, printing each state (no UI).
+    LoginItemCheck.run()
+} else if let index = arguments.firstIndex(of: "--render"), index + 1 < arguments.count {
     // Writes PNGs of every panel and menu bar item from live data, then exits.
     MainActor.assumeIsolated {
         SnapshotRenderer.run(directory: URL(fileURLWithPath: arguments[index + 1]))

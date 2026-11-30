@@ -11,7 +11,9 @@ enum LoginItemStatus: Equatable, Sendable {
     case disabled
     /// Registered, but the user has to allow it in System Settings › General › Login Items.
     case requiresApproval
-    /// The service cannot find the app (not run from an app bundle, or moved).
+    /// The service has no record of the app. Also what it reports for a copy that was never
+    /// registered (checked with `--check-login-item`: `notFound`, then `enabled` after
+    /// registering), so it does not mean registering will fail.
     case notFound
 }
 
@@ -55,15 +57,22 @@ final class LoginItem {
     /// The last error from the service, in its own words, until the next change.
     private(set) var lastError: String?
 
-    init(service: any LoginItemService) {
+    /// Whether this process runs from an app bundle; outside one (`swift run`) there is nothing
+    /// to register.
+    private let inAppBundle: Bool
+
+    init(service: any LoginItemService, inAppBundle: Bool = Bundle.main.bundleURL.pathExtension == "app") {
         self.service = service
+        self.inAppBundle = inAppBundle
         self.status = service.status()
     }
 
     /// What the switch shows: on only when the system says it is enabled or waiting for approval.
     var isOn: Bool { status == .enabled || status == .requiresApproval }
-    /// Whether the switch can be used at all.
-    var isAvailable: Bool { status != .notFound }
+    /// Whether the switch can be used at all: from an app bundle it always can, since a copy
+    /// that was never registered reports `notFound` and registers fine. A failure shows its
+    /// reason under the switch.
+    var isAvailable: Bool { inAppBundle }
 
     func refresh() { status = service.status() }
 
@@ -94,10 +103,10 @@ struct LoginItemToggle: View {
             case .requiresApproval:
                 Button("Allow in Login Items…") { loginItem.openSystemSettings() }
                     .buttonStyle(.link)
-            case .notFound:
+            case .notFound where !loginItem.isAvailable:
                 Text("Available when Sightglass runs from Applications")
                     .font(.caption).foregroundStyle(.secondary)
-            case .enabled, .disabled:
+            case .enabled, .disabled, .notFound:
                 EmptyView()
             }
             if let error = loginItem.lastError {

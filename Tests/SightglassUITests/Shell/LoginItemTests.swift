@@ -28,14 +28,14 @@ final class FakeLoginItemService: LoginItemService {
 
 @MainActor @Suite struct LoginItemTests {
     @Test func offByDefaultAndShowsTheSystemsState() {
-        let item = LoginItem(service: FakeLoginItemService())
+        let item = LoginItem(service: FakeLoginItemService(), inAppBundle: true)
         #expect(item.status == .disabled)
         #expect(!item.isOn)
         #expect(item.isAvailable)
     }
 
     @Test func turningOnAndOffFollowsTheService() {
-        let item = LoginItem(service: FakeLoginItemService())
+        let item = LoginItem(service: FakeLoginItemService(), inAppBundle: true)
         item.set(true)
         #expect(item.status == .enabled && item.isOn)
         item.set(false)
@@ -71,7 +71,14 @@ final class FakeLoginItemService: LoginItemService {
     }
 
     @Test func outsideABundleTheSwitchIsUnavailable() {
-        let item = LoginItem(service: FakeLoginItemService(.notFound))
-        #expect(!item.isAvailable && !item.isOn)
+        // Outside an app bundle there is nothing to register.
+        let outside = LoginItem(service: FakeLoginItemService(.notFound), inAppBundle: false)
+        #expect(!outside.isAvailable && !outside.isOn)
+        // From a bundle, notFound is what a never-registered copy reports: the switch works.
+        let fresh = FakeLoginItemService(.notFound)
+        let item = LoginItem(service: fresh, inAppBundle: true)
+        #expect(item.isAvailable && !item.isOn)
+        item.set(true)
+        #expect(item.isOn)
     }
 }
