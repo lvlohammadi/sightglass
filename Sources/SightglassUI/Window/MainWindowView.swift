@@ -123,14 +123,17 @@ private struct TitleBar: View {
             if let parent = WindowNavigation.parent(of: state.area) {
                 Button { state.area = parent } label: {
                     Text(parent.title).font(Tokens.Typography.h2).fontWeight(.medium).foregroundStyle(Tokens.Palette.text3)
+                        .lineLimit(1).fixedSize()
                 }
                 .buttonStyle(.plain)
                 .help(String(localized: "Back to \(parent.title)"))
                 Text("›").font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text3).accessibilityHidden(true)
             }
+            // The title never wraps or shrinks: the chips give way first (the machine chip drops out).
             Text(state.area.title).font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text1)
+                .lineLimit(1).fixedSize()
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            Spacer(minLength: 8)
             if WindowNavigation.followsRange(state.area) {
                 RangeControl(range: $state.range).fixedSize()
             }
@@ -138,7 +141,11 @@ private struct TitleBar: View {
             // The machine never changes: read it from the sampler's sources, not the live snapshot,
             // so the title bar is not re-evaluated every second.
             if let m = Optional(model.machine) {
-                Chip(text: "\(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text)", style: .outline)
+                ViewThatFits(in: .horizontal) {
+                    Chip(text: "\(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text)", style: .outline).fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .layoutPriority(-1)
             }
             IconButton(symbol: model.isPaused ? "play.fill" : "pause.fill", label: model.isPaused ? "Resume recording" : "Pause recording") {
                 model.setPaused(!model.isPaused)

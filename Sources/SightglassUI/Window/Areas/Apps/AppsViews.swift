@@ -76,8 +76,9 @@ struct OwnerTable: View {
     static let column: CGFloat = 72
     /// The owner column never gets less than this; names truncate in the middle beyond it.
     static let nameMinimum: CGFloat = 150
-    /// Name, five figure columns, GPU, spacing and padding: the narrowest the table may be.
-    static let minimumWidth: CGFloat = nameMinimum + 5 * column + 52 + 6 * 8 + 2 * Tokens.Space.cardPadH + 12
+    /// Name, five figure columns, spacing and padding: the narrowest the table may be. There is no
+    /// GPU column: macOS gives no per-app GPU figure, so the GPU total sits in the Total row.
+    static let minimumWidth: CGFloat = nameMinimum + 5 * column + 5 * 8 + 2 * Tokens.Space.cardPadH + 12
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -89,7 +90,6 @@ struct OwnerTable: View {
                 SortHeader(title: String(localized: "Energy"), column: .energy, sort: $vm.sort, width: Self.column)
                 SortHeader(title: String(localized: "Disk"), column: .disk, sort: $vm.sort, width: Self.column)
                 Text("Network").capStyle().frame(width: Self.column, alignment: .trailing)
-                Text("GPU").capStyle().frame(width: 52, alignment: .trailing).help(AppsTable.gpuReason)
             }
             .padding(.bottom, 8)
             Hairline()
@@ -123,7 +123,7 @@ struct AppRowView: View {
     var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 8) {
-                if let owner = row.owner { Tile(mark: owner.mark, size: 22) }
+                if let owner = row.owner { OwnerIcon(owner: owner, size: 22) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.name).font(bold ? Tokens.Typography.bodyMedium : Tokens.Typography.body)
                         .foregroundStyle(quiet ? Tokens.Palette.text2 : Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
@@ -132,7 +132,6 @@ struct AppRowView: View {
             }
             .frame(minWidth: OwnerTable.nameMinimum, maxWidth: .infinity, alignment: .leading)
             cell(row.cpu); cell(row.memory); cell(row.energy); cell(row.disk); cell(row.network)
-            InlineValue(shown: row.gpu).font(Tokens.Typography.mono).frame(width: 52, alignment: .trailing)
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 6)
@@ -197,7 +196,7 @@ struct AppInspector: View {
             if let usage = vm.selectedOwner {
                 let owner = usage.owner
                 HStack(spacing: 10) {
-                    Tile(mark: owner.mark, size: 30)
+                    OwnerIcon(owner: owner, size: 30)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(owner.name).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                         Text(usage.kindDescription).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)

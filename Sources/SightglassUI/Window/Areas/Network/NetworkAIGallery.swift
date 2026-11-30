@@ -1,4 +1,5 @@
 import SightglassNetwork
+import SightglassAI
 import SwiftUI
 
 /// The Network and AI views in `--render`. The network ones draw fixture data only
@@ -25,11 +26,27 @@ final class NetworkAIGallery: GalleryEntries {
          GalleryEntry("panel-network-wifi-off", galleryOnly: true) { context in
             NetworkPanel(model: context.model, coordinator: context.coordinator, feed: .demo(.wifiOff), demo: .wifiOff)
         },
-         GalleryEntry("area-ai", size: CGSize(width: 960, height: 1000), frame: .window, galleryOnly: true) { context in
+         GalleryEntry("area-ai", size: CGSize(width: 960, height: 1000), frame: .window, galleryOnly: true, fit: true) { context in
             AIArea(model: context.model).padding(22).environment(\.isInWindow, true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }]
+                .frame(maxWidth: .infinity, alignment: .top)
+        }] + (DemoMode.isOn ? [
+            // The same area once Claude Code and Codex usage files may be read (demo data only).
+            GalleryEntry("area-ai-allowed", size: CGSize(width: 960, height: 1000), frame: .window, galleryOnly: true, fit: true) { context in
+                AIArea(model: context.model, feed: allowedFeed).padding(22).environment(\.isInWindow, true)
+                    .frame(maxWidth: .infinity, alignment: .top)
+            },
+        ] : [])
     }
+
+    /// An AI feed on the demo source with Claude Code and Codex allowed, in its own defaults.
+    @MainActor static let allowedFeed: AIPanelModel = {
+        let suite = "sightglass.render.ai.allowed"
+        let defaults = UserDefaults(suiteName: suite) ?? .standard
+        defaults.removePersistentDomain(forName: suite)
+        let feed = AIPanelModel(source: DemoMode.aiSource(), defaults: defaults)
+        for tool in [CodingTool.claudeCode, .codex] { feed.consent.set(tool, allowed: true) }
+        return feed
+    }()
 
     /// Open, nothing read yet.
     @MainActor static func loadingModel() -> NetworkPanelModel {
