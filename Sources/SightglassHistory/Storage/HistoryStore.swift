@@ -90,6 +90,8 @@ public actor HistoryStore: HistoryWriting {
     /// ones are looked up in the file when they come back (`slot(for:at:)`).
     private var cachedInstances: [Int64: Int64] = [:]
     private var lastInstancePruneMs: Int64?
+    /// True once owners appeared in the file that this store did not number: pruning stops.
+    private(set) var otherWriterSeen = false
     static let instanceCacheMilliseconds: Int64 = 10 * 60_000
     static let instancePruneEveryMilliseconds: Int64 = 10 * 60_000
     private var pendingVitals: [PendingKey: SeriesBucket] = [:]
@@ -735,8 +737,16 @@ public actor HistoryStore: HistoryWriting {
                 report.rolledUpRows += try rollUpUsage(db, level: level, before: cutoff)
             }
             try saveSeen(db)
+            // Another writer (a copy from before the recorder lock) numbers owners on its own: when
+            // the file holds owners numbered past ours, take numbers after theirs and do not prune,
+            // since its pending rows may refer to instances no stored row refers to yet.
+            let stored = try db.integer("SELECT max(id) FROM owners") ?? 0
+            if stored >= nextOwnerSlot {
+                nextOwnerSlot = stored + 1
+                otherWriterSeen = true
+            }
             report.droppedRows += try dropExpired(db, newest: newest)
-            if lastInstancePruneMs.map({ newest - $0 >= Self.instancePruneEveryMilliseconds }) ?? true {
+            if !otherWriterSeen, lastInstancePruneMs.map({ newest - $0 >= Self.instancePruneEveryMilliseconds }) ?? true {
                 report.droppedRows += try pruneInstances(db, newest: newest)
                 lastInstancePruneMs = newest
             }
@@ -1020,6 +1030,12 @@ public actor HistoryStore: HistoryWriting {
     }
 
     /// Row counts per tier, for diagnostics and benchmarks.
+    /// Usage rows whose owner has no row in `owners`: the reader cannot name them, so their data
+    /// is lost to every query. Zero in a file only this store writes.
+    func orphanUsageRows() throws -> Int {
+        Int(try connection().integer("SELECT count(*) FROM usage u WHERE NOT EXISTS (SELECT 1 FROM owners o WHERE o.id = u.owner) AND u.owner > 0") ?? 0)
+    }
+
     /// Process instances held in memory (tests: the menu-bar-only memory bound).
     var heldInstanceCount: Int { ownerInfo.values.reduce(0) { $0 + ($1.kind == SubjectInfo.processKind ? 1 : 0) } }
 
