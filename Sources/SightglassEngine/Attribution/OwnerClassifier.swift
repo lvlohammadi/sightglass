@@ -192,7 +192,7 @@ public struct OwnerClassifier: Sendable {
     private static let systemPrefixes = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/Library/Apple/"]
 
     /// Entries held in the classifier's caches, for the bounded-memory tests.
-    var cacheSizes: (direct: Int, apps: Int, bundles: Int) { (directCache.count, appOwnerCache.count, bundleOwnerCache.count) }
+    public var cacheSizes: (direct: Int, apps: Int, bundles: Int) { (directCache.count, appOwnerCache.count, bundleOwnerCache.count) }
 
     public init(bundleNames: any BundleNameResolving = SystemBundleNames()) {
         self.bundleNames = bundleNames

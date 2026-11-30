@@ -67,3 +67,15 @@ import Testing
         #expect(source.isOpen)
     }
 }
+
+@Suite struct OwnerLookupCacheTests {
+    /// The classifier's caches outlive a sweep, so the next sweep for a new pid reuses them.
+    @Test func classifierCachesSurviveBetweenSweeps() {
+        let lookup = EngineOwnerLookup()
+        _ = lookup.owner(of: getpid(), processName: ProcessInfo.processInfo.processName)
+        let after = lookup.classifierBundleCacheCount
+        #expect(after > 0)
+        _ = lookup.owner(of: 999_999, processName: "gone")      // a miss sweeps again (after 5 s) or not; never resets
+        #expect(lookup.classifierBundleCacheCount >= after)
+    }
+}

@@ -169,6 +169,50 @@ struct OwnersTable: View, Equatable {
         return o.networkBytesPerSecond
     }
 
+    /// Equal when everything the table shows is the same: names, kinds, each cell's text as
+    /// formatted and each bar to the pixel. Raw readings change every second even when the
+    /// displayed figures do not, and re-laying out the whole grid (with its ViewThatFits per
+    /// row) was most of the window's per-second cost.
+    nonisolated static func == (a: OwnersTable, b: OwnersTable) -> Bool { a.shownKey == b.shownKey }
+
+    /// What the table shows, computed once when the table is made.
+    private(set) var shownKey: [String] = []
+
+    init(owners: [OwnerUsage], columns: [Column], barColor: Color = Tokens.Palette.cpu, cores: Int = 1, scale: CPUScale = .oneCore,
+         remainder: Remainder? = nil, networkRates: [String: Double] = [:]) {
+        self.owners = owners; self.columns = columns; self.barColor = barColor; self.cores = cores; self.scale = scale
+        self.remainder = remainder; self.networkRates = networkRates
+        shownKey = makeShownKey()
+    }
+
+    private func makeShownKey() -> [String] {
+        let top = max(owners.compactMap(\.cpu.value).max() ?? 1, 0.25)
+        var key = ["\(columns)", "\(cores)", "\(scale)", "\(barColor)"]
+        for o in owners {
+            key.append(o.owner.id.key + "|" + o.owner.name + "|" + o.kindDescription)
+            key.append(columns.map { cellText($0, o) }.joined(separator: "|") + "|" + String(Int(((o.cpu.value ?? 0) / top * 56).rounded())))
+        }
+        if let r = remainder {
+            key.append("remainder|" + CPUFigures.owner(r.cpu, cores: cores, scale: scale).inline + "|" + Shown.bytes(r.memoryBytes).inline
+                       + "|" + Shown.watts(r.energyWatts).inline + "|" + String(Int(((r.cpu.value ?? 0) / top * 56).rounded())))
+        }
+        return key
+    }
+
+    /// The text a cell shows, for comparing tables (the same formatting as `cell`).
+    func cellText(_ c: Column, _ o: OwnerUsage) -> String {
+        switch c {
+        case .cpu: CPUFigures.owner(o.cpu, cores: cores, scale: scale).inline
+        case .memory: Format.bytes(o.memoryBytes).panel.text
+        case .energy: Shown.watts(o.energyWatts).inline
+        case .disk: Shown.rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)).inline
+        case .network: Shown.rate(network(o)).inline
+        case .threads: Format.grouped(o.threadCount)
+        case .cpuTime: Format.duration(seconds: o.cpuTimeSeconds)
+        case .wakeups: Shown.from(o.wakeupsPerSecond) { Format.grouped(Int($0.rounded())) }.inline
+        }
+    }
+
     var body: some View {
         let top = max(owners.compactMap(\.cpu.value).max() ?? 1, 0.25)
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
