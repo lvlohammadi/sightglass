@@ -249,7 +249,7 @@ struct AIModelsSection: View {
                 Text(m.name).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
                 Text(server.name).foregroundStyle(Tokens.Palette.text3)
                 Spacer()
-                InlineValue(shown: Shown.bytes(m.memoryHeldBytes))
+                InlineValue(shown: AIRows.memoryHeld(m))
                 if loaded, server.endpoint.kind == .ollama {
                     Button("Unload") { feed.unload(server, m) }.controlSize(.mini).disabled(feed.busy.contains(key))
                 }

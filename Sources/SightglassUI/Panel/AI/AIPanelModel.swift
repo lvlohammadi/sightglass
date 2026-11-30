@@ -100,6 +100,19 @@ enum AIRows {
     }
 
     /// Where the limits came from, in one or two words.
+    /// Memory a model holds: a dash with the reason when it is not loaded, or when the server
+    /// reports nothing for it, never "0 B" for something absent.
+    static func memoryHeld(_ m: LocalModel) -> Shown {
+        if m.loaded.value == false { return .dash(String(localized: "Not loaded")) }
+        switch m.memoryHeldBytes {
+        case .unavailable(let reason): return .dash(reason)
+        case .measured(0), .estimated(0):
+            return .dash(m.loaded.value == true ? String(localized: "The server reports no memory for this model")
+                                                : String(localized: "Not known whether it is loaded"))
+        default: return Shown.bytes(m.memoryHeldBytes)
+        }
+    }
+
     static func sourceChip(_ source: UsageSource) -> String {
         switch source {
         case .toolCLI: String(localized: "CLI")

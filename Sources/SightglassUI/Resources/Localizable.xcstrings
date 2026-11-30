@@ -1800,6 +1800,12 @@
     "Not installed" : {
 
     },
+    "Not known whether it is loaded" : {
+
+    },
+    "Not loaded" : {
+
+    },
     "Not looked for" : {
 
     },
@@ -1840,6 +1846,9 @@
 
     },
     "Nothing recorded at this moment." : {
+
+    },
+    "Nothing recorded in this period" : {
 
     },
     "Nothing recorded in this stretch" : {
@@ -2853,6 +2862,9 @@
     "The same span before this one" : {
 
     },
+    "The server reports no memory for this model" : {
+
+    },
     "The sightglass command was not found" : {
 
     },
@@ -3390,6 +3402,9 @@
 
     },
     "peak %arg%%" : {
+
+    },
+    "per-app data unavailable" : {
 
     },
     "read %arg" : {
