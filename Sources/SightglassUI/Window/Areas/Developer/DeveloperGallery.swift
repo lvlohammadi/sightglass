@@ -32,7 +32,7 @@ final class DeveloperGallery: GalleryEntries {
                     let feed = PreviewDeveloperFeed()
                     ContainerDetail(container: c, runtime: r, onStop: {},
                                     logs: { try await feed.logTail(containerID: c.id, runtime: r.endpoint) },
-                                    initialLogs: PreviewDeveloperFeed.sampleLog, carded: false).frame(width: 340).padding(16)
+                                    initialLogs: PreviewDeveloperFeed.sampleLog, initialProcesses: PreviewDeveloperFeed.sampleProcesses, carded: false).frame(width: 340).padding(16)
                 } else {
                     QuietNote(text: vm.update == nil ? "Developer data was not read."
                               : runtimes.isEmpty ? "No container runtime found." : "No running containers.").padding(16)

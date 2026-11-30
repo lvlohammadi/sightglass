@@ -98,6 +98,10 @@ struct ContainerDetail: View {
     var logs: (@Sendable () async throws -> [String])? = nil
     /// Lines already read, shown before the first read (renders, which run no tasks).
     var initialLogs: [String]? = nil
+    /// Reads the processes inside the container; nil when no runtime can be asked.
+    var processes: (@Sendable () async throws -> [ContainerProcess])? = nil
+    /// Processes already read (renders).
+    var initialProcesses: [ContainerProcess]? = nil
     /// False where the detail already sits in a container of its own (a panel), so there is one border.
     var carded = true
 
@@ -146,6 +150,9 @@ struct ContainerDetail: View {
                 if container.state == "running" { Button("Stop…", role: .destructive, action: onStop) }
             }
             .font(Tokens.Typography.small).padding(.horizontal, 4)
+            if container.state == "running" {
+                ContainerProcessList(read: processes, initial: initialProcesses).id(container.id)
+            }
             LogTail(read: logs, initial: initialLogs).id(container.id)
         }
         .detailContainer(carded)
@@ -162,6 +169,46 @@ struct DetailFacts<Content: View>: View {
 }
 
 /// The last lines a container wrote: read when shown, every 3 s while shown, at most 200 lines.
+/// The processes inside a running container, as the runtime's `top` lists them: read when shown.
+struct ContainerProcessList: View {
+    var read: (@Sendable () async throws -> [ContainerProcess])?
+    @State private var list: Reading<[ContainerProcess]>
+
+    init(read: (@Sendable () async throws -> [ContainerProcess])?, initial: [ContainerProcess]? = nil) {
+        self.read = read
+        _list = State(initialValue: initial.map { .measured($0) } ?? .unavailable("Reading…"))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle("Processes inside")
+            switch list {
+            case .measured(let ps), .estimated(let ps):
+                if ps.isEmpty { QuietNote(text: String(localized: "None listed.")) }
+                ForEach(ps) { p in
+                    HStack(spacing: 8) {
+                        Text(p.pid).monospacedDigit().foregroundStyle(Tokens.Palette.text3).frame(width: 40, alignment: .leading)
+                        Text(p.command).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.tail)
+                        Spacer(minLength: 4)
+                        Text(p.time ?? "").monospacedDigit().foregroundStyle(Tokens.Palette.text3)
+                    }
+                    .font(Tokens.Typography.small).padding(.horizontal, 4)
+                    .help(p.command)
+                }
+            case .unavailable(let reason):
+                QuietNote(text: reason)
+            }
+        }
+        .task {
+            guard let read else {
+                if case .unavailable = list { list = .unavailable("Listed in the Developer window") }
+                return
+            }
+            do { list = .measured(try await read()) } catch { list = .unavailable("\(error)") }
+        }
+    }
+}
+
 extension View {
     /// The detail's one container: a card in the window, nothing extra inside a panel.
     @ViewBuilder func detailContainer(_ carded: Bool) -> some View {

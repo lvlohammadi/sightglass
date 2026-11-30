@@ -58,7 +58,11 @@ struct DeveloperAreaContent: View {
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
                         } request: { a in Task { await vm.request(a) } }
                         PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
-                        RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded)
+                        RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded, output: vm.pruneOutput, running: vm.pruneRunning) { kind, runtime, reclaimable in
+                            guard let docker = RuntimeDiskSection.docker() else { return }
+                            vm.pending = .prune(kind: kind, runtime: runtime, command: PruneCommand.make(kind, socketPath: runtime.socketPath, docker: docker),
+                                                reclaimable: reclaimable)
+                        }
                         WorkUnitsSection(running: rows.running, receipts: rows.receipts,
                                          finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel)
                     }
@@ -94,7 +98,8 @@ struct DeveloperAreaContent: View {
                let runtime = rows.runtimes.first(where: { $0.containers.contains { $0.id == id } }) {
                 ContainerDetail(container: c, runtime: runtime, onStop: { vm.pending = .stopContainer(id: c.id, name: c.name, runtime: runtime.endpoint) },
                                 request: { a in Task { await vm.request(a) } },
-                                logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) })
+                                logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) },
+                                processes: { [feed = vm.feed] in try await feed.containerProcesses(containerID: c.id, runtime: runtime.endpoint) })
             }
         case nil:
             EmptyView()
