@@ -1,6 +1,6 @@
 # Capabilities on this Mac
 
-What each data source does for an unprivileged, unsandboxed process, checked by running code on the owner's Mac. Anything marked "No" is shown as unavailable (a dash with a reason) in the product, never as zero and never as a guess.
+What each data source does for an unprivileged, unsandboxed process, checked by running code on my Mac. Anything marked "No" is shown as unavailable (a dash with a reason) in the product, never as zero and never as a guess.
 
 - **Machine:** MacBook Pro `Mac15,6`, Apple M3 Pro, 11 cores (6 efficiency `cpu0` to `cpu5`, 5 performance `cpu6` to `cpu10`), 18 GB, macOS 27.2.1 (26B131).
 - **Date:** 2026-11-28.
@@ -76,7 +76,7 @@ Measured with the engine on this Mac (`sightglass top`): a two-sweep window over
 - **Cluster frequency** is not shown yet; the IOReport route works but costs about nine times the rest of the fast sample. It will be added to the CPU panel only while that panel is open.
 - **Coverage.** About 30% of processes (root and other users) cannot be read without the helper; the UI states the attributed share.
 - **Per-app network** is possible for the user's own processes through a private framework; until it is wired in, the column is a dash with a reason, never zero.
-- **Coding-tool files** are opened only after the owner allows it for that tool (asked once in the AI view, changeable in Settings › Privacy); before that the card shows a dash with the reason.
+- **Coding-tool files** are opened only after you allow it for that tool (asked once in the AI view, changeable in Settings › Privacy); before that the card shows a dash with the reason.
 - **Coding-tool quotas** come from each tool's own source where one exists (see "Coding-tool plan usage" below): Codex's app server, Claude Code's status-line payload. Cursor has none, so it shows a dash with the reason and a labelled estimate.
 
 ## Not tested yet
