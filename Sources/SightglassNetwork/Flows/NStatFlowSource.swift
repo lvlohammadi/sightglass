@@ -16,12 +16,30 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
     /// Default location of the private framework.
     public static let frameworkPath = NetworkStatisticsClient.frameworkPath
 
-    private let client: NetworkStatisticsClient
+    private let frameworkPath: String
+    private let queryTimeout: Double
+    private let lock = NSLock()
+    private var opened: NetworkStatisticsClient?
 
-    /// Opens the statistics interface and subscribes to every TCP and UDP flow.
+    /// Subscribing to every TCP and UDP flow wakes this process for each flow event, so the
+    /// statistics interface is opened on the first poll, not when the source is made: a monitor
+    /// that exists but is never read (only the menu bar shown) costs nothing.
     public init(frameworkPath: String = NStatFlowSource.frameworkPath, queryTimeout: Double = 3) {
-        client = NetworkStatisticsClient(frameworkPath: frameworkPath, queryTimeout: queryTimeout)
+        self.frameworkPath = frameworkPath
+        self.queryTimeout = queryTimeout
     }
+
+    private var client: NetworkStatisticsClient {
+        lock.withLock {
+            if let opened { return opened }
+            let made = NetworkStatisticsClient(frameworkPath: frameworkPath, queryTimeout: queryTimeout)
+            opened = made
+            return made
+        }
+    }
+
+    /// Whether the statistics interface has been opened (tests: idle costs nothing).
+    public var isOpen: Bool { lock.withLock { opened != nil } }
 
     /// The statistics socket's receive buffer after enlarging it, in bytes; nil when it was not found.
     public var receiveBufferBytes: Int? { client.receiveBufferBytes }
