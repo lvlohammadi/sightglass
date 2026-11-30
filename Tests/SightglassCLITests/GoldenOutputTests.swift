@@ -48,4 +48,22 @@ import Testing
     }
 
     @Test func metricsText() throws { try check("metrics.txt", PrometheusText.render(try snapshot())) }
+
+    /// Each memory gauge equals the figure `vitals --json` prints for the same fixture.
+    @Test func metricsMemoryGaugesEqualVitals() throws {
+        let s = try snapshot()
+        let json = try #require(try JSONSerialization.jsonObject(with: Data(try Commands.jsonText(s, source: "own-sample", sampledAt: s.timestamp).utf8)) as? [String: Any])
+        let memory = try #require(json["memory"] as? [String: Any])
+        var gauges: [String: Double] = [:]
+        for line in PrometheusText.render(s).split(separator: "\n") where !line.hasPrefix("#") {
+            let parts = line.split(separator: " ")
+            if parts.count == 2, let v = Double(parts[1]) { gauges[String(parts[0])] = v }
+        }
+        for (gauge, field) in [("sightglass_memory_used_bytes", "usedBytes"), ("sightglass_memory_compressed_bytes", "compressedBytes"),
+                               ("sightglass_swap_used_bytes", "swapUsedBytes")] {
+            let vitals = try #require((memory[field] as? [String: Any])?["value"] as? NSNumber).doubleValue
+            #expect(vitals > 1_000_000, "\(field) in the fixture")
+            #expect(gauges[gauge] == vitals, "\(gauge) must equal vitals \(field)")
+        }
+    }
 }

@@ -17,13 +17,13 @@ sightglass_load_average{period="15m"} 30.34375
 sightglass_memory_total_bytes 19327352832
 # HELP sightglass_memory_used_bytes Memory in use, as Activity Monitor counts it
 # TYPE sightglass_memory_used_bytes gauge
-sightglass_memory_used_bytes 8.0417912617e-314
+sightglass_memory_used_bytes 16276766720
 # HELP sightglass_memory_compressed_bytes Memory held by the compressor
 # TYPE sightglass_memory_compressed_bytes gauge
-sightglass_memory_compressed_bytes 3.9686641175e-314
+sightglass_memory_compressed_bytes 8032665600
 # HELP sightglass_swap_used_bytes Swap in use
 # TYPE sightglass_swap_used_bytes gauge
-sightglass_swap_used_bytes 3.45675886e-314
+sightglass_swap_used_bytes 6996557824
 # HELP sightglass_memory_pressure 1 for the current memory pressure level
 # TYPE sightglass_memory_pressure gauge
 sightglass_memory_pressure{level="warning"} 1

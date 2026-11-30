@@ -73,7 +73,7 @@ enum AppsTable {
         return AppRow(id: "remainder", owner: nil, name: "System (not readable)", kind: "Other users, the kernel, hardware",
                       cpu: .from(r.cpu, unit: "%") { Format.cpuPercent($0) }, memory: .bytes(r.memoryBytes), energy: .watts(r.energyWatts),
                       disk: .dash("Not attributed"), network: .dash("Not attributed"), gpu: .dash(gpuReason),
-                      cpuValue: r.cpu.value, memoryValue: r.memoryBytes.value.map(Double.init), energyValue: r.energyWatts.value, diskValue: nil)
+                      cpuValue: r.cpu.value, memoryValue: r.memoryBytes.value.map { Double($0) }, energyValue: r.energyWatts.value, diskValue: nil)
     }
 
     /// The totals row: the machine's measured totals the rows plus the remainder add up to.
@@ -85,7 +85,7 @@ enum AppsTable {
                       energy: .watts(s.battery.systemPowerWatts),
                       disk: .rate(s.disk.readBytesPerSecond.combined(with: s.disk.writeBytesPerSecond, +)),
                       network: .rate(s.network.downBytesPerSecond.combined(with: s.network.upBytesPerSecond, +)),
-                      gpu: .percent(s.gpu.utilization), cpuValue: busy.value, memoryValue: s.memory.usedBytes.value.map(Double.init),
+                      gpu: .percent(s.gpu.utilization), cpuValue: busy.value, memoryValue: s.memory.usedBytes.value.map { Double($0) },
                       energyValue: s.battery.systemPowerWatts.value, diskValue: nil)
     }
 
