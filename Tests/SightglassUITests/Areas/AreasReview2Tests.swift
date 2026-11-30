@@ -7,7 +7,7 @@ import SightglassInsights
 
 /// The second visual review of the window areas.
 @MainActor
-struct Review2Tests {
+struct AreasReview2Tests {
     @Test func totalRowCarriesTheGPUFigure() {
         #expect(AppsTable.totalKind(processes: 640, gpu: .measured(0.18)) == "640 processes · GPU 18%")
         #expect(AppsTable.totalKind(processes: 640, gpu: .unavailable("No GPU")) == "640 processes")
