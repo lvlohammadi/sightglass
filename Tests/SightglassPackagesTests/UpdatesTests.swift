@@ -141,7 +141,7 @@ struct UpdateParserTests {
 
 /// A fake Mac with apps from each source.
 func updatesMachine(_ f: Fixture, brewJSON: String? = nil, softwareUpdate: String? = nil, withMas: Bool = false,
-                    running: [String] = []) -> MachineEnvironment {
+                    masOutdated: String? = nil, running: [String] = []) -> MachineEnvironment {
     func app(_ name: String, bundle: String, short: String, build: String, feed: String? = nil, store: Bool = false) {
         var info: [String: Any] = ["CFBundleIdentifier": bundle, "CFBundleShortVersionString": short, "CFBundleVersion": build, "CFBundleName": name]
         if let feed { info["SUFeedURL"] = feed }
@@ -162,6 +162,7 @@ func updatesMachine(_ f: Fixture, brewJSON: String? = nil, softwareUpdate: Strin
     var answers: [String: CommandResult] = [:]
     if let brewJSON { answers["brew outdated --json=v2 --greedy"] = CommandResult(status: 0, output: brewJSON) }
     if let softwareUpdate { answers["softwareupdate --list"] = CommandResult(status: 0, output: softwareUpdate) }
+    if let masOutdated { answers["mas outdated"] = CommandResult(status: 0, output: masOutdated) }
     let processes = running.map { ProcessEntry(pid: 4, name: $0, executablePath: f.path("apps/\($0).app/Contents/MacOS/\($0)"),
                                                arguments: [], workingDirectory: nil, startedAt: nil) }
     return f.environment(runner: FakeRunner(answers), processes: processes)
@@ -245,6 +246,27 @@ struct AppUpdatesCheckerTests {
         let report = await checker(f, env: updatesMachine(f, withMas: true), fetcher: FakeFetcher(Self.lookups)).check(sources: [.appStore])
         #expect(report.updates.first?.action == .command(ToolCommand(executable: f.path("sys/opt/homebrew/bin/mas"), arguments: ["upgrade", "497799835"],
                                                                      effect: "Updates Xcode through the App Store")))
+    }
+
+    @Test("App Store with mas: mas outdated decides; an update only the lookup sees is not listed")
+    func appStoreMasDecides() async {
+        let f = Fixture()
+        // Live mas 7.0.0 output format. Speedy: the account's storefront has 1.31 though the lookup says 1.29.
+        let env = updatesMachine(f, withMas: true, masOutdated: "1  Speedy  (1.30 -> 1.31)\n")
+        let report = await checker(f, env: env, fetcher: FakeFetcher(Self.lookups)).check(sources: [.appStore])
+        #expect(report.updates.map(\.name) == ["Speedy"])                 // Xcode: the lookup says 27.2, mas does not list it
+        #expect(report.updates.first?.available == .measured("1.31"))
+        #expect(report.updates.first?.sizeBytes == nil)                     // the lookup's size is for another version
+        let empty = updatesMachine(f, withMas: true, masOutdated: "")
+        #expect(await checker(f, env: empty, fetcher: FakeFetcher(Self.lookups)).check(sources: [.appStore]).updates.isEmpty)
+    }
+
+    @Test("mas outdated lines parse; an unknown format is nil")
+    func masOutdatedParser() {
+        let live = "1569813296  1Password for Safari  (8.12.34 -> 8.12.46)\n1153157709  Speedtest             (1.29    -> 1.30)\n"
+        #expect(UpdateParsers.masOutdated(live) == [1569813296: "8.12.46", 1153157709: "1.30"])
+        #expect(UpdateParsers.masOutdated("") == [:])
+        #expect(UpdateParsers.masOutdated("Error: not signed in") == nil)
     }
 
     @Test("App feeds: compared by build like Sparkle; up-to-date and unreadable feeds give no row; a Homebrew app is updated through Homebrew")
