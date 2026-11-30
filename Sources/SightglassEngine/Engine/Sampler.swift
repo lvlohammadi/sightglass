@@ -46,6 +46,8 @@ public actor Sampler: HistoryReading {
     /// Views listing single processes; the per-process list is built only while one is open.
     private var processListViewers = 0
     private var frequencyViewers = 0
+    /// Wall-clock time of each feed's last read, to tell a sleep from a pause (`elapsed`).
+    private var lastWall: [Feed: Date] = [:]
     private var gpuPowerViewers = 0
     private var historyActive = true
     /// How many times each feed was read: for tests and the cost of a tick.
@@ -222,13 +224,21 @@ public actor Sampler: HistoryReading {
         guard let last = lastRead[feed] else { return (0, false) }
         let seconds = now.seconds(since: last)
         let interval = max(readInterval[feed] ?? 1, plan.interval(feed) ?? 1)
+        // The monotonic clock stops while the Mac sleeps, but some counters move during a sleep
+        // (network in Power Nap): wall time far ahead of monotonic time means the window spans a
+        // sleep, so it starts again instead of dividing a sleep's bytes by a second (a spike).
+        if let wall = lastWall[feed], clock.wallNow().timeIntervalSince(wall) - seconds > max(2, interval) {
+            return (seconds, true)
+        }
         return (seconds, seconds > interval * 5)
     }
 
     private func markRead(_ feed: Feed, now: MonotonicTime) {
         // Taken just before the source is read: the read's own duration is microseconds.
-        windows[feed] = FeedWindow(start: lastRead[feed] == nil ? nil : windows[feed]?.end, end: Date())
+        let wall = clock.wallNow()
+        windows[feed] = FeedWindow(start: lastRead[feed] == nil ? nil : windows[feed]?.end, end: wall)
         lastRead[feed] = now
+        lastWall[feed] = wall
         readInterval[feed] = plan.interval(feed) ?? 1
         readCounts[feed, default: 0] += 1
     }
@@ -265,12 +275,13 @@ public actor Sampler: HistoryReading {
                          diskRead: diskRead, diskWrite: diskWrite, battery: battery, thermal: thermal)
         }
         sequence += 1
-        let snapshot = Snapshot(
+        // On a chip not verified yet, private-source readings are marked as estimates (PRD 9).
+        let snapshot = ChipVerification.mark(Snapshot(
             sequence: sequence, timestamp: Date(), machine: sources.machine,
             cpu: cpu, memory: memory, network: network, gpu: gpu,
             disk: DiskVitals(volumes: volumes, readBytesPerSecond: diskRead, writeBytesPerSecond: diskWrite),
             battery: battery, thermal: thermal, attribution: attribution, attributionSequence: attributionSequence,
-            selfCost: selfCost, windows: windows)
+            selfCost: selfCost, windows: windows))
         latest = snapshot
         return snapshot
     }

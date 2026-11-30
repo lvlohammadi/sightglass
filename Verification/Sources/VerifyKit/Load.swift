@@ -7,6 +7,8 @@ import Foundation
 public final class LoadGenerator: @unchecked Sendable {
     public struct Plan: Sendable {
         public var cpuWorkers = 4
+        /// Busy children at background priority, which macOS keeps on the efficiency cores.
+        public var efficiencyWorkers = 1
         public var memoryMiB = 1024
         public var diskMiBPerSecond = 40
         public var loopbackMiBPerSecond = 50
@@ -16,6 +18,7 @@ public final class LoadGenerator: @unchecked Sendable {
 
     private var children: [Process] = []
     public private(set) var cpuPids: [Int32] = []
+    public private(set) var efficiencyPids: [Int32] = []
     public private(set) var memoryPid: Int32?
     public private(set) var loopbackPid: Int32?
     public private(set) var loopbackPort: Int?
@@ -43,6 +46,7 @@ public final class LoadGenerator: @unchecked Sendable {
     public func start(_ plan: Plan) throws {
         let limit = String(plan.maxSeconds)
         for _ in 0..<plan.cpuWorkers { cpuPids.append(try spawn(["_burn", limit]).processIdentifier) }
+        for _ in 0..<plan.efficiencyWorkers { efficiencyPids.append(try spawn(["_burn-background", limit]).processIdentifier) }
         if plan.memoryMiB > 0 { memoryPid = try spawn(["_hold-memory", String(plan.memoryMiB), limit]).processIdentifier }
         if plan.diskMiBPerSecond > 0 { _ = try spawn(["_write-disk", folder.path, String(plan.diskMiBPerSecond), limit]) }
         if plan.loopbackMiBPerSecond > 0 {
@@ -90,6 +94,12 @@ extension FileHandle {
 
 /// The bodies of the child processes. Each runs until killed or until its time limit.
 public enum LoadChild {
+    /// The same loop at Darwin background priority, so the scheduler runs it on efficiency cores.
+    public static func burnInBackground(maxSeconds: Double) -> Never {
+        _ = setpriority(PRIO_DARWIN_PROCESS, 0, PRIO_DARWIN_BG)
+        burn(maxSeconds: maxSeconds)
+    }
+
     public static func burn(maxSeconds: Double) -> Never {
         let end = Date().addingTimeInterval(maxSeconds)
         var x = 0.0

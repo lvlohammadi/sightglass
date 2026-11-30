@@ -12,7 +12,7 @@ final class RightToLeftGallery: GalleryEntries {
         }
         let settings = SettingsSection.allCases.map { section in
             GalleryEntry("rtl-settings-\(section.rawValue)",
-                         size: CGSize(width: SettingsRoot.minimumSize.width, height: SettingsRoot.minimumSize.height), frame: .window) { context in
+                         size: CGSize(width: SettingsRoot.minimumSize.width, height: SettingsRoot.minimumSize.height), frame: .window, configure: SettingsWindow.style) { context in
                 SettingsRoot(settings: context.model.settings, effective: { nil }, section: section)
                     .environment(\.layoutDirection, .rightToLeft)
             }

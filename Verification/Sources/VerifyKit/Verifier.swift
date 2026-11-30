@@ -107,6 +107,11 @@ public final class Verifier: @unchecked Sendable {
         gpuRound()
         processesRound(index: index)
         ownersRound()
+        if index % 3 == 0 { attributionProcessesRound() }
+        if phase == "load" {
+            networkAppsRound()
+            if index == min(8, options.loadRounds - 1) || index == 20 { historyRound() }
+        }
     }
 
     // MARK: Helpers

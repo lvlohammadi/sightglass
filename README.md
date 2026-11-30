@@ -168,8 +168,8 @@ dark, Reduce Transparency, Increase Contrast and Reduce Motion honoured.
   Local Network to measure how quickly the router answers.
 - Nothing is written to hardware: temperatures and fans are read only.
 - The optional privileged helper (Settings › Privacy) runs as root only after you install it
-  with an administrator password. It answers one read-only question, only to your copy of
-  Sightglass, and is removed from the same place.
+  with an administrator password. It answers two read-only questions (other accounts' process
+  counters and listening ports), only to your copy of Sightglass, and is removed from the same place.
 - Every connection and its switch: [Privacy and permissions](https://github.com/lvlohammadi/sightglass/wiki/Privacy-and-permissions).
 
 ## Own cost and accuracy

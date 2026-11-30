@@ -33,7 +33,7 @@ public final class SystemThermalSource: ThermalSource {
     private let verified: Bool
 
     /// Chip families whose sensor keys were checked on real hardware.
-    static let verifiedChips = ["M3 Pro"]
+    static let verifiedChips = ChipVerification.verifiedChips
 
     public init(chip: String) {
         verified = Self.verifiedChips.contains { chip.hasSuffix($0) }

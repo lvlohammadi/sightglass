@@ -3,8 +3,9 @@ import Foundation
 import SightglassHelperKit
 
 // sightglass-helper: the optional privileged helper (PRD 7.10, 10, 11). Started by launchd as
-// root, it answers one read-only question over a Unix socket: the counters of the processes
-// the installing user cannot read (root's and other accounts'). It never writes outside its
+// root, it answers two read-only questions over a Unix socket, about the processes the
+// installing user cannot read (root's and other accounts'): their counters and working
+// directories, and the ports they listen on. It never writes outside its
 // socket, signals nothing and runs nothing.
 //
 //   sightglass-helper --allowed-uid <uid>     (from the launchd plist the installer writes)

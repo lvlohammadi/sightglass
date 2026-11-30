@@ -46,6 +46,8 @@ struct SearchItem: Identifiable, Sendable {
     /// More words that should match but are not shown (bundle path, image, pid).
     var keywords: String = ""
     var actions: [Action]
+    /// The app bundle whose icon the row shows; nil keeps the kind's symbol.
+    var iconPath: String? = nil
 }
 
 /// Ranks items against what was typed. Pure, so it is tested without a window.

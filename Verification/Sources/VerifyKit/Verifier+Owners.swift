@@ -210,7 +210,9 @@ extension Verifier {
         guard let rows = JSONValue.parse(r.output)?.array else { note("sightglass ports failed: \(r.error.prefix(200))"); return }
         let sgRows = rows.compactMap { row -> Listener? in
             guard let pid = row["pid"].double, let port = row["port"].double, row["proto"].string == "tcp" else { return nil }
-            return Listener(pid: Int32(pid), port: Int(port), address: row["address"].string ?? "")
+            // Rows now list every address of one listener; older output had one address per row.
+            let addresses = row["addresses"].array.compactMap(\.string)
+            return Listener(pid: Int32(pid), port: Int(port), address: addresses.isEmpty ? (row["address"].string ?? "") : addresses.sorted().joined(separator: ","))
         }
         let lsof = LsofListen.parse(sh("/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN").output)
         // `-p tcp` prints nothing when started through Foundation's Process on macOS 27.2.1 (it works from a
@@ -236,6 +238,20 @@ extension Verifier {
                             sightglass: Double(sgKeys.intersection(netKeys).count), ref: Double(netKeys.count), tolerance: 0,
                             note: "not shown: \(Array(Set(missingNames)).sorted().joined(separator: ", "))"))
         }
+        // Each row's addresses against lsof's for the same (pid, port). lsof shows a dual-stack wildcard
+        // as two "*" entries (IPv4 and IPv6); Sightglass lists "*" once.
+        var lsofAddresses: [Key: Set<String>] = [:]
+        for l in lsof { lsofAddresses[Key(pid: l.pid, port: l.port), default: []].insert(l.address) }
+        var mismatched: [String] = []
+        for row in sgRows {
+            let key = Key(pid: row.pid, port: row.port)
+            guard let expected = lsofAddresses[key] else { continue }
+            let shown = Set(row.address.split(separator: ",").map(String.init))
+            if shown != expected { mismatched.append("\(row.port)/\(row.pid): \(shown.sorted()) vs \(expected.sorted())") }
+        }
+        add(Observation("ports: addresses of each listener", reference: "lsof -nP -iTCP -sTCP:LISTEN, same (pid, port)", unit: .count,
+                        sightglass: Double(mismatched.count), ref: 0, tolerance: 0, toleranceText: "none differ",
+                        note: mismatched.prefix(4).joined(separator: "; ")))
         var perKey: [Key: Int] = [:]
         for l in sgRows { perKey[Key(pid: l.pid, port: l.port), default: 0] += 1 }
         let repeated = perKey.filter { $0.value > 1 }

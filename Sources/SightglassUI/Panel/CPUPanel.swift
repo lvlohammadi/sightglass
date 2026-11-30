@@ -149,6 +149,7 @@ struct CPUPanel: View {
     private func owners(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: String(localized: "Using the CPU")) {
+                CPUUnitHint(settings: model.settings)
                 OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.cpu) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)

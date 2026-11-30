@@ -89,7 +89,12 @@ public enum NetworkCLI {
                 case "tunnel": o.scope = .tunnel
                 case "loopback": o.scope = .loopback
                 case "all": o.scope = .all
-                default: o.scope = .interface(t)
+                default:
+                    // Anything else must be an interface of this Mac.
+                    guard if_nametoindex(t) != 0 else {
+                        throw UsageFailure(message: "--scope must be external, physical, tunnel, loopback, all or an interface name (en0…), got \"\(t)\"")
+                    }
+                    o.scope = .interface(t)
                 }
             case "--target": o.target = try value(a)
             case "--dns": o.dns = try value(a)
@@ -113,7 +118,7 @@ public enum NetworkCLI {
         if argv == ["_receive"] { return LoopbackTransfer.receive() }
         let options: Options
         do { options = try parse(argv) } catch let failure as UsageFailure {
-            FileHandle.standardError.write(Data("sightglass net: \(failure.message)\n\n\(usage)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(failure.message, command: "net").utf8))
             return 64
         } catch { return 64 }
         do {

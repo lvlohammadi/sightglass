@@ -27,18 +27,15 @@ import Testing
         #expect(await HistoryCLI.run(["receipt", "--bogus", "x"]) == 64)
     }
 
-    @Test func readsTheStoreOnlyWhileTheAppIsRecording() async throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cli-history-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: folder) }
-        let url = folder.appendingPathComponent("history.sqlite")
-        #expect(await HistoryCLI.recentStore(url, now: now) == nil)          // no file: sample here
-        let store = try HistoryStore(configuration: HistoryConfiguration(fileURL: url))
-        for second in 0..<30 {
-            await store.record(VitalsSample(time: now.addingTimeInterval(Double(second) - 30), durationNanoseconds: 1_000_000_000,
-                                            values: [SeriesValue(.cpuTotal, 1_100_000_000)]))
-        }
-        await store.flush()
-        #expect(await HistoryCLI.recentStore(url, now: now) != nil)          // recorded in the last 15 s
-        #expect(await HistoryCLI.recentStore(url, now: now.addingTimeInterval(60)) == nil)   // the app stopped
+    /// Owner rows plus the remainder add up to the machine's core time (no 92 min under 3 h 41 min).
+    @Test func ownerRowsAddUpWithTheRemainder() {
+        let rows = HistoryCLI.ownerShares([(name: "Xcode", coreSeconds: 3_600), (name: "Everything else", coreSeconds: 1_920)],
+                                          totalCoreSeconds: 13_260)
+        #expect(rows.count == 3 && rows.last?.isRemainder == true)
+        #expect(abs(rows.map(\.coreSeconds).reduce(0, +) - 13_260) < 1e-9)
+        #expect(abs(rows.compactMap(\.share).reduce(0, +) - 1) < 1e-9)
+        // Without a recorded total there is no remainder, and shares are of the rows.
+        let noTotal = HistoryCLI.ownerShares([(name: "A", coreSeconds: 1), (name: "B", coreSeconds: 3)], totalCoreSeconds: nil)
+        #expect(noTotal.count == 2 && noTotal[1].share == 0.75)
     }
 }

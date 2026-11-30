@@ -13,6 +13,12 @@
     " · containers" : {
 
     },
+    "% of 1 core" : {
+
+    },
+    "% of the Mac" : {
+
+    },
     "%arg" : {
 
     },
@@ -289,6 +295,16 @@
         }
       }
     },
+    "%arg: %arg, of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg: %2$arg, of %3$arg"
+          }
+        }
+      }
+    },
     "%arg: download %arg, upload %arg" : {
       "localizations" : {
         "en" : {
@@ -361,6 +377,9 @@
     "About" : {
 
     },
+    "About performance modes" : {
+
+    },
     "Accent" : {
 
     },
@@ -409,7 +428,13 @@
     "Allow in Login Items…" : {
 
     },
+    "Allow notifications so your alert rules and critical findings can tell you when something needs attention." : {
+
+    },
     "Allowed" : {
+
+    },
+    "Allow…" : {
 
     },
     "App" : {
@@ -827,6 +852,12 @@
 
     },
     "Duration" : {
+
+    },
+    "Each row is a share of one core, as Activity Monitor shows it, so rows can add up past 100%. The headline is a share of the whole Mac. Click for shares of the Mac." : {
+
+    },
+    "Each row is a share of the whole Mac, like the headline. Click for shares of one core." : {
 
     },
     "Edit this panel" : {
@@ -1279,6 +1310,9 @@
     "Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look." : {
 
     },
+    "Month" : {
+
+    },
     "Move %arg down" : {
 
     },
@@ -1304,9 +1338,6 @@
 
     },
     "Name" : {
-
-    },
-    "Needs the app bundle" : {
 
     },
     "Network" : {
@@ -1349,6 +1380,9 @@
 
     },
     "No listening ports visible. Other users' ports need elevated access." : {
+
+    },
+    "No network connection" : {
 
     },
     "No output." : {
@@ -1420,6 +1454,9 @@
     "Not among this hour's busiest" : {
 
     },
+    "Not asked yet" : {
+
+    },
     "Not checked yet." : {
 
     },
@@ -1465,6 +1502,9 @@
     "Notifications" : {
 
     },
+    "Notifications are turned off for Sightglass in System Settings, so alerts cannot notify you." : {
+
+    },
     "Notify for critical findings" : {
 
     },
@@ -1484,6 +1524,9 @@
 
     },
     "Off" : {
+
+    },
+    "Off in System Settings" : {
 
     },
     "On disk" : {
@@ -1663,6 +1706,9 @@
         }
       }
     },
+    "Performance mode" : {
+
+    },
     "Permission" : {
 
     },
@@ -1705,10 +1751,16 @@
     "Privileged helper" : {
 
     },
+    "Probe runs while open" : {
+
+    },
     "Probes go out of this Mac every few seconds while Sightglass is open" : {
 
     },
     "Probes go to the router %arg" : {
+
+    },
+    "Probing" : {
 
     },
     "Process" : {
@@ -1816,6 +1868,9 @@
     "Reclaimable" : {
 
     },
+    "Recorded since %arg" : {
+
+    },
     "Recorded top processes · %arg" : {
 
     },
@@ -1901,6 +1956,9 @@
 
     },
     "Run" : {
+
+    },
+    "Run test" : {
 
     },
     "Running" : {
@@ -2199,6 +2257,9 @@
     "Terminal" : {
 
     },
+    "Testing…" : {
+
+    },
     "Tests" : {
 
     },
@@ -2284,6 +2345,12 @@
 
     },
     "Unit" : {
+
+    },
+    "Unit: percent of one core" : {
+
+    },
+    "Unit: percent of the Mac" : {
 
     },
     "Unknown Location state" : {
@@ -2388,6 +2455,9 @@
     "Week" : {
 
     },
+    "What each mode reads and what it costs" : {
+
+    },
     "What is using this Mac, and why." : {
 
     },
@@ -2413,6 +2483,9 @@
 
     },
     "Why?" : {
+
+    },
+    "Wi-Fi is off" : {
 
     },
     "Wi-Fi network name" : {
@@ -2443,6 +2516,9 @@
 
     },
     "Written" : {
+
+    },
+    "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {
 
     },
     "about %arg of battery" : {
@@ -2506,6 +2582,9 @@
 
     },
     "macOS asks for an administrator's password. Nothing is installed without it." : {
+
+    },
+    "macOS does not let Sightglass ask for notifications on this Mac." : {
 
     },
     "macOS reports GPU use for the whole machine, not per app." : {

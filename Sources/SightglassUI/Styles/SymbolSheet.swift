@@ -9,17 +9,20 @@ struct SymbolSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Symbols").capStyle()
-            HStack(spacing: 18) {
+            // Glyph states, then drawn symbols: two rows, so no caption has to wrap.
+            HStack(spacing: 22) {
                 ForEach([Health.calm, .notice, .critical, .paused], id: \.self) { health in
                     VStack(spacing: 6) {
                         GlyphView(health: health, size: 24)
-                        Text(String(describing: health)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                        caption(String(describing: health))
                     }
                 }
+            }
+            HStack(spacing: 22) {
                 ForEach(DrawnSymbol.allCases, id: \.self) { symbol in
                     VStack(spacing: 6) {
                         DrawnSymbolView(symbol: symbol, size: 24, color: Tokens.Palette.text1)
-                        Text(symbol.title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                        caption(symbol.title)
                     }
                 }
             }
@@ -56,6 +59,10 @@ struct SymbolSheet: View {
             .frame(width: 360)
         }
         .padding(16)
-        .frame(width: 420, alignment: .leading)
+        .frame(width: 540, alignment: .leading)
+    }
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).fixedSize()
     }
 }

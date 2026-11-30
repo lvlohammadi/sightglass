@@ -1,5 +1,6 @@
 import SightglassEngine
 import SightglassHistory
+import SightglassNetwork
 import SwiftUI
 
 /// Network (DESIGN.md 7.5): how fast now, who is using it, where it goes. Flows, probes and link
@@ -9,6 +10,8 @@ struct NetworkPanel: View {
     var coordinator: PanelCoordinator
     var feed: NetworkPanelModel = .shared
     var explorer: NetworkExplorer = .shared
+    /// Gallery only: draw the hero and graph from the fixture instead of the live sampler.
+    var demo: NetworkDemoData.State? = nil
     @State private var range: GraphRange = .live
     @State private var mode: NetworkPanelModel.ListMode = .apps
     @State private var graphPlayhead = GraphPlayhead()
@@ -18,7 +21,9 @@ struct NetworkPanel: View {
 
     var body: some View {
         let s = model.snapshot
-        let n = s?.network
+        // A render run draws the fixture everywhere, never this Mac's own network.
+        let fixture = (demo ?? (RenderPrefill.isRendering ? .normal : nil)).map { NetworkPanelModel.demoVitals($0) }
+        let n = fixture?.vitals ?? s?.network
         PanelFrame(module: .network, subtitle: subtitle(n), coordinator: coordinator) {
             HStack(alignment: .firstTextBaseline, spacing: 18) {
                 rate("↓", n?.downBytesPerSecond, color: Tokens.Palette.network)
@@ -26,9 +31,9 @@ struct NetworkPanel: View {
                 Spacer()
             }
             .padding(.horizontal, 4)
-            MirroredGraph(down: range.isRecorded ? recorded.values(.networkIn) : range.slice(model.history.networkDown),
-                          up: range.isRecorded ? recorded.values(.networkOut) : range.slice(model.history.networkUp), slots: range.slots,
-                          times: range.isRecorded ? recorded.times : range.sliceTimes(model.history.times), playhead: graphPlayhead,
+            MirroredGraph(down: fixture?.down ?? (range.isRecorded ? recorded.values(.networkIn) : range.slice(model.history.networkDown)),
+                          up: fixture?.up ?? (range.isRecorded ? recorded.values(.networkOut) : range.slice(model.history.networkUp)), slots: range.slots,
+                          times: fixture == nil ? (range.isRecorded ? recorded.times : range.sliceTimes(model.history.times)) : [], playhead: graphPlayhead,
                           band: baseline.points)
                 .overlay { RecordedNote(series: recorded, range: range) }
                 .frame(height: 84 * Look.current.graphScale)
@@ -39,9 +44,10 @@ struct NetworkPanel: View {
             PlayheadBar(playhead: graphPlayhead, model: model)
 
             HStack(alignment: .top, spacing: 8) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime, target: feed.targetSummary)
+                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime, target: feed.targetSummary,
+                                   offline: n?.primaryName == nil ? (n?.downBytesPerSecond.reason ?? String(localized: "No network connection")) : nil)
                 NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
-                                 linkRate: feed.link?.primaryLinkRate) { feed.runSpeedTest() }
+                                 linkRate: feed.link?.primaryLinkRate, offline: n?.primaryName == nil) { feed.runSpeedTest() }
             }
             .fixedSize(horizontal: false, vertical: true)
 
@@ -108,7 +114,7 @@ struct NetworkPanel: View {
         let shown = Array(active.prefix(5))
         let scale = max(shown.flatMap { [$0.downBytesPerSecond.value ?? 0, $0.upBytesPerSecond.value ?? 0] }.max() ?? 0, 10_000)
         return VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Interfaces")
+            if !shown.isEmpty { SectionTitle("Interfaces") }
             ForEach(shown) { i in
                 HStack(spacing: 10) {
                     Image(systemName: Self.symbol(i.displayName))

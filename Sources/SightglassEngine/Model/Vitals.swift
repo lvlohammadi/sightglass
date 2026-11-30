@@ -179,7 +179,26 @@ public struct VolumeSpace: Sendable, Codable, Equatable, Identifiable {
     /// Part of `availableBytes` that is purgeable, not free right now.
     public var purgeableBytes: Reading<UInt64>
     public var isBoot: Bool
+    /// Free right now, without the purgeable part: what `df` reports. Nil when purgeable is unknown.
+    public var freeBytes: UInt64? = nil
     public var id: String { mountPoint }
+
+    /// Free right now, computed when the source did not store it.
+    public var freeNowBytes: UInt64? {
+        freeBytes ?? purgeableBytes.value.map { availableBytes > $0 ? availableBytes - $0 : 0 }
+    }
+}
+
+extension Format {
+    /// Free space said one way everywhere (CLI, Disk panel, insights): what is free now, and the
+    /// estimate the system can purge on top, so the figure matches `df` and Finder alike.
+    /// "free 28.0 GB · ≈ 6.9 GB more can be purged".
+    public static func volumeFree(_ v: VolumeSpace) -> String {
+        guard let free = v.freeNowBytes, let purgeable = v.purgeableBytes.value, purgeable > 0 else {
+            return "free \(diskBytes(v.availableBytes).text)"
+        }
+        return "free \(diskBytes(free).text) · ≈ \(diskBytes(purgeable).text) more can be purged"
+    }
 }
 
 public struct DiskVitals: Sendable, Codable, Equatable {
