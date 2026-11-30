@@ -112,8 +112,8 @@ enum NetworkRows {
 extension View {
     /// Keeps the shared network model reading while this view shows owners' network.
     func readsOwnerNetwork() -> some View {
-        onAppear { NetworkPanelModel.shared.activate() }
-            .onDisappear { NetworkPanelModel.shared.deactivate() }
+        onAppear { NetworkPanelModel.shared.activateOwners() }
+            .onDisappear { NetworkPanelModel.shared.deactivateOwners() }
     }
 }
 
@@ -151,6 +151,11 @@ final class NetworkPanelModel {
     private let source: any NetworkFeedSource
     private var loop: Task<Void, Never>?
     private var users = 0
+    /// Views that show only owners' per-app network (the Overview's owner rows, the Apps area):
+    /// they need the flow sample, not the quality probes, link or totals, and every 2 s.
+    private var ownerUsers = 0
+    /// Seconds between samples when only owner rows read.
+    static let ownersOnlyInterval: Double = 2
     /// Seconds between traffic samples while open.
     let interval: Double
 
@@ -251,9 +256,27 @@ final class NetworkPanelModel {
         quality = f.quality; rangeReport = f.today; usage = f.usage
     }
 
+    /// A view that shows only owners' network opened: per-app samples, nothing else.
+    func activateOwners() {
+        ownerUsers += 1
+        startLoop()
+    }
+
+    func deactivateOwners() {
+        ownerUsers = max(0, ownerUsers - 1)
+        stopIfUnused()
+    }
+
+    /// Whether only owner rows read now (no network view is open).
+    var ownersOnly: Bool { users == 0 && ownerUsers > 0 }
+
     /// A view opened. Reading starts with the first one.
     func activate() {
         users += 1
+        startLoop()
+    }
+
+    private func startLoop() {
         guard loop == nil else { return }
         isActive = true
         loop = Task { [weak self] in await self?.run() }
@@ -262,7 +285,11 @@ final class NetworkPanelModel {
     /// A view closed. Reading stops with the last one.
     func deactivate() {
         users = max(0, users - 1)
-        guard users == 0 else { return }
+        stopIfUnused()
+    }
+
+    private func stopIfUnused() {
+        guard users == 0, ownerUsers == 0 else { return }
         loop?.cancel()
         loop = nil
         isActive = false
@@ -296,6 +323,12 @@ final class NetworkPanelModel {
     private func run() async {
         var tick = 0
         while !Task.isCancelled {
+            if ownersOnly {
+                // Owner rows: the per-app sample only; quality, link and totals wait for a network view.
+                sample = await source.sample()
+                try? await Task.sleep(for: .seconds(Self.ownersOnlyInterval))
+                continue
+            }
             await refresh(tick: tick)
             tick += 1
             try? await Task.sleep(for: .seconds(interval))

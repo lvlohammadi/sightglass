@@ -56,7 +56,7 @@ Five minutes per state, 2026-11-29 night, one renamed copy at a time (own bundle
 
 | What is open | CPU, share of one core | Footprint, peak | Load average at start | Budget | Verdict |
 |---|---|---|---|---|---|
-| Menu bar only, Efficient (default) | **0.21%** | 21 MB | 6.10 | 0.5%, 40 MB | within |
+| Menu bar only, Efficient (default) | **0.21%** | 21 MB | 6.10 | 0.5%, 80 MB | within |
 | Menu bar only, Balanced | 0.75% | 21 MB | 3.25 | — | |
 | CPU panel (pinned, on screen) | **3.45%** | 44 MB | 2.60 | 2%, 120 MB | **CPU over** |
 | Main window (Overview, on screen) | **4.79%** | 62 MB | 5.39 | 5%, 200 MB | within |
@@ -69,7 +69,7 @@ Same method, 2026-11-29 evening, default policy unless noted.
 
 | What is open | CPU, share of one core | Footprint, peak | Budget | Verdict |
 |---|---|---|---|---|
-| Menu bar only, Efficient (default) | **0.50%** | 21 MB | 0.5%, 40 MB | at the budget |
+| Menu bar only, Efficient (default) | **0.50%** | 21 MB | 0.5%, 80 MB | at the budget |
 | Menu bar only, Balanced | 2.18% | 40 MB | — | |
 | CPU panel (pinned) | **4.37%** | 94 MB | 2%, 120 MB | **CPU over** |
 | Main window (Overview) | **3.38%** | 59 MB | 5%, 200 MB | within |
@@ -82,7 +82,7 @@ The window fell from 11.87% after the sidebar and title bar stopped reading the 
 
 | What is open | CPU, share of one core | Footprint, peak | Budget | Verdict |
 |---|---|---|---|---|
-| Menu bar only | **0.79%** | 20 MB | 0.5%, 40 MB | **CPU over** |
+| Menu bar only | **0.79%** | 20 MB | 0.5%, 80 MB | **CPU over** |
 | CPU panel (pinned) | **2.76%** | 40 MB | 2%, 120 MB | **CPU over** |
 | Main window (Overview) | **11.87%** | 60 MB | 5%, 200 MB | **CPU over** |
 
@@ -101,7 +101,7 @@ Build `c17c7cd` (`scripts/make-app.sh --no-launch`), 2026-11-29 11:54–12:21, f
 
 | Mode and what is open | CPU, share of one core | Footprint, peak | Resident, peak | Load average | PRD budget |
 |---|---|---|---|---|---|
-| Efficient, menu bar only | **0.28%** | **18 MB** | 67 MB | 12.9 | 0.5% (aim 0.3%), 40 MB |
+| Efficient, menu bar only | **0.28%** | **18 MB** | 67 MB | 12.9 | 0.5% (aim 0.3%), 80 MB |
 | Efficient, CPU panel open and pinned | **2.41%** | 35 MB | 100 MB | 11.0 | 2%, 120 MB |
 | Efficient, main window open | **1.94%** | 49 MB | 114 MB | 5.0 | 5%, 200 MB |
 | Balanced, menu bar only | 0.62% | 18 MB | 71 MB | 10.9 | |

@@ -201,3 +201,20 @@ final class FakeNetworkSource: NetworkFeedSource {
 @MainActor func waitUntil(_ condition: () -> Bool) async {
     for _ in 0..<500 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
 }
+
+@MainActor @Suite struct OwnersOnlyNetworkTests {
+    /// The Overview's owner rows read per-app samples only: no network view, so no probes or totals.
+    @Test func ownerRowsAloneRunTheLightLoop() async {
+        let source = FakeNetworkSource()
+        let model = NetworkPanelModel(source: source)
+        #expect(!model.ownersOnly)
+        model.activateOwners()
+        #expect(model.ownersOnly && model.isActive)
+        model.activate()                                   // a Network view opens: the full loop
+        #expect(!model.ownersOnly)
+        model.deactivate()
+        #expect(model.ownersOnly)
+        model.deactivateOwners()
+        #expect(!model.ownersOnly && !model.isActive)      // nothing reads: stopped
+    }
+}

@@ -434,6 +434,9 @@
     "7 days" : {
 
     },
+    "A router round trip every minute (and the public target and DNS host when set), so drops appear on the Timeline. Off: quality is shown live in the Network panel and window and not recorded." : {
+
+    },
     "AGT" : {
 
     },
@@ -510,9 +513,6 @@
 
     },
     "Allow…" : {
-
-    },
-    "Also while no Network view is open" : {
 
     },
     "An AI provider's status page reports an incident" : {
@@ -613,6 +613,9 @@
 
     },
     "Back to %arg" : {
+
+    },
+    "Background recording" : {
 
     },
     "Balanced" : {
@@ -1611,7 +1614,7 @@
     "Network" : {
 
     },
-    "Network traffic per app" : {
+    "Network usage" : {
 
     },
     "Never checked" : {
@@ -1944,9 +1947,6 @@
     "Off in System Settings" : {
 
     },
-    "Off: per-app traffic is recorded only while the Network panel or window is open, so the Network traffic alert rule and receipts see only those minutes. On: it is recorded all the time, at about 0.4% of one core." : {
-
-    },
     "Ollama did not report eval_duration" : {
 
     },
@@ -2131,6 +2131,9 @@
           }
         }
       }
+    },
+    "Per-app traffic history, the Network traffic alert rule and Transferred in receipts, for every minute. Off: only minutes while the Network panel or window is open. Costs about 0.4% of one core." : {
+
     },
     "Performance" : {
 
@@ -2355,13 +2358,16 @@
     "Reclaimable" : {
 
     },
+    "Record internet quality in the background" : {
+
+    },
+    "Record network usage in the background" : {
+
+    },
     "Recorded since %arg" : {
 
     },
     "Recorded top processes · %arg" : {
-
-    },
-    "Recording" : {
 
     },
     "Recording paused" : {
@@ -2515,6 +2521,9 @@
 
     },
     "See what your Mac is doing, and who is doing it." : {
+
+    },
+    "Sees only minutes while a Network view is open. Turn on Record network usage in the background in Settings › History." : {
 
     },
     "Segments" : {
@@ -3115,6 +3124,9 @@
 
     },
     "Total memory is unknown" : {
+
+    },
+    "Turn on Record network usage in the background (Settings › History)" : {
 
     },
     "Type a shortcut…" : {

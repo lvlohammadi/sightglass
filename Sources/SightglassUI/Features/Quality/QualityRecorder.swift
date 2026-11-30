@@ -16,14 +16,17 @@ final class QualityRecorder {
     private let monitor: QualityMonitor
     private let write: Write
     private let interval: @MainActor () -> Double
+    /// Whether to probe (Settings › History › Background recording). Off by default.
+    private let isOn: @MainActor () -> Bool
     private let defaults: UserDefaults
     private var loop: Task<Void, Never>?
     private var writtenDrops = Set<Date>()
 
-    init(write: @escaping Write, interval: @escaping @MainActor () -> Double, defaults: UserDefaults = .standard,
-         monitor: QualityMonitor? = nil) {
+    init(write: @escaping Write, interval: @escaping @MainActor () -> Double, isOn: @escaping @MainActor () -> Bool = { true },
+         defaults: UserDefaults = .standard, monitor: QualityMonitor? = nil) {
         self.write = write
         self.interval = interval
+        self.isOn = isOn
         self.defaults = defaults
         self.monitor = monitor ?? QualityMonitor(settings: QualitySettings(probeRouter: true))
     }
@@ -48,7 +51,7 @@ final class QualityRecorder {
         loop = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                await self.round(at: Date())
+                if self.isOn() { await self.round(at: Date()) }
                 let seconds = self.interval()
                 try? await Task.sleep(for: .seconds(seconds), tolerance: .seconds(seconds / 5))
             }

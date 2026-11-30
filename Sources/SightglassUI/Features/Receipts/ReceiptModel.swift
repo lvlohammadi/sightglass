@@ -142,7 +142,7 @@ final class ReceiptModel {
             ("Peak memory", .bytes(mark(f.peakMemoryBytes))),
             // One decimal always, so two energies side by side read alike ("2.0 Wh" beside "2.3 Wh").
             ("Energy", Shown.from(mark(f.energyWattHours), unit: "Wh") { Format.fixed($0, decimals: 1) }),
-            ("Transferred", Self.decimal(mark(f.transferredBytes))),
+            ("Transferred", Self.transferred(mark(f.transferredBytes), recording: HistorySettings.shared.recordNetworkInBackground)),
             ("Written", Self.decimal(mark(f.writtenBytes))),
         ]
     }
@@ -153,6 +153,14 @@ final class ReceiptModel {
         let total = Int(seconds.rounded())
         guard total < 3_600 else { return Format.duration(seconds: seconds) }
         return total >= 60 ? "\(total / 60) m \(total % 60) s" : "\(total) s"
+    }
+
+    /// Network bytes need the background network recording; without it a missing figure says how to get it.
+    static func transferred(_ reading: Reading<UInt64>, recording: Bool) -> Shown {
+        if !recording, case .unavailable = reading {
+            return .dash(String(localized: "Turn on Record network usage in the background (Settings › History)"))
+        }
+        return decimal(reading)
     }
 
     /// Amounts of data moved, in decimal units like Finder and network tools.
