@@ -12,9 +12,9 @@ import Testing
         #expect(rows.first?.name == "Safari")
         #expect(abs((rows.first?.minutes ?? 0) - 15_900 * 2.1 / 12.1 / 60) < 1e-9)
         #expect(rows.map(\.name) == ["Safari", "Claude Code", "Slack", "Mail"])   // the unknown owner is left out, not zero
-        #expect(BatteryImpact.text(minutes: rows[0].minutes) == "46 min")
-        #expect(BatteryImpact.text(minutes: rows[3].minutes) == "<1 min")
-        #expect(BatteryImpact.text(minutes: 72.4) == "1 h 12 min")
+        #expect(BatteryImpact.text(minutes: rows[0].minutes) == "46 m")
+        #expect(BatteryImpact.text(minutes: rows[3].minutes) == "<1 m")
+        #expect(BatteryImpact.text(minutes: 72.4) == "1 h 12 m")
     }
 
     @Test func hiddenOnMainsOrWithoutPowerOrEstimate() {

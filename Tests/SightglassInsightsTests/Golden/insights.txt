@@ -1,7 +1,7 @@
-Insights as of 2027-01-15 09:00 (last 1 h 0 m; 7 findings)
+Insights as of 2027-01-15 09:00 (last 1 h; 7 findings)
 
 warning · Possible leak · Docker · open since 08:00:00 · estimate
-  Docker grew steadily from 2 GB to 3 GB over 1 h 0 m (≈ 1 GB/h), which suggests a leak.
+  Docker grew steadily from 2 GB to 3 GB over 1 h (≈ 1 GB/h), which suggests a leak.
     from: 2 GB  [08:00:00–08:05:00]
     to: 3 GB  [08:55:00–09:00:00]
     grew by: 939 MB  [08:00:00–09:00:00]

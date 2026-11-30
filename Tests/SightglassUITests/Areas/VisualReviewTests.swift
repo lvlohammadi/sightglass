@@ -5,9 +5,9 @@ import Testing
 
 @MainActor @Suite struct VisualReviewTests {
     @Test func oneQualifierOnBatteryMinutes() {
-        #expect(BatteryImpact.marked(minutes: 0.3) == "<1 min")
-        #expect(BatteryImpact.marked(minutes: 38) == "≈ 38 min")
-        #expect(BatteryImpact.marked(minutes: 72.4) == "≈ 1 h 12 min")
+        #expect(BatteryImpact.marked(minutes: 0.3) == "<1 m")
+        #expect(BatteryImpact.marked(minutes: 38) == "≈ 38 m")
+        #expect(BatteryImpact.marked(minutes: 72.4) == "≈ 1 h 12 m")
     }
 
     @Test func lensLineBreaksOnlyAtUnrecordedBuckets() {

@@ -330,7 +330,7 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         s.gauge(InsightSeries.diskAvailable, from: epoch, seconds: 7_200, every: 60) { i in 100e9 - 20e9 * Double(i) / 7_200 }
         let result = try await run(.diskFilling, s, now: at(120))
         #expect(result.findings.isEmpty)
-        #expect(result.notes.first?.text == "Only 2 h 0 m of free-space history; 3 h 0 m are needed before a date is projected.")
+        #expect(result.notes.first?.text == "Only 2 h of free-space history; 3 h are needed before a date is projected.")
     }
 
     @Test func lossBoundaryAndSteady() async throws {
