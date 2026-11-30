@@ -64,6 +64,13 @@ struct OverviewPanel: View {
                 .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
                 .keyboardShortcut(.defaultAction)
             } else {
+                // The same pin the module panels have: keeps the overview open as a floating window.
+                let pinned = coordinator.isPinned(.overview)
+                IconButton(symbol: pinned ? "pin.fill" : "pin",
+                           label: pinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
+                                         : String(localized: "Keep this panel open as a floating window")) {
+                    coordinator.setPinned(.overview, !pinned)
+                }
                 IconButton(symbol: "slider.horizontal.below.rectangle", label: String(localized: "Edit this panel")) {
                     draft = model.settings.appearance.panelLayout
                 }
