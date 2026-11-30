@@ -399,3 +399,20 @@ struct StorageTests {
         #expect(try await memory.previousPeriodTotals(.cpuTotal, in: range, period: 3_600).sum == 0)
     }
 }
+
+@Suite struct OwnerIndexTests {
+    /// The minute's maintenance looks up stale process instances by kind and last-seen time; with
+    /// tens of thousands of instances that must be an index search, not a scan of every owner.
+    @Test func staleProcessLookupUsesAnIndex() async throws {
+        let folder = try TemporaryFolder()
+        let config = configuration(folder, tiers: false)
+        let store = try HistoryStore(configuration: config)
+        await store.flush()
+        let db = try Connection(path: config.fileURL.path)
+        #expect(try db.text("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'owners_by_kind_seen'") == "owners_by_kind_seen")
+        let plan = try db.statement("EXPLAIN QUERY PLAN SELECT id FROM owners WHERE kind = 'process-instance' AND last_seen < 5")
+        var detail = ""
+        while try plan.step() { detail += (plan.text(3) ?? "") + "\n" }
+        #expect(detail.contains("owners_by_kind_seen"), "plan: \(detail)")
+    }
+}

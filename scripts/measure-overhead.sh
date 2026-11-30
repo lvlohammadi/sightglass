@@ -1,13 +1,24 @@
 #!/bin/bash
 # Measures Sightglass's own CPU and memory from outside the process.
-#   scripts/measure-overhead.sh [--pid <pid>] <seconds> [label]
+#   scripts/measure-overhead.sh [--pid <pid>] [--budget menubar|panel|window] <seconds> [label]
 # --pid measures that process (when more than one Sightglass runs, for example another build).
+# --budget fails (exit 2) when the run is over that state's budget (PRD section 9): menu bar
+# only 0.5% of one core and 80 MB; one panel open 2% and 120 MB; the main window 5% and 200 MB.
 # CPU is the change in the process's CPU time (user + system, from ps) divided by the
 # wall time, as a share of one core. Memory is the physical footprint from footprint(1),
 # the figure Activity Monitor shows, sampled every 10 s; the peak and the last are kept.
 set -euo pipefail
 PID_GIVEN=""
 if [ "${1:-}" = "--pid" ]; then PID_GIVEN="${2:-}"; shift 2; fi
+BUDGET=""
+if [ "${1:-}" = "--budget" ]; then BUDGET="${2:-}"; shift 2; fi
+case "$BUDGET" in
+    "") ;;
+    menubar) BUDGET_CPU=0.5; BUDGET_MB=80 ;;
+    panel) BUDGET_CPU=2; BUDGET_MB=120 ;;
+    window) BUDGET_CPU=5; BUDGET_MB=200 ;;
+    *) echo "--budget must be menubar, panel or window" >&2; exit 64 ;;
+esac
 SECONDS_TO_RUN="${1:-300}"
 LABEL="${2:-run}"
 [ "$SECONDS_TO_RUN" -gt 0 ] 2>/dev/null || { echo "usage: $0 <seconds> [label]" >&2; exit 64; }
@@ -52,3 +63,10 @@ CPU_PCT="$(echo "$START_CPU $END_CPU $ELAPSED" | awk '{ printf "%.3f", ($2 - $1)
 ENERGY="$(awk 'NF { s += $1; n++ } END { if (n) printf "%.0f mW over %d windows", s / n * 1000, n; else print "not measured" }' "$ENERGY_LOG")"
 rm -f "$ENERGY_LOG"
 echo "$LABEL: ${ELAPSED} s, CPU ${CPU_PCT}% of one core (cpu time $(printf '%.2f' "$START_CPU") -> $(printf '%.2f' "$END_CPU") s), footprint last ${LAST} MB, peak ${PEAK} MB, CPU energy ${ENERGY}"
+if [ -n "$BUDGET" ]; then
+    if awk -v c="$CPU_PCT" -v m="$PEAK" -v bc="$BUDGET_CPU" -v bm="$BUDGET_MB" 'BEGIN { exit !(c > bc || m > bm) }'; then
+        echo "OVER BUDGET ($BUDGET: ${BUDGET_CPU}% and ${BUDGET_MB} MB): CPU ${CPU_PCT}%, peak ${PEAK} MB" >&2
+        exit 2
+    fi
+    echo "within budget ($BUDGET: ${BUDGET_CPU}% and ${BUDGET_MB} MB)"
+fi

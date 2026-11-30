@@ -17,6 +17,10 @@ final class HistorySettings {
     private let defaults: UserDefaults
     var retentionDays: Int { didSet { defaults.set(retentionDays, forKey: "history.retentionDays") } }
     var capMB: Int { didSet { defaults.set(capMB, forKey: "history.capMB") } }
+    /// Per-app network traffic recorded while no Network view is open. Off by default: it keeps
+    /// the per-connection statistics feed polling every 10 s, about 0.4% of a core.
+    var recordNetworkInBackground: Bool { didSet { defaults.set(recordNetworkInBackground, forKey: Self.networkKey) } }
+    static let networkKey = "history.recordNetworkInBackground"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -24,6 +28,7 @@ final class HistorySettings {
         retentionDays = Self.retentionChoices.contains(days) ? days : Self.defaultRetentionDays
         let cap = defaults.integer(forKey: "history.capMB")
         capMB = Self.capChoicesMB.contains(cap) ? cap : Self.defaultCapMB
+        recordNetworkInBackground = defaults.bool(forKey: Self.networkKey)
     }
 
     /// `base` with this retention and cap.

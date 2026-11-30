@@ -150,6 +150,7 @@ public actor HistoryStore: HistoryWriting {
                 if result != "ok" { throw HistoryDatabaseError(code: 11, message: "quick_check: \(result)") }
             }
             found = try Schema.migrate(connection, migrations: configuration.migrations)
+            try Schema.ensureIndexes(connection)
             let retiered = try reconcileWidths(connection, configuration)
             return Opened(connection: connection,
                           report: OpenReport(recovered: nil, movedAsideTo: nil, schemaVersionFound: found,
@@ -164,6 +165,7 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: url.path)
         try configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
+        try Schema.ensureIndexes(connection)
         _ = try reconcileWidths(connection, configuration)
         return Opened(connection: connection,
                       report: OpenReport(recovered: reason, movedAsideTo: moved, schemaVersionFound: found,

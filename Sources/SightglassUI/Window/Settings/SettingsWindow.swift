@@ -300,6 +300,12 @@ struct HistorySettingsView: View {
                 }
             }
             Text("Changes apply at the next launch.").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            SettingsGroup(title: String(localized: "Recording")) {
+                AdaptiveRow(String(localized: "Network traffic per app")) {
+                    Toggle("Also while no Network view is open", isOn: $history.recordNetworkInBackground)
+                }
+                .help("Off: per-app traffic is recorded only while the Network panel or window is open, so the Network traffic alert rule and receipts see only those minutes. On: it is recorded all the time, at about 0.4% of one core.")
+            }
         }
         .onAppear { size = HistorySettings.fileSize() }
     }
