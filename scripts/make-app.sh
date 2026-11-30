@@ -6,7 +6,8 @@
 #   scripts/make-app.sh [--no-launch] [--output <dir>] [--disable-sandbox]
 #
 #   --no-launch        skip the launch check (for builds without a logged-in desktop session)
-#   --output           where to put Sightglass.app and its dSYMs (default: build)
+#   --output           where to put Sightglass.app and its dSYMs (default: build; the dSYMs
+#                      hold build-machine paths and are for local crash reports only)
 #   --disable-sandbox  passed to swift build, for builds that already run in a sandbox (Homebrew)
 #
 # Needs the Swift toolchain (Command Line Tools or Xcode). With Xcode, the icon is
@@ -19,7 +20,14 @@ cd "$(dirname "$0")/.."
 
 LAUNCH=1
 OUT=build
-SWIFT_FLAGS=(-c release --arch arm64)
+# No absolute path of the build machine may land in a shipped binary: source paths (in
+# #filePath, C's __FILE__ and debug info) are written as "Sources/…". Only the sources are
+# mapped, so dsymutil still finds the module caches under .build; the dSYMs keep those
+# paths and are not published. scripts/check-paths.sh checks the result.
+ROOT="$(pwd -P)"
+SWIFT_FLAGS=(-c release --arch arm64
+    -Xswiftc -file-prefix-map -Xswiftc "$ROOT/Sources=Sources"
+    -Xcc "-ffile-prefix-map=$ROOT/Sources=Sources")
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-launch) LAUNCH=0 ;;

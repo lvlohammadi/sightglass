@@ -17,7 +17,7 @@ reporting). Include what you found, how to reproduce it, and the version
 - It runs as you, with no administrator rights. It reads the process table, IOKit
   services and the System Management Controller (read-only commands only) through
   unprivileged calls.
-- An optional privileged helper exists, installed only by the owner (Settings › Privacy,
+- An optional privileged helper exists, installed only when you choose to (Settings › Privacy,
   with macOS's administrator prompt, or `sudo`). It runs as root, answers one read-only
   request over a Unix socket owned by the installing user (mode 0600), checks the caller's
   user id and code-signing identifier (an ad-hoc signature has no team to check, so the

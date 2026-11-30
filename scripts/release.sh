@@ -10,7 +10,9 @@
 #      "-dev" in Sources/SightglassEngine/Version.swift, a CHANGELOG.md section for that
 #      version, no tag of that name yet, and the tests passing.
 #   2. Builds, signs and checks build/release/Sightglass.app (scripts/make-app.sh).
-#   3. Zips the app and its dSYMs with ditto (keeps the signature and extended attributes).
+#   3. Checks that no file in the app holds a home-folder path (scripts/check-paths.sh),
+#      then zips the app with ditto (keeps the signature and extended attributes). The
+#      dSYMs stay in build/release/dSYMs and are not published: they carry build paths.
 #   4. Writes SHA256SUMS.txt and release-notes.md (the CHANGELOG section, plus how to
 #      install an ad-hoc signed app and check the download).
 set -euo pipefail
@@ -89,15 +91,14 @@ BUILD_NUMBER="$(scripts/version.sh --build)"
 
 step "Packaging"
 APP_ZIP="Sightglass-$VERSION.zip"
-DSYM_ZIP="Sightglass-$VERSION-dSYMs.zip"
+if scripts/check-paths.sh "$OUT/Sightglass.app"; then ok "no home-folder paths in the app"; else problem "home-folder paths in the app (see above)"; fi
 ditto -c -k --keepParent "$OUT/Sightglass.app" "$OUT/$APP_ZIP"
-ditto -c -k "$OUT/dSYMs" "$OUT/$DSYM_ZIP"
 # The zip must give back a bundle whose signature still verifies.
 CHECK="$(mktemp -d -t sightglass-unzip)"
 ditto -x -k "$OUT/$APP_ZIP" "$CHECK"
 codesign --verify --deep --strict "$CHECK/Sightglass.app" && ok "the zipped app verifies after unzipping"
 rm -rf "$CHECK"
-(cd "$OUT" && shasum -a 256 "$APP_ZIP" "$DSYM_ZIP" > SHA256SUMS.txt)
+(cd "$OUT" && shasum -a 256 "$APP_ZIP" > SHA256SUMS.txt)
 cat "$OUT/SHA256SUMS.txt"
 
 step "Release notes"
@@ -111,10 +112,11 @@ APP_SHA="$(cut -d' ' -f1 < <(grep " $APP_ZIP\$" "$OUT/SHA256SUMS.txt"))"
     echo
     echo "1. Download \`$APP_ZIP\`, open it, and move **Sightglass** to Applications."
     echo "2. Open it once. macOS says it cannot check the app for malicious software, because"
-    echo "   Sightglass is signed ad hoc and not notarised (it has no Developer ID, by choice)."
+    echo "   Sightglass is signed ad hoc and not notarised (that needs a paid Apple Developer membership, which I do not have)."
     echo "   Click **Done**, open **System Settings › Privacy & Security**, scroll to the"
     echo "   message about Sightglass and click **Open Anyway**, then confirm. This is needed"
-    echo "   once per download."
+    echo "   once per download. If macOS instead says the app \"is damaged and can't be opened\","
+    echo "   see https://github.com/lvlohammadi/sightglass/wiki/Troubleshooting-and-FAQ"
     echo
     echo "Check the download first if you like:"
     echo
@@ -155,9 +157,10 @@ Everything is ready in $OUT. Nothing has been tagged, pushed or published. To pu
   git push origin $TAG
   gh release create $TAG$PRERELEASE --verify-tag --title "Sightglass $VERSION" \\
       --notes-file $OUT/release-notes.md \\
-      $OUT/$APP_ZIP $OUT/$DSYM_ZIP $OUT/SHA256SUMS.txt
+      $OUT/$APP_ZIP $OUT/SHA256SUMS.txt
 
-Then update the formula in the tap (Packaging/README.md): url and sha256 of the tag's
-source archive, and BUILD_NUMBER = "$BUILD_NUMBER".
+Then point Homebrew at the new tag (tap and Packaging/sightglass.rb):
+
+  scripts/update-tap.sh $VERSION $BUILD_NUMBER
 EOF
 fi
