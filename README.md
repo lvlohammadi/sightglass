@@ -49,11 +49,14 @@ and git worktrees. A reading it cannot trust is a dash with the reason, never a 
   [docs/capabilities.md](docs/capabilities.md)); per-process network for other accounts in
   the helper (it needs the network statistics source to run as root); Cursor's exact plan
   limits (Cursor writes none locally).
-- **Own cost**: <!-- FILL: three five-minute runs per state at the release commit --> menu
-  bar only TBD, one panel pinned TBD, main window TBD, against budgets of 0.5% / 80 MB,
-  2% / 120 MB and 5% / 200 MB ([docs/overhead.md](docs/overhead.md)). The pinned CPU panel's
-  cost is SwiftUI's own rendering of its per-second figures; there is no cheap fix for it.
-- **Accuracy**: <!-- FILL: full verifier run at the release commit --> TBD of TBD checks pass
+- **Own cost is over budget.** Measured: menu bar only 0.83% of one core and 86 MB (budget
+  0.5%, 80 MB); CPU panel pinned 4.50% and 131 MB (budget 2%, 120 MB); main window on Overview
+  11.9% and 152 MB (budget 5%, 200 MB; one run). The pinned panel's cost is SwiftUI's rendering
+  of its per-second sections, which has no cheap fix; the window's is the Overview's live
+  sections. The cost with background network recording on is not measured
+  ([docs/overhead.md](docs/overhead.md)).
+- **Accuracy**: 271 of 272 verifier checks pass. Failing: the recorded history of a
+  short-lived busy process held 0.0 s of its 40 s of CPU time under load
   ([docs/accuracy-audit.md](docs/accuracy-audit.md)).
 
 ## Install
@@ -201,20 +204,20 @@ each with `--json`, and `serve --metrics` for Prometheus on 127.0.0.1: [Command-
 
 ## Own cost and accuracy
 
-<!-- FILL at the release commit: three five-minute runs per state, and the full verifier. -->
-Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes each, three runs per
-state, at `TBD` (1.0.0), default (Efficient) mode:
+Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes per run, at `94248b5`
+(1.0.0), default settings (Efficient, background recording off):
 
-| Configuration | CPU, share of one core (median, range) | Memory, peak | Budget | Verdict |
-|---|---|---|---|---|
-| Menu bar only | TBD | TBD | 0.5%, 80 MB | TBD |
-| CPU panel pinned | TBD | TBD | 2%, 120 MB | TBD |
-| Main window (Overview) | TBD | TBD | 5%, 200 MB | TBD |
+| Configuration | Runs | CPU, share of one core: median (range) | Memory, peak | Budget | Verdict |
+|---|---|---|---|---|---|
+| Menu bar only | 3 | 0.83% (0.79–0.85%) | 86 MB | 0.5%, 80 MB | **over** |
+| CPU panel pinned | 3 | 4.50% (4.27–4.51%) | 131 MB | 2%, 120 MB | **over** |
+| Main window (Overview) | 1 | 11.9% | 152 MB | 5%, 200 MB | **CPU over** |
 
 Method and every run: [docs/overhead.md](docs/overhead.md).
 
 Accuracy: the independent verifier (`sightglass-verify`) compares the figures with the
-system's own tools. At `TBD` it passed TBD of TBD checks.
+system's own tools. At `94248b5` it passed 271 of 272 checks; the failing one is the
+recorded CPU time of a short-lived busy process under load (0.0 s recorded against 40 s).
 [docs/accuracy-audit.md](docs/accuracy-audit.md) has every check.
 
 ## Documentation

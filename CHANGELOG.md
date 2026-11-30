@@ -16,12 +16,14 @@ Settings, as described under Install. Built locally on an M3 Pro.
 
 ### Measured
 
-<!-- FILL at the release commit -->
-- **Own cost**, three five-minute runs per state at TBD (`docs/overhead.md`): menu bar only
-  TBD; CPU panel pinned TBD; main window TBD. Budgets: 0.5% / 80 MB, 2% / 120 MB,
-  5% / 200 MB.
-- **Accuracy**: `sightglass-verify`, default rounds, at TBD: TBD of TBD checks pass
-  (`docs/accuracy-audit.md`).
+- **Own cost**, five-minute runs at 94248b5, default settings (`docs/overhead.md`): menu bar
+  only 0.83% of one core and 86 MB (3 runs; budget 0.5%, 80 MB: **over**); CPU panel pinned
+  4.50% and 131 MB (3 runs; budget 2%, 120 MB: **over**); main window on Overview 11.9% and
+  152 MB (1 run; budget 5%, 200 MB: **CPU over**). Background network recording on: not
+  measured.
+- **Accuracy**: `sightglass-verify`, default rounds, at 94248b5: 271 of 272 checks pass. The
+  failing check: the recorded history held 0.0 s of a short-lived busy child's 40 s of CPU
+  time under load (one run; `docs/accuracy-audit.md`).
 
 ### Added
 
@@ -254,8 +256,9 @@ Settings, as described under Install. Built locally on an M3 Pro.
 - **Not built**: desktop widgets and Control Center controls (they need an App Group and a
   Team ID); per-process network for other accounts in the helper (needs the network
   statistics source as root); Cursor's exact plan limits (Cursor writes none locally).
-- **The pinned CPU panel's cost** is SwiftUI's rendering of its per-second figures; there is
-  no cheap fix.
+- **Own cost is over every CPU budget** (see Measured). The pinned CPU panel's cost is
+  SwiftUI's rendering of its per-second sections, with no cheap fix; the menu-bar-only figure
+  was not re-profiled after the fixes in this release.
 - **Golden files cover seven commands** (14 files); the other subcommands have none yet.
 
 ## [0.1.0-beta.2] - 2026-11-29
