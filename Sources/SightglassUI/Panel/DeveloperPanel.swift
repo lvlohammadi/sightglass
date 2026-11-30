@@ -252,7 +252,7 @@ struct AgentLine: View {
     var agent: DeveloperRows.Agent
     var body: some View {
         HStack(spacing: 8) {
-            Tile(mark: String(agent.tool.prefix(2)), size: 22)
+            AgentIcon(tool: agent.tool, size: 22)
             VStack(alignment: .leading, spacing: 0) {
                 Text(agent.tool).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
                 Text(agent.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.head)
@@ -280,10 +280,19 @@ struct WorktreeLine: View {
     var body: some View {
         HStack(spacing: 8) {
             StateDot(state: row.state)
-            WorktreeTitle(title: row.title)
-            Spacer(minLength: 6)
-            // The status is short and must stay whole; the title gives way.
-            Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
+            // The name is never cut: the status goes beside it when both fit, else under it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    WorktreeTitle(title: row.title, whole: true)
+                    Spacer(minLength: 6)
+                    status
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    WorktreeTitle(title: row.title)
+                    status
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
             InlineValue(shown: row.memory).font(Tokens.Typography.small).frame(width: 60, alignment: .trailing)
             // A fixed slot keeps the columns aligned whether or not Remove is offered.
             // An icon, so the slot every row keeps is narrow and the names get the room.
@@ -301,12 +310,18 @@ struct WorktreeLine: View {
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
     }
+
+    private var status: some View {
+        Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
+    }
 }
 
 /// "repository / branch": the repository name stays whole; the branch is shortened from the
 /// middle only when the row is out of room.
 struct WorktreeTitle: View {
     var title: String
+    /// Drawn whole (for a layout that only uses it when it fits).
+    var whole = false
     var body: some View {
         let parts = title.components(separatedBy: " / ")
         let branch = parts.count > 1 ? parts.dropFirst().joined(separator: " / ") : title
@@ -315,7 +330,11 @@ struct WorktreeTitle: View {
                 Text(parts[0]).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
                 Text(" / ").foregroundStyle(Tokens.Palette.text3).fixedSize()
             }
-            Text(branch).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+            if whole {
+                Text(branch).foregroundStyle(Tokens.Palette.text1).lineLimit(1).fixedSize()
+            } else {
+                Text(branch).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+            }
         }
         .font(Tokens.Typography.bodyMedium)
         .help(title)
