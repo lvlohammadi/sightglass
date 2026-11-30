@@ -21,6 +21,10 @@ final class HistorySettings {
     /// the per-connection statistics feed polling every 10 s, about 0.4% of a core.
     var recordNetworkInBackground: Bool { didSet { defaults.set(recordNetworkInBackground, forKey: Self.networkKey) } }
     static let networkKey = "history.recordNetworkInBackground"
+    /// Internet quality probed every minute while no Network view is open (router round trip,
+    /// and the public target and DNS host when set). Off by default.
+    var recordQualityInBackground: Bool { didSet { defaults.set(recordQualityInBackground, forKey: Self.qualityKey) } }
+    static let qualityKey = "history.recordQualityInBackground"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -29,6 +33,7 @@ final class HistorySettings {
         let cap = defaults.integer(forKey: "history.capMB")
         capMB = Self.capChoicesMB.contains(cap) ? cap : Self.defaultCapMB
         recordNetworkInBackground = defaults.bool(forKey: Self.networkKey)
+        recordQualityInBackground = defaults.bool(forKey: Self.qualityKey)
     }
 
     /// `base` with this retention and cap.

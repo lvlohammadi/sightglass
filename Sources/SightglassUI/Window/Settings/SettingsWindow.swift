@@ -192,6 +192,9 @@ struct PrivacySettingsView: View {
             SettingsGroup(title: String(localized: "Connections")) {
                 OutboundConnectionsList(connections: connections).padding(12)
             }
+            SettingsGroup(title: String(localized: "Background recording")) {
+                BackgroundRecordingRows(history: .shared)
+            }
             SettingsGroup(title: String(localized: "Coding tools")) {
                 CodingToolPrivacyList(consent: feed.consent, feed: feed).padding(12)
             }
@@ -203,6 +206,24 @@ struct PrivacySettingsView: View {
             }
             HelperSettingsGroup(installer: .shared)
         }
+    }
+}
+
+/// The two recordings that run while no view shows them. Both off by default: with only the
+/// menu bar shown, nothing else is sampled (PRD section 9).
+struct BackgroundRecordingRows: View {
+    @Bindable var history: HistorySettings
+
+    var body: some View {
+        AdaptiveRow(String(localized: "Network usage")) {
+            Toggle("Record network usage in the background", isOn: $history.recordNetworkInBackground)
+        }
+        .help("Per-app traffic history, the Network traffic alert rule and Transferred in receipts, for every minute. Off: only minutes while the Network panel or window is open. Costs about 0.4% of one core.")
+        Hairline()
+        AdaptiveRow(String(localized: "Internet quality")) {
+            Toggle("Record internet quality in the background", isOn: $history.recordQualityInBackground)
+        }
+        .help("A router round trip every minute (and the public target and DNS host when set), so drops appear on the Timeline. Off: quality is shown live in the Network panel and window and not recorded.")
     }
 }
 
@@ -303,11 +324,8 @@ struct HistorySettingsView: View {
                 }
             }
             Text("Changes apply at the next launch.").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            SettingsGroup(title: String(localized: "Recording")) {
-                AdaptiveRow(String(localized: "Network traffic per app")) {
-                    Toggle("Also while no Network view is open", isOn: $history.recordNetworkInBackground)
-                }
-                .help("Off: per-app traffic is recorded only while the Network panel or window is open, so the Network traffic alert rule and receipts see only those minutes. On: it is recorded all the time, at about 0.4% of one core.")
+            SettingsGroup(title: String(localized: "Background recording")) {
+                BackgroundRecordingRows(history: history)
             }
         }
         .onAppear { size = HistorySettings.fileSize() }

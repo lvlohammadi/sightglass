@@ -65,7 +65,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
                 let quality = QualityRecorder(write: { sample, marker in
                     if let sample { await store.record(sample) }
                     if let marker { await store.addMarker(marker) }
-                }, interval: { [weak self] in QualityRecorder.interval(for: self?.performance?.effectiveMode ?? .balanced) })
+                }, interval: { [weak self] in QualityRecorder.interval(for: self?.performance?.effectiveMode ?? .balanced) },
+                   isOn: { HistorySettings.shared.recordQualityInBackground })
                 quality.start()
                 self.quality = quality
             }
