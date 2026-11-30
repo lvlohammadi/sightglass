@@ -7,6 +7,8 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+- **AI provider incidents are badged outside the AI panel**: the AI menu bar item adds "!" in the warning tone, and the Overview panel's AI row shows an Incident chip, while provider status (off by default) reports an incident or degraded service.
+
 ### Added
 
 - **App updates** in Packages › Updates: installed apps and packages with a newer version, from

@@ -32,4 +32,7 @@ enum AIFigure: Equatable, Sendable {
 @MainActor
 enum AIFigureFeed {
     static var current: AIFigure?
+    /// True while an enabled provider's status page reports an incident or degraded service
+    /// (provider status is off by default, so this stays false until the owner turns it on).
+    static var incident = false
 }
