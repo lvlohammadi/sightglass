@@ -37,6 +37,24 @@ public enum UpdateParsers {
 
     // MARK: App Store
 
+    /// `mas outdated` lines, `1153157709  Speedtest  (1.29 -> 1.30)`: the newer version by App Store id.
+    /// Nil when the output has no line in that form and is not empty (an unknown format).
+    public static func masOutdated(_ text: String) -> [Int: String]? {
+        var out: [Int: String] = [:]
+        var unknown = false
+        for raw in text.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { continue }
+            let fields = line.split(separator: " ", maxSplits: 1)
+            guard let id = fields.first.flatMap({ Int($0) }), let open = line.lastIndex(of: "("), let close = line.lastIndex(of: ")"),
+                  open < close else { unknown = true; continue }
+            let versions = line[line.index(after: open)..<close].components(separatedBy: "->")
+            guard versions.count == 2 else { unknown = true; continue }
+            out[id] = versions[1].trimmingCharacters(in: .whitespaces)
+        }
+        return out.isEmpty && unknown ? nil : out
+    }
+
     /// One result of the iTunes lookup API.
     public struct StoreApp: Sendable, Equatable {
         /// `bundleId`.

@@ -34,15 +34,16 @@ public struct PruneCommand: Sendable, Equatable {
     /// A command.
     public init(executable: String, arguments: [String]) { self.executable = executable; self.arguments = arguments }
 
-    /// The command for `kind` on the runtime at `socketPath`.
-    public static func make(_ kind: PruneKind, socketPath: String, docker: String) -> PruneCommand {
+    /// The command for `kind` on the runtime at `socketPath`. `filters` (`label=…`) narrow what
+    /// goes; the app passes none, tests pass a label only their own throwaway objects carry.
+    public static func make(_ kind: PruneKind, socketPath: String, docker: String, filters: [String] = []) -> PruneCommand {
         let what: [String] = switch kind {
         case .images: ["image", "prune", "--all", "--force"]
         case .containers: ["container", "prune", "--force"]
         case .volumes: ["volume", "prune", "--force"]
         case .buildCache: ["builder", "prune", "--force"]
         }
-        return PruneCommand(executable: docker, arguments: ["-H", "unix://" + socketPath] + what)
+        return PruneCommand(executable: docker, arguments: ["-H", "unix://" + socketPath] + what + filters.flatMap { ["--filter", $0] })
     }
 
     /// As typed in a terminal.

@@ -824,7 +824,7 @@
     "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent." : {
 
     },
-    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute." : {
+    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App), no region, at most 20 a minute. With mas installed, mas outdated decides which apps have an update." : {
 
     },
     "Container" : {
@@ -2915,10 +2915,19 @@
     "The server reports no memory for this model" : {
 
     },
+    "The settings file could not be written: %arg" : {
+
+    },
+    "The settings file in the sync folder cannot be read. It is read again when it changes." : {
+
+    },
     "The sightglass command was not found" : {
 
     },
     "The source does not say the download size" : {
+
+    },
+    "The sync folder is missing. Choose it again, or another folder." : {
 
     },
     "The system network statistics interface changed in this macOS release" : {
