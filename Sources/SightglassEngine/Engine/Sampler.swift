@@ -322,7 +322,7 @@ public actor Sampler: HistoryReading {
         do {
             let interfaces = try source.readInterfaces()
             network = NetworkCalculator.vitals(previous: previousInterfaces, current: interfaces, elapsedSeconds: seconds)
-            if let details = (source as? SystemNetworkSource)?.routeDetails() {
+            if let details = (source as? any NetworkRouteSource)?.routeDetails() {
                 network.router = details.router
                 network.dnsServers = details.dns
             }

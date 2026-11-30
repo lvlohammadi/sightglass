@@ -182,11 +182,13 @@ final class NetworkPanelModel {
 
     /// The one live source and model shared by the panel and the window. A `--render` run fills it
     /// before the first image so the pictures show real content.
-    static let sharedSource: any NetworkFeedSource = LiveNetworkSource()
+    static let sharedSource: any NetworkFeedSource = DemoMode.isOn ? DemoMode.networkSource() : LiveNetworkSource()
     static let shared: NetworkPanelModel = {
         let model = NetworkPanelModel(source: sharedSource)
         model.publishesOwnerNetwork = true
         if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }
+        // The demo has one canned speed test in its history, so the card shows a result.
+        if DemoMode.isOn { model.runSpeedTest() }
         return model
     }()
 

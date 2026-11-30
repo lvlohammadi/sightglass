@@ -21,7 +21,7 @@ struct PackagesArea: View {
 }
 
 @MainActor enum PackagesFeeds {
-    static let live: any PackagesFeed = LivePackagesFeed()
+    static let live: any PackagesFeed = DemoMode.isOn ? PreviewPackagesFeed(DemoFixtures.packagesUpdate(now: Date())) : LivePackagesFeed()
 }
 
 struct PackagesAreaContent: View {

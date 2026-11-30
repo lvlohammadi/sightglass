@@ -4,11 +4,10 @@ A macOS menu bar monitor that answers one question: **what is using this Mac, an
 It shows CPU, GPU, memory, disk, network, power and temperatures, and attributes them to
 apps, container runtimes, coding-agent sessions, local model servers and git worktrees.
 
-<p>
-  <img src="docs/screenshots/overview-dark.png" width="400" alt="The overview panel in dark mode: CPU, memory, GPU and network tiles, then the owners using the Mac now">
-  <img src="docs/screenshots/memory-light.png" width="400" alt="The memory panel in light mode: used memory, its composition, swap and compression">
-</p>
-<img src="docs/screenshots/menubar.png" width="400" alt="The combined menu bar item: the Sightglass glyph, CPU 17%, memory 76%, download 32 KB/s">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.jpg">
+  <img src="docs/screenshots/hero-light.jpg" alt="Sightglass: the This Mac panel open under its menu bar item, with the CPU, memory, developer and AI panels behind it">
+</picture>
 
 > **Status: pre-release 0.1.0-beta.2** (signed ad hoc, not by Apple; see Install).
 > Everything below works on the owner's M3 Pro with macOS 27.2. [What works on which

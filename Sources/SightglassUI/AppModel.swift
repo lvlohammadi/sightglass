@@ -37,7 +37,7 @@ final class AppModel {
     let machine = MachineInfo.current()
 
     /// Module stores, created on first use so a menu-bar-only app builds none of them.
-    @ObservationIgnored private lazy var stores = ModuleStores()
+    @ObservationIgnored private lazy var stores = DemoMode.isOn ? DemoMode.stores() : ModuleStores()
     /// Recorded history on disk. (`history` is the engine's in-memory hour of vitals.)
     var historyStore: RecordedHistoryStore { stores.historyStore }
     var developer: ModuleStore<DeveloperSnapshot> { stores.developer }

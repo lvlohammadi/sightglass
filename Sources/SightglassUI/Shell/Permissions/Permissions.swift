@@ -125,7 +125,10 @@ struct PermissionPrompt: View {
 
     var body: some View {
         Group {
-            if center.shouldOffer(kind) {
+            if DemoMode.isOn {
+                // The demo data set asks for nothing.
+                EmptyView()
+            } else if center.shouldOffer(kind) {
                 row {
                     Button("Not now") { center.decline(kind) }
                     Button("Allow") { Task { await center.allow(kind) } }.keyboardShortcut(.defaultAction)
