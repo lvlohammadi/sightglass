@@ -188,7 +188,7 @@ extension AIToolsSection {
                 DrawnSwitch(isOn: $feed.codexCLIOn, label: String(localized: "Codex live limits"))
                     .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
             }
-        case .cursor:
+        case .cursor, .openCode:
             EmptyView()
         }
     }
@@ -233,6 +233,14 @@ struct AIModelsSection: View {
                 }
                 Button(feed.busy.contains(key) ? "Testing…" : "Test speed") { feed.testSpeed(server, m) }
                     .controlSize(.mini).disabled(feed.busy.contains(key))
+            }
+            // What the server itself reports while serving (llama.cpp, vLLM), and the context loaded.
+            let live = [m.tokensPerSecond.value.map { "\(Format.trimmed($0)) tok/s" },
+                        m.contextInUse.value.map { String(localized: "context \(Format.percent($0))% used") },
+                        m.contextLength.map { String(localized: "\(Format.grouped($0)) context") }].compactMap { $0 }
+            if !live.isEmpty {
+                Text(live.joined(separator: " · ")).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    .padding(.leading, 15).lineLimit(1)
             }
             if let result = feed.speed[key] {
                 switch result {

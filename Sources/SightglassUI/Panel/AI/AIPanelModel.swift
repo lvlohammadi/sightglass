@@ -39,13 +39,7 @@ final class LiveAISource: AIFeedSource {
 
     /// Ollama unloads a model when asked to keep it for zero seconds. Loopback only.
     func unload(_ endpoint: ModelServerEndpoint, model: String) async -> String? {
-        guard endpoint.kind == .ollama, let url = endpoint.url("/api/generate") else { return "This server has no unload request" }
-        let body = try? JSONSerialization.data(withJSONObject: ["model": model, "keep_alive": 0])
-        let http = RestrictedHTTPClient(allowedHosts: RestrictedHTTPClient.loopbackHosts)
-        do {
-            let response = try await http.send(HTTPRequest(url: url, method: "POST", body: body, timeout: 10))
-            return (200..<300).contains(response.status) ? nil : "The server answered \(response.status)"
-        } catch { return "\(error)" }
+        await ModelServerActions.unload(endpoint, model: model, http: RestrictedHTTPClient(allowedHosts: RestrictedHTTPClient.loopbackHosts))
     }
 }
 
@@ -98,7 +92,11 @@ enum AIRows {
     /// Why no limit is shown, in a few words (the full reason is the tooltip).
     static func shortReason(_ tool: ToolUsage) -> String {
         guard tool.limits.isEmpty else { return "" }
-        return tool.tool == .cursor ? String(localized: "Limit not reported locally") : String(localized: "Limit unknown")
+        switch tool.tool {
+        case .cursor: return String(localized: "Limit not reported locally")
+        case .openCode: return String(localized: "No plan limit")
+        case .claudeCode, .codex: return String(localized: "Limit unknown")
+        }
     }
 
     /// Where the limits came from, in one or two words.
