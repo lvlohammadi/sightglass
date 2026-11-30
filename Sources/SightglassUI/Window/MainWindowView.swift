@@ -5,7 +5,42 @@ import SwiftUI
 /// Which area the main window shows. Shared with the controller so panels can open an area.
 @MainActor @Observable
 final class WindowState {
-    var area: WindowArea = .overview
+    /// The area shown. Every change is remembered, so back and forward can follow it.
+    var area: WindowArea = .overview {
+        didSet {
+            guard area != oldValue, !navigating else { return }
+            back.append(oldValue)
+            if back.count > Self.historyLimit { back.removeFirst(back.count - Self.historyLimit) }
+            forward.removeAll()
+        }
+    }
+    /// The range the toolbar's range control sets, for the views that follow it.
+    var range: GraphRange = .live
+    private(set) var back: [WindowArea] = []
+    private(set) var forward: [WindowArea] = []
+    @ObservationIgnored private var navigating = false
+    static let historyLimit = 50
+
+    var canGoBack: Bool { !back.isEmpty }
+    var canGoForward: Bool { !forward.isEmpty }
+
+    func goBack() {
+        guard let previous = back.popLast() else { return }
+        forward.append(area)
+        move(to: previous)
+    }
+
+    func goForward() {
+        guard let next = forward.popLast() else { return }
+        back.append(area)
+        move(to: next)
+    }
+
+    private func move(to target: WindowArea) {
+        navigating = true
+        area = target
+        navigating = false
+    }
 }
 
 /// The main window: a glass sidebar of areas and the selected area. Secondary to the
@@ -21,7 +56,7 @@ struct MainWindowView: View {
                 .frame(width: Tokens.Space.sidebarWidth)
             Rectangle().fill(Tokens.Palette.line).frame(width: 1)
             VStack(spacing: 0) {
-                TitleBar(model: model, area: state.area)
+                TitleBar(model: model, state: state)
                 Hairline()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -55,8 +90,8 @@ struct MainWindowView: View {
         case .overview: OverviewView(model: model, state: state)
         case .cpu: CPUDetailView(model: model)
         case .memory: MemoryDetailView(model: model, coordinator: coordinator)
-        case .disk: DiskPanel(model: model, coordinator: coordinator)
-        case .power: PowerPanel(model: model, coordinator: coordinator)
+        case .disk: DiskDetailView(model: model, range: $state.range)
+        case .power: PowerDetailView(model: model, range: $state.range)
         case .timeline: TimelineArea(model: model)
         case .apps: AppsArea(model: model)
         case .insights: InsightsArea(model: model)
@@ -69,17 +104,37 @@ struct MainWindowView: View {
     }
 }
 
+/// The toolbar (DESIGN 8.1): back and forward through the areas visited, the title with its
+/// breadcrumb on detail views, the range control where the view follows it, and context chips.
 private struct TitleBar: View {
     var model: AppModel
-    var area: WindowArea
+    @Bindable var state: WindowState
 
     var body: some View {
         HStack(spacing: 10) {
-            if area != .overview {
-                Text("Overview ›").font(Tokens.Typography.h2).fontWeight(.medium).foregroundStyle(Tokens.Palette.text3)
+            HStack(spacing: 2) {
+                IconButton(symbol: "chevron.left", label: String(localized: "Back")) { state.goBack() }
+                    .disabled(!state.canGoBack)
+                    .keyboardShortcut("[", modifiers: .command)
+                IconButton(symbol: "chevron.right", label: String(localized: "Forward")) { state.goForward() }
+                    .disabled(!state.canGoForward)
+                    .keyboardShortcut("]", modifiers: .command)
             }
-            Text(area.title).font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text1)
+            if let parent = WindowNavigation.parent(of: state.area) {
+                Button { state.area = parent } label: {
+                    Text(parent.title).font(Tokens.Typography.h2).fontWeight(.medium).foregroundStyle(Tokens.Palette.text3)
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Back to \(parent.title)"))
+                Text("›").font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text3).accessibilityHidden(true)
+            }
+            Text(state.area.title).font(Tokens.Typography.h2).foregroundStyle(Tokens.Palette.text1)
+                .accessibilityAddTraits(.isHeader)
             Spacer()
+            if WindowNavigation.followsRange(state.area) {
+                RangeControl(range: $state.range).fixedSize()
+            }
+            ForEach(WindowNavigation.contextChips(model), id: \.self) { Chip(text: $0, style: .warn) }
             // The machine never changes: read it from the sampler's sources, not the live snapshot,
             // so the title bar is not re-evaluated every second.
             if let m = Optional(model.machine) {
@@ -91,6 +146,29 @@ private struct TitleBar: View {
         }
         .padding(.horizontal, 22)
         .frame(height: 52)
+    }
+}
+
+/// What the toolbar shows for an area, as plain functions so they are tested without views.
+enum WindowNavigation {
+    /// Detail views sit under Overview; top-level areas have no parent.
+    static func parent(of area: WindowArea) -> WindowArea? {
+        switch area {
+        case .cpu, .memory, .disk, .power, .network: .overview
+        default: nil
+        }
+    }
+
+    /// Areas whose graphs follow the toolbar's range.
+    static func followsRange(_ area: WindowArea) -> Bool { area == .disk || area == .power }
+
+    /// Short chips for what is out of the ordinary: recording paused, on battery. Both change
+    /// rarely, so the toolbar is not redrawn on every sample.
+    @MainActor static func contextChips(_ model: AppModel) -> [String] {
+        var chips: [String] = []
+        if model.isPaused { chips.append(String(localized: "Recording paused")) }
+        if model.onBattery { chips.append(String(localized: "On battery")) }
+        return chips
     }
 }
 
@@ -106,6 +184,7 @@ private struct Sidebar: View {
                 Text("Sightglass").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             }
             .frame(height: 28)
+            SidebarSearchField { coordinator.actions?.toggleSearch() }
             group([.overview, .timeline, .apps, .insights], title: nil)
             group([.developer, .packages, .ai, .network], title: String(localized: "Work"))
             Spacer()
@@ -225,12 +304,40 @@ enum MainWindowChrome {
 /// The top of the main window, for `--render`: every area must start at the same top edge.
 final class MainWindowGallery: GalleryEntries {
     override class var entries: [GalleryEntry] {
-        [WindowArea.overview, .ai].map { area in
+        [WindowArea.overview, .ai, .disk, .power].map { area in
             GalleryEntry("window-\(area.rawValue)", size: CGSize(width: 1100, height: 700), frame: .mainWindow) { context in
                 let state = WindowState()
                 let _ = state.area = area
                 MainWindowView(model: context.model, coordinator: context.coordinator, state: state)
             }
         }
+    }
+}
+
+/// The sidebar's search field (DESIGN 8.1). It looks like a field and opens the same search as
+/// ⌘K, where typing happens, so there is one search, not two.
+struct SidebarSearchField: View {
+    var open: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Tokens.Palette.text3)
+                Text("Search").foregroundStyle(Tokens.Palette.text3)
+                Spacer()
+                Text("⌘K").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+            }
+            .font(Tokens.Typography.small)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(hovering ? Tokens.Palette.card2 : Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(String(localized: "Search"))
+        .accessibilityHint(String(localized: "Opens search for apps, areas and actions"))
     }
 }

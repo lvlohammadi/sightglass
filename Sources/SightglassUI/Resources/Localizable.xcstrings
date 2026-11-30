@@ -86,6 +86,16 @@
     "%arg free" : {
 
     },
+    "%arg free of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg free of %2$arg"
+          }
+        }
+      }
+    },
     "%arg has no uninstall command Sightglass can run" : {
 
     },
@@ -379,6 +389,9 @@
     "Activity" : {
 
     },
+    "Adapter" : {
+
+    },
     "Add" : {
 
     },
@@ -502,6 +515,12 @@
     "BAT" : {
 
     },
+    "Back" : {
+
+    },
+    "Back to %arg" : {
+
+    },
     "Balanced" : {
 
     },
@@ -603,6 +622,9 @@
 
     },
     "Changes apply at the next launch." : {
+
+    },
+    "Charge" : {
 
     },
     "Check Now" : {
@@ -729,6 +751,9 @@
 
     },
     "Custom URL" : {
+
+    },
+    "Cycles" : {
 
     },
     "DEV" : {
@@ -893,6 +918,9 @@
     "Fit value" : {
 
     },
+    "Forward" : {
+
+    },
     "Free disk" : {
 
     },
@@ -942,6 +970,12 @@
 
     },
     "Group by domain" : {
+
+    },
+    "Health" : {
+
+    },
+    "Heat" : {
 
     },
     "Hide app names" : {
@@ -1475,6 +1509,9 @@
     "Off in System Settings" : {
 
     },
+    "On battery" : {
+
+    },
     "On disk" : {
 
     },
@@ -1553,6 +1590,9 @@
     "Open this stretch in the Timeline" : {
 
     },
+    "Opens search for apps, areas and actions" : {
+
+    },
     "Options" : {
 
     },
@@ -1563,9 +1603,6 @@
 
     },
     "Overview" : {
-
-    },
-    "Overview ›" : {
 
     },
     "Own cost %arg CPU · %arg" : {
@@ -1676,7 +1713,13 @@
     "Power" : {
 
     },
+    "Power adapter" : {
+
+    },
     "Power and heat" : {
+
+    },
+    "Power source" : {
 
     },
     "Pressure" : {
@@ -1815,6 +1858,9 @@
 
     },
     "Recorded top processes · %arg" : {
+
+    },
+    "Recording paused" : {
 
     },
     "Refresh" : {
@@ -2113,6 +2159,9 @@
     "Start %arg?" : {
 
     },
+    "Startup" : {
+
+    },
     "Startup disk" : {
 
     },
@@ -2227,7 +2276,13 @@
     "Thermal pressure" : {
 
     },
+    "Thermal state" : {
+
+    },
     "This Mac" : {
+
+    },
+    "This Mac has no battery." : {
 
     },
     "This file is not a Sightglass settings export." : {
@@ -2243,6 +2298,12 @@
 
     },
     "Threads are counted for your own processes; other users' processes need the optional helper." : {
+
+    },
+    "Time remaining" : {
+
+    },
+    "Time to full" : {
 
     },
     "Timeline" : {
@@ -2410,7 +2471,13 @@
     "Who is using the CPU" : {
 
     },
+    "Who reads and writes" : {
+
+    },
     "Who used the CPU" : {
+
+    },
+    "Who uses the energy" : {
 
     },
     "Why" : {
@@ -2590,6 +2657,9 @@
     "…" : {
 
     },
+    "›" : {
+
+    },
     "→" : {
 
     },
@@ -2613,6 +2683,9 @@
 
     },
     "≈ %arg requests that wrote code" : {
+
+    },
+    "⌘K" : {
 
     }
   },
