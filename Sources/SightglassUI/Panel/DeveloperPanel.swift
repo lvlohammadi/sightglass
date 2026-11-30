@@ -288,6 +288,8 @@ struct WorktreeLine: View {
             }
             .frame(width: 28, alignment: .trailing)
         }
+        // Every row as tall as the one with the icon.
+        .frame(minHeight: 28)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
     }
