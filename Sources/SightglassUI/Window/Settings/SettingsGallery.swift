@@ -9,7 +9,7 @@ final class SettingsGallery: GalleryEntries {
         return SettingsSection.allCases.flatMap { section in
             [full, minimum].map { size in
                 let name = "settings-\(section.rawValue)" + (size == minimum ? "-min" : "")
-                return GalleryEntry(name, size: size, frame: .window) { context in
+                return GalleryEntry(name, size: size, frame: .window, title: String(localized: "Sightglass Settings")) { context in
                     SettingsRoot(settings: context.model.settings, effective: { nil }, section: section,
                                  expanded: section == .menuBar ? [.overview] : [])
                 }

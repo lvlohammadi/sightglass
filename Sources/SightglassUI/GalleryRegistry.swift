@@ -31,14 +31,24 @@ struct GalleryEntry {
     let frame: Frame
     /// Whether this entry waits for `--gallery` (a minute of history) or is drawn on every `--render`.
     let galleryOnly: Bool
+    /// `window` only: the window's title, when it shows one.
+    var title: String?
+    /// `window` only: the height follows the content at the entry's width.
+    var fit: Bool
+    /// `window` only: styles the window as the app styles that particular window.
+    var configure: (@MainActor (NSWindow) -> Void)?
     let build: @MainActor (GalleryContext) -> AnyView
 
     init<V: View>(_ name: String, size: CGSize? = nil, frame: Frame = .panel, galleryOnly: Bool = false,
-                         @ViewBuilder build: @escaping @MainActor (GalleryContext) -> V) {
+                  title: String? = nil, fit: Bool = false, configure: (@MainActor (NSWindow) -> Void)? = nil,
+                  @ViewBuilder build: @escaping @MainActor (GalleryContext) -> V) {
         self.name = name
         self.size = size
         self.frame = frame
         self.galleryOnly = galleryOnly
+        self.title = title
+        self.fit = fit
+        self.configure = configure
         self.build = { AnyView(build($0)) }
     }
 }

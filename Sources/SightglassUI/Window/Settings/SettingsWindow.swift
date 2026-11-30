@@ -88,12 +88,20 @@ struct SettingsRoot: View {
 /// Hook: `AppDelegate.openSettings()` creates it with `SettingsWindow.make(model:effective:)`.
 @MainActor
 enum SettingsWindow {
+    static let styleMask: NSWindow.StyleMask = [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView]
+
+    /// The Settings window's chrome, shared with `--render` so its images match the window.
+    static func style(_ window: NSWindow) {
+        window.styleMask = styleMask
+        window.title = String(localized: "Sightglass Settings")
+        window.titlebarAppearsTransparent = false
+        window.toolbarStyle = .unified
+    }
+
     static func make(settings: AppSettings, effective: @escaping () -> PerformanceMode?) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 620),
-                              styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
-        window.title = String(localized: "Sightglass Settings")
-        window.toolbarStyle = .unified
+                              styleMask: styleMask, backing: .buffered, defer: false)
+        style(window)
         let hosting = NSHostingView(rootView: SettingsRoot(settings: settings, effective: effective))
         hosting.sizingOptions = []
         window.contentView = hosting
