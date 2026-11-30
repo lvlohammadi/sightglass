@@ -23,6 +23,8 @@ public enum PackagesCLI {
       --with-stores       deps: also measure the package stores the folders link to, and count them together
       --no-size           Do not measure sizes
       --cache-file <path> Reuse and update measurements saved in this file
+                          (default: ~/Library/Application Support/Sightglass/scan-cache.json)
+      --refresh           Measure every folder again instead of reusing saved measurements
       --count <n>         Rows to show in tables (default: all)
       --source <name>     updates: homebrew, appstore, feed or macos (repeatable; default: all)
       --online            updates: also check sources that contact other hosts (App Store: itunes.apple.com;
@@ -42,6 +44,9 @@ public enum PackagesCLI {
         var withStores = false
         var measure = true
         var cacheFile: String?
+        var refresh = false
+        /// When the oldest saved measurement this run could reuse was taken (set at run time).
+        var savedSince: Date?
         var count: Int?
         var sources: Set<UpdateSourceKind> = []
         var online = false
@@ -70,6 +75,7 @@ public enum PackagesCLI {
                 o.sources.insert(kind)
             case "--root": o.roots.append(try value(a))
             case "--cache-file": o.cacheFile = try value(a)
+            case "--refresh": o.refresh = true
             case "--count":
                 let text = try value(a)
                 guard let n = Int(text), n > 0 else { throw PackagesUsageError("--count must be a positive number, got \"\(text)\"") }
@@ -88,7 +94,7 @@ public enum PackagesCLI {
 
     /// Runs a command and returns the process exit status.
     public static func run(_ argv: [String]) async -> Int32 {
-        let options: Options
+        var options: Options
         do {
             options = try parse(argv)
         } catch {
@@ -99,8 +105,16 @@ public enum PackagesCLI {
             print(usage)
             return 0
         }
-        let cacheURL = options.cacheFile.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-        let cache = cacheURL.map(ScanCache.load) ?? ScanCache()
+        // Sizes are reused from the saved measurements unless a folder changed (fingerprint and the
+        // file-system event log say so), so a second run takes seconds instead of a minute.
+        let cacheURL = URL(fileURLWithPath: ((options.cacheFile ?? defaultCacheFile.path) as NSString).expandingTildeInPath)
+        let cache = options.refresh ? ScanCache() : ScanCache.load(from: cacheURL)
+        options.savedSince = cache.entries.values.map(\.measuredAt).min()
+        if options.measure, ["deps", "caches", "toolchains"].contains(options.command), isatty(STDERR_FILENO) == 1 {
+            FileHandle.standardError.write(Data((options.savedSince == nil || options.refresh
+                ? "Measuring sizes: every folder is walked once, which can take a minute…\n"
+                : "Measuring sizes: saved measurements are reused where nothing changed…\n").utf8))
+        }
         let scanner = PackagesScanner(sizeScanner: SizeScanner(cache: cache))
         do {
             switch options.command {
@@ -109,7 +123,8 @@ public enum PackagesCLI {
             case "updates": try await updates(options)
             default: try await toolchains(scanner, options)
             }
-            if let cacheURL { try await scanner.sizeScanner.cache.save(to: cacheURL) }
+            if options.measure { try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try await scanner.sizeScanner.cache.save(to: cacheURL) }
             return 0
         } catch {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))
@@ -168,7 +183,7 @@ public enum PackagesCLI {
                       + (o.withStores ? ", including linked stores" : ""))
             }
         }
-        if let m = report.sizeMetrics { print(metricsLine(m, validation: report.validation)) }
+        if let m = report.sizeMetrics { print(metricsLine(m, validation: report.validation)); if let note = reuseNote(m, savedSince: o.savedSince) { print(note) } }
     }
 
     // MARK: caches
@@ -205,7 +220,7 @@ public enum PackagesCLI {
                 .map { "\($0.ecosystem.displayName) \(Format.diskBytes($0.cacheBytes).text)" }.joined(separator: ", "))
         }
         if !jobs.isEmpty { print("Running now: " + jobs.map { "\($0.toolID) \($0.action) (pid \($0.pid))" }.joined(separator: ", ")) }
-        if let metrics { print(metricsLine(metrics, validation: nil)) }
+        if let metrics { print(metricsLine(metrics, validation: nil)); if let note = reuseNote(metrics, savedSince: o.savedSince) { print(note) } }
     }
 
     // MARK: toolchains
@@ -223,7 +238,7 @@ public enum PackagesCLI {
         let home = NSHomeDirectory()
         var toolTable = Table(["ECOSYSTEM", "TOOL", "VERSION", "FROM", "EXECUTABLE"], right: [])
         for t in tools.sorted(by: { ($0.ecosystem, $0.name) < ($1.ecosystem, $1.name) }) {
-            toolTable.add([t.ecosystem.displayName, t.name, t.version.value?.version ?? "—", t.version.value?.source ?? t.version.reason ?? "",
+            toolTable.add([t.ecosystem.displayName, t.name, t.version.value?.version ?? "—", shortened(t.version.value?.source ?? t.version.reason ?? "", home: home),
                            t.executablePath.map { shortened($0, home: home) } ?? "—"])
         }
         print(toolTable.render())
@@ -234,7 +249,7 @@ public enum PackagesCLI {
                        t.size.map { String($0.kilobytes) } ?? "—", text(t.lastUsed), shortened(t.path, home: home)])
         }
         print(table.render())
-        if let metrics { print("\n" + metricsLine(metrics, validation: nil)) }
+        if let metrics { print("\n" + metricsLine(metrics, validation: nil)); if let note = reuseNote(metrics, savedSince: o.savedSince) { print(note) } }
     }
 
     // MARK: updates
@@ -321,6 +336,19 @@ public enum PackagesCLI {
 
     static func shortened(_ path: String, home: String) -> String {
         path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+    }
+
+    static var defaultCacheFile: URL {
+        (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support"))
+            .appendingPathComponent("Sightglass/scan-cache.json")
+    }
+
+    /// Says how old reused sizes are, so a saved figure is never read as fresh.
+    static func reuseNote(_ m: ScanMetrics, savedSince: Date?, now: Date = Date()) -> String? {
+        guard m.rootsReused > 0, let savedSince else { return nil }
+        return "\(m.rootsReused) of \(m.rootsReused + m.rootsWalked) sizes reused from measurements up to "
+            + "\(Format.duration(seconds: max(0, now.timeIntervalSince(savedSince)))) old (unchanged since); --refresh measures again."
     }
 
     static func metricsLine(_ m: ScanMetrics, validation: String?) -> String {
