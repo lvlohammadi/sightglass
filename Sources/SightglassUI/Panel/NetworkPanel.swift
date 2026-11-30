@@ -22,7 +22,8 @@ struct NetworkPanel: View {
     var body: some View {
         let s = model.snapshot
         // A render run draws the fixture everywhere, never this Mac's own network.
-        let fixture = (demo ?? (RenderPrefill.isRendering ? .normal : nil)).map { NetworkPanelModel.demoVitals($0) }
+        // Under --demo the engine's own demo network is the one data set every screen reads.
+        let fixture = (demo ?? (RenderPrefill.isRendering && !DemoMode.isOn ? .normal : nil)).map { NetworkPanelModel.demoVitals($0) }
         let n = fixture?.vitals ?? s?.network
         PanelFrame(module: .network, subtitle: subtitle(n), coordinator: coordinator,
                    condition: model.condition(for: .network), retry: { model.retry() }) {

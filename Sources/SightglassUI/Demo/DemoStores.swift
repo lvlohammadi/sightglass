@@ -79,6 +79,8 @@ enum DemoFixtures {
     static let docker = Owner(id: OwnerID(kind: .containerRuntime, key: "docker"), name: "Docker", bundlePath: "/Applications/Docker.app")
     static let claude = Owner(id: OwnerID(kind: .agentSession, key: "claude-code"), name: "Claude Code")
     static let ollama = Owner(id: OwnerID(kind: .modelServer, key: "ollama"), name: "Ollama", bundlePath: "/Applications/Ollama.app")
+    static let codex = Owner(id: OwnerID(kind: .agentSession, key: "codex"), name: "Codex")
+    static let photos = Owner(id: OwnerID(kind: .app, key: "com.apple.Photos"), name: "Photos", bundlePath: "/System/Applications/Photos.app")
     static let node = Owner(id: OwnerID(kind: .process, key: "node"), name: "node")
 
     // MARK: Developer
@@ -360,7 +362,10 @@ enum DemoFixtures {
     static func report(range: DateInterval, now: Date, windowSeconds: Double? = nil, scope: InterfaceScope = .external,
                        grouping: SiteGrouping = .fullName) -> TrafficReport {
         let end = min(range.end, now)
-        let hours = windowSeconds.map { $0 / 3_600 } ?? max(0, end.timeIntervalSince(range.start)) / 3_600 * 0.42
+        // Only the week the store keeps counts, so a month is never more than seven days of traffic
+        // and every period adds up with the shorter ones.
+        let kept = max(range.start, now.addingTimeInterval(-7 * 86_400))
+        let hours = windowSeconds.map { $0 / 3_600 } ?? max(0, end.timeIntervalSince(kept)) / 3_600 * 0.42
         let slices = slices(scale: hours)
         let rx = slices.reduce(UInt64(0)) { $0 + $1.amount.rxBytes }
         let tx = slices.reduce(UInt64(0)) { $0 + $1.amount.txBytes }
@@ -789,27 +794,38 @@ struct DemoHistory: HistoryQuerying {
         // Safari's memory climbs steadily over the last two and a half hours (the leak finding).
         let climb = 150.0 * 60
         let safariMemory = age < climb ? (1.32 + 0.95 * (1 - age / climb)) * gib : (1.05 + 0.35 * activity + 0.1 * n) * gib
+        // The same apps, at the same sizes, as the live demo engine shows in the panels: a working
+        // afternoon here reads like the panels' "now".
         let owners: [(owner: Owner, cores: Double, memory: Double, netIn: Double, netOut: Double, read: Double, write: Double)] = [
             (DemoFixtures.safari, 0.18 + 0.55 * activity * (0.7 + 0.6 * n), safariMemory, 110_000 * activity * (0.5 + n), 8_000 * activity,
              400_000 * activity, 250_000 * activity),
-            (DemoFixtures.xcode, building ? 4.4 + 0.8 * n : 0.04 + 0.12 * activity, (building ? 3.9 : 2.3) * gib, 2_000 * activity, 400,
-             building ? 30_000_000 : 200_000 * activity, building ? 42_000_000 : 150_000 * activity),
+            (DemoFixtures.xcode, building ? 4.4 + 0.8 * n : 0.05 + 0.75 * activity, (building ? 3.9 : 2.7) * gib, 2_000 * activity, 400,
+             building ? 30_000_000 : 3_000_000 * activity, building ? 42_000_000 : 1_500_000 * activity),
+            (DemoFixtures.claude, agentBusy ? 0.36 + 0.18 * n : 0.01, (agentBusy ? 1.1 : 0.9) * gib, agentBusy ? 3_000 : 50,
+             agentBusy ? 1_800 : 20, 120_000, agentBusy ? 2_400_000 : 0),
+            (DemoFixtures.codex, working ? 0.28 + 0.12 * n : 0.005, 0.32 * gib, working ? 2_000 : 20, working ? 1_200 : 10,
+             60_000, working ? 480_000 : 0),
+            (DemoFixtures.ollama, inferring ? 2.6 : (working ? 0.26 + 0.1 * n : 0.004), (hour > 9 ? 2.0 * gib : 140 * mib), 0, 0,
+             inferring ? 1_000_000 : 0, 0),
+            (DemoFixtures.docker, 0.08 + 0.28 * activity, 1.6 * gib, 12_000 * activity, 3_000 * activity, 900_000 * activity, 560_000 * activity),
             (DemoFixtures.music, working ? 0.05 + 0.02 * n : 0.002, 268 * mib, working ? 46_000 : 0, working ? 900 : 0, 30_000, 4_000),
-            (DemoFixtures.docker, 0.06 + 0.14 * activity, 3.7 * gib, 12_000 * activity, 3_000 * activity, 900_000 * activity, 1_400_000 * activity),
-            (DemoFixtures.claude, agentBusy ? 0.24 + 0.18 * n : 0.01, (agentBusy ? 520 : 410) * mib, agentBusy ? 3_000 : 50,
-             agentBusy ? 1_800 : 20, 120_000, agentBusy ? 260_000 : 0),
-            (DemoFixtures.ollama, inferring ? 2.6 : 0.004, (hour > 13 ? 5.9 * gib : 140 * mib), 0, 0, inferring ? 1_000_000 : 0, 0),
+            (DemoFixtures.photos, 0.02 + 0.06 * activity, 0.26 * gib, 1_000 * activity, 200, 620_000 * activity, 40_000 * activity),
         ]
         let system = 0.28 + 0.2 * activity
         let cores = owners.reduce(system) { $0 + $1.cores }
         let ownerMemory = owners.reduce(0) { $0 + $1.memory }
         let gpu = min(0.95, 0.04 + 0.1 * activity + (inferring ? 0.68 : 0) + (building ? 0.05 : 0))
-        let onBattery = !weekend && hour >= 13.5 && hour < 16.5
-        let charge: Double
+        var onBattery = !weekend && hour >= 13.5 && hour < 16.5
+        var charge: Double
         switch hour {
         case ..<13.5: charge = 1
         case ..<16.5: charge = weekend ? 1 : 1 - 0.095 * (hour - 13.5)
         default: charge = weekend ? 1 : min(1, 0.715 + 0.4 * (hour - 16.5))
+        }
+        // The last three hours: unplugged and draining to the 78% the live demo battery shows.
+        if age < 3 * 3_600 {
+            onBattery = true
+            charge = 0.78 + 0.21 * age / (3 * 3_600)
         }
         let days = (end.timeIntervalSince(t)) / 86_400
         return Moment(
@@ -842,7 +858,8 @@ struct DemoHistory: HistoryQuerying {
             SeriesValue(.gpuUtilization, c(m.gpu * 1e6)),
             SeriesValue(.gpuMemory, c(m.gpuMemory)),
             SeriesValue(.systemEnergy, c(m.watts * ns)),
-            SeriesValue(.cpuTemperature, c((39 + 5.2 * m.cores) * 1_000)),
+            // The panels' range: about 56 °C on a working afternoon, low 70s during a build.
+            SeriesValue(.cpuTemperature, c(min(42 + 4 * m.cores, 79) * 1_000)),
             SeriesValue(.gpuTemperature, c((36 + 30 * m.gpu) * 1_000)),
             SeriesValue(.thermalPressure, m.building ? 1 : 0),
             SeriesValue(.batteryCharge, c(m.charge * 1e6)),

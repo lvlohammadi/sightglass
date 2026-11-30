@@ -111,7 +111,10 @@ import Testing
             #expect(try await !history.series(descriptor, in: week, step: 3_600).points.isEmpty, "\(descriptor.key)")
         }
         let owners = try await history.stackedOwners(.cpuTime, in: day, step: 900, top: 6)
-        #expect(Set(owners.owners.map(\.name)) == ["Safari", "Xcode", "Music", "Docker", "Claude Code", "Ollama"])
+        // The live demo engine's apps, so the window and the panels name the same ones.
+        let apps: Set<String> = ["Safari", "Xcode", "Claude Code", "Codex", "Ollama", "Docker", "Music", "Photos"]
+        #expect(owners.owners.count == 6 && Set(owners.owners.map(\.name)).isSubset(of: apps))
+        #expect(Set(owners.owners.map(\.name)).isSuperset(of: ["Safari", "Xcode", "Claude Code"]))
         #expect(!owners.points.isEmpty)
         let processes = try await history.processTotals(.cpuTime, in: DateInterval(start: now.addingTimeInterval(-3_600), end: now), limit: 5)
         #expect(!processes.processes.isEmpty)

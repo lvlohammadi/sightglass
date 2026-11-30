@@ -14,20 +14,34 @@ final class WindowAreasGallery: GalleryEntries {
     /// Demo state shared by an entry's `prepare` and `build`.
     @MainActor final class Demo {
         let end = Date()
-        lazy var history = PreviewHistory.hour(ending: end)
+        lazy var preview: any HistoryQuerying = PreviewHistory.hour(ending: end)
+        /// Under `--demo`, the app's own demo week and live attribution: the one data set the
+        /// panels, posters and these areas all read. Set by the first `prepare`.
+        var appHistory: (any HistoryQuerying)?
+        weak var model: AppModel?
+        var history: any HistoryQuerying { appHistory ?? preview }
         let empty = InMemoryHistory()
-        lazy var timeline = TimelineViewModel(source: { [history] in history }, now: { [end] in end })
+        lazy var timeline = TimelineViewModel(source: { [unowned self] in history }, now: { [end] in end })
         lazy var timelineEmpty = TimelineViewModel(source: { [empty] in empty }, now: { [end] in end })
-        lazy var apps = AppsViewModel(attribution: { DemoOwners.attribution }, totals: { DemoOwners.totals },
-                                      history: { [history] in history }, now: { [end] in end })
+        lazy var apps = AppsViewModel(attribution: { [unowned self] in model.map { $0.snapshot?.attribution } ?? DemoOwners.attribution },
+                                      totals: { [unowned self] in model.map { AppsTable.totals($0.snapshot) } ?? DemoOwners.totals },
+                                      history: { [unowned self] in history }, now: { [end] in end })
         lazy var appsEmpty = AppsViewModel(attribution: { nil }, totals: { nil }, history: { nil })
         var report: InsightsReport?
         var emptyReport: InsightsReport?
-        lazy var insights = InsightsViewModel(report: { [unowned self] in (report, .ready) }, history: { [history] in history }, persist: false,
+        lazy var insights = InsightsViewModel(report: { [unowned self] in (report, .ready) }, history: { [unowned self] in history }, persist: false,
                                               now: { [end] in end })
         lazy var insightsEmpty = InsightsViewModel(report: { [unowned self] in (emptyReport, .ready) }, history: { [empty] in empty },
                                                    persist: false, now: { [end] in end })
-        lazy var alerts = AlertsViewModel(history: { [history] in history }, persist: false, now: { [end] in end })
+        lazy var alerts = AlertsViewModel(history: { [unowned self] in history }, persist: false, now: { [end] in end })
+
+        /// Points the areas at the app's demo data under `--demo`.
+        func use(_ context: GalleryContext) {
+            guard DemoMode.isOn, appHistory == nil else { return }
+            context.model.historyStore.open()
+            appHistory = context.model.historyStore.reader
+            model = context.model
+        }
         lazy var alertsEmpty = AlertsViewModel(history: { [empty] in empty }, persist: false, now: { [end] in end })
     }
 
@@ -49,7 +63,8 @@ final class WindowAreasGallery: GalleryEntries {
         let demo = MainActor.assumeIsolated { Demo() }
         let size = Self.size
         return [
-            GalleryEntry("area-timeline", size: size, frame: .mainWindow, prepare: { _ in
+            GalleryEntry("area-timeline", size: size, frame: .mainWindow, prepare: { context in
+                demo.use(context)
                 await demo.timeline.load()
                 demo.timeline.select(from: 0.18, to: 0.42)
                 await demo.timeline.summarize()
@@ -58,18 +73,21 @@ final class WindowAreasGallery: GalleryEntries {
             GalleryEntry("area-timeline-empty", size: CGSize(width: size.width, height: 640), frame: .mainWindow, prepare: { _ in
                 await demo.timelineEmpty.load()
             }) { _ in AreaFrame { TimelineContent(vm: demo.timelineEmpty) } },
-            GalleryEntry("area-apps", size: size, frame: .mainWindow, prepare: { _ in
+            GalleryEntry("area-apps", size: size, frame: .mainWindow, prepare: { context in
+                demo.use(context)
                 demo.apps.selection = "app:com.apple.dt.Xcode"
                 await demo.apps.loadInspectorNow()
             }) { _ in AreaFrame { AppsContent(vm: demo.apps) } },
-            GalleryEntry("area-apps-narrow", size: CGSize(width: 860, height: size.height), frame: .mainWindow, prepare: { _ in
+            GalleryEntry("area-apps-narrow", size: CGSize(width: 860, height: size.height), frame: .mainWindow, prepare: { context in
+                demo.use(context)
                 demo.apps.selection = "app:com.apple.dt.Xcode"
                 await demo.apps.loadInspectorNow()
             }) { _ in AreaFrame { AppsContent(vm: demo.apps) } },
             GalleryEntry("area-apps-empty", size: CGSize(width: size.width, height: 520), frame: .mainWindow) { _ in
                 AreaFrame { AppsContent(vm: demo.appsEmpty) }
             },
-            GalleryEntry("area-insights", size: size, frame: .mainWindow, prepare: { _ in
+            GalleryEntry("area-insights", size: size, frame: .mainWindow, prepare: { context in
+                demo.use(context)
                 demo.report = try? await InsightsEngine(history: demo.history).evaluate(.allFindings, at: demo.end)
                 demo.insights.sync()
                 await WhyEntry.askCurrent(demo.insights)
@@ -80,7 +98,8 @@ final class WindowAreasGallery: GalleryEntries {
                 demo.emptyReport = try? await InsightsEngine(history: demo.empty).evaluate(.allFindings, at: demo.end)
                 demo.insightsEmpty.sync()
             }) { _ in AreaFrame { InsightsContent(vm: demo.insightsEmpty, openTimeline: { _ in }) } },
-            GalleryEntry("area-alerts", size: size, frame: .mainWindow, prepare: { _ in
+            GalleryEntry("area-alerts", size: size, frame: .mainWindow, prepare: { context in
+                demo.use(context)
                 await demo.alerts.refreshBacktests()
                 if let rule = demo.alerts.rules.first(where: { demo.alerts.backtests[$0.id]?.firings.isEmpty == false }) ?? demo.alerts.rules.first {
                     demo.alerts.edit(rule)
