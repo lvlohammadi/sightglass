@@ -78,7 +78,7 @@ final class UpdateChecker {
 
     static let releasesURL = URL(string: "https://api.github.com/repos/lvlohammadi/sightglass/releases?per_page=10")!
     static let interval: TimeInterval = 24 * 3600
-    static let lastCheckKey = "updates.lastCheck"
+    static let lastCheckKey = UpdateCheckKeys.selfUpdate
     static let shared = UpdateChecker()
 
     private(set) var state: State = .idle
@@ -104,6 +104,7 @@ final class UpdateChecker {
         self.defaults = defaults
         self.isEnabled = isEnabled
         self.now = now
+        UpdateCheckKeys.migrate(defaults)
         lastCheck = defaults.object(forKey: Self.lastCheckKey) as? Date
     }
 

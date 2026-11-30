@@ -28,7 +28,7 @@ final class AppUpdatesStore {
     static let shared = AppUpdatesStore()
     /// The shortest time between automatic checks.
     static let interval: TimeInterval = 6 * 3600
-    static let lastCheckKey = "updates.lastCheck"
+    static let lastCheckKey = UpdateCheckKeys.appUpdates
     static let reportKey = "updates.lastReport"
     static let notifyKey = "updates.notify"
     static let seenKey = "updates.notified"
@@ -54,6 +54,7 @@ final class AppUpdatesStore {
         self.connections = connections
         self.checker = checker
         self.defaults = defaults
+        UpdateCheckKeys.migrate(defaults)
         if let report {
             self.report = report
         } else if let data = defaults.data(forKey: Self.reportKey) {
