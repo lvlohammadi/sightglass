@@ -21,6 +21,9 @@ struct LensSummary: Equatable {
     /// CPU share of one core per bucket over the last hour, nil where nothing was recorded.
     var hour: [Double?]
     var hourAverage: Double?
+    /// Per bucket: whether anything at all was recorded then. The line breaks only where
+    /// nothing was (asleep, paused); a bucket where this app had no value is bridged over.
+    var recorded: [Bool] = []
     var verdict: Verdict
     /// What "usual" was judged against: this hour of day over the last 7 days (DESIGN.md 15.4),
     /// or, until that much is recorded, the last hour in memory.
@@ -64,7 +67,8 @@ struct LensSummary: Equatable {
         let layer = usage.flatMap { usage in window?.layers.first { $0.owner.id == usage.owner.id } }
         let hour = layer?.values ?? []
         let (verdict, basis) = verdict(now: usage?.cpu.value, comparison: comparison, hour: hour)
-        return LensSummary(appName: appName, usage: usage, hour: hour, hourAverage: layer?.average, verdict: verdict, basis: basis)
+        return LensSummary(appName: appName, usage: usage, hour: hour, hourAverage: layer?.average,
+                           recorded: window?.total.map { $0 != nil } ?? [], verdict: verdict, basis: basis)
     }
 }
 
@@ -98,7 +102,7 @@ struct LensCard: View {
                         figure(String(localized: "Network"), network.map { Format.rate(bytesPerSecond: $0).text + "/s" })
                     }
                 }
-                HourLine(values: summary.hour)
+                HourLine(values: summary.hour, recorded: summary.recorded)
                     .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
                     .frame(height: 36)
                     .overlay(alignment: .bottomLeading) {
@@ -156,9 +160,13 @@ struct LensCard: View {
     }
 }
 
-/// The hour as a line, gaps left open. A shape, not a Canvas (AGENTS.md).
+/// The hour as one line, broken only where nothing at all was recorded. A bucket where the
+/// app had no value of its own (it was not running, or below the kept owners) is bridged,
+/// never drawn as zero. A shape, not a Canvas (AGENTS.md).
 struct HourLine: Shape {
     var values: [Double?]
+    /// Whether anything was recorded per bucket; empty means "every bucket with a value".
+    var recorded: [Bool] = []
 
     func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -166,7 +174,9 @@ struct HourLine: Shape {
         guard values.count > 1 else { return path }
         var drawing = false
         for (i, value) in values.enumerated() {
-            guard let value else { drawing = false; continue }
+            let wasRecorded = i < recorded.count ? recorded[i] : value != nil
+            if !wasRecorded { drawing = false; continue }
+            guard let value else { continue }
             let point = CGPoint(x: rect.minX + rect.width * CGFloat(i) / CGFloat(values.count - 1),
                                 y: rect.maxY - rect.height * CGFloat(value / peak))
             if drawing { path.addLine(to: point) } else { path.move(to: point); drawing = true }

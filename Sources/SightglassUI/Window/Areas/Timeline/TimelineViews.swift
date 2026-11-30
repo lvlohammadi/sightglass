@@ -22,14 +22,19 @@ struct TimelineContent: View {
                 AreaPhaseNote(phase: vm.phase)
             }
             TimelineLanes(vm: vm)
+            // Two cards of one height side by side, then the events across the full width:
+            // no column runs longer than the other.
             HStack(alignment: .top, spacing: 16) {
-                PlayheadOwners(vm: vm).frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(spacing: 16) {
-                    if vm.selection != nil { StretchCard(vm: vm) }
-                    TimelineEvents(vm: vm)
+                PlayheadOwners(vm: vm).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                if vm.selection != nil {
+                    StretchCard(vm: vm).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    TimelineEvents(vm: vm).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .environment(\.areaSectionFills, true)
+            if vm.selection != nil { TimelineEvents(vm: vm) }
         }
         .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)

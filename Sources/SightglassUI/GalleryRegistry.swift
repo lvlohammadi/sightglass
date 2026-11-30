@@ -32,13 +32,18 @@ struct GalleryEntry {
     /// Whether this entry waits for `--gallery` (a minute of history) or is drawn on every `--render`.
     let galleryOnly: Bool
     let build: @MainActor (GalleryContext) -> AnyView
+    /// Awaited before `build`, outside any capture: loads data the view needs (a history read),
+    /// so the image shows the loaded view and not its loading state.
+    let prepare: (@MainActor (GalleryContext) async -> Void)?
 
     init<V: View>(_ name: String, size: CGSize? = nil, frame: Frame = .panel, galleryOnly: Bool = false,
-                         @ViewBuilder build: @escaping @MainActor (GalleryContext) -> V) {
+                  prepare: (@MainActor (GalleryContext) async -> Void)? = nil,
+                  @ViewBuilder build: @escaping @MainActor (GalleryContext) -> V) {
         self.name = name
         self.size = size
         self.frame = frame
         self.galleryOnly = galleryOnly
+        self.prepare = prepare
         self.build = { AnyView(build($0)) }
     }
 }

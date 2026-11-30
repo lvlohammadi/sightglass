@@ -18,26 +18,36 @@ struct AppsContent: View {
                     .frame(width: 200)
                 SearchField(text: $vm.filter).frame(maxWidth: 260)
                 Spacer()
-                AreaPhaseNote(phase: vm.phase)
+                // While waiting for the first sweep the table says so itself.
+                if vm.phase != .loading { AreaPhaseNote(phase: vm.phase) }
             }
             if let owner = vm.pendingQuit {
                 ConfirmationCard(confirmation: AppsViewModel.quitConfirmation(owner), onCancel: { vm.pendingQuit = nil }, onConfirm: { vm.confirmQuit() })
                     .frame(maxWidth: 520)
             }
             if let error = vm.lastError { Chip(text: error, style: .crit) }
-            HStack(alignment: .top, spacing: 16) {
-                Group {
-                    switch vm.mode {
-                    case .apps: OwnerTable(vm: vm)
-                    case .processes: ProcessTable(vm: vm)
-                    }
+            // Side by side when the table keeps its name column beside the inspector; otherwise
+            // the inspector goes below, so no column is ever squeezed to nothing.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    table.frame(minWidth: OwnerTable.minimumWidth, maxWidth: .infinity, alignment: .topLeading)
+                    AppInspector(vm: vm).frame(width: 300)
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                AppInspector(vm: vm).frame(width: 300)
+                VStack(alignment: .leading, spacing: 16) {
+                    table.frame(maxWidth: .infinity, alignment: .topLeading)
+                    AppInspector(vm: vm).frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
         }
         .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private var table: some View {
+        switch vm.mode {
+        case .apps: OwnerTable(vm: vm)
+        case .processes: ProcessTable(vm: vm)
+        }
     }
 }
 
@@ -63,12 +73,17 @@ struct SortHeader: View {
 
 struct OwnerTable: View {
     @Bindable var vm: AppsViewModel
-    static let column: CGFloat = 82
+    static let column: CGFloat = 72
+    /// The owner column never gets less than this; names truncate in the middle beyond it.
+    static let nameMinimum: CGFloat = 150
+    /// Name, five figure columns, GPU, spacing and padding: the narrowest the table may be.
+    static let minimumWidth: CGFloat = nameMinimum + 5 * column + 52 + 6 * 8 + 2 * Tokens.Space.cardPadH + 12
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                SortHeader(title: String(localized: "Owner"), column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
+                SortHeader(title: String(localized: "Owner"), column: .name, sort: $vm.sort, width: nil)
+                    .frame(minWidth: Self.nameMinimum, maxWidth: .infinity, alignment: .leading)
                 SortHeader(title: String(localized: "CPU"), column: .cpu, sort: $vm.sort, width: Self.column)
                 SortHeader(title: String(localized: "Memory"), column: .memory, sort: $vm.sort, width: Self.column)
                 SortHeader(title: String(localized: "Energy"), column: .energy, sort: $vm.sort, width: Self.column)
@@ -78,7 +93,7 @@ struct OwnerTable: View {
             }
             .padding(.bottom, 8)
             Hairline()
-            if vm.current?.attribution == nil {
+            if vm.attribution == nil {
                 QuietNote(text: String(localized: "Waiting for the first process sweep…")).padding(.vertical, 12)
             } else {
                 let rows = vm.rows
@@ -89,8 +104,8 @@ struct OwnerTable: View {
                     }
                 }
                 Hairline()
-                if let remainder = AppsTable.remainder(vm.current?.attribution) { AppRowView(row: remainder, selected: false, quiet: true) }
-                if let total = AppsTable.totals(vm.current) { AppRowView(row: total, selected: false, bold: true) }
+                if let remainder = AppsTable.remainder(vm.attribution) { AppRowView(row: remainder, selected: false, quiet: true) }
+                if let total = vm.totalsRow { AppRowView(row: total, selected: false, bold: true) }
             }
         }
         .padding(Tokens.Space.cardPadH)
@@ -110,11 +125,11 @@ struct AppRowView: View {
                 if let owner = row.owner { Tile(mark: owner.mark, size: 22) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.name).font(bold ? Tokens.Typography.bodyMedium : Tokens.Typography.body)
-                        .foregroundStyle(quiet ? Tokens.Palette.text2 : Tokens.Palette.text1).lineLimit(1)
+                        .foregroundStyle(quiet ? Tokens.Palette.text2 : Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
                     Text(row.kind).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: OwnerTable.nameMinimum, maxWidth: .infinity, alignment: .leading)
             cell(row.cpu); cell(row.memory); cell(row.energy); cell(row.disk); cell(row.network)
             InlineValue(shown: row.gpu).font(Tokens.Typography.mono).frame(width: 52, alignment: .trailing)
         }
@@ -134,7 +149,8 @@ struct ProcessTable: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                SortHeader(title: String(localized: "Process"), column: .name, sort: $vm.sort, width: nil).frame(maxWidth: .infinity, alignment: .leading)
+                SortHeader(title: String(localized: "Process"), column: .name, sort: $vm.sort, width: nil)
+                    .frame(minWidth: OwnerTable.nameMinimum, maxWidth: .infinity, alignment: .leading)
                 Text("Owner").capStyle().frame(width: 150, alignment: .leading)
                 SortHeader(title: String(localized: "CPU"), column: .cpu, sort: $vm.sort, width: 70)
                 SortHeader(title: String(localized: "Memory"), column: .memory, sort: $vm.sort, width: 80)
@@ -148,7 +164,8 @@ struct ProcessTable: View {
                 LazyVStack(spacing: 0) {
                     ForEach(vm.processRows.prefix(200)) { p in
                         HStack(spacing: 8) {
-                            Text(p.name).font(Tokens.Typography.body).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.name).font(Tokens.Typography.body).lineLimit(1).truncationMode(.middle)
+                                .frame(minWidth: OwnerTable.nameMinimum, maxWidth: .infinity, alignment: .leading)
                             Text(p.owner).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 150, alignment: .leading)
                             Text(Format.cpuPercent(p.cpu) + "%").font(Tokens.Typography.mono).frame(width: 70, alignment: .trailing)
                             Text(Format.bytes(p.memory).text).font(Tokens.Typography.mono).frame(width: 80, alignment: .trailing)
@@ -209,7 +226,7 @@ struct AppInspector: View {
                         }
                     }
                 }
-                let belongs = AppsTable.belongsTo(owner, in: vm.current?.attribution)
+                let belongs = AppsTable.belongsTo(owner, in: vm.attribution)
                 if !belongs.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Belongs to").capStyle()

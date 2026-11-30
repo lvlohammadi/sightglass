@@ -66,7 +66,7 @@ public enum SnapshotRenderer {
                 }
             }
             writeStatusItems(model: model, to: directory)
-            writeRegistered(model: model, coordinator: coordinator, gallery: gallery, to: directory)
+            await writeRegistered(model: model, coordinator: coordinator, gallery: gallery, to: directory)
             if gallery {
                 Gallery.writeMenuBar(model: model, to: directory)
                 writePanelGallery(model: model, coordinator: coordinator, to: directory)
@@ -112,11 +112,12 @@ public enum SnapshotRenderer {
     }
 
     /// Every view another file added through `GalleryRegistry`, in dark and light.
-    private static func writeRegistered(model: AppModel, coordinator: PanelCoordinator, gallery: Bool, to directory: URL) {
+    private static func writeRegistered(model: AppModel, coordinator: PanelCoordinator, gallery: Bool, to directory: URL) async {
         for entry in GalleryRegistry.all where gallery || !entry.galleryOnly {
             for dark in [true, false] {
                 let scheme: ColorScheme = dark ? .dark : .light
                 let context = GalleryContext(model: model, coordinator: coordinator, scheme: scheme)
+                if let prepare = entry.prepare { await prepare(context) }
                 let url = directory.appendingPathComponent("\(entry.name)-\(dark ? "dark" : "light").png")
                 switch entry.frame {
                 case .panel:
