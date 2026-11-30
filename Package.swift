@@ -73,6 +73,12 @@ let package = Package(
             dependencies: ["SightglassUI", "SightglassEngine", "SightglassHistory", "SightglassInsights"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
+        // The App Intents live in the app's executable target; their perform() is tested here.
+        .testTarget(
+            name: "SightglassAppTests",
+            dependencies: ["SightglassApp", "SightglassUI", "SightglassEngine"],
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .testTarget(
             name: "SightglassUITests",
             dependencies: ["SightglassUI", "SightglassEngine"],

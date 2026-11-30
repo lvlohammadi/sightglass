@@ -159,3 +159,45 @@ private final class Harness {
         #expect(ReleaseVersion("1.x.3") == nil)
     }
 }
+
+/// The cases 1.0 needs, with the answer shaped exactly as GitHub's API answers.
+@MainActor @Suite struct UpdateCheckerReleaseTests {
+    @Test func aBetaInstallIsOfferedTheStableRelease() async {
+        let harness = Harness()
+        harness.answer(200, "[\(release("v1.0.0")),\(release("v0.1.0-beta.2", prerelease: true)),\(release("v0.1.0-beta.1", prerelease: true))]")
+        let checker = harness.make(current: "0.1.0-beta.2")
+        await checker.check()
+        guard case .available(let offered) = checker.state else { Issue.record("expected available, got \(checker.state)"); return }
+        #expect(offered.tagName == "v1.0.0")
+        // One GET to the releases list, nothing else: no download.
+        #expect(harness.requestCount == 1)
+        #expect(harness.lastRequest?.httpMethod ?? "GET" == "GET")
+        #expect(harness.lastRequest?.url?.path == "/repos/lvlohammadi/sightglass/releases")
+    }
+
+    @Test func aStableInstallIgnoresALaterBetaButTakesALaterRelease() async {
+        let harness = Harness()
+        harness.answer(200, "[\(release("v1.1.0-beta.1", prerelease: true)),\(release("v1.0.0"))]")
+        let checker = harness.make(current: "1.0.0")
+        await checker.check()
+        #expect(checker.state == .upToDate)
+        harness.answer(200, "[\(release("v1.0.1")),\(release("v1.1.0-beta.1", prerelease: true))]")
+        await checker.check()
+        if case .available(let r) = checker.state { #expect(r.tagName == "v1.0.1") } else { Issue.record("\(checker.state)") }
+    }
+
+    /// Against the real GitHub API, only with `SG_LIVE_UPDATES=1` (no network in CI).
+    @Test func liveAgainstGitHub() async throws {
+        guard ProcessInfo.processInfo.environment["SG_LIVE_UPDATES"] != nil else { return }
+        let defaults = UserDefaults(suiteName: "sightglass.test.updates.live.\(UUID().uuidString)")!
+        let old = UpdateChecker(current: "0.1.0-beta.1", defaults: defaults, isEnabled: { true })
+        await old.check()
+        guard case .available(let offered) = old.state else { Issue.record("beta.1 build: \(old.state)"); return }
+        print("live: 0.1.0-beta.1 is offered \(offered.tagName)")
+        #expect(ReleaseVersion(offered.tagName)! > ReleaseVersion("0.1.0-beta.1")!)
+        let latest = UpdateChecker(current: String(offered.tagName.dropFirst()), defaults: defaults, isEnabled: { true })
+        await latest.check()
+        print("live: \(offered.tagName) is \(latest.state)")
+        #expect(latest.state == .upToDate)
+    }
+}
