@@ -125,10 +125,12 @@ final class PermissionCenter {
 struct PermissionPrompt: View {
     let kind: PermissionKind
     @Bindable var center: PermissionCenter
+    /// The gallery draws the prompt even in `--demo`, where the app itself asks for nothing.
+    var showsInDemo = false
 
     var body: some View {
         Group {
-            if DemoMode.isOn {
+            if DemoMode.isOn && !showsInDemo {
                 // The demo data set asks for nothing.
                 EmptyView()
             } else if center.shouldOffer(kind) {

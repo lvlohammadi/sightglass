@@ -16,10 +16,10 @@ final class ShellGallery: GalleryEntries {
                 FirstRunView(settings: context.model.settings, connections: OutboundConnections(defaults: Self.scratch), done: {})
                     .environment(\.layoutDirection, .rightToLeft)
             },
-            GalleryEntry("shell-permissions", size: CGSize(width: 420, height: 330), frame: .window) { _ in
+            GalleryEntry("shell-permissions", size: CGSize(width: 420, height: 330), frame: .window, fit: true) { _ in
                 VStack(spacing: 12) {
-                    PermissionPrompt(kind: .location, center: Self.center(.location, .notAsked))
-                    PermissionPrompt(kind: .notifications, center: Self.center(.notifications, .denied))
+                    PermissionPrompt(kind: .location, center: Self.center(.location, .notAsked), showsInDemo: true)
+                    PermissionPrompt(kind: .notifications, center: Self.center(.notifications, .denied), showsInDemo: true)
                 }
                 .padding(16)
             },
