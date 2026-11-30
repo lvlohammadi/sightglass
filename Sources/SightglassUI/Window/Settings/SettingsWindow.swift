@@ -167,7 +167,7 @@ struct PerformanceSettings: View {
                                 Text(choice.map { "\(Int($0)) s" } ?? String(localized: "Auto")).tag(choice)
                             }
                         }
-                        .pickerStyle(.segmented).labelsHidden()
+                        .settingsPicker().labelsHidden()
                     }
                     .help("Auto: as the performance mode decides. A number: at most that often.")
                 }
@@ -205,6 +205,20 @@ struct NotificationSettings: View {
     var body: some View {
         SettingsGroup(title: String(localized: "Permission")) {
             PermissionRow(kind: .notifications, center: permissions)
+            Text(Self.explanation(permissions.state(.notifications)))
+                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12).padding(.bottom, 10)
+        }
+    }
+
+    /// What the state means for the user, in one sentence.
+    static func explanation(_ state: PermissionState) -> String {
+        switch state {
+        case .granted: String(localized: "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications.")
+        case .notAsked, .outsideApp: String(localized: "Allow notifications so your alert rules and critical findings can tell you when something needs attention.")
+        case .denied: String(localized: "Notifications are turned off for Sightglass in System Settings, so alerts cannot notify you.")
+        case .unavailable: String(localized: "macOS does not let Sightglass ask for notifications on this Mac.")
         }
     }
 }
@@ -215,16 +229,38 @@ struct PermissionRow: View {
     @Bindable var center: PermissionCenter
 
     var body: some View {
-        AdaptiveRow(kind.title) {
+        AdaptiveRow(kind.title) { PermissionControl(kind: kind, center: center) }
+            .help(kind.reason)
+            .task { await center.refresh(kind) }
+    }
+}
+
+/// A permission's state in words, with its action: the primary one prominent.
+struct PermissionControl: View {
+    let kind: PermissionKind
+    @Bindable var center: PermissionCenter
+
+    var body: some View {
+        HStack(spacing: 8) {
             switch center.state(kind) {
-            case .granted: Text("Allowed").foregroundStyle(Tokens.Palette.text2)
-            case .notAsked: Button("Allow") { Task { await center.allow(kind) } }
-            case .denied: Button("Open System Settings") { center.openSettings(kind) }
-            case .unavailable(let reason): Text(reason).foregroundStyle(Tokens.Palette.text2)
+            case .granted:
+                Label(String(localized: "Allowed"), systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(Tokens.Palette.text2)
+            case .notAsked:
+                Text("Not asked yet").foregroundStyle(Tokens.Palette.text2)
+                Button(String(localized: "Allow…")) { Task { await center.allow(kind) } }
+                    .buttonStyle(.borderedProminent)
+            case .outsideApp:
+                // A development build: the same look, with the action unavailable.
+                Text("Not asked yet").foregroundStyle(Tokens.Palette.text2)
+                Button(String(localized: "Allow…")) {}.buttonStyle(.borderedProminent).disabled(true)
+            case .denied:
+                Text("Off in System Settings").foregroundStyle(Tokens.Palette.text2)
+                Button(String(localized: "Open System Settings")) { center.openSettings(kind) }
+            case .unavailable(let reason):
+                Text(reason).foregroundStyle(Tokens.Palette.text2)
             }
         }
-        .help(kind.reason)
-        .task { await center.refresh(kind) }
     }
 }
 
@@ -239,14 +275,14 @@ struct HistorySettingsView: View {
                     Picker("Keep", selection: $history.retentionDays) {
                         ForEach(HistorySettings.retentionChoices, id: \.self) { Text("\($0) days").tag($0) }
                     }
-                    .pickerStyle(.segmented).labelsHidden()
+                    .settingsPicker().labelsHidden()
                 }
                 Hairline()
                 AdaptiveRow(String(localized: "Largest file")) {
                     Picker("Largest file", selection: $history.capMB) {
                         ForEach(HistorySettings.capChoicesMB, id: \.self) { Text($0 >= 1_000 ? "1 GB" : "\($0) MB").tag($0) }
                     }
-                    .pickerStyle(.segmented).labelsHidden()
+                    .settingsPicker().labelsHidden()
                 }
                 .help("When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped.")
                 Hairline()
@@ -268,17 +304,22 @@ struct HistorySettingsView: View {
 struct AboutSettings: View {
     var settings: AppSettings
     @State private var copied = false
-    private var build: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let number = info["CFBundleVersion"] as? String ?? "—"
-        let commit = info["SightglassCommit"] as? String ?? "—"
-        return "\(number) · \(commit)"
+    /// "217 · 0b35681", "217" or nil: only what the bundle states (a `swift run` build has neither).
+    static func build(_ info: [String: Any]) -> String? {
+        let number = (info["CFBundleVersion"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let commit = (info["SightglassCommit"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        switch (number, commit) {
+        case let (n?, c?): return "\(n) · \(c)"
+        case let (n?, nil): return n
+        case let (nil, c?): return c
+        case (nil, nil): return nil
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
+                AppIconImage(size: 64)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Sightglass").font(.title2.weight(.semibold))
                     Text("What is using this Mac, and why.").foregroundStyle(Tokens.Palette.text2)
@@ -286,8 +327,10 @@ struct AboutSettings: View {
             }
             SettingsGroup(title: String(localized: "Version")) {
                 AdaptiveRow(String(localized: "Version")) { Text(SightglassVersion.current).monospacedDigit().textSelection(.enabled) }
-                Hairline()
-                AdaptiveRow(String(localized: "Build")) { Text(build).monospacedDigit().textSelection(.enabled) }
+                if let build = Self.build(Bundle.main.infoDictionary ?? [:]) {
+                    Hairline()
+                    AdaptiveRow(String(localized: "Build")) { Text(build).monospacedDigit().textSelection(.enabled) }
+                }
                 Hairline()
                 AdaptiveRow(String(localized: "Licence")) { Text("MIT") }
             }

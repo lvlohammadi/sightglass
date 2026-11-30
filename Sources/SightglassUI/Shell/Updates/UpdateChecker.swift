@@ -199,16 +199,17 @@ struct UpdateBanner: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Sightglass \(release.version?.description ?? release.tagName) is available", systemImage: "arrow.down.circle")
                     .font(.headline)
-                if let notes = release.body, let text = try? AttributedString(
-                    markdown: String(notes.prefix(600)), options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
-                    Text(text).font(.callout).foregroundStyle(.secondary).lineLimit(8)
+                if let notes = release.body {
+                    ReleaseNotesView(markdown: notes, limit: 8)
                 }
                 HStack {
                     Button("Later") { checker.dismiss() }
-                    Button("Open Release Page") { checker.openReleasePage() }.keyboardShortcut(.defaultAction)
+                    Button("Open Release Page") { checker.openReleasePage() }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }
                 .controlSize(.small)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.quaternary.opacity(0.5)))
         }
@@ -245,5 +246,51 @@ struct UpdateSettingsRow: View {
             guard let last = checker.lastCheck else { return String(localized: "Never checked") }
             return String(localized: "Up to date, checked \(last.formatted(.relative(presentation: .named)))")
         }
+    }
+}
+
+/// Release notes as GitHub writes them: list items ("- ", "* ", "1. ") become bulleted rows,
+/// headings and other lines are paragraphs; each line keeps its inline Markdown (bold, code,
+/// links). At most `limit` lines are shown.
+struct ReleaseNotesView: View {
+    var markdown: String
+    var limit: Int
+
+    enum Line: Equatable { case bullet(String), heading(String), text(String) }
+
+    static func lines(_ markdown: String) -> [Line] {
+        markdown.split(whereSeparator: \.isNewline).compactMap { raw in
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { return nil }
+            for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) { return .bullet(String(line.dropFirst(2))) }
+            if let dot = line.firstIndex(of: "."), line[..<dot].allSatisfy(\.isNumber), !line[..<dot].isEmpty,
+               line[line.index(after: dot)...].hasPrefix(" ") {
+                return .bullet(String(line[line.index(dot, offsetBy: 2)...]))
+            }
+            if line.hasPrefix("#") { return .heading(line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)) }
+            return .text(line)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(Self.lines(markdown).prefix(limit).enumerated()), id: \.offset) { _, line in
+                switch line {
+                case .bullet(let text):
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(verbatim: "•")
+                        Text(Self.inline(text)).fixedSize(horizontal: false, vertical: true)
+                    }
+                case .heading(let text): Text(Self.inline(text)).fontWeight(.semibold)
+                case .text(let text): Text(Self.inline(text)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .font(.callout).foregroundStyle(.secondary)
+    }
+
+    static func inline(_ text: String) -> AttributedString {
+        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(text)
     }
 }

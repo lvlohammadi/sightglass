@@ -287,11 +287,17 @@ public enum SnapshotRenderer {
         let root = view
             .frame(width: size.width, height: fit ? nil : size.height)
             .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+            // As a person sees the window while using it, not greyed as an inactive window.
+            .environment(\.controlActiveState, .key)
         let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
         window.contentView = hosting
         var content = size
-        if fit { content.height = ceil(hosting.fittingSize.height) }
+        if fit {
+            let measured = NSHostingController(rootView: root)
+                .sizeThatFits(in: NSSize(width: size.width, height: CGFloat.greatestFiniteMagnitude)).height
+            if measured.isFinite, measured >= 1 { content.height = ceil(measured) }
+        }
         window.setContentSize(content)
         // Laid out by the window server but never on a display: far beyond every screen, where
         // `OffscreenWindow` keeps it (AppKit would otherwise move a titled window on screen).
@@ -361,6 +367,12 @@ public enum SnapshotRenderer {
 /// A window that stays wherever it is put, so a capture can happen off every display.
 final class OffscreenWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    /// Drawn as the active window, as a person sees Settings while using it: an inactive window
+    /// greys its prominent buttons and pales its checkboxes. The app is never activated, so
+    /// nothing is taken from the window the person is working in.
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    override var canBecomeKey: Bool { true }
 
     /// A point to the left of and below every screen.
     @MainActor

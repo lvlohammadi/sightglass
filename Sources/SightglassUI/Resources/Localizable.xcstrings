@@ -348,6 +348,9 @@
     "About" : {
 
     },
+    "About performance modes" : {
+
+    },
     "Accent" : {
 
     },
@@ -396,7 +399,13 @@
     "Allow in Login Items…" : {
 
     },
+    "Allow notifications so your alert rules and critical findings can tell you when something needs attention." : {
+
+    },
     "Allowed" : {
+
+    },
+    "Allow…" : {
 
     },
     "App" : {
@@ -1255,9 +1264,6 @@
     "Name" : {
 
     },
-    "Needs the app bundle" : {
-
-    },
     "Network" : {
 
     },
@@ -1363,6 +1369,9 @@
     "Not among this hour's busiest" : {
 
     },
+    "Not asked yet" : {
+
+    },
     "Not checked yet." : {
 
     },
@@ -1405,6 +1414,9 @@
     "Notifications" : {
 
     },
+    "Notifications are turned off for Sightglass in System Settings, so alerts cannot notify you." : {
+
+    },
     "Notify for critical findings" : {
 
     },
@@ -1424,6 +1436,9 @@
 
     },
     "Off" : {
+
+    },
+    "Off in System Settings" : {
 
     },
     "On disk" : {
@@ -1602,6 +1617,9 @@
           }
         }
       }
+    },
+    "Performance mode" : {
+
     },
     "Permission" : {
 
@@ -2322,6 +2340,9 @@
     "Week" : {
 
     },
+    "What each mode reads and what it costs" : {
+
+    },
     "What is using this Mac, and why." : {
 
     },
@@ -2377,6 +2398,9 @@
 
     },
     "Written" : {
+
+    },
+    "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {
 
     },
     "about %arg of battery" : {
@@ -2440,6 +2464,9 @@
 
     },
     "macOS asks for an administrator's password. Nothing is installed without it." : {
+
+    },
+    "macOS does not let Sightglass ask for notifications on this Mac." : {
 
     },
     "macOS reports GPU use for the whole machine, not per app." : {

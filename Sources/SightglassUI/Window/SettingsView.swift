@@ -38,7 +38,7 @@ struct MenuBarSettings: View {
                         Text("2 s").tag(2.0)
                         Text("5 s").tag(5.0)
                     }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    .settingsPicker().labelsHidden().fixedSize()
                 }
                 .help("macOS 27 spends about 1% of one core redrawing a menu bar item once a second. Panels always update every second; recording is not affected.")
                 Hairline()
@@ -194,21 +194,49 @@ struct AdaptiveRow<Content: View>: View {
         self.content = content()
     }
 
+    /// One rule for every row: the label and its control share a line. When the control does not
+    /// fit beside the label, segmented controls become a pop-up menu (`settingsPicker()`), still
+    /// on the same line; only a row that does not fit even then puts its control under the label.
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                Text(title).lineLimit(1).fixedSize()
-                Spacer(minLength: 12)
-                HStack(spacing: 8) { content }.fixedSize()
-            }
+            line(compact: false)
+            line(compact: true)
             VStack(alignment: .leading, spacing: 6) {
                 Text(title)
-                HStack(spacing: 8) { content }
+                HStack(spacing: 8) { content }.environment(\.compactSettingsControls, true)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+extension AdaptiveRow {
+    private func line(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text(title).lineLimit(1).fixedSize()
+            Spacer(minLength: 12)
+            HStack(spacing: 8) { content }.fixedSize().environment(\.compactSettingsControls, compact)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Set by `AdaptiveRow` when its control must be narrow to stay beside its label.
+    @Entry var compactSettingsControls = false
+}
+
+/// A settings picker: segmented where there is room, a pop-up menu where there is not.
+private struct SettingsPickerStyle: ViewModifier {
+    @Environment(\.compactSettingsControls) private var compact
+    func body(content: Content) -> some View {
+        if compact { content.pickerStyle(.menu).fixedSize() } else { content.pickerStyle(.segmented) }
+    }
+}
+
+extension View {
+    /// Use instead of `.settingsPicker()` inside an `AdaptiveRow`.
+    func settingsPicker() -> some View { modifier(SettingsPickerStyle()) }
 }
 
 /// Grouping, spacing, width and labels of the menu bar items (DESIGN.md 16.5).
@@ -233,7 +261,7 @@ private struct MenuBarLayoutRows: View {
                     ForEach(MenuBarLayout.gapPresets, id: \.value) { Text($0.title).tag($0.value) }
                     if !MenuBarLayout.gapPresets.contains(where: { $0.value == layout.gap }) { Text("Custom").tag(CGFloat(-1)) }
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .settingsPicker().labelsHidden().fixedSize()
                 Slider(value: binding(\.gap), in: MenuBarLayout.gapRange, step: 1).frame(width: 90).controlSize(.small)
                     .accessibilityValue("\(Int(layout.gap)) points")
                 points(layout.gap)
@@ -251,7 +279,7 @@ private struct MenuBarLayoutRows: View {
                 Picker("Width", selection: binding(\.width)) {
                     ForEach(MenuBarLayout.WidthMode.allCases, id: \.self) { Text($0.title).tag($0).help($0.help) }
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .settingsPicker().labelsHidden().fixedSize()
             }
             .help(layout.width.help)
             Hairline()
@@ -259,7 +287,7 @@ private struct MenuBarLayoutRows: View {
                 Picker("Labels", selection: binding(\.labels)) {
                     ForEach(MenuBarLayout.Labels.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                .settingsPicker().labelsHidden().fixedSize()
             }
         }
     }
@@ -302,7 +330,7 @@ private struct LookRow<V: Hashable>: View {
             Picker(title, selection: $selection) {
                 ForEach(options, id: \.self) { Text($0[keyPath: label]).tag($0) }
             }
-            .pickerStyle(.segmented).labelsHidden()
+            .settingsPicker().labelsHidden()
         }
     }
 }
@@ -314,14 +342,17 @@ private struct ItemRow: View {
     var item: AppSettings.Item
     var index: Int
     @State var expanded = false
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Button { expanded.toggle() } label: {
-                    Image(systemName: "chevron.right")
+                    // Points the reading direction's way when closed (mirrored right to left)
+                    // and down when open.
+                    Image(systemName: "chevron.forward")
                         .font(.system(size: 10, weight: .semibold))
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .rotationEffect(.degrees(expanded ? (layoutDirection == .rightToLeft ? -90 : 90) : 0))
                         .frame(width: 14, height: 14)
                         .contentShape(Rectangle())
                 }
@@ -418,7 +449,7 @@ private struct CellEditor: View {
         Picker("Colour", selection: $spec.options.colour) {
             ForEach(ItemColour.allCases, id: \.self) { Text($0.title).tag($0) }
         }
-        .pickerStyle(.segmented).labelsHidden().fixedSize()
+        .settingsPicker().labelsHidden().fixedSize()
         .help("Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look.")
     }
 }
