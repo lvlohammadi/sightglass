@@ -8,6 +8,7 @@ struct PowerPanel: View {
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
     @State private var recorded = RecordedSeries()
+    @State private var recordedOwners = RecordedOwners()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
     @State private var graphPlayhead = GraphPlayhead()
@@ -30,9 +31,11 @@ struct PowerPanel: View {
                     PanelGraph(values: range.isRecorded ? recorded.values(.systemEnergy) : model.history.systemPowerWatts,
                                color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
                                label: String(localized: "System power over \(range.spokenSpan)"), times: range.isRecorded ? recorded.times : model.history.times,
-                               format: { Format.power($0).text }, playhead: graphPlayhead)
+                               format: { Format.power($0).text }, playhead: graphPlayhead,
+                               stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0) } : nil,
+                               extras: range.isRecorded ? recorded.extras(.systemEnergy) : nil)
                         .overlay { RecordedNote(series: recorded, range: range) }
-                    if range == .hour, let window = model.ownerWindow {
+                    if let window = range == .hour ? model.ownerWindow : (range.isRecorded ? recordedOwners.window : nil) {
                         ActivityStrips(window: window, color: Tokens.Palette.power, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
                             .padding(.horizontal, 6)
                     }
@@ -136,14 +139,24 @@ struct PowerPanel: View {
         }
         .onChange(of: range, initial: true) { _, new in
             graphPlayhead.reset()
-            recorded.load([.systemEnergy], range: new, store: model.historyStore)
+            loadRecorded(new)
             model.requestOwnerWindow(new == .hour ? .energy : nil)
         }
-        .onDisappear { recorded.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
+        // Sideways scroll pans a recorded range; a pinch steps between ranges.
+        .onChange(of: graphPlayhead.panOffset) { _, _ in loadRecorded(range) }
+        .graphNavigation(range: $range, playhead: graphPlayhead)
+        .onDisappear { recorded.clear(); recordedOwners.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
         .gpuPower(model: model)
     }
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.
+
+    /// The recorded range's series and owners, ending `panOffset` before now.
+    private func loadRecorded(_ range: GraphRange) {
+        let end = Date().addingTimeInterval(graphPlayhead.panOffset)
+            recorded.load([.systemEnergy], range: range, store: model.historyStore, now: end)
+            recordedOwners.load(.energy, band: .systemEnergy, range: range, store: model.historyStore, now: end)
+    }
     private func adapterText(_ b: BatteryVitals) -> Shown {
         if let watts = b.adapterWatts.value { return Shown(text: Format.power(watts).text) }
         if b.isOnACPower.value == false { return Shown(text: String(localized: "Not connected")) }

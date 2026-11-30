@@ -16,7 +16,23 @@ final class RecordedSeries {
     private(set) var values: [SeriesDescriptor: [Double?]] = [:]
     private(set) var times: [Date] = []
     private(set) var range: GraphRange?
+    /// Per bucket, the lowest and highest single sample of each series (the min-to-max band).
+    private(set) var lower: [SeriesDescriptor: [Double?]] = [:]
+    private(set) var upper: [SeriesDescriptor: [Double?]] = [:]
+    /// The same series over the period before, bucket for bucket (the dotted line).
+    private(set) var previous: [SeriesDescriptor: [Double?]] = [:]
+    /// Moments worth marking on the graph, with their bucket.
+    private(set) var markers: [GraphMarker] = []
+    /// Stretches with nothing recorded, as bucket ranges.
+    private(set) var gaps: [ClosedRange<Int>] = []
     @ObservationIgnored private var task: Task<Void, Never>?
+
+    /// The band, previous period, markers and gaps of one series, scaled to a graph's units.
+    func extras(_ descriptor: SeriesDescriptor, scale: Double = 1) -> GraphExtras {
+        func scaled(_ v: [Double?]?) -> [Double?] { (v ?? []).map { $0.map { $0 * scale } } }
+        return GraphExtras(lower: scaled(lower[descriptor]), upper: scaled(upper[descriptor]),
+                           previous: scaled(previous[descriptor]), markers: markers, gaps: gaps)
+    }
 
     func values(_ descriptor: SeriesDescriptor) -> [Double?] { values[descriptor] ?? [] }
 
@@ -36,31 +52,62 @@ final class RecordedSeries {
         let slots = range.slots
         task = Task { [weak self] in
             var out: [SeriesDescriptor: [Double?]] = [:]
+            var extras = Extras()
             var failure: String?
+            let step = range.span / Double(slots)
+            let before = DateInterval(start: interval.start.addingTimeInterval(-range.span), end: interval.start)
             for descriptor in descriptors {
                 do {
-                    let result = try await reader.series(descriptor, in: interval, step: range.span / Double(slots))
+                    let result = try await reader.series(descriptor, in: interval, step: step)
                     out[descriptor] = Self.bucket(result.points, in: interval, slots: slots)
+                    extras.lower[descriptor] = Self.bucket(result.points.map { (start: $0.start, end: $0.end, value: $0.minimum) }, in: interval, slots: slots)
+                    extras.upper[descriptor] = Self.bucket(result.points.map { (start: $0.start, end: $0.end, value: $0.maximum) }, in: interval, slots: slots)
+                    if let earlier = try? await reader.series(descriptor, in: before, step: step) {
+                        extras.previous[descriptor] = Self.bucket(earlier.points, in: before, slots: slots)
+                    }
                 } catch {
                     failure = "History could not be read"
                 }
             }
+            if let marks = try? await reader.markers(in: interval, kinds: [.spike, .thermalChange, .alert, .finding, .drop]) {
+                extras.markers = marks.compactMap { GraphMarker($0, interval: interval, slots: slots) }
+            }
+            if let gaps = try? await reader.gaps(in: interval) {
+                extras.gaps = RecordedOwners.gaps(gaps, interval: interval, slots: slots)
+            }
             guard !Task.isCancelled else { return }
-            let times = (0..<slots).map { interval.start.addingTimeInterval(range.span / Double(slots) * (Double($0) + 0.5)) }
-            self?.apply(out, times: times, failure: failure)
+            let times = (0..<slots).map { interval.start.addingTimeInterval(step * (Double($0) + 0.5)) }
+            self?.apply(out, extras: extras, times: times, failure: failure)
         }
     }
+
+    /// Waits for the load in flight, for renders that must draw the loaded graph.
+    func wait() async { await task?.value }
 
     func clear() {
         task?.cancel()
         range = nil
         values = [:]
         times = []
+        lower = [:]; upper = [:]; previous = [:]; markers = []; gaps = []
         state = .idle
     }
 
-    private func apply(_ out: [SeriesDescriptor: [Double?]], times: [Date], failure: String?) {
+    private struct Extras {
+        var lower: [SeriesDescriptor: [Double?]] = [:]
+        var upper: [SeriesDescriptor: [Double?]] = [:]
+        var previous: [SeriesDescriptor: [Double?]] = [:]
+        var markers: [GraphMarker] = []
+        var gaps: [ClosedRange<Int>] = []
+    }
+
+    private func apply(_ out: [SeriesDescriptor: [Double?]], extras: Extras, times: [Date], failure: String?) {
         values = out
+        lower = extras.lower
+        upper = extras.upper
+        previous = extras.previous
+        markers = extras.markers
+        gaps = extras.gaps
         self.times = times
         if let failure, out.isEmpty {
             state = .unavailable(failure)
@@ -93,4 +140,40 @@ final class RecordedSeries {
         }
         return (0..<slots).map { counts[$0] > 0 ? sums[$0] / Double(counts[$0]) : nil }
     }
+}
+
+/// A recorded moment on a panel graph: its bucket and what to say about it.
+struct GraphMarker: Equatable, Sendable {
+    enum Kind: Equatable, Sendable { case spike, thermal, alert, finding, drop }
+    var bucket: Int
+    var kind: Kind
+    var detail: String
+
+    init(bucket: Int, kind: Kind, detail: String) {
+        self.bucket = bucket; self.kind = kind; self.detail = detail
+    }
+
+    init?(_ marker: Marker, interval: DateInterval, slots: Int) {
+        guard slots > 0, interval.contains(marker.time) else { return nil }
+        let kind: Kind
+        switch marker.kind {
+        case .spike: kind = .spike
+        case .thermalChange: kind = .thermal
+        case .alert: kind = .alert
+        case .finding: kind = .finding
+        case .drop: kind = .drop
+        default: return nil
+        }
+        let index = Int((marker.time.timeIntervalSince(interval.start) / (interval.duration / Double(slots))).rounded(.down))
+        self.init(bucket: min(max(index, 0), slots - 1), kind: kind, detail: marker.detail)
+    }
+}
+
+/// What a recorded panel graph draws around its line (DESIGN.md 7.1.1).
+struct GraphExtras: Equatable {
+    var lower: [Double?] = []
+    var upper: [Double?] = []
+    var previous: [Double?] = []
+    var markers: [GraphMarker] = []
+    var gaps: [ClosedRange<Int>] = []
 }

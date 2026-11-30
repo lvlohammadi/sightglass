@@ -52,6 +52,9 @@
         }
       }
     },
+    "%arg Wh" : {
+
+    },
     "%arg agents" : {
 
     },
@@ -89,6 +92,9 @@
           }
         }
       }
+    },
+    "%arg core-min" : {
+
     },
     "%arg days" : {
 
@@ -557,6 +563,16 @@
     "Available when Sightglass runs from Applications" : {
 
     },
+    "Average %arg%arg%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Average %1$arg%2$arg%%"
+          }
+        }
+      }
+    },
     "Average load of the performance and efficiency cores. The line under each cluster is its frequency, read from IOReport while this panel is open." : {
 
     },
@@ -992,6 +1008,9 @@
     "Efficient" : {
 
     },
+    "Ending %arg" : {
+
+    },
     "Energy" : {
 
     },
@@ -1404,6 +1423,9 @@
     "Lower than usual" : {
 
     },
+    "Lowest to highest sample in each step" : {
+
+    },
     "M" : {
       "comment" : "Medium block size"
     },
@@ -1814,10 +1836,16 @@
     "Nothing recorded at this moment." : {
 
     },
+    "Nothing recorded in this stretch" : {
+
+    },
     "Nothing recorded yet" : {
 
     },
     "Nothing running here." : {
+
+    },
+    "Nothing was recorded: the Mac was asleep or Sightglass was not running" : {
 
     },
     "Notification preview" : {
@@ -1959,6 +1987,9 @@
 
     },
     "Options for %arg" : {
+
+    },
+    "Other" : {
 
     },
     "Overall" : {
@@ -2813,6 +2844,9 @@
     "The runtime did not report restarts" : {
 
     },
+    "The same span before this one" : {
+
+    },
     "The sightglass command was not found" : {
 
     },
@@ -3194,6 +3228,9 @@
     "amber warning · red critical" : {
 
     },
+    "at %arg" : {
+
+    },
     "band: usual here" : {
 
     },
@@ -3344,6 +3381,9 @@
 
     },
     "out %arg" : {
+
+    },
+    "peak %arg%%" : {
 
     },
     "read %arg" : {

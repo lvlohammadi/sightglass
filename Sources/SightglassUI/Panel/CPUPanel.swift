@@ -10,6 +10,7 @@ struct CPUPanel: View {
     @State private var playhead: Int?
     @State private var pinned = false
     @State private var recorded = RecordedSeries()
+    @State private var recordedOwners = RecordedOwners()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
     @State private var graphPlayhead = GraphPlayhead()
@@ -45,7 +46,7 @@ struct CPUPanel: View {
             playhead = nil; pinned = false
             graphPlayhead.reset()
             model.requestOwnerWindow(new == .hour ? .cpu : nil)
-            recorded.load([.cpuTotal, .gpuUtilization], range: new, store: model.historyStore)
+            loadRecorded(new)
             baseline.load(.series(.cpuTotal), span: new.span, store: model.historyStore)
         }
         .onChange(of: pastInterval) { _, interval in
@@ -54,7 +55,10 @@ struct CPUPanel: View {
         .onChange(of: listMode) { _, mode in
             pastProcesses.load(.cpuTime, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
         }
-        .onDisappear { model.requestOwnerWindow(nil); recorded.clear(); graphPlayhead.reset() }
+        // Sideways scroll pans a recorded range; a pinch steps between ranges.
+        .onChange(of: graphPlayhead.panOffset) { _, _ in loadRecorded(range) }
+        .graphNavigation(range: $range, playhead: graphPlayhead)
+        .onDisappear { model.requestOwnerWindow(nil); recorded.clear(); recordedOwners.clear(); graphPlayhead.reset() }
         .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         .clusterFrequency(model: model)
     }
@@ -64,8 +68,14 @@ struct CPUPanel: View {
             let cores = Double(max(s?.machine.coreCount ?? 1, 1))
             PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
                        label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times, playhead: graphPlayhead,
-                       band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores))
+                       band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores),
+                       stack: recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / cores) },
+                       extras: recorded.extras(.cpuTotal, scale: 1 / cores))
                 .overlay { RecordedNote(series: recorded, range: range) }
+            if let window = recordedOwners.window {
+                ActivityStrips(window: window, color: Tokens.Palette.cpu, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
+                    .padding(.horizontal, 6)
+            }
             PlayheadBar(playhead: graphPlayhead, model: model)
         } else if range == .live || model.ownerWindow == nil {
             let cores = Double(max(s?.machine.coreCount ?? 1, 1))
@@ -89,6 +99,13 @@ struct CPUPanel: View {
     }
 
     /// The last hour stacked by owner, with a playhead and one activity strip per owner.
+
+    /// The recorded range's series and owners, ending `panOffset` before now.
+    private func loadRecorded(_ range: GraphRange) {
+        let end = Date().addingTimeInterval(graphPlayhead.panOffset)
+            recorded.load([.cpuTotal, .gpuUtilization], range: range, store: model.historyStore, now: end)
+            recordedOwners.load(.cpuTime, band: .cpuTotal, range: range, store: model.historyStore, now: end)
+    }
     private func history(_ window: HistoryWindow, cores: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HistoryGraph(window: window, color: Tokens.Palette.cpu, ceiling: Double(max(cores, 1)), playhead: $playhead, pinned: $pinned)

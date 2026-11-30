@@ -8,6 +8,8 @@ struct MemoryPanel: View {
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
     @State private var recorded = RecordedSeries()
+    @State private var recordedOwners = RecordedOwners()
+    @State private var pressureBands = PressureBandsModel()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
     @State private var graphPlayhead = GraphPlayhead()
@@ -29,11 +31,20 @@ struct MemoryPanel: View {
                     }
                     ZStack {
                         let total = Double(max(m?.totalBytes ?? 1, 1))
+                        // Amber and red where pressure was warning or critical in the recorded range.
+                        if range.isRecorded, !pressureBands.levels.isEmpty {
+                            PressureBandsView(levels: pressureBands.levels)
+                                .frame(height: 64 * Look.current.graphScale)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .allowsHitTesting(false)
+                        }
                         let times = range.isRecorded ? recorded.times : model.history.times
                         PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
                                    color: Tokens.Palette.memory, range: range,
                                    label: String(localized: "Memory in use over \(range.spokenSpan)"), times: times, playhead: graphPlayhead,
-                                   band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total))
+                                   band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total),
+                                   stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / total) } : nil,
+                                   extras: range.isRecorded ? recorded.extras(.memoryUsed, scale: 1 / total) : nil)
                         SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
                                    slots: range.slots, ceiling: 1)
                             .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
@@ -41,7 +52,7 @@ struct MemoryPanel: View {
                             .allowsHitTesting(false)
                         RecordedNote(series: recorded, range: range)
                     }
-                    if range == .hour, let window = model.ownerWindow {
+                    if let window = range == .hour ? model.ownerWindow : (range.isRecorded ? recordedOwners.window : nil) {
                         ActivityStrips(window: window, color: Tokens.Palette.memory, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
                             .padding(.horizontal, 6)
                     }
@@ -57,6 +68,13 @@ struct MemoryPanel: View {
             }
             let sec_owners = Group {
                 owners
+                // Insights beside the list: a large idle holder, and leak suspects; nothing when none.
+                IdleMemoryCard(model: model)
+                LeakSuspects(model: model)
+            }
+            let sec_relief = Group {
+                FreeMemoryCard(model: model)
+                    .padding(.horizontal, 4)
             }
             // Optional sections in the owner's order (Settings › Menu bar › Module panels).
             ForEach(model.settings.appearance.sections(.memory).visible(.memory), id: \.self) { section in
@@ -64,6 +82,7 @@ struct MemoryPanel: View {
                 case .graph: sec_graph
                 case .facts: sec_facts
                 case .owners: sec_owners
+                case .relief: sec_relief
                 default: EmptyView()
                 }
             }
@@ -77,7 +96,7 @@ struct MemoryPanel: View {
         }
         .onChange(of: range, initial: true) { _, new in
             graphPlayhead.reset()
-            recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore)
+            loadRecorded(new)
             model.requestOwnerWindow(new == .hour ? .memory : nil)
             baseline.load(.series(.memoryUsed), span: new.span, store: model.historyStore)
         }
@@ -87,11 +106,27 @@ struct MemoryPanel: View {
         .onChange(of: listMode) { _, mode in
             pastProcesses.load(.memory, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
         }
-        .onDisappear { recorded.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
+        // Sideways scroll pans a recorded range; a pinch steps between ranges.
+        .onChange(of: graphPlayhead.panOffset) { _, _ in loadRecorded(range) }
+        .graphNavigation(range: $range, playhead: graphPlayhead)
+        .onDisappear { recorded.clear(); recordedOwners.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
     }
 
     private var pastInterval: DateInterval? { RecordedProcesses.interval(playhead: graphPlayhead, range: range) }
 
+
+    /// The recorded range's series and owners, ending `panOffset` before now.
+    private func loadRecorded(_ range: GraphRange) {
+        let end = Date().addingTimeInterval(graphPlayhead.panOffset)
+            recorded.load([.memoryUsed, .swapUsed], range: range, store: model.historyStore, now: end)
+            recordedOwners.load(.memory, band: .memoryUsed, range: range, store: model.historyStore, now: end)
+        if range.isRecorded {
+            let store = model.historyStore
+            store.open()
+            let interval = DateInterval(start: end.addingTimeInterval(-range.span), end: end)
+            Task { await pressureBands.load(store.reader, range: interval, slots: range.slots) }
+        }
+    }
     private func legend(_ title: String, _ color: Color) -> some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
