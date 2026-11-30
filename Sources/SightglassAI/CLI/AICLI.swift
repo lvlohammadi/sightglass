@@ -24,13 +24,21 @@ public enum AICLI {
       --endpoint <kind>@<port>   Also ask this local server (kind: ollama, lm-studio, openai-compatible)
       --speed-test <model>       models: run one speed test against <model> on the first server that lists it
       --provider <id>            status: read this provider's public status page (anthropic, openai, cursor, github)
-      --online                   Allows the provider status connection; the host contacted is printed (off otherwise)
+      --online                   status: allows the provider status connection; the host contacted is printed (off otherwise)
       --interval <s>             models: seconds between the two samples a CPU rate needs (0.2 to 60, default 1)
       --now <time>               usage: read as if at this ISO 8601 time, so a closed window can be checked by hand
       --time-zone <id>           usage: count "today" in this zone (default: the Mac's)
       --codex-cli                usage: ask the installed codex command for the plan's limits now (Codex contacts its server)
       --json                     Machine-readable output
     """
+
+    static let subcommands = ["models", "usage", "status", "statusline"]
+
+    /// `ai --help` is the family's help; `ai <sub> --help` is that subcommand's own.
+    static func help(for arguments: [String]) -> String {
+        guard let sub = arguments.first(where: subcommands.contains) else { return help }
+        return CLIUsage.subcommandHelp(help, command: "ai \(sub)", siblings: subcommands)
+    }
 
     struct Options {
         struct Problem: Error { var message: String }
@@ -115,7 +123,7 @@ public enum AICLI {
 
     /// Runs `arguments` (the words after `ai`) and returns the exit status.
     public static func run(_ arguments: [String]) async -> Int32 {
-        if arguments.contains("--help") || arguments.contains("-h") { print(help); return 0 }
+        if arguments.contains("--help") || arguments.contains("-h") { print(help(for: arguments)); return 0 }
         if arguments.first == "statusline" {
             // Claude Code runs this after every response with a JSON payload on standard input.
             let payload = FileHandle.standardInput.readDataToEndOfFile()

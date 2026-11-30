@@ -24,7 +24,7 @@ public enum SightglassCommand {
         do {
             let arguments = try Arguments.parse(Array(CommandLine.arguments.dropFirst()))
             switch arguments.command {
-            case .help: print(Arguments.usage)
+            case .help: print(arguments.helpFor.map(Arguments.usage(for:)) ?? Arguments.usage)
             case .version: print("sightglass \(SightglassVersion.current)")
             case .vitals: try await Commands.vitals(arguments)
             case .top: try await Commands.top(arguments)

@@ -138,3 +138,94 @@ extension CLIUsage {
         return isDirectory.boolValue ? nil : "\(flag): \(path) is a file, not a folder"
     }
 }
+
+extension CLIUsage {
+    /// `text` with the home folder written as `~`, so help and paths never print the account name.
+    public static func tilde(_ text: String) -> String {
+        let home = NSHomeDirectory()
+        guard home.count > 1 else { return text }
+        return text.replacingOccurrences(of: home, with: "~")
+    }
+
+    /// One subcommand's help, cut from the help its family shares: its usage line, its own
+    /// summary line, the options that apply to it and the closing notes.
+    ///
+    /// An option whose summary starts with a subcommand's name and a colon ("quality: …", or
+    /// "net quality: …; net verify: …") applies only to the subcommands it names; that prefix is
+    /// dropped. `command` is how it is typed ("net apps", "why"); `siblings` are the last words
+    /// of every subcommand in the family, so only those count as scopes.
+    public static func subcommandHelp(_ shared: String, command: String, siblings: [String]) -> String {
+        let words = command.split(separator: " ").map(String.init)
+        let name = words.last ?? command
+        let lines = shared.components(separatedBy: "\n")
+        var out: [String] = []
+
+        // Usage: the family's line for this command, or a plain one.
+        let usage = lines.first { $0.contains("sightglass \(command) ") || $0.hasSuffix("sightglass \(command)") }
+            .map { $0.replacingOccurrences(of: "Usage:", with: "").trimmingCharacters(in: .whitespaces) }
+        out.append("Usage: " + (usage ?? "sightglass \(command) [options]"))
+
+        // Its summary line ("  net apps   By app…").
+        if let line = lines.first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix(command + " ") && $0.hasPrefix("  ") }) {
+            out.append("")
+            out.append("  " + line.trimmingCharacters(in: .whitespaces).dropFirst(command.count).trimmingCharacters(in: .whitespaces))
+        }
+
+        // Options, kept or dropped with their continuation lines.
+        var options: [String] = []
+        var keeping = false
+        var notes: [String] = []
+        var afterOptions = false
+        for line in lines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("  ") && trimmed.hasPrefix("-") {
+                afterOptions = true
+                guard let kept = scoped(line, name: name, siblings: siblings, family: words.dropLast().joined(separator: " ")) else { keeping = false; continue }
+                keeping = true
+                options.append(kept)
+            } else if line.hasPrefix("    ") && !trimmed.isEmpty && keeping {
+                options.append(line)
+            } else if afterOptions && !line.hasPrefix(" ") {
+                keeping = false
+                notes.append(line)
+            }
+        }
+        if !options.isEmpty { out += ["", "Options:"] + options }
+        while notes.first?.isEmpty == true { notes.removeFirst() }
+        while notes.last?.isEmpty == true { notes.removeLast() }
+        if !notes.isEmpty { out += [""] + notes }
+        return out.joined(separator: "\n")
+    }
+
+    /// The option line for `name`, or nil when its summary is scoped to other subcommands only.
+    static func scoped(_ line: String, name: String, siblings: [String], family: String) -> String? {
+        // The summary starts at the first word after the flag and its value placeholders.
+        var start = line.index(line.startIndex, offsetBy: 2)
+        while start < line.endIndex, line[start] == "-" || line[start] == "<" || line[start] == "[" {
+            start = line[start...].firstIndex(of: " ") ?? line.endIndex
+            while start < line.endIndex, line[start] == " " { start = line.index(after: start) }
+        }
+        guard start < line.endIndex else { return line }
+        let prefix = String(line[..<start])
+        let summary = String(line[start...])
+        let segments = summary.components(separatedBy: "; ")
+        func scope(_ segment: String) -> (String, String)? {
+            var s = Substring(segment)
+            if !family.isEmpty, s.hasPrefix(family + " ") { s = s.dropFirst(family.count + 1) }
+            guard let colon = s.firstIndex(of: ":") else { return nil }
+            let word = String(s[..<colon])
+            guard siblings.contains(word) else { return nil }
+            return (word, s[s.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+        }
+        guard scope(segments[0]) != nil else { return line }
+        // "; " inside a scoped part ("(default 1; the app uses 5)") does not start a new scope.
+        var parts: [String] = []
+        for segment in segments {
+            if scope(segment) == nil, !parts.isEmpty { parts[parts.count - 1] += "; " + segment } else { parts.append(segment) }
+        }
+        let mine = parts.compactMap(scope).filter { $0.0 == name }.map(\.1)
+        guard !mine.isEmpty else { return nil }
+        let text = mine.joined(separator: "; ")
+        return prefix + text.prefix(1).uppercased() + text.dropFirst()
+    }
+}

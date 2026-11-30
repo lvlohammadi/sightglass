@@ -20,7 +20,7 @@ public enum InsightsCLI {
            sightglass why [slow|hot|battery|disk] [--at <time>] [--db <path>] [--json]
            sightglass alerts [--rules <file.json>] [--days <n>] [--at <time>] [--db <path>] [--json]
 
-      --db <path>      History database (default: the app's, \(HistoryConfiguration.defaultFileURL.path))
+      --db <path>      History database (default: the app's, \(CLIUsage.tilde(HistoryConfiguration.defaultFileURL.path)))
       --at <time>      Evaluate as of this ISO 8601 time instead of now
       --lookback <min> insights: minutes of history the rules look back over (default 60)
       --folder <path>  insights: measure the worktrees and dependency folders under this folder now,
@@ -34,6 +34,20 @@ public enum InsightsCLI {
     Forecasts and inferences are marked ≈. Nothing is sampled: only recorded history is read,
     plus the folder sizes --folder asks for.
     """
+
+    /// The help of one command of the family: insights, why (any question) or alerts.
+    static func help(for command: String) -> String {
+        let names = commandTable.map(\.name)
+        guard names.contains(command) else { return help }
+        var text = CLIUsage.subcommandHelp(help, command: command, siblings: names)
+        if let summary = commandTable.first(where: { $0.name == command })?.summary {
+            // The family's help has no summary line per command: put the table's under the usage line.
+            var lines = text.components(separatedBy: "\n")
+            lines.insert(contentsOf: ["", "  " + summary.replacingOccurrences(of: " (sightglass insights --help)", with: "")], at: 1)
+            text = lines.joined(separator: "\n")
+        }
+        return text
+    }
 
     struct Options {
         struct Problem: Error { var message: String }
@@ -92,7 +106,7 @@ public enum InsightsCLI {
     /// Runs `arguments` (command first) and returns the exit status.
     public static func run(_ arguments: [String], diskHoldings: DiskHoldingSource = { _ in [] }) async -> Int32 {
         if arguments.contains("--help") || arguments.contains("-h") {
-            print(help)
+            print(help(for: arguments.first ?? "insights"))
             return 0
         }
         do {
