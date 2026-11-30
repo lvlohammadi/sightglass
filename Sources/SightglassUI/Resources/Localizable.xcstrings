@@ -186,6 +186,16 @@
     "%arg while on battery, in Low Power Mode or under heat" : {
 
     },
+    "%arg · %arg namespaces" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · %2$arg namespaces"
+          }
+        }
+      }
+    },
     "%arg · first token %arg" : {
       "localizations" : {
         "en" : {
@@ -618,6 +628,16 @@
     "Cached files, freed by macOS when needed" : {
 
     },
+    "Caches with a clean command %arg · rebuildable dependency folders %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Caches with a clean command %1$arg · rebuildable dependency folders %2$arg"
+          }
+        }
+      }
+    },
     "Cancel" : {
 
     },
@@ -654,7 +674,20 @@
     "Claude Code live limits" : {
 
     },
+    "Clean %arg in %arg?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean %1$arg in %2$arg?"
+          }
+        }
+      }
+    },
     "Clean selected (%arg)…" : {
+
+    },
+    "Clean…" : {
 
     },
     "Clear sites" : {
@@ -780,6 +813,12 @@
     "Delete" : {
 
     },
+    "Delete %arg for good?" : {
+
+    },
+    "Deletes the changes with the worktree; asks twice first" : {
+
+    },
     "Density" : {
 
     },
@@ -793,6 +832,9 @@
 
     },
     "Developer" : {
+
+    },
+    "Developer space you can get back" : {
 
     },
     "Disk" : {
@@ -1094,6 +1136,9 @@
 
     },
     "Keep every second" : {
+
+    },
+    "Kubernetes" : {
 
     },
     "L" : {
@@ -1398,6 +1443,9 @@
     "No package managers found." : {
 
     },
+    "No pods." : {
+
+    },
     "No previous run" : {
 
     },
@@ -1434,6 +1482,9 @@
     "None" : {
 
     },
+    "None listed." : {
+
+    },
     "None recorded in this range" : {
 
     },
@@ -1459,6 +1510,9 @@
 
     },
     "Not installed" : {
+
+    },
+    "Not measured yet: open Packages to measure" : {
 
     },
     "Not now" : {
@@ -1848,6 +1902,9 @@
     "Reading recorded history…" : {
 
     },
+    "Reading the free-space trend…" : {
+
+    },
     "Reading volume space…" : {
 
     },
@@ -1888,6 +1945,12 @@
 
     },
     "Remove %arg" : {
+
+    },
+    "Remove with uncommitted changes…" : {
+
+    },
+    "Remove worktree with uncommitted changes?" : {
 
     },
     "Remove worktree?" : {
@@ -2710,6 +2773,9 @@
 
     },
     "⌘K" : {
+
+    },
+    "└" : {
 
     }
   },

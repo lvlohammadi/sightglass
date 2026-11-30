@@ -196,6 +196,45 @@ extension ContainersTable {
     }
 }
 
+/// The current Kubernetes context through `kubectl`: namespaces and pods with state, and CPU and
+/// memory when the metrics API answers. Absent when `kubectl` is not installed.
+struct KubernetesSection: View {
+    var state: KubernetesState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: String(localized: "Kubernetes")) {
+                Text("\(state.context) · \(state.namespaces.count) namespaces").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            }
+            if let reason = state.unreadReason {
+                EmptyLine(text: reason)
+            } else if state.pods.isEmpty {
+                EmptyLine(text: String(localized: "No pods."))
+            } else {
+                TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
+                                      ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
+                VStack(spacing: 0) {
+                    ForEach(state.pods) { p in
+                        HStack(spacing: 10) {
+                            Text(p.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.namespace).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 100, alignment: .leading)
+                            Text(p.state).foregroundStyle(p.state == "Running" || p.state == "Succeeded" ? Tokens.Palette.text2 : Tokens.Palette.crit)
+                                .lineLimit(1).frame(width: 130, alignment: .leading)
+                            Text(p.ready).frame(width: 50, alignment: .trailing)
+                            Text(String(p.restarts)).foregroundStyle(p.restarts > 0 ? Tokens.Palette.warn : Tokens.Palette.text2).frame(width: 70, alignment: .trailing)
+                            InlineValue(shown: Shown.from(p.cpu, unit: "%") { Format.cpuPercent($0) }).frame(width: 60, alignment: .trailing)
+                            InlineValue(shown: .bytes(p.memoryBytes)).frame(width: 70, alignment: .trailing)
+                        }
+                        .font(Tokens.Typography.small).monospacedDigit()
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+}
+
 struct PortsTable: View {
     var ports: [ListeningPort]
     var onQuit: (ListeningPort) -> Void
@@ -315,6 +354,17 @@ struct ReceiptCard: View {
 struct RuntimeDiskSection: View {
     var rows: [RuntimeDiskRow]
     var loaded: Bool
+    /// The last prune's command and output.
+    var output: [String] = []
+    var running = false
+    /// Asks for a prune (it is confirmed first); nil offers none.
+    var prune: ((PruneKind, ContainerRuntimeEndpoint, String?) -> Void)? = nil
+
+    /// The docker command line, when installed; prunes run through it.
+    static func docker(exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+        DeveloperOpener.dockerPaths.first(where: exists)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Runtime disk")
@@ -323,7 +373,9 @@ struct RuntimeDiskSection: View {
             ForEach(rows) { row in
                 Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
                 if let disk = row.disk.value {
-                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)])
+                    let offered = prune != nil && row.runtime.kind != .appleContainer
+                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)]
+                                + (offered ? [("", 64, .trailing)] : []))
                     VStack(spacing: 0) {
                         ForEach(disk.categories, id: \.name) { c in
                             HStack(spacing: 10) {
@@ -332,6 +384,16 @@ struct RuntimeDiskSection: View {
                                 Text(String(c.active)).foregroundStyle(Tokens.Palette.text2).frame(width: 60, alignment: .trailing)
                                 InlineValue(shown: Shown.from(c.size) { Format.diskBytes($0).text }).frame(width: 90, alignment: .trailing)
                                 InlineValue(shown: Shown.from(c.reclaimable) { Format.diskBytes($0).text }).frame(width: 100, alignment: .trailing)
+                                if offered {
+                                    let kind = PruneKind.allCases.first { $0.title == c.name }
+                                    let free = c.reclaimable.value ?? 0
+                                    Button("Clean…") { if let kind { prune?(kind, row.runtime, Format.diskBytes(free).text) } }
+                                        .buttonStyle(.plain).foregroundStyle(Tokens.Palette.accentText)
+                                        .disabled(kind == nil || free == 0 || running || Self.docker() == nil)
+                                        .opacity(kind == nil || free == 0 ? 0.35 : 1)
+                                        .help(Self.docker() == nil ? "The docker command line is not installed" : "Shows the exact prune command first")
+                                        .frame(width: 64, alignment: .trailing)
+                                }
                             }
                             .font(Tokens.Typography.small).monospacedDigit().padding(.horizontal, 10).padding(.vertical, 4)
                             Hairline()
@@ -347,6 +409,13 @@ struct RuntimeDiskSection: View {
                 } else {
                     InlineValue(shown: .dash(row.disk.reason ?? "")).padding(.horizontal, 4)
                 }
+            }
+            if !output.isEmpty {
+                // The prune's own output, line by line as it runs: nothing happens out of sight.
+                Text(output.suffix(60).joined(separator: "\n"))
+                    .font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8).background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
             }
         }
     }

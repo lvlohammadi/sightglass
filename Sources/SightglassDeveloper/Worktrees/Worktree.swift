@@ -101,8 +101,12 @@ public struct WorktreeActivity: Sendable, Codable, Equatable {
         public var name: String
         /// The engine's owner for the process (app, agent session, runtime …).
         public var owner: String?
+        /// The parent process, so the processes can be drawn as a tree; nil when not read.
+        public var parentPid: Int32? = nil
         /// A process entry.
-        public init(pid: Int32, name: String, owner: String?) { self.pid = pid; self.name = name; self.owner = owner }
+        public init(pid: Int32, name: String, owner: String?, parentPid: Int32? = nil) {
+            self.pid = pid; self.name = name; self.owner = owner; self.parentPid = parentPid
+        }
     }
 
     /// A container tied to the worktree, and how the tie was made.

@@ -130,7 +130,7 @@ The two tools cannot sample at exactly the same instants, so a process whose loa
 
 - **Per-app (owner) figures** are sums of these per-process figures, so they inherit the same accuracy; `top` has no per-app view to compare with.
 - **Processes of root and other users** cannot be read by Sightglass without the optional helper, so they are not in the comparison. `sightglass top` states how many there are.
-- **Other chips.** Only this M3 Pro was checked. PRD §9 asks for recorded fixtures per chip family; the fixture-capture command does not exist yet.
+- **Other chips.** Only this M3 Pro was checked. On any other chip, private-source readings are shown as estimates (`ChipVerification`). `sightglass capture <file>` records an anonymized fixture of a Mac's readings; files under `Tests/SightglassEngineTests/Fixtures/replay/` are replayed by `FixtureReplayTests`. One fixture exists, from this M3 Pro.
 
 ## Per-process energy against top
 

@@ -105,7 +105,7 @@ import Testing
     @Test func everyCommandIsListed() {
         let listed = Set(Arguments.commandTable.map(\.name))
         let routed = DeveloperCLI.commands.union(PackagesCLI.commands).union(InsightsCLI.commands).union(HistoryCLI.commands)
-            .union(["vitals", "top", "ports", "net", "ai", "serve"])
+            .union(["vitals", "top", "ports", "net", "ai", "serve", "capture"])
         #expect(listed == routed)
         for name in routed { #expect(Arguments.usage.contains("\n  \(name) ")) }
     }
@@ -198,5 +198,16 @@ import Testing
         #expect(DeveloperCLI.worktreeCell("/") == "—" && DeveloperCLI.worktreeCell(nil) == "—")
         #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
         #expect(Format.power(0.0002).text == "<1 mW")
+    }
+}
+
+@Suite struct CaptureCommandTests {
+    @Test func captureNeedsOneFileAndASaneInterval() throws {
+        #expect(try CaptureCLI.parse(["out.json"]) == .init(file: "out.json", interval: 2))
+        #expect(try CaptureCLI.parse(["out.json", "--interval", "5"])?.interval == 5)
+        #expect(throws: UsageError.self) { try CaptureCLI.parse([]) }
+        #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "b.json"]) }
+        #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "--interval", "0.1"]) }
+        #expect(try CaptureCLI.parse(["--help"]) == nil)
     }
 }

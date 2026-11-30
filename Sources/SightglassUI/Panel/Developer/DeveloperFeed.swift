@@ -17,9 +17,17 @@ enum DeveloperAction: Equatable, Identifiable {
     case restartContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
     case stopContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
     case removeWorktree(path: String, branch: String?)
+    /// Removal with uncommitted changes, after an explicit override: `git worktree remove --force`.
+    /// Confirmed twice; the second card names the number of changed files.
+    case removeWorktreeDiscardingChanges(path: String, branch: String?, changedFiles: Int)
     case quitProcess(pid: Int32, name: String, port: UInt16)
+    /// The runtime's own prune command for one category; its output is streamed into the view.
+    case prune(kind: PruneKind, runtime: ContainerRuntimeEndpoint, command: PruneCommand, reclaimable: String?)
     /// Starting a stopped container changes nothing that was running, so it needs no confirmation.
     case startContainer(id: String, name: String, runtime: ContainerRuntimeEndpoint)
+
+    /// Whether a second, separate confirmation follows the first.
+    var needsSecondConfirmation: Bool { if case .removeWorktreeDiscardingChanges = self { true } else { false } }
 
     /// Whether the action goes through `ConfirmationCard` first.
     var needsConfirmation: Bool { if case .startContainer = self { false } else { true } }
@@ -30,7 +38,9 @@ enum DeveloperAction: Equatable, Identifiable {
         case .restartContainer(let id, _, _): "restart:\(id)"
         case .stopContainer(let id, _, _): "stop:\(id)"
         case .removeWorktree(let path, _): "remove:\(path)"
+        case .removeWorktreeDiscardingChanges(let path, _, _): "remove-force:\(path)"
         case .quitProcess(let pid, _, _): "quit:\(pid)"
+        case .prune(let kind, let runtime, _, _): "prune:\(kind.rawValue):\(runtime.resolvedPath)"
         }
     }
 }
@@ -46,6 +56,12 @@ protocol DeveloperFeed: Sendable {
     func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String]
     /// Each runtime's disk use (`/system/df`); slow on the runtime's side, so read on demand.
     func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow]
+    /// The processes inside a running container; read only while its detail is shown.
+    func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess]
+    /// Runs a confirmed prune command, handing each output line to `line`; returns the exit status.
+    func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32
+    /// The current Kubernetes context through `kubectl`; nil when it is not installed or no context is set.
+    func kubernetes() async -> KubernetesState?
 }
 
 /// One runtime's disk use, or why it could not be read.
@@ -56,6 +72,22 @@ struct RuntimeDiskRow: Identifiable, Sendable {
 }
 
 extension DeveloperFeed {
+    func kubernetes() async -> KubernetesState? {
+        await Task.detached(priority: .utility) { KubernetesReader.installed()?.read() }.value
+    }
+
+    func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] {
+        if runtime.kind == .appleContainer { throw CommandError("Apple container does not list the processes inside a container") }
+        return try await Task.detached(priority: .utility) {
+            try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(5)).processes(containerID)
+        }.value
+    }
+
+    func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32 {
+        try await StreamingCommand.run(command.executable, command.arguments,
+                                       environment: ["PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": NSHomeDirectory()], line: line)
+    }
+
     func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String] {
         try await Task.detached(priority: .utility) {
             if let apple = appleRuntime(runtime) { return try apple.logTail(containerID, tail: 200) }
@@ -135,15 +167,21 @@ enum DeveloperActions {
             if let apple = appleRuntime(runtime) { try apple.stop(id) } else {
                 try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(30)).stop(id)
             }
-        case .removeWorktree(let path, _):
-            // Never forced: git refuses a worktree with changes, and that refusal is shown.
+        case .removeWorktree(let path, _), .removeWorktreeDiscardingChanges(let path, _, _):
+            // Forced only after the two confirmations of the override; otherwise git refuses a
+            // worktree with changes, and that refusal is shown.
             guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
-            let result = try SystemCommandRunner().run(git, ["-C", path, "worktree", "remove", path],
+            let force = action.needsSecondConfirmation ? ["--force"] : []
+            let result = try SystemCommandRunner().run(git, ["-C", path, "worktree", "remove"] + force + [path],
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
                                                        directory: nil, timeout: .seconds(30))
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
         case .quitProcess(let pid, _, _):
             guard kill(pid, SIGTERM) == 0 else { throw CommandError(String(cString: strerror(errno))) }
+        case .prune(_, _, let command, _):
+            // The views run prunes through the feed, to stream the output; this path only reports.
+            let status = try await StreamingCommand.run(command.executable, command.arguments) { _ in }
+            guard status == 0 else { throw CommandError("\(command.displayString) exited with status \(status)") }
         }
     }
 }
@@ -165,6 +203,22 @@ final class PreviewDeveloperFeed: DeveloperFeed {
     }
 
     func perform(_ action: DeveloperAction) async throws { performed.withLock { $0.append(action) } }
+
+    /// The processes `containerProcesses` returns.
+    static let sampleProcesses = [ContainerProcess(pid: "1", parentPid: "0", command: "postgres -c config_file=/etc/postgresql.conf", time: "00:00:04"),
+                                  ContainerProcess(pid: "27", parentPid: "1", command: "postgres: checkpointer", time: "00:00:00"),
+                                  ContainerProcess(pid: "28", parentPid: "1", command: "postgres: walwriter", time: "00:00:01")]
+
+    func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] { Self.sampleProcesses }
+
+    func kubernetes() async -> KubernetesState? { DeveloperPreviewData.kubernetes }
+
+    /// Records the command and answers with fixed lines; nothing runs.
+    func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32 {
+        performed.withLock { $0.append(.prune(kind: .buildCache, runtime: DeveloperPreviewData.runtime, command: command, reclaimable: nil)) }
+        ["Deleted build cache objects:", "q1w2e3r4t5y6", "Total reclaimed space: 222.4MB"].forEach(line)
+        return 0
+    }
 
     /// The lines `logTail` returns.
     static let sampleLog = ["2026-11-29T10:00:01Z ready to accept connections", "2026-11-29T10:00:05Z checkpoint complete"]
@@ -250,6 +304,14 @@ final class DeveloperViewModel {
     /// Sets the disk rows directly, for renders and tests.
     func receiveDisk(_ rows: [RuntimeDiskRow]) { disk = rows }
 
+    /// The current Kubernetes context, read with the disk use; nil hides the section.
+    private(set) var kubernetes: KubernetesState?
+
+    func refreshKubernetes() async { kubernetes = await feed.kubernetes() }
+
+    /// Sets the Kubernetes state directly, for renders and tests.
+    func receiveKubernetes(_ state: KubernetesState?) { kubernetes = state }
+
     func refreshDisk() async {
         let runtimes = update?.snapshot.runtimes.filter { $0.error == nil }.map(\.endpoint) ?? []
         disk = runtimes.isEmpty ? [] : await feed.runtimeDisk(runtimes)
@@ -261,9 +323,43 @@ final class DeveloperViewModel {
         return disk.reduce(Reading<UInt64>.measured(0)) { total, row in total.combined(with: row.disk.value?.reclaimable ?? .unavailable(row.disk.reason ?? ""), +) }
     }
 
+    /// Set once the first of two confirmations was accepted.
+    private(set) var firstStepAccepted = false
+
+    /// The card to show for `pending`: the first, or the second of an override.
+    var pendingConfirmation: Confirmation? {
+        guard let pending else { return nil }
+        return firstStepAccepted ? Confirmation.second(pending) ?? .of(pending) : .of(pending)
+    }
+
+    func cancelPending() { pending = nil; firstStepAccepted = false }
+
+    /// The command a prune ran and its output so far, streamed line by line.
+    private(set) var pruneOutput: [String] = []
+    private(set) var pruneRunning = false
+
     func confirm() async {
         guard let action = pending else { return }
+        if action.needsSecondConfirmation && !firstStepAccepted {
+            firstStepAccepted = true
+            return
+        }
         pending = nil
+        firstStepAccepted = false
+        if case .prune(_, _, let command, _) = action {
+            pruneOutput = ["$ " + command.displayString]
+            pruneRunning = true
+            defer { pruneRunning = false }
+            do {
+                let status = try await feed.prune(command) { [weak self] line in Task { @MainActor in self?.pruneOutput.append(line) } }
+                // Lines are appended on the main actor; let them land before the status line.
+                await Task.yield()
+                pruneOutput.append(status == 0 ? "Done." : "Exited with status \(status).")
+                lastError = nil
+            } catch { lastError = "\(error)"; pruneOutput.append("\(error)") }
+            await refreshDisk()
+            return
+        }
         do { try await feed.perform(action); lastError = nil } catch { lastError = "\(error)" }
     }
 }

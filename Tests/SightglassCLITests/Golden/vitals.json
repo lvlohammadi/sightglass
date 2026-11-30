@@ -1,0 +1,3604 @@
+{
+  "attribution" : {
+    "attributedCPUFraction" : {
+      "state" : "measured",
+      "value" : 0.53608728782438841
+    },
+    "busyCores" : {
+      "state" : "measured",
+      "value" : 11
+    },
+    "elapsedSeconds" : 2.167014333,
+    "owners" : [
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 5.4291139480894239
+        },
+        "cpuTimeSeconds" : 1384.4379475979999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 3156564.2625585715
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 1914730.2981867264
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 10.391760523256307
+        },
+        "memoryBytes" : 7971260056,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Users/c6/Library/c32/c33/c34/c35/c36/c31.app",
+          "id" : {
+            "key" : "/Users/c6/Library/c32/c33/c34/c35/c36/c31.app",
+            "kind" : "app"
+          },
+          "name" : "c31"
+        },
+        "processCount" : 88,
+        "sessionCount" : 0,
+        "threadCount" : 613,
+        "topProcessName" : "c1",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 366.40274496975371
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.14185183379680028
+        },
+        "cpuTimeSeconds" : 27755.32347462,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 7560.6329642121473
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.049496497261977267
+        },
+        "memoryBytes" : 4900473096,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c333.app",
+          "id" : {
+            "key" : "/Applications/c333.app",
+            "kind" : "app"
+          },
+          "name" : "c333"
+        },
+        "processCount" : 11,
+        "sessionCount" : 0,
+        "threadCount" : 241,
+        "topProcessName" : "c341",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 530.68407646752746
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.11811512508348508
+        },
+        "cpuTimeSeconds" : 17645.454894938001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 1479993.9027445279
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.045146527879472036
+        },
+        "memoryBytes" : 2673336784,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "system",
+            "kind" : "system"
+          },
+          "name" : "macOS"
+        },
+        "processCount" : 198,
+        "sessionCount" : 0,
+        "threadCount" : 725,
+        "topProcessName" : "c554",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 73.834306291134254
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.07539221015387719
+        },
+        "cpuTimeSeconds" : 794.54901862500003,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 2644331.3792331987
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.054397127976910341
+        },
+        "memoryBytes" : 188417104,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c603.app",
+          "id" : {
+            "key" : "/System/Library/c19/c603.app",
+            "kind" : "app"
+          },
+          "name" : "c603"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 9,
+        "topProcessName" : "c603",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 45.684977017639319
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.029969479671180375
+        },
+        "cpuTimeSeconds" : 2115.6658511119999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 325107.21746112237
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.041191141950790225
+        },
+        "memoryBytes" : 2292549688,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c33.app",
+          "id" : {
+            "key" : "/Applications/c33.app",
+            "kind" : "app"
+          },
+          "name" : "c33"
+        },
+        "processCount" : 39,
+        "sessionCount" : 0,
+        "threadCount" : 420,
+        "topProcessName" : "c33",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 26.303471616216576
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.024214287926447232
+        },
+        "cpuTimeSeconds" : 869.39803925000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0083733931629699099
+        },
+        "memoryBytes" : 31654512,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c576.app",
+          "id" : {
+            "key" : "/System/Library/c19/c576.app",
+            "kind" : "app"
+          },
+          "name" : "c576"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 8,
+        "topProcessName" : "c576",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 54.914265304031105
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.018819211474038734
+        },
+        "cpuTimeSeconds" : 1090.2009282009999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 1003674.0259991626
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.005908235494813407
+        },
+        "memoryBytes" : 2360223664,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c210.app",
+          "id" : {
+            "key" : "/Applications/c210.app",
+            "kind" : "app"
+          },
+          "name" : "c210"
+        },
+        "processCount" : 20,
+        "sessionCount" : 0,
+        "threadCount" : 394,
+        "topProcessName" : "c209",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 33.686902245330003
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.014819525884511074
+        },
+        "cpuTimeSeconds" : 6647.7836933250001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 714479.81511804799
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 26462.215374742518
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.003974223829003165
+        },
+        "memoryBytes" : 3826795072,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c23.app",
+          "id" : {
+            "key" : "/Applications/c23.app",
+            "kind" : "app"
+          },
+          "name" : "c23"
+        },
+        "processCount" : 30,
+        "sessionCount" : 0,
+        "threadCount" : 627,
+        "topProcessName" : "c23",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 18.920040987103153
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0085492438687990897
+        },
+        "cpuTimeSeconds" : 758.83913437499996,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0051667466289896475
+        },
+        "memoryBytes" : 164676400,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c574.app",
+          "id" : {
+            "key" : "/System/Library/c19/c574.app",
+            "kind" : "app"
+          },
+          "name" : "c574"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 6,
+        "topProcessName" : "c574",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 1.3843932429587673
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.008505788687831443
+        },
+        "cpuTimeSeconds" : 30.858393415999998,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0057159160469659898
+        },
+        "memoryBytes" : 43271104,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Users/c6/Applications/c137.app",
+          "id" : {
+            "key" : "/Users/c6/Applications/c137.app",
+            "kind" : "app"
+          },
+          "name" : "c137"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 7,
+        "topProcessName" : "c137",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 3.2302509002371238
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.006259034282077358
+        },
+        "cpuTimeSeconds" : 802.67064108299996,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 190905.98234635673
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.001565465880100388
+        },
+        "memoryBytes" : 65831656,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c579.app",
+          "id" : {
+            "key" : "/System/Library/c19/c579.app",
+            "kind" : "app"
+          },
+          "name" : "c579"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 9,
+        "topProcessName" : "c579",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 1.8458576572783563
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.003986571693801529
+        },
+        "cpuTimeSeconds" : 112.45284924800001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 1296648.5533623833
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0010595513675358786
+        },
+        "memoryBytes" : 549542248,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c199.app",
+          "id" : {
+            "key" : "/Applications/c199.app",
+            "kind" : "app"
+          },
+          "name" : "c199"
+        },
+        "processCount" : 6,
+        "sessionCount" : 0,
+        "threadCount" : 95,
+        "topProcessName" : "c198",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 4.6146441431958909
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0037358622306814253
+        },
+        "cpuTimeSeconds" : 193.945672664,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 914836.58866966981
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.000984440189210322
+        },
+        "memoryBytes" : 689990120,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c348.app",
+          "id" : {
+            "key" : "/Applications/c348.app",
+            "kind" : "app"
+          },
+          "name" : "c348"
+        },
+        "processCount" : 8,
+        "sessionCount" : 0,
+        "threadCount" : 160,
+        "topProcessName" : "c347",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 2.7687864859175346
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0026625149230150476
+        },
+        "cpuTimeSeconds" : 2823.6513610410002,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 7560.6329642121473
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0006999833720066124
+        },
+        "memoryBytes" : 491162624,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c361.app",
+          "id" : {
+            "key" : "/Applications/c361.app",
+            "kind" : "app"
+          },
+          "name" : "c361"
+        },
+        "processCount" : 2,
+        "sessionCount" : 0,
+        "threadCount" : 42,
+        "topProcessName" : "c361",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 1.3843932429587673
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.002286267757694614
+        },
+        "cpuTimeSeconds" : 68.046958458000006,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0006519486181912577
+        },
+        "memoryBytes" : 156681104,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c2.app",
+          "id" : {
+            "key" : "/Applications/c2.app#background",
+            "kind" : "extension"
+          },
+          "name" : "c2 (extension)"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c195",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0016336417097431353
+        },
+        "cpuTimeSeconds" : 287.50257433299998,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.00041076331911829583
+        },
+        "memoryBytes" : 14222080,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Users/c6/Library/c32/c490/c491.app",
+          "id" : {
+            "key" : "/Users/c6/Library/c32/c490/c491.app",
+            "kind" : "app"
+          },
+          "name" : "c491"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 33,
+        "topProcessName" : "c489",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 92.292882863917811
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0015786120783355243
+        },
+        "cpuTimeSeconds" : 737.42300249699997,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.00028238622637665774
+        },
+        "memoryBytes" : 469472848,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c351.app",
+          "id" : {
+            "key" : "/Applications/c351.app",
+            "kind" : "app"
+          },
+          "name" : "c351"
+        },
+        "processCount" : 7,
+        "sessionCount" : 0,
+        "threadCount" : 66,
+        "topProcessName" : "c350",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 7.3834306291134251
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0015218321124043992
+        },
+        "cpuTimeSeconds" : 266.79819037200002,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 7560.6329642121473
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.00041564699701504006
+        },
+        "memoryBytes" : 401843152,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c279.app",
+          "id" : {
+            "key" : "/Applications/c279.app",
+            "kind" : "app"
+          },
+          "name" : "c279"
+        },
+        "processCount" : 9,
+        "sessionCount" : 0,
+        "threadCount" : 164,
+        "topProcessName" : "c352",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 2.7687864859175346
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0012143629877874001
+        },
+        "cpuTimeSeconds" : 2739.6244629530001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 7560.6329642121473
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0006509333964797547
+        },
+        "memoryBytes" : 1846186192,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c368.app",
+          "id" : {
+            "key" : "/Applications/c368.app",
+            "kind" : "app"
+          },
+          "name" : "c368"
+        },
+        "processCount" : 19,
+        "sessionCount" : 0,
+        "threadCount" : 230,
+        "topProcessName" : "c382",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 3.6917153145567125
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.001128338176063185
+        },
+        "cpuTimeSeconds" : 48.373952832000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0006385236954498722
+        },
+        "memoryBytes" : 140872440,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/opt/homebrew/Cellar/c486/c487/bin/c485",
+            "kind" : "process"
+          },
+          "name" : "c485"
+        },
+        "processCount" : 6,
+        "sessionCount" : 0,
+        "threadCount" : 6,
+        "topProcessName" : "c485",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0.92292882863917813
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.000942733496908532
+        },
+        "cpuTimeSeconds" : 22.967539708,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 128530.76039160651
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0.0002432752714054153
+        },
+        "memoryBytes" : 16056944,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c58/c539.framework/c538.app",
+          "id" : {
+            "key" : "/System/Library/c58/c539.framework/c538.app",
+            "kind" : "app"
+          },
+          "name" : "c538"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 5,
+        "topProcessName" : "c538",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.0001667617027247415
+        },
+        "cpuTimeSeconds" : 2.943787833,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 4.4578385352100943e-05
+        },
+        "memoryBytes" : 17056272,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c163.app",
+          "id" : {
+            "key" : "/System/Library/c19/c163.app",
+            "kind" : "app"
+          },
+          "name" : "c163"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c163",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0.92292882863917813
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.00012336466627329873
+        },
+        "cpuTimeSeconds" : 89.884023706999997,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 2.6450217299970209e-05
+        },
+        "memoryBytes" : 97289728,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c505.app",
+          "id" : {
+            "key" : "/Applications/c505.app",
+            "kind" : "app"
+          },
+          "name" : "c505"
+        },
+        "processCount" : 2,
+        "sessionCount" : 0,
+        "threadCount" : 7,
+        "topProcessName" : "c505",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 1.8458576572783563
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.00010796375290979675
+        },
+        "cpuTimeSeconds" : 26.884313250000002,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 2.6564660474721466e-05
+        },
+        "memoryBytes" : 66356208,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c226.app",
+          "id" : {
+            "key" : "/Applications/c226.app",
+            "kind" : "app"
+          },
+          "name" : "c226"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 7,
+        "topProcessName" : "c226",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0.92292882863917813
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.00010467535749335535
+        },
+        "cpuTimeSeconds" : 179.689128458,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 2.3225042508290598e-05
+        },
+        "memoryBytes" : 108529320,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Applications/c551.app",
+          "id" : {
+            "key" : "/System/Applications/c551.app",
+            "kind" : "app"
+          },
+          "name" : "c551"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c551",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0.46146441431958907
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0.00010056047931086757
+        },
+        "cpuTimeSeconds" : 704.483791666,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 1.6656558034865568e-05
+        },
+        "memoryBytes" : 120111992,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c522.app",
+          "id" : {
+            "key" : "/System/Library/c19/c522.app",
+            "kind" : "app"
+          },
+          "name" : "c522"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 5,
+        "topProcessName" : "c522",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0.46146441431958907
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 5.6414024650569758e-05
+        },
+        "cpuTimeSeconds" : 0.55875516599999997,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 1.8483957115571141e-05
+        },
+        "memoryBytes" : 1868184,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Users/c6/c171/c284/c285/c286/c287/c288/c289/c290/c291/c283",
+            "kind" : "process"
+          },
+          "name" : "c283"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c283",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 7.965199041,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 461527256,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Users/c6/c42/c43/c41/c44/bin/c41",
+            "kind" : "process"
+          },
+          "name" : "c41"
+        },
+        "processCount" : 2,
+        "sessionCount" : 0,
+        "threadCount" : 112,
+        "topProcessName" : "c41",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 36.547451207000002,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 252216832,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Applications/c296.app",
+          "id" : {
+            "key" : "/System/Applications/c296.app",
+            "kind" : "app"
+          },
+          "name" : "c296"
+        },
+        "processCount" : 2,
+        "sessionCount" : 0,
+        "threadCount" : 10,
+        "topProcessName" : "c296",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 26.586407333,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 123814680,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Applications/c276.app",
+          "id" : {
+            "key" : "/System/Applications/c276.app",
+            "kind" : "app"
+          },
+          "name" : "c276"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c276",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 61.710815416000003,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 105679368,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c557.app",
+          "id" : {
+            "key" : "/System/Library/c19/c557.app",
+            "kind" : "app"
+          },
+          "name" : "c557"
+        },
+        "processCount" : 4,
+        "sessionCount" : 0,
+        "threadCount" : 14,
+        "topProcessName" : "c557",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 56.446826790999999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 86116608,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c188.app",
+          "id" : {
+            "key" : "/Applications/c188.app",
+            "kind" : "app"
+          },
+          "name" : "c188"
+        },
+        "processCount" : 3,
+        "sessionCount" : 0,
+        "threadCount" : 10,
+        "topProcessName" : "c188",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 21.468443000000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 52462672,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c191.app",
+          "id" : {
+            "key" : "/Applications/c191.app",
+            "kind" : "app"
+          },
+          "name" : "c191"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 5,
+        "topProcessName" : "c191",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 12.505835499,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 45025104,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Users/c6/c171/c172/c173/c174/c175/bin/c170",
+            "kind" : "process"
+          },
+          "name" : "c170"
+        },
+        "processCount" : 2,
+        "sessionCount" : 0,
+        "threadCount" : 34,
+        "topProcessName" : "c170",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 7.4988213330000004,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 32244312,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c58/c363.framework/Versions/A/Resources/c362.app",
+          "id" : {
+            "key" : "/System/Library/c58/c363.framework/Versions/A/Resources/c362.app",
+            "kind" : "app"
+          },
+          "name" : "c362"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c362",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 5.8643512080000004,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 25281160,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c353.app",
+          "id" : {
+            "key" : "/System/Library/c19/c353.app",
+            "kind" : "app"
+          },
+          "name" : "c353"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c353",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 315.380724875,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 25264560,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c599.app",
+          "id" : {
+            "key" : "/System/Library/c19/c599.app",
+            "kind" : "app"
+          },
+          "name" : "c599"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c599",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 13.206937666,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 24330864,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c508.app",
+          "id" : {
+            "key" : "/System/Library/c19/c508.app",
+            "kind" : "app"
+          },
+          "name" : "c508"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c508",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 3.4340422070000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 23299440,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Library/c3/c58/c233.framework/Versions/A/c234/c235.app",
+          "id" : {
+            "key" : "/Library/c3/c58/c233.framework/Versions/A/c234/c235.app#background",
+            "kind" : "extension"
+          },
+          "name" : "c235 (extension)"
+        },
+        "processCount" : 2,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c232",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.76480354100000003,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 22791080,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c324.app",
+          "id" : {
+            "key" : "/Applications/c324.app#background",
+            "kind" : "extension"
+          },
+          "name" : "c324 (extension)"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 15,
+        "topProcessName" : "c323",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 71.773475125000004,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 19743488,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c58/c545.framework/c544.app",
+          "id" : {
+            "key" : "/System/Library/c58/c545.framework/c544.app",
+            "kind" : "app"
+          },
+          "name" : "c544"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 6,
+        "topProcessName" : "c544",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 7.0154652909999999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 19120584,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c583.app",
+          "id" : {
+            "key" : "/System/Library/c19/c583.app",
+            "kind" : "app"
+          },
+          "name" : "c583"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c583",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 3.9792259159999999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 18301480,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c516.app",
+          "id" : {
+            "key" : "/System/Library/c19/c516.app",
+            "kind" : "app"
+          },
+          "name" : "c516"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c516",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 2.717633416,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 15270440,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c575.app",
+          "id" : {
+            "key" : "/System/Library/c19/c575.app",
+            "kind" : "app"
+          },
+          "name" : "c575"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c575",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 4.630219791,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 14598672,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c383.app",
+          "id" : {
+            "key" : "/System/Library/c19/c383.app",
+            "kind" : "app"
+          },
+          "name" : "c383"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c383",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 3.4871708749999999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 14271040,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c190.app",
+          "id" : {
+            "key" : "/System/Library/c19/c190.app",
+            "kind" : "app"
+          },
+          "name" : "c190"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 2,
+        "topProcessName" : "c190",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 1.000732875,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 14189048,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Library/c3/c58/c233.framework/Versions/A/XPCServices/c243.xpc/Contents/MacOS/c243",
+            "kind" : "process"
+          },
+          "name" : "c243"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c243",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 2.812986333,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 14057856,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Library/c3/c58/c246.framework/Versions/A/XPCServices/c248.xpc/Contents/MacOS/c248",
+            "kind" : "process"
+          },
+          "name" : "c248"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c247",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.24236029100000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 12862208,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c329.app",
+          "id" : {
+            "key" : "/Applications/c329.app#background",
+            "kind" : "extension"
+          },
+          "name" : "c329 (extension)"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 2,
+        "topProcessName" : "c328",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 149.55622716600001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 12026624,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c528.app",
+          "id" : {
+            "key" : "/System/Library/c19/c528.app",
+            "kind" : "app"
+          },
+          "name" : "c528"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 5,
+        "topProcessName" : "c528",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0.46146441431958907
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.113903541,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 12010192,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c303.app",
+          "id" : {
+            "key" : "/Applications/c303.app#background",
+            "kind" : "extension"
+          },
+          "name" : "c303 (extension)"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c302",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 1.514342708,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 9945616,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c58/c68.framework/Versions/A/Resources/c295.app",
+          "id" : {
+            "key" : "/System/Library/c58/c68.framework/Versions/A/Resources/c295.app",
+            "kind" : "app"
+          },
+          "name" : "c295"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c295",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.184375291,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 9568928,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "name:c326",
+            "kind" : "process"
+          },
+          "name" : "c326"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 8,
+        "topProcessName" : "c326",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 1.5388541250000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 9552232,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c511.app",
+          "id" : {
+            "key" : "/System/Library/c19/c511.app",
+            "kind" : "app"
+          },
+          "name" : "c511"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c511",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.59325666600000004,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 9519632,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c160.app",
+          "id" : {
+            "key" : "/System/Library/c19/c160.app",
+            "kind" : "app"
+          },
+          "name" : "c160"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c160",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.12854112500000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 9339360,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c87.app",
+          "id" : {
+            "key" : "/System/Library/c19/c87.app",
+            "kind" : "app"
+          },
+          "name" : "c87"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c87",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.85680416599999998,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 8749416,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Library/c3/c58/c246.framework/Versions/A/XPCServices/c245.xpc/Contents/MacOS/c245",
+            "kind" : "process"
+          },
+          "name" : "c245"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c245",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 1.35623,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 8307456,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/Applications/c561.app",
+          "id" : {
+            "key" : "/Applications/c561.app#background",
+            "kind" : "extension"
+          },
+          "name" : "c561 (extension)"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c560",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.204086833,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 6570344,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c54.app",
+          "id" : {
+            "key" : "/System/Library/c19/c54.app",
+            "kind" : "app"
+          },
+          "name" : "c54"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c54",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.19553341599999999,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 6488520,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "bundlePath" : "/System/Library/c19/c27.app",
+          "id" : {
+            "key" : "/System/Library/c19/c27.app",
+            "kind" : "app"
+          },
+          "name" : "c27"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 4,
+        "topProcessName" : "c27",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 30.762195333000001,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 6242688,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/Library/c240/System/Library/c58/c241.framework/Versions/A/XPCServices/c239.xpc/Contents/MacOS/c239",
+            "kind" : "process"
+          },
+          "name" : "c239"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 3,
+        "topProcessName" : "c239",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 1.087004708,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 1769712,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/usr/bin/c359",
+            "kind" : "process"
+          },
+          "name" : "c359"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 1,
+        "topProcessName" : "c359",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "cpuTimeSeconds" : 0.0038839159999999998,
+        "diskReadBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "diskWriteBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "memoryBytes" : 1556744,
+        "networkBytesPerSecond" : {
+          "reason" : "Per-app network is read only while a view shows it (and by `sightglass net`)",
+          "state" : "unavailable"
+        },
+        "owner" : {
+          "id" : {
+            "key" : "/usr/bin/c230",
+            "kind" : "process"
+          },
+          "name" : "c230"
+        },
+        "processCount" : 1,
+        "sessionCount" : 0,
+        "threadCount" : 1,
+        "topProcessName" : "c230",
+        "wakeupsPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      }
+    ],
+    "processesOmitted" : 0,
+    "remainder" : {
+      "cpu" : {
+        "state" : "estimated",
+        "value" : 5.103039833931728
+      },
+      "energyWatts" : {
+        "reason" : "Not read yet",
+        "state" : "unavailable"
+      },
+      "memoryBytes" : {
+        "reason" : "Shared memory is counted in more than one row, so the rows exceed memory in use",
+        "state" : "unavailable"
+      }
+    },
+    "threadCount" : 4191,
+    "totalProcessCount" : 678,
+    "unreadableProcessCount" : 175,
+    "windowEnd" : "2026-11-30T02:02:00.681231Z",
+    "windowStart" : "2026-11-30T02:02:00.680794Z",
+    "worktrees" : [
+      {
+        "cpu" : {
+          "state" : "measured",
+          "value" : 5.8969601660682693
+        },
+        "energyWatts" : {
+          "state" : "measured",
+          "value" : 10.618889210641875
+        },
+        "memoryBytes" : 31239846808,
+        "ownerIDs" : [
+          {
+            "key" : "/Applications/c188.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c191.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c199.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c210.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c226.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c23.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c279.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c33.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c333.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c348.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c351.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c361.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c368.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c505.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Applications/c276.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Applications/c296.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Applications/c551.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c160.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c163.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c190.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c27.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c353.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c383.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c508.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c511.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c516.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c522.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c528.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c54.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c557.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c574.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c575.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c576.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c579.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c583.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c599.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c603.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c19/c87.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c58/c363.framework/Versions/A/Resources/c362.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c58/c539.framework/c538.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c58/c545.framework/c544.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/System/Library/c58/c68.framework/Versions/A/Resources/c295.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Users/c6/Applications/c137.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Users/c6/Library/c32/c33/c34/c35/c36/c31.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Users/c6/Library/c32/c490/c491.app",
+            "kind" : "app"
+          },
+          {
+            "key" : "/Applications/c2.app#background",
+            "kind" : "extension"
+          },
+          {
+            "key" : "/Applications/c303.app#background",
+            "kind" : "extension"
+          },
+          {
+            "key" : "/Applications/c324.app#background",
+            "kind" : "extension"
+          },
+          {
+            "key" : "/Applications/c329.app#background",
+            "kind" : "extension"
+          },
+          {
+            "key" : "/Applications/c561.app#background",
+            "kind" : "extension"
+          },
+          {
+            "key" : "/Library/c3/c58/c233.framework/Versions/A/c234/c235.app#background",
+            "kind" : "extension"
+          },
+          {
+            "key" : "/Library/c240/System/Library/c58/c241.framework/Versions/A/XPCServices/c239.xpc/Contents/MacOS/c239",
+            "kind" : "process"
+          },
+          {
+            "key" : "/Library/c3/c58/c233.framework/Versions/A/XPCServices/c243.xpc/Contents/MacOS/c243",
+            "kind" : "process"
+          },
+          {
+            "key" : "/Library/c3/c58/c246.framework/Versions/A/XPCServices/c245.xpc/Contents/MacOS/c245",
+            "kind" : "process"
+          },
+          {
+            "key" : "/Library/c3/c58/c246.framework/Versions/A/XPCServices/c248.xpc/Contents/MacOS/c248",
+            "kind" : "process"
+          },
+          {
+            "key" : "/Users/c6/c171/c172/c173/c174/c175/bin/c170",
+            "kind" : "process"
+          },
+          {
+            "key" : "/Users/c6/c171/c284/c285/c286/c287/c288/c289/c290/c291/c283",
+            "kind" : "process"
+          },
+          {
+            "key" : "/Users/c6/c42/c43/c41/c44/bin/c41",
+            "kind" : "process"
+          },
+          {
+            "key" : "/opt/homebrew/Cellar/c486/c487/bin/c485",
+            "kind" : "process"
+          },
+          {
+            "key" : "/usr/bin/c230",
+            "kind" : "process"
+          },
+          {
+            "key" : "/usr/bin/c359",
+            "kind" : "process"
+          },
+          {
+            "key" : "name:c326",
+            "kind" : "process"
+          },
+          {
+            "key" : "system",
+            "kind" : "system"
+          }
+        ],
+        "ownerNames" : [
+          "c31",
+          "c333",
+          "macOS",
+          "c603",
+          "c33",
+          "c576",
+          "c210",
+          "c23",
+          "c574",
+          "c137",
+          "c579",
+          "c199",
+          "c348",
+          "c361",
+          "c2 (extension)",
+          "c491",
+          "c351",
+          "c279",
+          "c368",
+          "c485",
+          "c538",
+          "c163",
+          "c505",
+          "c226",
+          "c551",
+          "c522",
+          "c283",
+          "c160",
+          "c170",
+          "c188",
+          "c190",
+          "c191",
+          "c230",
+          "c235 (extension)",
+          "c239",
+          "c243",
+          "c245",
+          "c248",
+          "c27",
+          "c276",
+          "c295",
+          "c296",
+          "c303 (extension)",
+          "c324 (extension)",
+          "c326",
+          "c329 (extension)",
+          "c353",
+          "c359",
+          "c362",
+          "c383",
+          "c41",
+          "c508",
+          "c511",
+          "c516",
+          "c528",
+          "c54",
+          "c544",
+          "c557",
+          "c561 (extension)",
+          "c575",
+          "c583",
+          "c599",
+          "c87"
+        ],
+        "processCount" : 503
+      }
+    ]
+  },
+  "attributionSequence" : 2,
+  "battery" : {
+    "adapterWatts" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "chargeFraction" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "cycleCount" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "healthFraction" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "isCharging" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "isOnACPower" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "isPresent" : false,
+    "systemPowerWatts" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "timeRemainingSeconds" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "timeToFullSeconds" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    }
+  },
+  "cpu" : {
+    "cores" : [
+      {
+        "index" : 0,
+        "kind" : "efficiency",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 1,
+        "kind" : "efficiency",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 2,
+        "kind" : "efficiency",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 3,
+        "kind" : "efficiency",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 4,
+        "kind" : "efficiency",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 5,
+        "kind" : "efficiency",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 6,
+        "kind" : "performance",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 7,
+        "kind" : "performance",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 8,
+        "kind" : "performance",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 9,
+        "kind" : "performance",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      },
+      {
+        "index" : 10,
+        "kind" : "performance",
+        "usage" : {
+          "state" : "measured",
+          "value" : 1
+        }
+      }
+    ],
+    "efficiencyAverage" : {
+      "state" : "measured",
+      "value" : 1
+    },
+    "efficiencyFrequencyHz" : {
+      "reason" : "No frequency source",
+      "state" : "unavailable"
+    },
+    "loadAverage" : [
+      46.43505859375,
+      34.486328125,
+      30.34375
+    ],
+    "performanceAverage" : {
+      "state" : "measured",
+      "value" : 1
+    },
+    "performanceFrequencyHz" : {
+      "reason" : "No frequency source",
+      "state" : "unavailable"
+    },
+    "system" : {
+      "state" : "measured",
+      "value" : 0.16631755341432761
+    },
+    "total" : {
+      "state" : "measured",
+      "value" : 1
+    },
+    "user" : {
+      "state" : "measured",
+      "value" : 0.83368244658567237
+    }
+  },
+  "disk" : {
+    "readBytesPerSecond" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "volumes" : [
+
+    ],
+    "writeBytesPerSecond" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    }
+  },
+  "gpu" : {
+    "memoryInUseBytes" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "powerWatts" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "utilization" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    }
+  },
+  "machine" : {
+    "bootTime" : "2026-11-28T07:57:44.413698Z",
+    "chip" : "Apple M3 Pro",
+    "efficiencyCores" : 6,
+    "memoryBytes" : 19327352832,
+    "modelIdentifier" : "Mac15,6",
+    "modelName" : "MacBook Pro",
+    "osVersion" : "27.2.1",
+    "performanceCores" : 5
+  },
+  "memory" : {
+    "appBytes" : {
+      "state" : "measured",
+      "value" : 4326834176
+    },
+    "cachedBytes" : {
+      "state" : "measured",
+      "value" : 2176204800
+    },
+    "compressedBytes" : {
+      "state" : "measured",
+      "value" : 8032665600
+    },
+    "compressedOriginalBytes" : {
+      "state" : "measured",
+      "value" : 16988766208
+    },
+    "freeBytes" : {
+      "state" : "measured",
+      "value" : 255213568
+    },
+    "otherBytes" : {
+      "state" : "estimated",
+      "value" : 619167744
+    },
+    "pageinsPerSecond" : {
+      "state" : "measured",
+      "value" : 2884.6140539117514
+    },
+    "pageoutsPerSecond" : {
+      "state" : "measured",
+      "value" : 0
+    },
+    "pressure" : {
+      "state" : "measured",
+      "value" : "warning"
+    },
+    "swapGrowthBytesPerSecond" : {
+      "state" : "measured",
+      "value" : 0
+    },
+    "swapinsPerSecond" : {
+      "state" : "measured",
+      "value" : 1.8458576572783563
+    },
+    "swapoutsPerSecond" : {
+      "state" : "measured",
+      "value" : 0
+    },
+    "swapTotalBytes" : {
+      "state" : "measured",
+      "value" : 8589934592
+    },
+    "swapUsedBytes" : {
+      "state" : "measured",
+      "value" : 6996557824
+    },
+    "totalBytes" : 19327352832,
+    "usedBytes" : {
+      "state" : "measured",
+      "value" : 16276766720
+    },
+    "usedFraction" : {
+      "state" : "measured",
+      "value" : 0.84216223822699654
+    },
+    "wiredBytes" : {
+      "state" : "measured",
+      "value" : 3917266944
+    }
+  },
+  "network" : {
+    "dnsServers" : [
+
+    ],
+    "downBytesPerSecond" : {
+      "state" : "measured",
+      "value" : 8189.6089609297478
+    },
+    "interfaces" : [
+      {
+        "displayName" : "lo0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "lo0",
+        "totalReceivedBytes" : 233625422523,
+        "totalSentBytes" : 233625422523,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "gif0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "gif0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "stf0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "stf0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "anpi0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "anpi0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "anpi1",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "anpi1",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "anpi2",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "anpi2",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Ethernet Adapter (en4)",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "en4",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Ethernet Adapter (en5)",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "en5",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Ethernet Adapter (en6)",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "en6",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Thunderbolt 1",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "en1",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Thunderbolt 2",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "en2",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Thunderbolt 3",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "en3",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "ap1",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "ap1",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "Wi-Fi",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 8189.6089609297478
+        },
+        "isPrimary" : true,
+        "name" : "en0",
+        "totalReceivedBytes" : 16625207373,
+        "totalSentBytes" : 7212473207,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 32579.387650962988
+        }
+      },
+      {
+        "displayName" : "Thunderbolt Bridge",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "bridge0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "awdl0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "awdl0",
+        "totalReceivedBytes" : 3325197,
+        "totalSentBytes" : 2152526,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "llw0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "llw0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 148335,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun1",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun1",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 148215,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun2",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun2",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 148215,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun3",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun3",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 100,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "nan0",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "nan0",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun4",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun4",
+        "totalReceivedBytes" : 66206,
+        "totalSentBytes" : 170434,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun5",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun5",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 148275,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      },
+      {
+        "displayName" : "utun6",
+        "downBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        },
+        "isPrimary" : false,
+        "name" : "utun6",
+        "totalReceivedBytes" : 0,
+        "totalSentBytes" : 0,
+        "upBytesPerSecond" : {
+          "state" : "measured",
+          "value" : 0
+        }
+      }
+    ],
+    "primaryDisplayName" : "Wi-Fi",
+    "primaryName" : "en0",
+    "tunnel" : {
+      "reason" : "Not read",
+      "state" : "unavailable"
+    },
+    "tunnelActive" : false,
+    "upBytesPerSecond" : {
+      "state" : "measured",
+      "value" : 32579.387650962988
+    }
+  },
+  "sampledAt" : "2026-11-30T02:02:00.698121Z",
+  "selfCost" : {
+    "cpu" : {
+      "reason" : "Waiting for a second sample",
+      "state" : "unavailable"
+    },
+    "energyWatts" : {
+      "reason" : "Waiting for a second sample",
+      "state" : "unavailable"
+    },
+    "footprintBytes" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    }
+  },
+  "sequence" : 2,
+  "source" : "own-sample",
+  "thermal" : {
+    "cpuTemperatureCelsius" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "fans" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "gpuTemperatureCelsius" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "lowPowerMode" : false,
+    "pressure" : {
+      "reason" : "Not read yet",
+      "state" : "unavailable"
+    },
+    "sensors" : [
+
+    ]
+  },
+  "timestamp" : "2026-11-30T02:02:00.698121Z",
+  "windows" : {
+    "cpu" : {
+      "end" : "2026-11-30T02:02:00.681160Z",
+      "start" : "2026-11-30T02:02:00.680409Z"
+    },
+    "memory" : {
+      "end" : "2026-11-30T02:02:00.681199Z",
+      "start" : "2026-11-30T02:02:00.680697Z"
+    },
+    "network" : {
+      "end" : "2026-11-30T02:02:00.681202Z",
+      "start" : "2026-11-30T02:02:00.680706Z"
+    },
+    "processes" : {
+      "end" : "2026-11-30T02:02:00.681230Z",
+      "start" : "2026-11-30T02:02:00.680790Z"
+    }
+  }
+}

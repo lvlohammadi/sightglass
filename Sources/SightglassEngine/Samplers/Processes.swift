@@ -1,7 +1,7 @@
 import Foundation
 
 /// Cumulative counters and identity for one process, as read in one sweep.
-public struct ProcessCounters: Sendable, Equatable {
+public struct ProcessCounters: Sendable, Equatable, Codable {
     public var pid: Int32
     public var parentPid: Int32
     /// The process macOS holds responsible for this one (the app behind a helper or XPC service).
@@ -48,7 +48,7 @@ public struct ProcessKey: Sendable, Hashable {
 }
 
 /// One pass over the process table.
-public struct ProcessSweep: Sendable, Equatable {
+public struct ProcessSweep: Sendable, Equatable, Codable {
     /// Processes whose counters could be read.
     public var processes: [ProcessCounters]
     /// Every process the kernel listed, readable or not.

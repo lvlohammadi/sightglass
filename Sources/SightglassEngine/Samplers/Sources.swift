@@ -11,14 +11,14 @@ public struct SourceError: Error, Sendable, Equatable, CustomStringConvertible {
 // Raw, cumulative counters as the system reports them. Calculators turn two
 // of these into rates; sources never compute rates themselves.
 
-public struct CoreTicks: Sendable, Equatable {
+public struct CoreTicks: Sendable, Equatable, Codable {
     public var user, system, idle, nice: UInt64
     public init(user: UInt64, system: UInt64, idle: UInt64, nice: UInt64) {
         self.user = user; self.system = system; self.idle = idle; self.nice = nice
     }
 }
 
-public struct MemoryCounters: Sendable, Equatable {
+public struct MemoryCounters: Sendable, Equatable, Codable {
     public var pageSize: UInt64
     public var totalBytes: UInt64
     public var freePages, activePages, inactivePages, wiredPages, compressorPages: UInt64
@@ -55,7 +55,7 @@ public enum InterfaceKind: String, Sendable, Codable, Equatable {
     case other
 }
 
-public struct InterfaceCounters: Sendable, Equatable {
+public struct InterfaceCounters: Sendable, Equatable, Codable {
     public var name: String
     public var displayName: String
     public var kind: InterfaceKind
