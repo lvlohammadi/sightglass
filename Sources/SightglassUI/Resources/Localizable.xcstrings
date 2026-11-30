@@ -10,6 +10,12 @@
     " · containers" : {
 
     },
+    "% of 1 core" : {
+
+    },
+    "% of the Mac" : {
+
+    },
     "%arg" : {
 
     },
@@ -782,6 +788,12 @@
 
     },
     "Duration" : {
+
+    },
+    "Each row is a share of one core, as Activity Monitor shows it, so rows can add up past 100%. The headline is a share of the whole Mac. Click for shares of the Mac." : {
+
+    },
+    "Each row is a share of the whole Mac, like the headline. Click for shares of one core." : {
 
     },
     "Edit this panel" : {
@@ -2218,6 +2230,12 @@
 
     },
     "Unit" : {
+
+    },
+    "Unit: percent of one core" : {
+
+    },
+    "Unit: percent of the Mac" : {
 
     },
     "Unknown Location state" : {
