@@ -139,16 +139,18 @@ public enum InsightsCLI {
         print(String(decoding: try JSONOutput.encoder().encode(value), as: UTF8.self))
     }
 
-    static func clock(_ date: Date) -> String {
+    static func clock(_ date: Date, _ timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
         f.dateFormat = "yyyy-MM-dd HH:mm"
         return f.string(from: date)
     }
 
-    static func time(_ date: Date) -> String {
+    static func time(_ date: Date, _ timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
         f.dateFormat = "HH:mm:ss"
         return f.string(from: date)
     }
@@ -171,26 +173,26 @@ public enum InsightsCLI {
     }
 
     /// The text form of a report.
-    static func text(_ report: InsightsReport, lookback: TimeInterval) -> String {
+    static func text(_ report: InsightsReport, lookback: TimeInterval, timeZone: TimeZone = .current) -> String {
         var lines: [String] = []
         let count = report.findings.count == 1 ? "1 finding" : "\(report.findings.count) findings"
-        lines.append("Insights as of \(clock(report.evaluatedAt)) (last \(Format.duration(seconds: lookback)); \(count))")
+        lines.append("Insights as of \(clock(report.evaluatedAt, timeZone)) (last \(Format.duration(seconds: lookback)); \(count))")
         for f in report.findings {
             lines.append("")
             let status: String = switch f.status {
-            case .open(let since): "open since \(time(since))"
-            case .resolved(let at): "resolved \(time(at))"
-            case .dismissed(let at): "dismissed \(time(at))"
+            case .open(let since): "open since \(time(since, timeZone))"
+            case .resolved(let at): "resolved \(time(at, timeZone))"
+            case .dismissed(let at): "dismissed \(time(at, timeZone))"
             }
             lines.append("\(f.severity) · \(f.rule.title) · \(f.entity.name) · \(status)\(f.isEstimate ? " · estimate" : "")")
             lines.append("  \(f.summary)")
             for fact in f.facts {
                 var line = "    \(fact.label): \(fact.text)"
-                if let r = fact.range { line += "  [\(time(r.start))–\(time(r.end))]" } else if let t = fact.at { line += "  [\(time(t))]" }
+                if let r = fact.range { line += "  [\(time(r.start, timeZone))–\(time(r.end, timeZone))]" } else if let t = fact.at { line += "  [\(time(t, timeZone))]" }
                 lines.append(line)
             }
             let what = (f.evidence.series.map(\.rawValue) + f.evidence.measures.map { "owner \($0)" }).joined(separator: ", ")
-            lines.append("  evidence: \(time(f.evidence.range.start))–\(time(f.evidence.range.end)) \(what)")
+            lines.append("  evidence: \(time(f.evidence.range.start, timeZone))–\(time(f.evidence.range.end, timeZone)) \(what)")
             lines.append("  id: \(f.id)")
         }
         if !report.notes.isEmpty {
@@ -210,9 +212,14 @@ public enum InsightsCLI {
         let engine = InsightsEngine(history: history)
         let report = try await engine.evaluate(InsightsRequest(why: Set(questions)), at: now)
         if o.json { return try printJSON(report) }
+        print(whyText(report))
+    }
+
+    /// The text form of `why`: each cause chain with its links and where it stopped.
+    static func whyText(_ report: InsightsReport, timeZone: TimeZone = .current) -> String {
         var lines: [String] = []
         for chain in report.chains {
-            lines.append(chain.question.question + "  (\(time(chain.window.start))–\(time(chain.window.end)))")
+            lines.append(chain.question.question + "  (\(time(chain.window.start, timeZone))–\(time(chain.window.end, timeZone)))")
             lines.append("  " + chain.text)
             for link in chain.links {
                 let facts = link.facts.map { "\($0.label) \($0.text)" }.joined(separator: " · ")
@@ -222,7 +229,7 @@ public enum InsightsCLI {
             lines.append("")
         }
         lines.append(costLine(report.cost))
-        print(lines.joined(separator: "\n"))
+        return lines.joined(separator: "\n")
     }
 
     // MARK: alerts

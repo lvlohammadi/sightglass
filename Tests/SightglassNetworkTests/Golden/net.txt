@@ -1,0 +1,22 @@
+Link      Wi-Fi (en0)   link rate 866 Mbit/s
+Wi-Fi     signal -52 dBm · noise -94 dBm · channel 149 · 5 GHz · 80 MHz · tx 866 Mbit/s · WPA3 Personal
+          network name: — The network name needs Location permission
+Router    192.168.1.1
+DNS       192.168.1.1
+Address   192.168.1.24/24
+Tunnel    — No tunnel interface is up
+
+INTERFACE  KIND  DOWN  UP
+
+APP        KIND       DOWN         UP  ↓ WINDOW  ↑ WINDOW  TOP SITES
+Safari     app    1.8 KB/s   0.2 KB/s      4 KB     303 B  www.example.com, media.example.org, 203.0.113.12
+Music      app      1 KB/s   0.1 KB/s      2 KB     160 B  media.example.org, 203.0.113.14, mail.example.net
+Mail       app    0.2 KB/s  <0.1 KB/s     480 B      40 B  203.0.113.16, mail.example.net, 203.0.113.18
+Messages   app    0.1 KB/s  <0.1 KB/s     132 B      10 B  mail.example.net, 203.0.113.20
+App Store  app   <0.1 KB/s  <0.1 KB/s      55 B       4 B  203.0.113.22, www.example.com
+Window 2.00 s, 42 flows. Payload bytes per flow; interface counters include headers.
+
+INTERFACE  MEASURED ↓  ATTRIBUTED ↓  REMAINDER ↓  MEASURED ↑  ATTRIBUTED ↑  REMAINDER ↑  ≈HEADERS ↓/↑
+en0              6 KB          6 KB        311 B       568 B         517 B         51 B      52 B/0 B
+Remainder = measured − attributed: headers, acknowledgements, other users' and root's processes,
+Network.framework's own-stack flows. Per-app rows plus the remainder equal the interface exactly.

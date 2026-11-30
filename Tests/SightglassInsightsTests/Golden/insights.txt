@@ -1,0 +1,75 @@
+Insights as of 2027-01-15 09:00 (last 1 h 0 m; 7 findings)
+
+warning · Possible leak · Docker · open since 08:00:00 · estimate
+  Docker grew steadily from 2 GB to 3 GB over 1 h 0 m (≈ 1 GB/h), which suggests a leak.
+    from: 2 GB  [08:00:00–08:05:00]
+    to: 3 GB  [08:55:00–09:00:00]
+    grew by: 939 MB  [08:00:00–09:00:00]
+    trend: ≈ 1 GB/h  [08:00:00–09:00:00]
+    fit (R²): 100%  [08:00:00–09:00:00]
+    steps that did not shrink: 100%  [08:00:00–09:00:00]
+  evidence: 08:00:00–09:00:00 memory.used, owner memory
+  id: leak-suspect|owner:containerRuntime:test.docker|1800000000
+
+warning · Memory pressure · memory.pressure · resolved 08:38:00
+  Memory pressure reached warning at 08:30, for 8 m. In the 10 m before, Docker launched at 08:28.
+    highest level: 1  [08:30:00–08:38:00]
+    onset: 2027-01-15T08:30:00.000000Z  [08:30:00]
+    for: 8 m  [08:30:00–08:38:00]
+    memory used at onset: 15 GB  [08:30:00]
+    Docker launched: 2027-01-15T08:28:00.000000Z  [08:28:00]
+  evidence: 08:20:00–08:38:00 memory.pressure, memory.used, owner memory
+  id: memory-pressure|series:memory.pressure|1800001800
+
+warning · Sustained CPU · Spotify · resolved 08:40:00
+  Spotify used 130% of a core on average for 35 m (08:05–08:40).
+    average: 130% of a core  [08:05:00–08:40:00]
+    for: 35 m  [08:05:00–08:40:00]
+    busiest minute: 130% of a core  [08:05:00–08:06:00]
+    share of all busy CPU: ≈ 52%  [08:05:00–08:40:00]
+  evidence: 08:05:00–08:40:00 cpu.total, owner cpuTime
+  id: sustained-cpu|owner:app:test.spotify|1800000300
+
+warning · Swap growth · memory.swap · open since 08:00:00
+  Swap grew by 1.5 GB, from 1 GB to 2.5 GB, in 51 m (08:00–08:51).
+    from: 1 GB  [08:00:00–08:01:00]
+    to: 2.5 GB  [08:50:00–08:51:00]
+    grew by: 1.5 GB  [08:00:00–08:51:00]
+    rate: 1.7 GB/h  [08:00:00–08:51:00]
+  evidence: 08:00:00–08:51:00 memory.swap, memory.pressure, owner memory
+  id: swap-growth|series:memory.swap|1800000000
+
+warning · Thermal throttling · This Mac · resolved 08:26:00
+  The Mac was throttling (thermal state serious) for 6 m (within 08:20–08:26); top energy users: Docker 5.0 W, Spotify 4.0 W.
+    highest thermal level: 2  [08:20:00–08:26:00]
+    for: 6 m  [08:20:00–08:26:00]
+    hottest CPU: 96 °C  [08:20:04]
+    Docker average power: ≈ 5.0 W  [08:20:00–08:26:00]
+    Spotify average power: ≈ 4.0 W  [08:20:00–08:26:00]
+  evidence: 08:20:00–08:26:00 thermal.pressure, thermal.cpu, owner energy
+  id: thermal-throttling|machine|1800001200
+
+info · Connection drops · This Mac · resolved 08:45:00
+  The network connection dropped once since 08:44, for 1 m in all; the longest lasted 1 m (08:44–08:45).
+    drops: 1  [08:44:00–08:45:00]
+    time without a connection: 1 m  [08:44:00–08:45:00]
+    longest: 1 m  [08:44:00–08:45:00]
+  evidence: 08:44:00–08:45:00 network.connected
+  id: connectivity-drops|machine|1800002640
+
+info · Idle cost · Ollama · open since 08:30:00
+  Ollama (model server) holds 3 GB and used 0.2% of a core for the last 30 m.
+    memory held: 3 GB  [08:30:00–09:00:00]
+    least memory held: 3 GB  [08:30:00–09:00:00]
+    CPU: 0.2% of a core  [08:30:00–09:00:00]
+    idle for at least: 30 m  [08:30:00–09:00:00]
+  evidence: 08:30:00–09:00:00 owner memory, owner cpuTime
+  id: idle-cost|owner:modelServer:test.ollama|1800001800
+
+Not judged:
+  battery-drain: battery.charge has no recorded samples in the range, so this rule cannot judge.
+  disk-filling: disk.available has no recorded samples in the range, so this rule cannot judge.
+  network-dominance: No per-owner network traffic is recorded (this macOS does not report it without elevated access).
+  poor-internet: quality.loss has no recorded samples in the range, so this rule cannot judge.
+
+Cost: 0 history queries (), 0.0 ms wall, 0.0 ms process CPU.

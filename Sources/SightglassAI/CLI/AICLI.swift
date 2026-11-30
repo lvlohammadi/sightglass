@@ -251,7 +251,7 @@ public enum AICLI {
         let now = o.now ?? Date()
         let tools = await readUsage(agents: [], now: now, timeZone: o.timeZone ?? .current, codexCLI: o.codexCLI)
         if o.json { return try printJSON(UsageOutput(takenAt: now, tools: tools)) }
-        print(renderUsage(tools, now: now))
+        print(renderUsage(tools, now: now, timeZone: o.timeZone ?? .current))
     }
 
     struct StatusOutput: Encodable {
@@ -299,7 +299,7 @@ public enum AICLI {
         ].joined(separator: "\n")
     }
 
-    static func renderUsage(_ tools: [ToolUsage], now: Date) -> String {
+    static func renderUsage(_ tools: [ToolUsage], now: Date, timeZone: TimeZone = .current) -> String {
         var lines: [String] = []
         for u in tools {
             let plan = u.plan.map { "  plan \($0)" } ?? ""
@@ -314,16 +314,16 @@ public enum AICLI {
                     used = Format.percent(v) + "% used"
                 } else if let since = w.used.staleSince {
                     let last = w.used.lastKnown?.value.map { " (last \(Format.percent($0))%)" } ?? ""
-                    used = "stale since \(stamp(since, now: now))\(last)"
+                    used = "stale since \(stamp(since, now: now, timeZone: timeZone))\(last)"
                 } else {
                     used = "— " + (w.used.current.reason ?? "")
                 }
                 let age = w.used.ageSeconds.map { "  written \(AITime.duration($0)) ago" } ?? ""
                 let reset: String
                 if let v = w.countdownSeconds.value, let at = w.resetsAt {
-                    reset = "  resets in \(AITime.duration(v)) (\(stamp(at, now: now)))"
+                    reset = "  resets in \(AITime.duration(v)) (\(stamp(at, now: now, timeZone: timeZone)))"
                 } else if let at = w.resetsAt {
-                    reset = "  window ended \(stamp(at, now: now))"
+                    reset = "  window ended \(stamp(at, now: now, timeZone: timeZone))"
                 } else {
                     reset = ""
                 }
@@ -332,12 +332,12 @@ public enum AICLI {
             if u.estimates.isEmpty, let r = u.estimatesUnavailableReason { lines.append("  estimate: " + r) }
             if let at = u.vendorDailyTokensReadAt, !u.vendorDailyTokens.isEmpty {
                 let days = u.vendorDailyTokens.suffix(7).map { "\($0.date) \(Format.grouped($0.tokens))" }.joined(separator: ", ")
-                lines.append("  tokens per day, as \(u.tool.displayName) counts them (read \(stamp(at, now: now))): \(days)")
+                lines.append("  tokens per day, as \(u.tool.displayName) counts them (read \(stamp(at, now: now, timeZone: timeZone))): \(days)")
             }
             if !u.estimates.isEmpty { lines.append("  ≈ counted from this Mac's logs (no limit, no countdown)") }
             for e in u.estimates {
                 let label: String = switch e.window {
-                case .currentBlock: e.totals.isAvailable ? "5-hour block since \(stamp(e.start, now: now))" : "5-hour block"
+                case .currentBlock: e.totals.isAvailable ? "5-hour block since \(stamp(e.start, now: now, timeZone: timeZone))" : "5-hour block"
                 case .today: "today"
                 case .last7Days: "last 7 days"
                 }
@@ -387,11 +387,14 @@ public enum AICLI {
         }
     }
 
-    /// "15:42" today, "Nov 17 15:42" otherwise, in the Mac's time zone.
-    static func stamp(_ date: Date, now: Date) -> String {
+    /// "15:42" today, "Nov 17 15:42" otherwise, in the Mac's time zone (or `timeZone`).
+    static func stamp(_ date: Date, now: Date, timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = Calendar.current.isDate(date, inSameDayAs: now) ? "HH:mm" : "MMM d HH:mm"
+        f.timeZone = timeZone
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        f.dateFormat = calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "MMM d HH:mm"
         return f.string(from: date)
     }
 

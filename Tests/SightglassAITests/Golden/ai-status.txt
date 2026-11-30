@@ -1,0 +1,4 @@
+Provider status
+  Anthropic          none · All Systems Operational
+  OpenAI             minor · Partially Degraded Service
+    incident: Elevated error rates (investigating, minor)

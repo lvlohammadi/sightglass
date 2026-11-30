@@ -1,0 +1,2 @@
+Local models    system GPU — (correlation, not per server)
+  No model server is running (looked at ports 11434, 1234, 8080)

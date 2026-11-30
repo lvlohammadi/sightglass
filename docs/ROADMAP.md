@@ -54,8 +54,9 @@ Since 0.1.0-beta.2, on `main` (details in `CHANGELOG.md`):
   (`docs/accuracy-audit.md`).
 - **Per-process network for other accounts** in the helper, which needs the network statistics
   source to run inside it as root.
-- **Golden files** for the other subcommands. They cover four today (`vitals`, `top`,
-  `top --worktrees`, `serve --metrics`).
+- **Golden files** for the other subcommands. They cover seven today (`vitals`, `top`,
+  `serve --metrics`, `net`, `ai`, `insights`, `why`); the rest print from inside the command
+  functions and need a pure renderer first.
 - **Checks by hand** not done yet: the optional helper installed; Apple's `container` runtime;
   Kubernetes on a local cluster; the Shortcuts actions in the Shortcuts app and Spotlight;
   device batteries with a real Bluetooth device; drive health on an external drive; settings
