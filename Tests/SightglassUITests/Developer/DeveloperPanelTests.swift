@@ -44,6 +44,16 @@ import Testing
         #expect(vm.phase == .unavailable("Docker is not running"))
     }
 
+    @Test func retryReadsAgainAfterAFailure() async throws {
+        let vm = DeveloperViewModel(feed: PreviewDeveloperFeed())
+        vm.markUnavailable("Docker is not running")
+        vm.retry()
+        #expect(vm.isActive)
+        for _ in 0..<100 where vm.phase != .ready { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(vm.phase == .ready)
+        vm.deactivate()
+    }
+
     @Test func actionsRunOnlyAfterConfirmation() async {
         let feed = PreviewDeveloperFeed()
         let vm = DeveloperViewModel(feed: feed)

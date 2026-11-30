@@ -116,4 +116,16 @@ import Testing
         a.resetPanelLayout()
         #expect(a.sections(.cpu).visible(.cpu) == PanelSection.sections(of: .cpu))
     }
+
+    @Test func networkDeveloperAndAISectionsHideAndReorder() {
+        for module in [Module.network, .developer, .ai] {
+            let all = PanelSection.sections(of: module)
+            #expect(all.count >= 4)
+            var sections = PanelSections.standard(module)
+            #expect(sections.visible(module) == all)
+            sections.setShown(all[0], false)
+            sections.move(all[all.count - 1], by: -(all.count - 2))
+            #expect(sections.visible(module) == [all[all.count - 1]] + all.dropFirst().dropLast())
+        }
+    }
 }

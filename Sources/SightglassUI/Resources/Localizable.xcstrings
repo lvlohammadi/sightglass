@@ -1217,6 +1217,9 @@
     "Interface" : {
 
     },
+    "Interfaces" : {
+
+    },
     "Internet" : {
 
     },
@@ -1252,6 +1255,9 @@
 
     },
     "Keep every second" : {
+
+    },
+    "Keep this panel open as a floating window" : {
 
     },
     "Keeps your settings in a folder that a sync service copies between your Macs. Nothing is sent by Sightglass itself." : {
@@ -1350,6 +1356,9 @@
     "List" : {
 
     },
+    "Listening ports" : {
+
+    },
     "Listing processes…" : {
 
     },
@@ -1362,10 +1371,16 @@
     "Load 1 · 5 · 15 min" : {
 
     },
+    "Loading" : {
+
+    },
     "Loads the connection for about 15 seconds" : {
 
     },
     "Local files" : {
+
+    },
+    "Local models" : {
 
     },
     "Location is restricted on this Mac" : {
@@ -1557,6 +1572,9 @@
 
     },
     "No coding agents running." : {
+
+    },
+    "No coding tool found" : {
 
     },
     "No command" : {
@@ -1779,6 +1797,9 @@
 
     },
     "Not reported" : {
+
+    },
+    "Not updated since %arg" : {
 
     },
     "Nothing needs a look" : {
@@ -2141,6 +2162,9 @@
     "Quality" : {
 
     },
+    "Quality and speed" : {
+
+    },
     "Quit" : {
 
     },
@@ -2169,6 +2193,9 @@
 
     },
     "Read %arg's usage files" : {
+
+    },
+    "Read again now" : {
 
     },
     "Read usage files" : {
@@ -2295,6 +2322,9 @@
 
     },
     "Resume sampling" : {
+
+    },
+    "Retry" : {
 
     },
     "Reveal in Finder" : {
@@ -2966,6 +2996,9 @@
     "Unloading now" : {
 
     },
+    "Unpin: close this floating panel when you click elsewhere" : {
+
+    },
     "Unsafe shutdowns" : {
 
     },
@@ -3006,6 +3039,9 @@
 
     },
     "Uptime" : {
+
+    },
+    "Usage" : {
 
     },
     "Use" : {

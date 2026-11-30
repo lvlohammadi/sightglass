@@ -337,6 +337,8 @@ struct PanelSections: Codable, Equatable, Sendable {
 
 enum PanelSection: String, Codable, CaseIterable, Sendable {
     case graph, cores, facts, owners, gpu, volumes, activity, battery, temperatures, devices, health
+    // Network, Developer and AI.
+    case quality, usage, interfaces, agents, worktrees, containers, ports, tools, models, servers, providers
 
     static func sections(of module: Module) -> [PanelSection] {
         switch module {
@@ -344,7 +346,10 @@ enum PanelSection: String, Codable, CaseIterable, Sendable {
         case .memory: [.graph, .facts, .owners]
         case .disk: [.volumes, .activity, .owners, .health]
         case .power: [.battery, .graph, .temperatures, .owners, .devices]
-        case .overview, .network, .developer, .ai: []
+        case .network: [.graph, .quality, .owners, .usage, .facts, .interfaces]
+        case .developer: [.agents, .worktrees, .containers, .ports]
+        case .ai: [.tools, .models, .servers, .agents, .providers]
+        case .overview: []
         }
     }
 
@@ -364,6 +369,17 @@ enum PanelSection: String, Codable, CaseIterable, Sendable {
         case .temperatures: String(localized: "Temperatures")
         case .devices: String(localized: "Device batteries")
         case .health: String(localized: "Drive health")
+        case .quality: String(localized: "Quality and speed")
+        case .usage: String(localized: "Usage")
+        case .interfaces: String(localized: "Interfaces")
+        case .agents: String(localized: "Agents")
+        case .worktrees: String(localized: "Worktrees")
+        case .containers: String(localized: "Containers")
+        case .ports: String(localized: "Listening ports")
+        case .tools: String(localized: "Coding tools")
+        case .models: String(localized: "Local models")
+        case .servers: String(localized: "Model servers")
+        case .providers: String(localized: "Provider status")
         }
     }
 }

@@ -41,7 +41,7 @@ struct OverviewPanel: View {
             GlyphView(health: model.health, size: 18,
                       level: Double(GlyphLevel.step(GlyphLevel.pressure(cpu: model.snapshot?.cpu.total.value, memory: model.snapshot?.memory.pressure.value,
                                                                          thermal: model.snapshot?.thermal.pressure.value))) / Double(GlyphLevel.steps),
-                      wave: GlyphLevel.wave(cpu: model.snapshot?.cpu.total.value))
+                      wave: GlyphLevel.wave(cpu: model.snapshot?.cpu.total.value), settles: true)
                 .frame(width: 26, height: 26)
                 .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
@@ -64,6 +64,13 @@ struct OverviewPanel: View {
                 .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
                 .keyboardShortcut(.defaultAction)
             } else {
+                // The same pin the module panels have: keeps the overview open as a floating window.
+                let pinned = coordinator.isPinned(.overview)
+                IconButton(symbol: pinned ? "pin.fill" : "pin",
+                           label: pinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
+                                         : String(localized: "Keep this panel open as a floating window")) {
+                    coordinator.setPinned(.overview, !pinned)
+                }
                 IconButton(symbol: "slider.horizontal.below.rectangle", label: String(localized: "Edit this panel")) {
                     draft = model.settings.appearance.panelLayout
                 }

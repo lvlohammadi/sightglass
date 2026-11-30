@@ -25,55 +25,73 @@ struct NetworkPanel: View {
         let fixture = (demo ?? (RenderPrefill.isRendering ? .normal : nil)).map { NetworkPanelModel.demoVitals($0) }
         let n = fixture?.vitals ?? s?.network
         PanelFrame(module: .network, subtitle: subtitle(n), coordinator: coordinator) {
-            HStack(alignment: .firstTextBaseline, spacing: 18) {
-                rate("↓", n?.downBytesPerSecond, color: Tokens.Palette.network)
-                rate("↑", n?.upBytesPerSecond, color: nil)
-                Spacer()
-            }
-            .padding(.horizontal, 4)
-            MirroredGraph(down: fixture?.down ?? (range.isRecorded ? recorded.values(.networkIn) : range.slice(model.history.networkDown)),
-                          up: fixture?.up ?? (range.isRecorded ? recorded.values(.networkOut) : range.slice(model.history.networkUp)), slots: range.slots,
-                          times: fixture == nil ? (range.isRecorded ? recorded.times : range.sliceTimes(model.history.times)) : [], playhead: graphPlayhead,
-                          band: baseline.points)
-                .overlay { RecordedNote(series: recorded, range: range) }
-                .frame(height: 84 * Look.current.graphScale)
-                .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityElement()
-                .accessibilityLabel("Download above the line and upload below it, over \(range.spokenSpan)")
-            PlayheadBar(playhead: graphPlayhead, model: model)
-
-            HStack(alignment: .top, spacing: 8) {
-                NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime, target: feed.targetSummary,
-                                   offline: n?.primaryName == nil ? (n?.downBytesPerSecond.reason ?? String(localized: "No network connection")) : nil)
-                NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
-                                 linkRate: feed.link?.primaryLinkRate, offline: n?.primaryName == nil) { feed.runSpeedTest() }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-
-            NetworkTrafficList(model: feed, mode: $mode)
-
-            NetworkUsageCard(usage: feed.usage)
-
-            KeyValueCard {
-                KeyValueRow(key: "Interface", value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? "No default route"))
-                PermissionPrompt(kind: .location, center: .shared)
-                if let w = feed.link?.wifi {
-                    KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) },
-                                note: w.noise.value.map { "noise \($0)" })
-                    KeyValueRow(key: "Channel", value: Shown.from(w.channel) { String($0) }, note: w.band.value)
+            let sec_graph = Group {
+                HStack(alignment: .firstTextBaseline, spacing: 18) {
+                    rate("↓", n?.downBytesPerSecond, color: Tokens.Palette.network)
+                    rate("↑", n?.upBytesPerSecond, color: nil)
+                    Spacer()
                 }
-                KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
-                KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
-                KeyValueRow(key: "Tunnel", value: tunnelShown(feed.tunnel))
-                if explorer.publicSettings.enabled {
-                    KeyValueRow(key: "Public IP", value: Shown.from(explorer.publicAddress) { $0.address.description },
-                                note: explorer.publicAddress.value?.network)
+                .padding(.horizontal, 4)
+                MirroredGraph(down: fixture?.down ?? (range.isRecorded ? recorded.values(.networkIn) : range.slice(model.history.networkDown)),
+                              up: fixture?.up ?? (range.isRecorded ? recorded.values(.networkOut) : range.slice(model.history.networkUp)), slots: range.slots,
+                              times: fixture == nil ? (range.isRecorded ? recorded.times : range.sliceTimes(model.history.times)) : [], playhead: graphPlayhead,
+                              band: baseline.points)
+                    .overlay { RecordedNote(series: recorded, range: range) }
+                    .frame(height: 84 * Look.current.graphScale)
+                    .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityElement()
+                    .accessibilityLabel("Download above the line and upload below it, over \(range.spokenSpan)")
+                PlayheadBar(playhead: graphPlayhead, model: model)
+            }
+            let sec_quality = Group {
+                HStack(alignment: .top, spacing: 8) {
+                    NetworkQualityCard(quality: feed.quality, latencies: feed.latencies, isActive: feed.isActive, dropsToday: feed.dropsToday, dns: feed.dnsTime, target: feed.targetSummary,
+                                       offline: n?.primaryName == nil ? (n?.downBytesPerSecond.reason ?? String(localized: "No network connection")) : nil)
+                    NetworkSpeedCard(history: feed.speed, running: feed.speedRunning, error: feed.speedError,
+                                     linkRate: feed.link?.primaryLinkRate, offline: n?.primaryName == nil) { feed.runSpeedTest() }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            let sec_owners = Group {
+                NetworkTrafficList(model: feed, mode: $mode)
+            }
+            let sec_usage = Group {
+                NetworkUsageCard(usage: feed.usage)
+            }
+            let sec_facts = Group {
+                KeyValueCard {
+                    KeyValueRow(key: "Interface", value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? "No default route"))
+                    PermissionPrompt(kind: .location, center: .shared)
+                    if let w = feed.link?.wifi {
+                        KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) },
+                                    note: w.noise.value.map { "noise \($0)" })
+                        KeyValueRow(key: "Channel", value: Shown.from(w.channel) { String($0) }, note: w.band.value)
+                    }
+                    KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
+                    KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
+                    KeyValueRow(key: "Tunnel", value: tunnelShown(feed.tunnel))
+                    if explorer.publicSettings.enabled {
+                        KeyValueRow(key: "Public IP", value: Shown.from(explorer.publicAddress) { $0.address.description },
+                                    note: explorer.publicAddress.value?.network)
+                    }
                 }
             }
-
-            interfaces(n)
-
+            let sec_interfaces = Group {
+                interfaces(n)
+            }
+            // Sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.network).visible(.network), id: \.self) { section in
+                switch section {
+                case .graph: sec_graph
+                case .quality: sec_quality
+                case .owners: sec_owners
+                case .usage: sec_usage
+                case .facts: sec_facts
+                case .interfaces: sec_interfaces
+                default: EmptyView()
+                }
+            }
         } footer: {
             // Five ranges need the whole row; the panel's own line sits under them.
             VStack(alignment: .leading, spacing: 6) {

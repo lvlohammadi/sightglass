@@ -75,11 +75,19 @@ struct GlyphView: View {
     var color: Color = Tokens.Palette.text1
     var level: Double = 0.41
     var wave: Int = 1
+    /// Settles once when it appears (a panel opening): the liquid starts 1.5 pt high and comes
+    /// to rest. The glyph never moves continuously (DESIGN.md, "The Sightglass glyph").
+    var settles = false
+
+    @State private var settled = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
         let stroke = StrokeStyle(lineWidth: max(1.2, 1.6 * size / 16), lineCap: .round, lineJoin: .round)
         let s = size / 24
         let level = level, wave = wave
+        let lift: CGFloat = settles && !settled && !reduceMotion && !isSnapshot ? -1.5 * s : 0
         ZStack {
             if health == .paused {
                 GlyphPart { GlyphGeometry.ring(in: $0) }
@@ -92,8 +100,10 @@ struct GlyphView: View {
             } else {
                 GlyphPart { GlyphGeometry.liquid(in: $0, level: level, wave: wave).fill }
                     .fill(color.opacity(0.22))
+                    .offset(y: lift)
                     .clipShape(GlyphPart { GlyphGeometry.inner(in: $0) })
                 GlyphPart { GlyphGeometry.liquid(in: $0, level: level, wave: wave).line }.stroke(color, style: stroke)
+                    .offset(y: lift)
                 GlyphPart { GlyphGeometry.ring(in: $0) }.stroke(color, style: stroke)
                 if health == .notice {
                     Circle().fill(Tokens.Palette.warn)
@@ -112,5 +122,9 @@ struct GlyphView: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .onAppear {
+            guard settles, !settled else { return }
+            withAnimation(.spring(duration: 0.7, bounce: 0.4)) { settled = true }
+        }
     }
 }

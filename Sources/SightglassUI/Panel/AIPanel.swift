@@ -13,14 +13,36 @@ struct AIPanel: View {
     var body: some View {
         let snapshot = feed.displayed(model.ai.value)
         PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
-            AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
-            AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
+            switch model.ai.state {
+            case .stale(let since):
+                RetryNote(text: String(localized: "Not updated since \(AIRows.stamp(since, now: Date()))"), tone: .warn) {
+                    Task { await model.ai.refresh() }
+                }
+            case .unavailable(let reason):
+                RetryNote(text: reason) { Task { await model.ai.refresh() } }
+            default:
+                EmptyView()
+            }
             let models = feed.mergedModels(snapshot?.models)
-            KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model,
-                             emptyText: models.map { $0.servers.contains(where: \.reachable) } == false
-                                 ? String(localized: "No model server running") : nil)
-            AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
-            AIProvidersSection(feed: feed)
+            // Sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.ai).visible(.ai), id: \.self) { section in
+                switch section {
+                case .tools:
+                    AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
+                case .models:
+                    AIModelsSection(report: models, feed: feed)
+                case .servers:
+                    KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model,
+                                     emptyText: models.map { $0.servers.contains(where: \.reachable) } == false
+                                         ? String(localized: "No model server running") : nil)
+                case .agents:
+                    AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
+                case .providers:
+                    AIProvidersSection(feed: feed)
+                default:
+                    EmptyView()
+                }
+            }
         } footer: {
             HStack {
                 Spacer()
@@ -71,7 +93,7 @@ struct AIToolsSection: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Coding tools")
             if tools.isEmpty {
-                QuietNote(text: loading ? "Reading" : "No coding tool found")
+                if loading { SkeletonRows(count: 2) } else { QuietNote(text: String(localized: "No coding tool found")) }
             }
             if !waiting.isEmpty { consentRow(waiting.map(\.tool)) }
             ForEach(tools.filter { feed.consent.isAllowed($0.tool) }) { tool in allowedCard(tool) }
