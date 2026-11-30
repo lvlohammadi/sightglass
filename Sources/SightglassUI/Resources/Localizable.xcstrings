@@ -512,6 +512,9 @@
     "Allow…" : {
 
     },
+    "Also while no Network view is open" : {
+
+    },
     "An AI provider's status page reports an incident" : {
 
     },
@@ -1602,6 +1605,9 @@
     "Network" : {
 
     },
+    "Network traffic per app" : {
+
+    },
     "Never checked" : {
 
     },
@@ -1927,6 +1933,9 @@
 
     },
     "Off in System Settings" : {
+
+    },
+    "Off: per-app traffic is recorded only while the Network panel or window is open, so the Network traffic alert rule and receipts see only those minutes. On: it is recorded all the time, at about 0.4% of one core." : {
 
     },
     "Ollama did not report eval_duration" : {
@@ -2341,6 +2350,9 @@
 
     },
     "Recorded top processes · %arg" : {
+
+    },
+    "Recording" : {
 
     },
     "Recording paused" : {
