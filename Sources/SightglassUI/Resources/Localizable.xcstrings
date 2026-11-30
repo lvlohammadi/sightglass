@@ -186,10 +186,19 @@
     "%arg points" : {
 
     },
+    "%arg processes" : {
+
+    },
     "%arg pt" : {
 
     },
     "%arg rows" : {
+
+    },
+    "%arg services" : {
+
+    },
+    "%arg sessions" : {
 
     },
     "%arg shortcut, %arg" : {
@@ -210,16 +219,6 @@
     },
     "%arg while on battery, in Low Power Mode or under heat" : {
 
-    },
-    "%arg · %arg namespaces" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg · %2$arg namespaces"
-          }
-        }
-      }
     },
     "%arg · external" : {
 
@@ -395,7 +394,13 @@
     "/" : {
 
     },
+    "1 process" : {
+
+    },
     "1 s" : {
+
+    },
+    "1 session" : {
 
     },
     "2 s" : {
@@ -720,9 +725,6 @@
 
     },
     "Charge" : {
-
-    },
-    "Check Now" : {
 
     },
     "Check for updates" : {
@@ -1911,9 +1913,6 @@
     "On this Mac only" : {
 
     },
-    "On this Mac only; nothing is sent" : {
-
-    },
     "One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items." : {
 
     },
@@ -1932,13 +1931,7 @@
     "Open Developer in the main window" : {
 
     },
-    "Open Logs in Terminal" : {
-
-    },
     "Open Menu Bar Settings" : {
-
-    },
-    "Open Release Page" : {
 
     },
     "Open System Settings" : {
@@ -1962,22 +1955,28 @@
     "Open in App Store…" : {
 
     },
-    "Open in Browser" : {
-
-    },
-    "Open in Editor" : {
-
-    },
     "Open in Finder" : {
 
     },
     "Open in Terminal" : {
 
     },
+    "Open in browser" : {
+
+    },
+    "Open in editor" : {
+
+    },
     "Open in the editor" : {
 
     },
     "Open in window" : {
+
+    },
+    "Open logs in Terminal" : {
+
+    },
+    "Open release page" : {
 
     },
     "Open the main window" : {
@@ -2241,6 +2240,9 @@
     "Read again now" : {
 
     },
+    "Read on this Mac only; nothing is sent." : {
+
+    },
     "Read usage files" : {
 
     },
@@ -2308,6 +2310,9 @@
 
     },
     "Remove %arg" : {
+
+    },
+    "Remove %arg…" : {
 
     },
     "Remove with uncommitted changes…" : {
@@ -2428,6 +2433,9 @@
 
     },
     "Search" : {
+
+    },
+    "Search already uses it" : {
 
     },
     "Searched for worktrees and dependency folders" : {
@@ -2928,6 +2936,9 @@
     "This chip's GPU temperature sensors are not known yet" : {
 
     },
+    "This copy" : {
+
+    },
     "This file is not a Sightglass settings export." : {
 
     },
@@ -3168,6 +3179,9 @@
     "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
 
     },
+    "Where %arg connects" : {
+
+    },
     "Who is using it" : {
 
     },
@@ -3264,6 +3278,9 @@
     "checked %arg" : {
 
     },
+    "container runtime" : {
+
+    },
     "context %arg%% used" : {
 
     },
@@ -3271,6 +3288,9 @@
 
     },
     "each app's own update feed host, one request per app" : {
+
+    },
+    "extension" : {
 
     },
     "footprint" : {
@@ -3352,6 +3372,9 @@
         }
       }
     },
+    "model server" : {
+
+    },
     "network ↓ %arg %arg ↑ %arg %arg" : {
       "localizations" : {
         "en" : {
@@ -3384,6 +3407,9 @@
 
     },
     "notify, and mark it on the Timeline" : {
+
+    },
+    "now" : {
 
     },
     "of %arg" : {

@@ -22,7 +22,7 @@ struct SearchItem: Identifiable, Sendable {
         var symbol: String {
             switch self {
             case .action: "command"
-            case .app: "app"
+            case .app: "macwindow"
             case .process: "gearshape.2"
             case .container: "shippingbox"
             case .port: "powerplug"
@@ -48,6 +48,8 @@ struct SearchItem: Identifiable, Sendable {
     var actions: [Action]
     /// The app bundle whose icon the row shows; nil keeps the kind's symbol.
     var iconPath: String? = nil
+    /// A symbol in place of the kind's, for owners without a bundle (agents, model servers).
+    var symbolName: String? = nil
 }
 
 /// Ranks items against what was typed. Pure, so it is tested without a window.

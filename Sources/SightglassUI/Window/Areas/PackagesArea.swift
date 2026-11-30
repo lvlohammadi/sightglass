@@ -116,7 +116,7 @@ struct PackagesAreaContent: View {
                 }
                 ForEach(u.caches) { c in
                     HStack(spacing: 10) {
-                        Toggle("", isOn: binding(c.id, in: \.selectedCaches)).labelsHidden().toggleStyle(.checkbox)
+                        Toggle("", isOn: binding(c.id, in: \.selectedCaches)).labelsHidden().toggleStyle(.visibleCheckbox)
                             .disabled(c.cleanCommand == nil).help(c.noCommandReason ?? c.cleanCommand?.effect ?? "")
                         VStack(alignment: .leading, spacing: 0) {
                             Text(c.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail)
@@ -147,12 +147,14 @@ struct PackagesAreaContent: View {
                 }
             }
             if u.folders.isEmpty { EmptyLine(text: String(localized: "No dependency folders under the scanned folders.")) } else {
-                TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing), ("LINKED", 80, .trailing),
-                                      ("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
+                // Linked is a column only when some folder shares files with a store outside it.
+                let linked = PackagesRows.anyLinked(u.folders)
+                TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing)] + (linked ? [("LINKED", 80, .trailing)] : [])
+                            + [("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
                 VStack(spacing: 0) {
                     ForEach(u.folders) { f in
                         HStack(spacing: 10) {
-                            Toggle("", isOn: binding(f.path, in: \.selectedFolders)).labelsHidden().toggleStyle(.checkbox)
+                            Toggle("", isOn: binding(f.path, in: \.selectedFolders)).labelsHidden().toggleStyle(.visibleCheckbox)
                                 .disabled(!(f.rebuildSource?.canRebuild ?? false)).frame(width: 20)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(DeveloperRows.folderName(f.projectPath) + " / " + DeveloperRows.folderName(f.path)).font(Tokens.Typography.bodyMedium)
@@ -161,7 +163,7 @@ struct PackagesAreaContent: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             InlineValue(shown: PackagesRows.own(f.size)).frame(width: 80, alignment: .trailing)
-                            InlineValue(shown: PackagesRows.linked(f.size), color: Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
+                            if linked { InlineValue(shown: PackagesRows.linked(f.size), color: Tokens.Palette.text2).frame(width: 80, alignment: .trailing) }
                             InlineValue(shown: PackagesRows.lastUsed(f.lastUsed)).frame(width: 90, alignment: .trailing)
                             Text(f.rebuildSource?.rebuildHint ?? "—").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
                                 .frame(width: 110, alignment: .trailing)
@@ -190,7 +192,7 @@ struct PackagesAreaContent: View {
                 ForEach(u.toolchains) { t in
                     HStack(spacing: 10) {
                         // Offered only through the manager's own command, and never for the default.
-                        Toggle("", isOn: binding(t.id, in: \.selectedToolchains)).labelsHidden().toggleStyle(.checkbox)
+                        Toggle("", isOn: binding(t.id, in: \.selectedToolchains)).labelsHidden().toggleStyle(.visibleCheckbox)
                             .disabled(t.uninstallCommand == nil || t.isDefault)
                             .help(t.isDefault ? String(localized: "The default toolchain is not offered for removal")
                                   : t.uninstallCommand?.effect ?? String(localized: "\(t.managerID) has no uninstall command Sightglass can run"))
@@ -223,7 +225,7 @@ struct PackagesAreaContent: View {
             ForEach(found, id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2) }
         }
         .font(Tokens.Typography.small)
-        .toggleStyle(.checkbox)
+        .toggleStyle(.visibleCheckbox)
     }
 
     private func binding(_ id: String, in keyPath: ReferenceWritableKeyPath<PackagesViewModel, Set<String>>) -> Binding<Bool> {

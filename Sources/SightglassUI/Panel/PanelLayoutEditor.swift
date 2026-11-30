@@ -58,7 +58,8 @@ struct PanelLayoutEditor: View {
                 .accessibilityHidden(true)
             Image(systemName: block.kind.symbol).foregroundStyle(block.kind.color).frame(width: 18)
                 .accessibilityHidden(true)
-            Text(block.kind.title).lineLimit(1).truncationMode(.tail)
+            Text(block.kind.title).lineLimit(1).truncationMode(.tail).layoutPriority(1)
+                .help(block.kind.title)
             Spacer(minLength: 4)
             // Fixed slots for the size control and the options button, so every row lines its
             // controls up in one column whether or not the block has them.

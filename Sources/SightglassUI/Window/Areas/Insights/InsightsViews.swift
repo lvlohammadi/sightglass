@@ -15,7 +15,7 @@ struct InsightsContent: View {
                     HStack {
                         Text("Findings").capStyle()
                         Spacer()
-                        Toggle("Show resolved", isOn: $vm.showResolved).toggleStyle(.checkbox).font(Tokens.Typography.small)
+                        Toggle("Show resolved", isOn: $vm.showResolved).toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
                         AreaPhaseNote(phase: vm.phase)
                     }
                     let shown = vm.shown
@@ -183,7 +183,7 @@ struct RuleList: View {
         let groups = RuleList.groups(FindingRule.allCases) { vm.note(for: $0) != nil }
         AreaSection(title: String(localized: "Rules")) {
             Toggle("Notify for critical findings", isOn: $notify)
-                .toggleStyle(.checkbox).font(Tokens.Typography.small)
+                .toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
                 .onChange(of: notify) { InsightsPreferences.notifyFindings = notify }
             ForEach(groups.judged, id: \.self) { row($0) }
             if !groups.waiting.isEmpty {

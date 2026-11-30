@@ -43,7 +43,7 @@ struct NetworkArea: View {
                 if explorer.view == .sites {
                     Toggle("Group by domain", isOn: Binding(get: { explorer.grouping == .registrableDomain },
                                                             set: { explorer.grouping = $0 ? .registrableDomain : .fullName }))
-                        .toggleStyle(.checkbox).controlSize(.small)
+                        .toggleStyle(.visibleCheckbox).controlSize(.small)
                 }
                 Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.range, label: String(localized: "Range"))
             }

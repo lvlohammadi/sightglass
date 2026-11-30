@@ -104,7 +104,7 @@ struct AlertEditor: View {
                             Toggle("between", isOn: Binding(get: { draft.quietHours != nil }, set: {
                                 vm.draft?.quietHours = $0 ? quiet : nil
                             }))
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(.visibleCheckbox)
                             Group {
                                 QuietTimeField(label: String(localized: "Quiet from"), minute: quiet.startMinute) { vm.draft?.quietHours?.startMinute = $0 }
                                 Text("and").font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2)

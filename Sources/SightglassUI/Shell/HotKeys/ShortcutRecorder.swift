@@ -10,6 +10,19 @@ struct ShortcutRecorderRow: View {
     @State private var message: String?
     @State private var monitor: Any?
 
+    init(name: GlobalShortcut.Name, shortcuts: GlobalShortcut) {
+        self.name = name
+        self.shortcuts = shortcuts
+    }
+
+    /// The gallery's states: recording (no key monitor is installed) or showing a message.
+    init(name: GlobalShortcut.Name, shortcuts: GlobalShortcut, galleryRecording: Bool, message: String? = nil) {
+        self.name = name
+        self.shortcuts = shortcuts
+        _recording = State(initialValue: galleryRecording)
+        _message = State(initialValue: message)
+    }
+
     var body: some View {
         AdaptiveRow(name.title) {
             Button(recording ? String(localized: "Type a shortcut…") : shortcuts.combo(name).display) {

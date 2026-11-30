@@ -19,7 +19,7 @@ final class DeveloperGallery: GalleryEntries {
                 let vm = developerModel()
                 let rows = DeveloperAreaRows(update: vm.update, finished: [], query: "")
                 if let w = rows.worktrees.first(where: { !$0.isMain }) ?? rows.worktrees.first {
-                    WorktreeDetail(worktree: w, agents: rows.agents, onRemove: {}, carded: false).frame(width: 340).padding(16)
+                    WorktreeDetail(worktree: w, agents: rows.agents, onRemove: {}, carded: false, breakdown: .sample(for: w)).frame(width: 340).padding(16)
                 } else {
                     QuietNote(text: vm.update == nil ? "Developer data was not read." : "No worktrees found.").padding(16)
                 }
@@ -45,6 +45,13 @@ final class DeveloperGallery: GalleryEntries {
             GalleryEntry("section-updates-first-use") { _ in
                 AppUpdatesSection(store: AppUpdatesPreviewData.store(on: false)).frame(width: 980).padding(20)
             },
+            GalleryEntry("area-kubernetes") { _ in
+                VStack(alignment: .leading, spacing: 18) {
+                    KubernetesSection(state: DemoFixtures.kubernetes)
+                    KubernetesSection(state: DemoFixtures.kubernetesRemote)
+                }
+                .frame(width: 900).padding(20)
+            },
             GalleryEntry("area-packages") { _ in
                 PackagesAreaContent(vm: packagesModel(), updates: AppUpdatesPreviewData.store()).frame(width: 1100).frame(maxHeight: .infinity, alignment: .top)
             },
@@ -58,7 +65,10 @@ final class DeveloperGallery: GalleryEntries {
         if let developer { return developer }
         let vm = DeveloperViewModel(feed: PreviewDeveloperFeed())
         if DemoMode.isOn {
-            vm.receive(DeveloperUpdate(snapshot: DemoFixtures.developer(now: Date()), ports: DemoMode.listeningPorts))
+            let update = DeveloperUpdate(snapshot: DemoFixtures.developer(now: Date()), ports: DemoMode.listeningPorts)
+            vm.receive(update)
+            vm.receiveDisk(update.snapshot.runtimes.map { RuntimeDiskRow(runtime: $0.endpoint, disk: .measured(DemoFixtures.runtimeDisk)) })
+            vm.receiveKubernetes(DemoFixtures.kubernetes)
         } else {
             vm.receive(DeveloperPreviewData.update)
             vm.receiveDisk(DeveloperPreviewData.update.snapshot.runtimes.map { RuntimeDiskRow(runtime: $0.endpoint, disk: .measured(DeveloperPreviewData.disk)) })

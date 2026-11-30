@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 public enum SnapshotRenderer {
     /// Images that could not be drawn, by file name; a non-empty list makes the render exit 1.
-    private static var failures: [String] = []
+    private static var failures: [(name: String, reason: String)] = []
     /// `--only a,b`: draw only images whose file name starts with one of these.
     private static let only: [String]? = {
         let arguments = ProcessInfo.processInfo.arguments
@@ -23,7 +23,7 @@ public enum SnapshotRenderer {
     static func wanted(_ name: String) -> Bool { only.map { $0.contains { name.hasPrefix($0) } } ?? true }
 
     private static func failed(_ url: URL, _ reason: String) {
-        failures.append(url.lastPathComponent)
+        failures.append((url.lastPathComponent, reason))
         FileHandle.standardError.write(Data("render: \(url.lastPathComponent): \(reason)\n".utf8))
     }
 
@@ -44,7 +44,7 @@ public enum SnapshotRenderer {
         model.viewerAppeared()
         // The demo network model runs its canned speed test when first made; make it now, so the
         // result is in before the first image.
-        if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared }
+        if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared; DeveloperRows.displayHome = DemoFixtures.home }
         // Developer views draw fixture data: no folder, branch or container of this Mac appears
         // in an image, and every capture (the look variants too) shows the data, not "Reading…".
         // (Demo mode has its own developer data.)
@@ -118,9 +118,16 @@ public enum SnapshotRenderer {
                 ReadmeComposer.run(model: model, coordinator: coordinator, captures: directory, to: URL(fileURLWithPath: args[i + 1]))
             }
             if !failures.isEmpty {
-                FileHandle.standardError.write(Data("render: \(failures.count) image(s) failed: \(failures.joined(separator: ", "))\n".utf8))
+                // Every failed image with its reason, on stderr, on stdout and in a file beside the
+                // images, so the list survives however the output was captured.
+                let list = failures.map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
+                try? (list + "\n").write(to: directory.appendingPathComponent("render-failures.txt"), atomically: true, encoding: .utf8)
+                let summary = "render: \(failures.count) image(s) failed (listed in \(directory.appendingPathComponent("render-failures.txt").path)):\n\(list)\n"
+                FileHandle.standardError.write(Data(summary.utf8))
+                print(summary, terminator: "")
                 exit(1)
             }
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent("render-failures.txt"))
             print("Rendered panels to \(directory.path)")
             exit(0)
         }
@@ -336,8 +343,8 @@ public enum SnapshotRenderer {
             // Without the capture, AppKit draws the whole frame (title bar and content) itself.
             // That drawing has no glass: a glass sidebar comes out empty. It is written so the
             // layout can still be checked, and counted as a failure unless `--allow-drawn`.
-            let frameView = hosting.superview ?? hosting
-            let drawn = layerImage(frameView, scale: window.backingScaleFactor)
+            window.orderOut(nil)
+            let drawn = drawnWindow(root, size: content, dark: dark, title: title)
             if let drawn, (try? drawn.write(to: url)) != nil {
                 if !allowDrawn {
                     failed(url, "screen capture failed (\(message.isEmpty ? "status \(capture.terminationStatus)" : message)); drawn by AppKit instead, without glass. Allow Screen Recording for the terminal, or pass --allow-drawn")
@@ -348,6 +355,45 @@ public enum SnapshotRenderer {
         }
         window.orderOut(nil)
         NSApp.setActivationPolicy(.prohibited)
+    }
+
+    /// The window drawn without the window server, for when the screen capture is refused: a
+    /// plain titled window (no full-size content, no toolbar), so a `NavigationSplitView` keeps
+    /// its sidebar inline instead of on a glass layer that only the compositor draws. The title
+    /// bar comes from the frame's layer tree; the content from AppKit's own drawing of the
+    /// hosting view, which draws the sidebar's rows in both themes. No glass, no shadow.
+    private static func drawnWindow<V: View>(_ root: V, size: NSSize, dark: Bool, title: String) -> Data? {
+        let window = OffscreenWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable],
+                                     backing: .buffered, defer: false)
+        window.title = title
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let hosting = NSHostingView(rootView: root)
+        hosting.sizingOptions = []
+        window.contentView = hosting
+        window.setContentSize(size)
+        window.setFrameOrigin(OffscreenWindow.farAway(size: window.frame.size))
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.5))
+        guard let frameView = hosting.superview, let frameLayer = frameView.layer,
+              let contentRep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return nil }
+        hosting.cacheDisplay(in: hosting.bounds, to: contentRep)
+        let scale = window.backingScaleFactor
+        let width = Int(frameView.bounds.width * scale), height = Int(frameView.bounds.height * scale)
+        guard width > 0, height > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let contentImage = contentRep.cgImage
+        else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        frameLayer.render(in: context)                       // title bar (and an empty content area)
+        let contentFrame = hosting.convert(hosting.bounds, to: frameView)
+        // Bitmap coordinates start at the bottom left, as the frame view's do (it is not flipped):
+        // the content sits at its own frame, under the title bar.
+        let y = frameView.isFlipped ? frameView.bounds.height - contentFrame.maxY : contentFrame.minY
+        context.draw(contentImage, in: CGRect(x: contentFrame.minX, y: y, width: contentFrame.width, height: contentFrame.height))
+        guard let image = context.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 
     /// The view's layer tree drawn by Core Animation: unlike AppKit's view drawing it includes
