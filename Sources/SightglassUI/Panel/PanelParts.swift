@@ -241,6 +241,8 @@ struct PanelGraph: View {
     var style: Look.GraphStyle? = nil
     /// The recorded range stacked by owner under the line (6 h, 24 h, 7 d), in this graph's units.
     var stack: OwnerStack? = nil
+    /// The recorded range's min-to-max band, previous period, markers and gaps, in this graph's units.
+    var extras: GraphExtras? = nil
 
     var body: some View {
         let shown = range.slice(values)
@@ -249,11 +251,17 @@ struct PanelGraph: View {
         ZStack {
             // Static layers, compared and skipped while the line moves every second.
             GraphBackdrop(band: band, color: color).equatable()
+            if let extras {
+                GraphExtrasUnder(extras: extras, ceiling: top, slots: range.slots, color: color).equatable()
+            }
             if let stack, stack.window.buckets == shown.count {
                 OwnerStackLayers(stack: stack, ceiling: top, color: color).equatable()
             }
             Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots,
                       fillOpacity: stack == nil ? 0.3 : 0, style: style)
+            if let extras, !extras.markers.isEmpty {
+                GraphMarkers(markers: extras.markers, slots: range.slots, color: color).equatable()
+            }
             GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color,
                           format: format, playhead: playhead)
         }
@@ -263,6 +271,135 @@ struct PanelGraph: View {
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// Under a recorded line: the hatched gaps, the min-to-max band and the previous period dotted.
+struct GraphExtrasUnder: View, Equatable {
+    var extras: GraphExtras
+    var ceiling: Double
+    var slots: Int
+    var color: Color
+
+    var body: some View {
+        ZStack {
+            if !extras.gaps.isEmpty {
+                BucketGapHatch(gaps: extras.gaps, slots: slots)
+                    .stroke(Tokens.Palette.text3.opacity(0.35), lineWidth: 1)
+                    .help(String(localized: "Nothing was recorded: the Mac was asleep or Sightglass was not running"))
+            }
+            if extras.lower.count == slots, extras.upper.count == slots {
+                MinMaxBand(lower: extras.lower, upper: extras.upper, ceiling: ceiling, slots: slots)
+                    .fill(color.opacity(0.12))
+                    .help(String(localized: "Lowest to highest sample in each step"))
+            }
+            if extras.previous.count == slots {
+                SeriesLine(values: extras.previous, slots: slots, ceiling: ceiling)
+                    .stroke(Tokens.Palette.text3.opacity(0.8), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [1.5, 3]))
+                    .help(String(localized: "The same span before this one"))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The x of a bucket on a graph of `slots` buckets, as the line places it.
+func graphX(_ index: Double, slots: Int, in rect: CGRect) -> CGFloat {
+    rect.minX + CGFloat(index) * rect.width / CGFloat(max(slots - 1, 1))
+}
+
+/// Between the lowest and highest sample of each bucket, on the line's scale. Gaps break it.
+struct MinMaxBand: Shape {
+    var lower: [Double?]
+    var upper: [Double?]
+    var ceiling: Double
+    var slots: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let inset: CGFloat = 2
+        func y(_ v: Double) -> CGFloat { rect.maxY - inset - CGFloat(min(max(v / max(ceiling, 1e-9), 0), 1)) * (rect.height - inset * 2) }
+        var run: [Int] = []
+        func flush() {
+            defer { run = [] }
+            guard run.count > 1 else { return }
+            path.move(to: CGPoint(x: graphX(Double(run[0]), slots: slots, in: rect), y: y(upper[run[0]] ?? 0)))
+            for i in run.dropFirst() { path.addLine(to: CGPoint(x: graphX(Double(i), slots: slots, in: rect), y: y(upper[i] ?? 0))) }
+            for i in run.reversed() { path.addLine(to: CGPoint(x: graphX(Double(i), slots: slots, in: rect), y: y(lower[i] ?? 0))) }
+            path.closeSubpath()
+        }
+        for i in 0..<min(lower.count, upper.count) {
+            if lower[i] != nil, upper[i] != nil { run.append(i) } else { flush() }
+        }
+        flush()
+        return path
+    }
+}
+
+/// Diagonal hatching over the buckets where nothing was recorded.
+struct BucketGapHatch: Shape {
+    var gaps: [ClosedRange<Int>]
+    var slots: Int
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for gap in gaps {
+            let x0 = max(graphX(Double(gap.lowerBound) - 0.5, slots: slots, in: rect), rect.minX)
+            let x1 = min(graphX(Double(gap.upperBound) + 0.5, slots: slots, in: rect), rect.maxX)
+            guard x1 > x0 else { continue }
+            var x = x0 - rect.height
+            while x < x1 {
+                // A 45° stroke, clipped to the gap's columns.
+                let a = CGPoint(x: max(x, x0), y: rect.maxY - max(x0 - x, 0))
+                let bx = min(x + rect.height, x1)
+                let b = CGPoint(x: bx, y: rect.maxY - (bx - x))
+                if b.x > a.x { path.move(to: a); path.addLine(to: b) }
+                x += 5
+            }
+        }
+        return path
+    }
+}
+
+/// Small marks along the top edge at recorded moments: spikes, thermal changes, alerts,
+/// findings and internet drops, each with its description on hover.
+struct GraphMarkers: View, Equatable {
+    var markers: [GraphMarker]
+    var slots: Int
+    var color: Color
+
+    var body: some View {
+        GeometryReader { proxy in
+            let rect = CGRect(origin: .zero, size: proxy.size)
+            ForEach(Array(markers.prefix(40).enumerated()), id: \.offset) { _, marker in
+                Triangle()
+                    .fill(tint(marker.kind))
+                    .frame(width: 6, height: 5)
+                    .position(x: graphX(Double(marker.bucket), slots: slots, in: rect), y: 4)
+                    .help(marker.detail)
+                    .accessibilityLabel(marker.detail)
+            }
+        }
+    }
+
+    private func tint(_ kind: GraphMarker.Kind) -> Color {
+        switch kind {
+        case .alert, .drop: Tokens.Palette.warn
+        case .thermal: Tokens.Palette.power
+        case .spike, .finding: color
+        }
+    }
+}
+
+/// A downward-pointing triangle.
+struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }
 

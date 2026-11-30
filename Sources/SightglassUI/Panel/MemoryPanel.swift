@@ -35,7 +35,8 @@ struct MemoryPanel: View {
                                    color: Tokens.Palette.memory, range: range,
                                    label: String(localized: "Memory in use over \(range.spokenSpan)"), times: times, playhead: graphPlayhead,
                                    band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total),
-                                   stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / total) } : nil)
+                                   stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / total) } : nil,
+                                   extras: range.isRecorded ? recorded.extras(.memoryUsed, scale: 1 / total) : nil)
                         SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
                                    slots: range.slots, ceiling: 1)
                             .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))

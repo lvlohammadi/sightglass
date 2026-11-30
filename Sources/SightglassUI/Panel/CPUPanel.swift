@@ -67,7 +67,8 @@ struct CPUPanel: View {
             PanelGraph(values: recorded.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: range,
                        label: String(localized: "CPU use over \(range.spokenSpan)"), times: recorded.times, playhead: graphPlayhead,
                        band: baseline.steps(times: recorded.times, ceiling: 1, scale: 1 / cores),
-                       stack: recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / cores) })
+                       stack: recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / cores) },
+                       extras: recorded.extras(.cpuTotal, scale: 1 / cores))
                 .overlay { RecordedNote(series: recorded, range: range) }
             if let window = recordedOwners.window {
                 ActivityStrips(window: window, color: Tokens.Palette.cpu, playhead: graphPlayhead.time.map { window.bucket(at: $0) })

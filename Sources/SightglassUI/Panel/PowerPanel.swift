@@ -32,7 +32,8 @@ struct PowerPanel: View {
                                color: Tokens.Palette.power, range: range, ceiling: nil, height: 60,
                                label: String(localized: "System power over \(range.spokenSpan)"), times: range.isRecorded ? recorded.times : model.history.times,
                                format: { Format.power($0).text }, playhead: graphPlayhead,
-                               stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0) } : nil)
+                               stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0) } : nil,
+                               extras: range.isRecorded ? recorded.extras(.systemEnergy) : nil)
                         .overlay { RecordedNote(series: recorded, range: range) }
                     if let window = range == .hour ? model.ownerWindow : (range.isRecorded ? recordedOwners.window : nil) {
                         ActivityStrips(window: window, color: Tokens.Palette.power, playhead: graphPlayhead.time.map { window.bucket(at: $0) })

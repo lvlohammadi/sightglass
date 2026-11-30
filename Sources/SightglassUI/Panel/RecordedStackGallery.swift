@@ -20,7 +20,8 @@ final class RecordedStackGallery: GalleryEntries {
             VStack(alignment: .leading, spacing: 6) {
                 PanelGraph(values: series.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: .day,
                            label: "CPU use over 24 hours", times: series.times,
-                           stack: owners.window.map { OwnerStack(window: $0, scale: 1 / cores) })
+                           stack: owners.window.map { OwnerStack(window: $0, scale: 1 / cores) },
+                           extras: series.extras(.cpuTotal, scale: 1 / cores))
                 if let window = owners.window {
                     ActivityStrips(window: window, color: Tokens.Palette.cpu, playhead: nil).padding(.horizontal, 6)
                 }
