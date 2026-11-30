@@ -19,7 +19,8 @@ struct MemoryPanel: View {
     var body: some View {
         let s = model.snapshot
         let m = s?.memory
-        PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator) {
+        PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator,
+                   condition: model.condition(for: .memory), retry: { model.retry() }) {
             hero(m)
             let sec_graph = Group {
                 VStack(alignment: .leading, spacing: 6) {

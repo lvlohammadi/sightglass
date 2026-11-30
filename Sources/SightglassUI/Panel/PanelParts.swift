@@ -101,21 +101,33 @@ struct PanelFrame<Content: View, Footer: View>: View {
     var module: Module
     var subtitle: String
     @Bindable var coordinator: PanelCoordinator
+    /// Stale or failed: a line with the reason and Retry; a failed panel drops its body.
+    var condition: PanelCondition = .live
+    var retry: () -> Void = {}
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
     @Environment(\.isInWindow) private var inWindow
 
+    @ViewBuilder private var body_: some View {
+        PanelConditionLine(condition: condition, retry: retry)
+        switch condition {
+        case .failed: EmptyView()
+        case .stale: content.opacity(0.55)
+        case .live: content
+        }
+    }
+
     var body: some View {
         if inWindow {
             VStack(alignment: .leading, spacing: 14) {
-                content
+                body_
                 footer
             }
             .frame(maxWidth: 640, alignment: .topLeading)
         } else {
             VStack(alignment: .leading, spacing: Look.current.sectionGap) {
                 header
-                content
+                body_
                 footer
             }
             .padding(Look.current.panelPadding)

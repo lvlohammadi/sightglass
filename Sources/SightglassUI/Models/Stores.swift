@@ -47,7 +47,8 @@ final class ModuleStore<Value: Sendable> {
 
     func activate() {
         viewers += 1
-        guard viewers == 1, loop == nil else { return }
+        // A seeded or simulated store keeps what it holds; nothing reads.
+        guard viewers == 1, loop == nil, !seeded else { return }
         if value == nil { state = .loading }
         loop = Task(priority: .utility) { [weak self] in
             while !Task.isCancelled {
@@ -63,8 +64,19 @@ final class ModuleStore<Value: Sendable> {
         guard viewers == 0 else { return }
         loop?.cancel()
         loop = nil
-        if let updatedAt, case .ready = state { state = .stale(since: updatedAt) }
+        if !seeded, let updatedAt, case .ready = state { state = .stale(since: updatedAt) }
     }
+
+    /// Holds the store in `state` for review renders of the stale and failed panels: reads no
+    /// longer replace it, and a failed store has no value. Only `--render` uses it.
+    func simulate(_ state: StoreState) {
+        seeded = true
+        if case .unavailable = state { value = nil }
+        self.state = state
+    }
+
+    /// `simulate` as a value, so stores of different value types can be held in one list.
+    var simulateHook: (StoreState) -> Void { { [weak self] in self?.simulate($0) } }
 
     /// Fills the store with a fixed value that later reads never replace. Only `--render` uses
     /// it, so the images draw fixture data instead of this Mac's folders.

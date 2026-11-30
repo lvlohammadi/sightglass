@@ -15,7 +15,8 @@ struct DiskPanel: View {
     var body: some View {
         let s = model.snapshot
         let d = s?.disk
-        PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator) {
+        PanelFrame(module: .disk, subtitle: subtitle(d), coordinator: coordinator,
+                   condition: model.condition(for: .disk), retry: { model.retry() }) {
             let sec_volumes = Group {
                 ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
                 if d?.volumes.isEmpty ?? true { QuietNote(text: String(localized: "Reading volume space…")) }

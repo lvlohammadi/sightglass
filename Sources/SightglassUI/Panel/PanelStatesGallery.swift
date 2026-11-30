@@ -32,8 +32,20 @@ final class PanelStatesGallery: GalleryEntries {
                     guard state != "loading", !model.isStarted else { return }
                     model.start()
                     model.viewerAppeared()
+                    if state == "stale" { model.developer.activate(); model.ai.activate() }
                     try? await Task.sleep(for: .seconds(4.5))
-                    if state == "stale" { model.setPaused(true); try? await Task.sleep(for: .seconds(0.5)) }
+                    // The module stores (Developer, AI) say their own state: held figures for
+                    // stale, no value and a reason for failed.
+                    switch state {
+                    case "stale":
+                        model.setPaused(true)
+                        for store in [model.developer.simulateHook, model.ai.simulateHook] { store(.stale(since: Date().addingTimeInterval(-600))) }
+                        try? await Task.sleep(for: .seconds(0.5))
+                    case "failed":
+                        model.developer.simulate(.unavailable(reason: String(localized: "Docker and git could not be read")))
+                        model.ai.simulate(.unavailable(reason: String(localized: "The coding tools' usage files could not be read")))
+                    default: break
+                    }
                 }) { context in
                     PanelRoot(module: module, model: model(state, settings: context.model.settings),
                               coordinator: context.coordinator) { _ in }

@@ -294,6 +294,9 @@ final class DeveloperViewModel {
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
 
+    /// The store behind the feed stopped refreshing at `since`.
+    func markStale(since: Date) { phase = .stale(since: since) }
+
     var rows: DeveloperRows { DeveloperRows(update: update, query: query) }
 
     /// Asks for an action: destructive ones wait for `confirm()`, others run at once.

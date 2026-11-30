@@ -24,7 +24,8 @@ struct NetworkPanel: View {
         // A render run draws the fixture everywhere, never this Mac's own network.
         let fixture = (demo ?? (RenderPrefill.isRendering ? .normal : nil)).map { NetworkPanelModel.demoVitals($0) }
         let n = fixture?.vitals ?? s?.network
-        PanelFrame(module: .network, subtitle: subtitle(n), coordinator: coordinator) {
+        PanelFrame(module: .network, subtitle: subtitle(n), coordinator: coordinator,
+                   condition: model.condition(for: .network), retry: { model.retry() }) {
             let sec_graph = Group {
                 HStack(alignment: .firstTextBaseline, spacing: 18) {
                     rate("↓", n?.downBytesPerSecond, color: Tokens.Palette.network)

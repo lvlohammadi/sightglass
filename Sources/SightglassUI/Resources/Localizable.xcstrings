@@ -957,6 +957,9 @@
     "Dismiss" : {
 
     },
+    "Docker and git could not be read" : {
+
+    },
     "Done" : {
 
     },
@@ -1752,6 +1755,9 @@
     "No version-managed toolchains found." : {
 
     },
+    "No volume could be read" : {
+
+    },
     "No worktrees. Add a folder in Settings." : {
 
     },
@@ -1774,6 +1780,9 @@
 
     },
     "Not asked yet" : {
+
+    },
+    "Not available" : {
 
     },
     "Not charging" : {
@@ -2047,6 +2056,9 @@
     "Paused" : {
 
     },
+    "Paused · figures from %arg" : {
+
+    },
     "Peak" : {
 
     },
@@ -2116,6 +2128,9 @@
 
     },
     "Power and heat" : {
+
+    },
+    "Power and temperatures could not be read" : {
 
     },
     "Power did not rise above idle" : {
@@ -2763,6 +2778,9 @@
     "The cluster was idle" : {
 
     },
+    "The coding tools' usage files could not be read" : {
+
+    },
     "The combined item shows only the Sightglass glyph, for a crowded menu bar." : {
 
     },
@@ -2902,6 +2920,9 @@
 
     },
     "This Mac" : {
+
+    },
+    "This Mac did not report it" : {
 
     },
     "This Mac did not report its total power draw" : {

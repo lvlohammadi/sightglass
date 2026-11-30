@@ -18,7 +18,8 @@ struct PowerPanel: View {
         let s = model.snapshot
         let b = s?.battery
         let t = s?.thermal
-        PanelFrame(module: .power, subtitle: subtitle(b, t), coordinator: coordinator) {
+        PanelFrame(module: .power, subtitle: subtitle(b, t), coordinator: coordinator,
+                   condition: model.condition(for: .power), retry: { model.retry() }) {
             let sec_battery = Group {
                 if b?.isPresent ?? false { battery(b!) }
             }

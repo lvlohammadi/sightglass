@@ -21,7 +21,8 @@ struct CPUPanel: View {
         let s = model.snapshot
         let machine = s?.machine
         PanelFrame(module: .cpu, subtitle: machine.map { "\($0.shortChip) · \($0.performanceCores) performance + \($0.efficiencyCores) efficiency" } ?? "",
-                   coordinator: coordinator) {
+                   coordinator: coordinator,
+                   condition: model.condition(for: .cpu), retry: { model.retry() }) {
             headline(s)
             // Optional sections in the owner's order (Settings › Menu bar › Module panels).
             ForEach(model.settings.appearance.sections(.cpu).visible(.cpu), id: \.self) { section in
