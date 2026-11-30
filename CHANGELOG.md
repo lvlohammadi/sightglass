@@ -7,6 +7,49 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-11-30
+
+A cost release: the main window and the menu bar's memory, found by profiling and by hiding
+parts of the window one at a time.
+
+### Measured
+
+- **Own cost**, five-minute runs of the 1.0.2 build with a private history file and default
+  settings, **on a Mac in use** (the owner was playing music, about one core, and running
+  another copy of Sightglass), so loads were 3.3–4.1 (`docs/overhead.md`): menu bar only
+  **0.56%** of one core (0.51 and 0.62%, 2 runs) and 23–38 MB: budget 0.5%, 80 MB, **CPU over,
+  memory within**; CPU panel pinned **3.03%** and 45 MB (1 run): budget 2%, 120 MB, **CPU over,
+  memory within**; main window on Overview **11.2%** and 122 MB (1 run): budget 5%, 200 MB,
+  **CPU over, memory within**. The window measured 8.2% on a quiet Mac with the same fixes
+  (one run before this release, `docs/overhead.md`).
+- **Accuracy**: `sightglass-verify`, default rounds, one run on the same Mac in use (load 3.9 at
+  the start, 7.4 at the end), the measured copy recording its own history file as the only
+  recorder: 270 of 273 checks pass. Failing: `gpu.utilization (over the stated window)`, idle and load, each 26 of 30 rounds inside ±5 points
+  (27 needed); `history: load child core-seconds`, 34.4 s recorded against 39.4 s, 4 of 8 rounds.
+
+### Fixed
+
+- **Main window.** The Overview's owner table compared raw readings, which change every
+  second, so the whole table was laid out again each second; it now compares the text each
+  cell shows and each bar to the pixel. The per-app network lookup made a fresh process
+  classifier, losing its caches, on every sweep (about 75 ms each); it keeps one.
+- **Menu bar memory.** The saved per-site network history (about 12 MB in memory) was loaded at
+  launch with nothing reading it; it now loads on the first read of the network and is never
+  saved over while unloaded. Idle footprint after three minutes: 22 MB, from 55 MB.
+- **History upkeep.** The pruning's orphan check read the whole usage table twice; it now
+  checks against the set of referenced owners it already reads.
+- **Verifier.** Per-process CPU at idle is compared over Sightglass's own window (processes
+  read every 10 ms) instead of `ps` over the whole command; the Disk line's purgeable figure is
+  read with its unit.
+
+### Open
+
+- With the Overview's table, cards, cores and sidebar footer all hidden, the window still
+  costs about 4.3% of one core; that floor is not yet broken down.
+- The menu bar's remaining per-minute work (sampler tick, history roll-ups, the status item,
+  SMC and tunnel reads) is not reduced further; SMC keys are still read for every sensor, not
+  only those shown.
+
 ## [1.0.1] - 2026-11-30
 
 A fix release. **Correction:** the own-cost figures published with 1.0.0 were measured while a
@@ -462,7 +505,8 @@ toolchain (Xcode 27.2 or its Command Line Tools).
 - Flows were lost when the network statistics framework reused a source's address.
 - Unavailable readings were shown as zero in some sums; partial sums are now marked.
 
-[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v1.0.1...main
+[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v1.0.2...main
+[1.0.2]: https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.2
 [1.0.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.1
 [1.0.0]: https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.0
 [0.1.0-beta.2]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2

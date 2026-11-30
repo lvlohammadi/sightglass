@@ -35,9 +35,9 @@ enum PerformanceModeInfo {
 
     /// The one place the app takes its own-cost figures from. docs/overhead.md names this
     /// table; after a release is measured, update the figures and `at` here (the release
-    /// checklist in docs/overhead.md says so). Only Efficient was re-measured for 1.0.1.
+    /// checklist in docs/overhead.md says so). Only Efficient was re-measured for 1.0.2.
     static let measured: [PerformanceMode: Measurement] = [
-        .efficient: Measurement(share: "0.59%", at: "1.0.1"),
+        .efficient: Measurement(share: "0.56%", at: "1.0.2"),
         .balanced: Measurement(share: "0.75%", at: "0.1.0-beta.2"),
         .detailed: Measurement(share: "0.79%", at: "c17c7cd"),
     ]

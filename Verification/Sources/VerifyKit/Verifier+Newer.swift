@@ -121,8 +121,9 @@ extension Verifier {
         let iso = ISO8601DateFormatter()
         // `history --from/--to` accepts whole seconds only (its own JSON prints fractions).
         iso.formatOptions = [.withInternetDateTime]
-        let r = sh(options.sightglass, "history", "--from", iso.string(from: Date(timeIntervalSince1970: start)),
-                   "--to", iso.string(from: Date(timeIntervalSince1970: end)), "--count", "50", "--json")
+        let r = Shell.run(options.sightglass, ["history", "--from", iso.string(from: Date(timeIntervalSince1970: start)),
+                                               "--to", iso.string(from: Date(timeIntervalSince1970: end)), "--count", "50", "--json"]
+                                              + (options.historyDB.map { ["--db", $0] } ?? []))
         guard r.status == 0, let j = JSONValue.parse(r.output) else {
             note("history: nothing to check (\(r.error.prefix(160).trimmingCharacters(in: .whitespacesAndNewlines))); the app must be recording")
             return

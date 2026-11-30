@@ -46,6 +46,24 @@ The change: the panel's body still runs on each snapshot, but each section gets 
 
 **The panel is still over its 2% budget.** About 11% came off, and two runs on a busy Mac cannot separate that from load. What remains is the work of the figures that do change every second: the gauge, the three bars, eleven core cells, the 120-point graph and the GPU line are new values on every snapshot, so their views and shapes are rebuilt and committed once a second, plus about 0.9% of a core for the engine (the process sweep every 2 s and the sensors). Getting under 2% would take one of: drawing the per-second parts (gauge, bars, core cells, the two graphs) as one layer each instead of many SwiftUI views and shapes, so a second costs one draw instead of an attribute graph update; or a slower panel refresh in Efficient mode (2 s), which is a policy decision and is not made here. The Overview panel was not re-measured (no run left).
 
+## 1.0.2 (2026-11-30, a Mac in use)
+
+`scripts/measure-overhead.sh --pid --budget`, five minutes per run, default settings, one
+renamed copy recording to its own history file. The Mac was in use: the owner was playing
+music (about one core) and running another copy of Sightglass (about 25–30% of a core), so
+no run started under a load of 3, and the figures are higher than a quiet Mac would give.
+
+| What is open | Runs | CPU, share of one core | Footprint peak | Load at start | Budget (PRD 9) | Verdict |
+|---|---|---|---|---|---|---|
+| Menu bar only | 2 | **0.56%** (0.51%, 0.62%) | 23 MB, 38 MB | 4.07, 3.50 | 0.5%, 80 MB | **CPU over**, memory within |
+| CPU panel pinned | 1 | **3.03%** | 45 MB | 3.30 | 2%, 120 MB | **CPU over**, memory within |
+| Main window on Overview | 1 | **11.2%** | 122 MB | 3.59 | 5%, 200 MB | **CPU over**, memory within |
+
+Before this release, on a quiet Mac with the same window fixes, one five-minute run of the
+window measured 8.2% (load 2.67). Memory is now within budget in every state: the per-site
+network history no longer loads at launch. With the Overview's table, cards, cores and sidebar
+footer all hidden the window still costs about 4.3%; that floor is not yet broken down.
+
 ## 1.0.1 (7ce595d, 2026-11-30)
 
 `scripts/measure-overhead.sh --pid --budget`, five minutes per run, default settings (Efficient,
@@ -91,7 +109,7 @@ window's is the Overview's live sections. All three are over their CPU budgets i
 
 ## Where the app shows these figures
 
-Settings › Performance shows one figure per mode, menu bar only, with the release or commit it was measured at. They come from one table, `measured` in `Sources/SightglassUI/Models/PerformanceModeInfo.swift`. After measuring a release, update that table with its figures and release name; a mode that was not re-measured keeps its older figure and commit. At 1.0.1: Efficient 0.59% (above); Balanced 0.75% from 0.1.0-beta.2 and Detailed 0.79% from `c17c7cd` ("Performance modes"), not re-measured.
+Settings › Performance shows one figure per mode, menu bar only, with the release or commit it was measured at. They come from one table, `measured` in `Sources/SightglassUI/Models/PerformanceModeInfo.swift`. After measuring a release, update that table with its figures and release name; a mode that was not re-measured keeps its older figure and commit. At 1.0.2: Efficient 0.56% (above); Balanced 0.75% from 0.1.0-beta.2 and Detailed 0.79% from `c17c7cd` ("Performance modes"), not re-measured.
 
 ## The second pre-release (0.1.0-beta.2, 0b35681)
 

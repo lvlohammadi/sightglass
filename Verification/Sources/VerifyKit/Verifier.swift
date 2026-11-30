@@ -2,6 +2,8 @@ import Foundation
 
 public struct VerifyOptions: Sendable {
     public var sightglass: String
+    /// The history file the recorded-history checks read; nil reads the app's default file.
+    public var historyDB: String?
     public var idleRounds = 30
     public var loadRounds = 30
     /// Window of `sightglass vitals`; the product's default is one second.

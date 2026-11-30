@@ -15,6 +15,7 @@ Options:
   --memory <MiB>        Memory held during load (default 1024)
   --disk <MiB/s>        Writes to a temporary folder during load (default 40)
   --loopback <MiB/s>    Loopback transfer during load (default 50)
+  --history-db <path>   History file the recorded-history checks read (default: the app's)
   --markdown <file>     Also write the results table as Markdown
   --evidence <file>     Also write the evidence notes
   -h, --help            Show this help
@@ -80,6 +81,7 @@ while i < argv.count {
     func int() -> Int { let v = value(); guard let n = Int(v), n >= 0 else { fail("\(a) needs a whole number, got \(v)") }; return n }
     switch a {
     case "-h", "--help": print(usage); exit(0)
+    case "--history-db": options.historyDB = URL(fileURLWithPath: value()).absoluteURL.standardized.path
     case "--sightglass": options.sightglass = URL(fileURLWithPath: value()).absoluteURL.standardized.path
     case "--idle": options.idleRounds = int()
     case "--load": options.loadRounds = int()

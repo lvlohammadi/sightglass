@@ -114,8 +114,8 @@ private func freshDefaults() -> UserDefaults {
             #expect(m != nil)
             #expect(m?.share.hasSuffix("%") == true && m?.at.isEmpty == false)
         }
-        #expect(PerformanceModeInfo.measured[.efficient] == .init(share: "0.59%", at: "1.0.1"))
-        #expect(PerformanceModeInfo.cost(.efficient) == "Measured at 1.0.1: 0.59% of one core with only the menu bar")
+        #expect(PerformanceModeInfo.measured[.efficient] == .init(share: "0.56%", at: "1.0.2"))
+        #expect(PerformanceModeInfo.cost(.efficient) == "Measured at 1.0.2: 0.56% of one core with only the menu bar")
     }
 
     /// docs/overhead.md names the table, so a release step knows where to update it.
