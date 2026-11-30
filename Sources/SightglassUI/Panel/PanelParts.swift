@@ -501,7 +501,9 @@ struct OwnerIcon: View {
     var size: CGFloat = 26
 
     var body: some View {
-        if let path = owner.bundlePath, let image = IconCache.shared.icon(for: path) {
+        if owner.id.kind == .agentSession, owner.bundlePath == nil {
+            AgentIcon(tool: owner.name, size: size)
+        } else if let path = owner.bundlePath, let image = IconCache.shared.icon(for: path) {
             Image(nsImage: image).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
@@ -536,6 +538,44 @@ struct OwnerIcon: View {
         // A neutral mark: the Apple logo is not a generic symbol for the system.
         case .system: "gearshape.2"
         case .other: "ellipsis"
+        }
+    }
+}
+
+/// A coding agent's icon: the tool's own app icon when its app is installed (never under
+/// --demo, which shows no app of this Mac), otherwise a glyph of its own per tool. Never letters.
+struct AgentIcon: View {
+    var tool: String
+    var size: CGFloat = 26
+
+    /// Where each tool's app lives when it has one.
+    static let bundles: [String: String] = [
+        "Claude Code": "/Applications/Claude.app", "Codex": "/Applications/Codex.app", "Cursor": "/Applications/Cursor.app",
+    ]
+
+    var body: some View {
+        if !DemoMode.isOn, let path = Self.bundles[tool], FileManager.default.fileExists(atPath: path),
+           let image = IconCache.shared.icon(for: path) {
+            Image(nsImage: image).resizable().interpolation(.high)
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        } else if tool == "Claude Code" {
+            DrawnSymbolView(symbol: .agent, size: size * 0.56)
+                .frame(width: size, height: size)
+                .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.tile, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.tile, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+                .accessibilityHidden(true)
+        } else {
+            SymbolTile(symbol: Self.symbol(tool), size: size)
+        }
+    }
+
+    static func symbol(_ tool: String) -> String {
+        switch tool {
+        case "Codex": "chevron.left.forwardslash.chevron.right"
+        case "Cursor": "cursorarrow.rays"
+        case "Gemini": "diamond"
+        default: "terminal"
         }
     }
 }
@@ -822,7 +862,10 @@ struct SelfCostLine: View {
         let cpu = cost.map { Shown.from($0.cpu, unit: "%") { Format.cpuPercent($0) } } ?? .dash("")
         let memory = cost.map { Shown.bytes($0.footprintBytes) } ?? .dash("")
         // Compared by what it shows, so the line is skipped while its figures stay the same.
-        SelfCostText(cpu: cpu, memory: memory).equatable()
+        // Nothing at all until there is a figure: a line of dashes says nothing.
+        if !(cpu.isUnavailable && memory.isUnavailable) {
+            SelfCostText(cpu: cpu, memory: memory).equatable()
+        }
     }
 }
 
@@ -853,4 +896,9 @@ struct GraphTimeAxis: View {
         .padding(.horizontal, 4)
         .accessibilityHidden(true)
     }
+}
+
+extension Shown {
+    /// True for a dash with its reason.
+    var isUnavailable: Bool { if case .unavailable = state { true } else { false } }
 }

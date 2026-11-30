@@ -77,9 +77,9 @@ public enum NetworkDemoData {
                                powerOn: on)
         return LinkDetails(primaryInterface: joined ? "en0" : nil, primaryDisplayName: joined ? "Wi-Fi" : nil, wifi: wifi, ethernetSpeeds: [:],
                            primaryLinkRate: joined ? .measured(866_000_000) : .unavailable(String(localized: "No primary interface", bundle: .sightglass)),
-                           addresses: joined ? [LocalAddress(interface: "en0", address: IPAddress("192.168.1.24")!, prefixLength: 24)] : [],
-                           routerIPv4: joined ? IPAddress("192.168.1.1") : nil, routerIPv6: nil,
-                           dnsServers: joined ? [IPAddress("192.168.1.1")!] : [], searchDomains: [])
+                           addresses: joined ? [LocalAddress(interface: "en0", address: IPAddress("192.0.2.24")!, prefixLength: 24)] : [],
+                           routerIPv4: joined ? IPAddress("192.0.2.1") : nil, routerIPv6: nil,
+                           dnsServers: joined ? [IPAddress("192.0.2.53")!] : [], searchDomains: [])
     }
 
     /// Router round trips for the latency line, seconds.
@@ -87,7 +87,7 @@ public enum NetworkDemoData {
 
     /// A quality report over those probes; nil unless connected.
     public static func quality(_ state: State = .normal) -> QualityReport? {
-        guard state == .normal, let router = IPAddress("192.168.1.1") else { return nil }
+        guard state == .normal, let router = IPAddress("192.0.2.1") else { return nil }
         let probes = latencies.enumerated().map { i, rtt in
             ProbeResult(target: router, sentAt: Date(timeIntervalSince1970: Double(i) * 5), sequence: UInt16(i), roundTrip: rtt, ttl: 64, error: nil)
         }

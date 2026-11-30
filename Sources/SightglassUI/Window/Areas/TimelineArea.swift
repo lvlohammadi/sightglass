@@ -9,10 +9,14 @@ struct TimelineArea: View {
     var model: AppModel
     @State private var vm: TimelineViewModel
 
+    /// Renders only: a model already loaded, so the window capture shows the lanes and not
+    /// "Reading recorded history…". Every Timeline built while it is set shares it.
+    @MainActor static var preloaded: TimelineViewModel?
+
     init(model: AppModel, source: (@MainActor () -> (any HistoryQuerying)?)? = nil) {
         self.model = model
         let store = model.historyStore
-        _vm = State(initialValue: TimelineViewModel(source: source ?? { store.open(); return store.reader }))
+        _vm = State(initialValue: Self.preloaded ?? TimelineViewModel(source: source ?? { store.open(); return store.reader }))
     }
 
     var body: some View {

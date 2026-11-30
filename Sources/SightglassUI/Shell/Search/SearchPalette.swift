@@ -108,6 +108,8 @@ struct SearchPalette: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Apps, containers, ports, worktrees, models, findings", text: $query)
                     .textFieldStyle(.plain).font(.title3).focused($focused)
+                    // The palette is the field: no focus ring drawn around the query.
+                    .focusEffectDisabled()
                     .onSubmit { run(0) }
             }
             .padding(14)

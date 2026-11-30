@@ -217,7 +217,10 @@ struct StretchSummaryCard: View {
         }
         if let minutes = s.coreMinutes { parts.append(String(localized: "\(Format.duration(seconds: minutes * 60)) of core time")) }
         if let wh = s.wattHours { parts.append(String(localized: "\(Format.trimmed(wh)) Wh")) }
-        return parts.joined(separator: " · ")
+        // Each part whole, and the last never alone on a line: it is tied to the one before.
+        let whole = parts.map { Format.unbreakable($0) }
+        guard whole.count > 1 else { return whole.joined() }
+        return whole.dropLast().joined(separator: " · ") + "\u{00A0}·\u{00A0}" + (whole.last ?? "")
     }
 }
 

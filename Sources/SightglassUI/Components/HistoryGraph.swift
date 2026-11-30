@@ -123,6 +123,9 @@ struct ActivityStrips: View {
             ForEach(window.layers) { layer in
                 HStack(spacing: 6) {
                     OwnerIcon(owner: layer.owner, size: 12)
+                    // A compact legend: the name beside its strip.
+                    Text(layer.owner.name).font(.system(size: 10, weight: .medium)).foregroundStyle(Tokens.Palette.text2)
+                        .lineLimit(1).truncationMode(.tail).frame(width: 64, alignment: .leading)
                     GeometryReader { proxy in
                         let peak = max(layer.peak, 1e-9)
                         let width = proxy.size.width / CGFloat(max(layer.values.count, 1))

@@ -60,13 +60,37 @@ enum AlertText {
 
     static func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
 
-    /// "When CPU is above 8.8 cores busy for at least 5 m; but not 22:00–07:00, at most once every 1 h 0 m."
-    static func sentence(_ rule: AlertRule, target: AlertTarget) -> String {
-        var s = "When \(target.title) is \(rule.comparison.rawValue) \(Format.trimmed(rule.threshold / target.factor)) \(target.unit) "
-            + "for at least \(duration(rule.duration))"
+    /// "When CPU is above 80% of all cores for at least 5 m; but not 22:00–07:00, at most once every 1 h."
+    /// States are named ("memory pressure is warning or worse"), CPU is a share of the Mac.
+    static func sentence(_ rule: AlertRule, target: AlertTarget, cores: Int = ProcessInfo.processInfo.activeProcessorCount) -> String {
+        var s = "When \(condition(rule, target: target, cores: cores)) for at least \(duration(rule.duration))"
         if let q = rule.quietHours { s += "; but not \(clock(q.startMinute))–\(clock(q.endMinute))" }
         s += ", at most once every \(duration(rule.minimumInterval))."
         return s
+    }
+
+    /// The states a state series steps through, from 0.
+    static func states(_ target: AlertTarget) -> [String]? {
+        switch target.id {
+        case "memory.pressure": ["normal", "warning", "critical"]
+        case "thermal.pressure": ["nominal", "fair", "serious", "critical"]
+        default: nil
+        }
+    }
+
+    /// "memory pressure is warning or worse", "CPU is above 80% of all cores", "swap is above 8 GB".
+    static func condition(_ rule: AlertRule, target: AlertTarget, cores: Int) -> String {
+        if let names = states(target) {
+            let level = rule.comparison == .above ? Int(rule.threshold.rounded(.down)) + 1 : Int(rule.threshold.rounded(.up)) - 1
+            let index = min(max(level, 0), names.count - 1)
+            let tail = rule.comparison == .above ? (index == names.count - 1 ? "" : " or worse") : (index == 0 ? "" : " or better")
+            return "\(target.title) is \(names[index])\(tail)"
+        }
+        if target.id == "cpu.total" {
+            let share = rule.threshold / Double(max(cores, 1))
+            return "\(target.title) is \(rule.comparison.rawValue) \(Format.percent(share))% of all cores"
+        }
+        return "\(target.title) is \(rule.comparison.rawValue) \(Format.trimmed(rule.threshold / target.factor)) \(target.unit)"
     }
 
     /// What the notification says: the rule, and the numbers of the firing (or of the threshold).

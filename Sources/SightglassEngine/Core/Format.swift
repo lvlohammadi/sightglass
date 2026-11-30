@@ -80,8 +80,9 @@ public enum Format {
         guard seconds.isFinite, seconds >= 0 else { return "—" }
         let total = Int(seconds.rounded())
         let d = total / 86_400, h = (total % 86_400) / 3_600, m = (total % 3_600) / 60, s = total % 60
-        if d > 0 { return "\(d) d \(h) h" }
-        if h > 0 { return "\(h) h \(m) m" }
+        // A zero second unit is left out: "5 h", not "5 h 0 m".
+        if d > 0 { return h > 0 ? "\(d) d \(h) h" : "\(d) d" }
+        if h > 0 { return m > 0 ? "\(h) h \(m) m" : "\(h) h" }
         if m > 0 { return "\(m) m" }
         return "\(s) s"
     }

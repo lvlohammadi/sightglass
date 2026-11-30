@@ -54,17 +54,16 @@ enum BatteryImpact {
         return .shown(Array(rows.prefix(limit)))
     }
 
-    /// "≈ 38 min" and "≈ 1 h 12 min", but "<1 min" alone: one qualifier at a time.
+    /// "≈ 38 m" and "≈ 1 h 12 m", but "<1 m" alone: one qualifier at a time.
     static func marked(minutes: Double) -> String {
         Int(minutes.rounded()) < 1 ? text(minutes: minutes) : "≈ " + text(minutes: minutes)
     }
 
-    /// "38 min", "1 h 12 min", "<1 min".
+    /// The app's one duration style: "38 m", "1 h 12 m", "2 h", "<1 m".
     static func text(minutes: Double) -> String {
         let rounded = Int(minutes.rounded())
-        if rounded < 1 { return "<1 min" }
-        if rounded < 60 { return "\(rounded) min" }
-        return "\(rounded / 60) h \(rounded % 60) min"
+        if rounded < 1 { return "<1 m" }
+        return Format.duration(seconds: Double(rounded) * 60)
     }
 }
 

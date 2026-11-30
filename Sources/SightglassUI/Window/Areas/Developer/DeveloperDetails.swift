@@ -114,7 +114,7 @@ struct ContainerDetail: View {
             Hairline()
             DetailFacts {
                 KeyValueRow(key: "State", value: Shown(text: container.statusText ?? container.state))
-                KeyValueRow(key: "CPU", value: Shown.from(f?.cpuPercent ?? .unavailable(container.figuresUnavailableReason ?? ""), unit: "%") { Format.fixed($0, decimals: 2) },
+                KeyValueRow(key: "CPU", value: Shown.from(f?.cpuPercent ?? .unavailable(container.figuresUnavailableReason ?? ""), unit: "%") { Format.cpuPercent($0 / 100) },
                             note: "of one VM CPU")
                 KeyValueRow(key: "Memory", value: .bytes(f?.memoryUsedBytes ?? missing))
                 // Without a limit of its own, the ceiling the runtime reports is the VM's memory.

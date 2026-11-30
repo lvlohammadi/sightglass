@@ -95,6 +95,8 @@ extension Format {
         // A number and its unit; then a duration's parts ("2 h" + "2 m").
         out = out.replacingOccurrences(of: "(\\d)\\s(\(units))(?=\\b|\\s|[,.)]|$)", with: "$1\u{00A0}$2", options: .regularExpression)
         out = out.replacingOccurrences(of: "(\\d\u{00A0}[hmd])\\s(\\d)", with: "$1\u{00A0}$2", options: .regularExpression)
+        // A compound unit stays whole: "%/h", "MB/h" never break after the slash.
+        out = out.replacingOccurrences(of: "([%A-Za-z])/([A-Za-z])", with: "$1/\u{2060}$2", options: .regularExpression)
         return out
     }
 }

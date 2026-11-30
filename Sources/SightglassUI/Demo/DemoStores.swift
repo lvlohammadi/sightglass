@@ -421,7 +421,7 @@ enum DemoFixtures {
         return try DemoJSON.decode(NetworkSample.self, object)
     }
 
-    static let router = "192.168.1.1"
+    static let router = "192.0.2.1"
 
     static func link() throws -> LinkDetails {
         let wifi: [String: Any] = [
@@ -432,8 +432,8 @@ enum DemoFixtures {
         let object: [String: Any] = [
             "primaryInterface": "en0", "primaryDisplayName": "Wi-Fi", "wifi": wifi, "ethernetSpeeds": [String: UInt64](),
             "primaryLinkRate": DemoJSON.measured(UInt64(1_201_000_000)),
-            "addresses": [["interface": "en0", "address": "192.168.1.24", "prefixLength": 24]],
-            "routerIPv4": router, "dnsServers": [router], "searchDomains": [String](),
+            "addresses": [["interface": "en0", "address": "192.0.2.24", "prefixLength": 24]],
+            "routerIPv4": router, "dnsServers": ["192.0.2.53"], "searchDomains": [String](),
         ]
         return try DemoJSON.decode(LinkDetails.self, object)
     }

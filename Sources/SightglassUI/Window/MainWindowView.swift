@@ -186,11 +186,8 @@ private struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Spacer()
-                Text("Sightglass").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            }
-            .frame(height: 28)
+            // Room for the traffic lights; the title bar already names the window.
+            Color.clear.frame(height: 28)
             SidebarSearchField { coordinator.actions?.toggleSearch() }
             group([.overview, .timeline, .apps, .insights], title: nil)
             group([.developer, .packages, .ai, .network], title: String(localized: "Work"))
@@ -313,7 +310,18 @@ enum MainWindowChrome {
 final class MainWindowGallery: GalleryEntries {
     override class var entries: [GalleryEntry] {
         [WindowArea.overview, .ai, .disk, .power].map { area in
-            GalleryEntry("window-\(area.rawValue)", size: CGSize(width: 1100, height: 700), frame: .mainWindow) { context in
+            GalleryEntry("window-\(area.rawValue)", size: CGSize(width: 1100, height: 700), frame: .mainWindow,
+                         settle: area == .ai ? 6 : nil, prepare: { context in
+                // Activity cards read recorded history when they appear: the demo store is filled first.
+                context.model.historyStore.open()
+                _ = await (context.model.historyStore.reader as? DemoHistory)?.ready.value
+                if area == .ai {
+                    let kinds: Set<OwnerKind> = [.modelServer, .agentSession]
+                    let activity = KindActivity()
+                    await activity.loadNow(kinds, range: .hour, store: context.model.historyStore)
+                    KindActivity.preloaded[kinds] = activity
+                }
+            }) { context in
                 let state = WindowState()
                 let _ = state.area = area
                 MainWindowView(model: context.model, coordinator: context.coordinator, state: state)

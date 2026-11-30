@@ -120,7 +120,7 @@ struct LensCard: View {
                             Text("Not among this hour's busiest").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                Text(summary.basis == .learned ? String(localized: "Last hour · usual from the last 7 days at this hour") : String(localized: "Last hour · usual from the last hour"))
+                Text(summary.basis == .learned ? String(localized: "Last hour · usual from the last 7 days at this hour") : String(localized: "Last hour"))
                     .font(.caption2).foregroundStyle(.tertiary)
             } else {
                 Text("No readable processes").foregroundStyle(.secondary)

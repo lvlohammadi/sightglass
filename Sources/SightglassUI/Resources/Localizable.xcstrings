@@ -275,6 +275,16 @@
         }
       }
     },
+    "%arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, %2$arg"
+          }
+        }
+      }
+    },
     "%arg, %arg today, %arg percent" : {
       "localizations" : {
         "en" : {
@@ -885,6 +895,9 @@
     "Could not read the last commit" : {
 
     },
+    "Counted by %arg" : {
+
+    },
     "Counted from this Mac's logs; the plan also counts other devices" : {
 
     },
@@ -1123,6 +1136,9 @@
 
     },
     "Free disk" : {
+
+    },
+    "Frequency" : {
 
     },
     "GPU" : {
@@ -1378,9 +1394,6 @@
     "Last hour · usual from the last 7 days at this hour" : {
 
     },
-    "Last hour · usual from the last hour" : {
-
-    },
     "Last minute" : {
 
     },
@@ -1432,7 +1445,13 @@
     "Live limits" : {
 
     },
+    "Load" : {
+
+    },
     "Load 1 · 5 · 15 min" : {
+
+    },
+    "Load average over 1, 5 and 15 minutes" : {
 
     },
     "Loading" : {
@@ -1564,6 +1583,9 @@
 
     },
     "Model servers" : {
+
+    },
+    "Model servers and agents" : {
 
     },
     "Module panels" : {
@@ -2152,6 +2174,9 @@
       }
     },
     "Performance mode" : {
+
+    },
+    "Performance · efficiency cluster frequency" : {
 
     },
     "Permission" : {
@@ -3367,6 +3392,9 @@
 
     },
     "Written %arg" : {
+
+    },
+    "Yesterday" : {
 
     },
     "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {

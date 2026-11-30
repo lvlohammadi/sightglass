@@ -75,13 +75,15 @@ struct NetworkArea: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Interfaces")
             let rows = feed.sample?.reconciliation ?? []
+            // The last sample's window as rates: these are per second, not totals beside Usage.
+            let seconds = max(feed.sample?.windowSeconds ?? 1, 0.001)
             if rows.isEmpty { QuietNote(text: feed.isActive ? "Starting" : "Open to start") }
             ForEach(rows) { r in
                 HStack {
                     Text(r.displayName == r.interface ? r.interface : "\(r.displayName) (\(r.interface))").foregroundStyle(Tokens.Palette.text1)
                     Spacer()
-                    Text("↓ \(Format.bytes(r.measuredRx).text)  ↑ \(Format.bytes(r.measuredTx).text)").monospacedDigit()
-                    Text(r.attributionAvailable ? String(localized: "not attributed \(Format.bytes(UInt64(max(0, r.remainderRx + r.remainderTx))).text)")
+                    Text("↓ \(Format.rate(bytesPerSecond: Double(r.measuredRx) / seconds).panel.text)  ↑ \(Format.rate(bytesPerSecond: Double(r.measuredTx) / seconds).panel.text)").monospacedDigit()
+                    Text(r.attributionAvailable ? String(localized: "not attributed \(Format.rate(bytesPerSecond: Double(max(0, r.remainderRx + r.remainderTx)) / seconds).panel.text)")
                                                 : String(localized: "per-app data unavailable"))
                         .foregroundStyle(Tokens.Palette.text3).monospacedDigit()
                 }

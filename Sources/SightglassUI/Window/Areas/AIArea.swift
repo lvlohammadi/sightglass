@@ -12,7 +12,8 @@ struct AIArea: View {
         let now = snapshot?.takenAt ?? Date()
         let tools = (snapshot?.usage ?? []).filter(\.installed)
         VStack(alignment: .leading, spacing: 16) {
-            AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt)
+            // The toolbar already says "AI"; only a stale or failed read gets a line here.
+            PanelConditionLine(condition: model.ai.state.panelCondition) { Task { await model.ai.refresh() } }
             // Tokens only for tools whose files may be read; nothing is drawn for the others.
             let allowed = tools.filter { feed.consent.isAllowed($0.tool) }
             let agents = AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
@@ -34,6 +35,9 @@ struct AIArea: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             if !allowed.isEmpty { AIEstimatesSection(tools: allowed, now: now) }
+            // Across the page under both columns: what the model servers and agents did lately.
+            KindActivityCard(title: String(localized: "Model servers and agents"), kinds: [.modelServer, .agentSession],
+                             color: Tokens.Palette.accent, model: model, graphHeight: 150)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .onAppear { model.ai.activate(); feed.activate() }
@@ -47,6 +51,20 @@ struct AIEstimatesSection: View {
     var tools: [ToolUsage]
     var now: Date
 
+    /// "2026-11-30" as "Today", "Yesterday" or "28 Nov".
+    static func dayLabel(_ iso: String, now: Date, calendar: Calendar = .current) -> String {
+        let parser = DateFormatter()
+        parser.calendar = calendar
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let day = parser.date(from: iso) else { return iso }
+        if calendar.isDate(day, inSameDayAs: now) { return String(localized: "Today") }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) {
+            return String(localized: "Yesterday")
+        }
+        return day.formatted(.dateTime.day().month(.abbreviated))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Tokens")
@@ -55,7 +73,11 @@ struct AIEstimatesSection: View {
                     Text(tool.tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
                     if let day = tool.vendorDailyTokens.last {
                         HStack {
-                            Text(day.date).foregroundStyle(Tokens.Palette.text2).frame(width: 120, alignment: .leading)
+                            // The vendor's day as a word ("Today"), not its ISO date.
+                            Text(Self.dayLabel(day.date, now: now) == String(localized: "Today")
+                                 ? String(localized: "Counted by \(tool.tool.displayName)")
+                                 : String(localized: "\(tool.tool.displayName), \(Self.dayLabel(day.date, now: now))"))
+                                .foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 150, alignment: .leading)
                             Text("\(Format.grouped(day.tokens)) tokens").monospacedDigit()
                             Chip(text: String(localized: "CLI"), style: .outline, height: 17)
                             Spacer()

@@ -117,7 +117,9 @@ struct FreeMemoryCard: View {
                     Text(row.title).font(Tokens.Typography.body).foregroundStyle(row.kind == .cached ? Tokens.Palette.text2 : Tokens.Palette.text1)
                         .lineLimit(1).truncationMode(.middle)
                     Spacer()
-                    Text("≈ " + Format.bytes(row.bytes).text).font(Tokens.Typography.mono).foregroundStyle(Tokens.Palette.text2)
+                    // The look's figure face, as every other figure in the panel.
+                    Text("≈ " + Format.bytes(row.bytes).panel.text).font(Tokens.Typography.body).monospacedDigit()
+                        .fontDesign(Look.current.fontDesign).foregroundStyle(Tokens.Palette.text2)
                 }
             }
         }
