@@ -93,8 +93,11 @@ public enum HelperStatus: Equatable, Sendable {
         guard let response = fetch(HelperRequest(id: 1, operation: .hello)) else {
             return installed ? .notAnswering("No answer on its socket") : .notInstalled
         }
+        // An older helper refuses this version's requests, with its own version on the refusal.
+        guard response.version == HelperProtocol.version else {
+            return .outdated(helper: response.helperVersion ?? "protocol \(response.version)")
+        }
         if let error = response.error { return .notAnswering(error) }
-        guard response.version == HelperProtocol.version else { return .outdated(helper: response.helperVersion ?? "?") }
         return .running(version: response.helperVersion ?? "?")
     }
 }
