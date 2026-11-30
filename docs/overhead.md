@@ -46,7 +46,26 @@ The change: the panel's body still runs on each snapshot, but each section gets 
 
 **The panel is still over its 2% budget.** About 11% came off, and two runs on a busy Mac cannot separate that from load. What remains is the work of the figures that do change every second: the gauge, the three bars, eleven core cells, the 120-point graph and the GPU line are new values on every snapshot, so their views and shapes are rebuilt and committed once a second, plus about 0.9% of a core for the engine (the process sweep every 2 s and the sensors). Getting under 2% would take one of: drawing the per-second parts (gauge, bars, core cells, the two graphs) as one layer each instead of many SwiftUI views and shapes, so a second costs one draw instead of an attribute graph update; or a slower panel refresh in Efficient mode (2 s), which is a policy decision and is not made here. The Overview panel was not re-measured (no run left).
 
-## 1.0.0 (94248b5, 2026-11-30)
+## 1.0.1 (7ce595d, 2026-11-30)
+
+`scripts/measure-overhead.sh --pid --budget`, five minutes per run, default settings (Efficient,
+background recording off), one renamed copy (`….perf`) recording to its own history file, a
+copy of the owner's (38 MB), so no other recorder shared it. Each run started with the
+1-minute load under 3.
+
+| What is open | Runs | CPU, share of one core: median (range) | Footprint peak: median (range) | Load at start | Budget (PRD 9) | Verdict |
+|---|---|---|---|---|---|---|
+| Menu bar only | 3 | **0.59%** (0.57–0.71%) | 117 MB (115–121) | 2.79, 2.37, 1.53 | 0.5%, 80 MB | **over** (CPU and memory) |
+| CPU panel pinned | 2 | **3.12%** (3.10–3.14%) | 138 MB (137–139) | 1.69, 2.68 | 2%, 120 MB | **over** (CPU and memory) |
+| Main window on Overview | 2 | **11.6%** (11.5–11.7%) | 158 MB (157–158) | 2.62, 1.87 | 5%, 200 MB (PRD: on Timeline) | **CPU over**, memory within |
+
+The 1.0.0 figures below were measured while the owner's copy (from before the recorder lock)
+recorded the same history file as the measured copy: two writers on one SQLite file, so they
+are not comparable and are replaced by these. The menu bar's memory is higher here than at
+1.0.0 (117 MB held at the end of each run, against 86 MB); a 30 s profile of an idle 1.0.0 copy
+held 64 MB. The cause is not yet known and is an open item.
+
+## 1.0.0 (94248b5, 2026-11-30): mis-measured, see 1.0.1
 
 `scripts/measure-overhead.sh --pid --budget`, five minutes per run, default settings (Efficient,
 background network and quality recording off), one renamed copy at a time (own bundle id and
@@ -72,7 +91,7 @@ window's is the Overview's live sections. All three are over their CPU budgets i
 
 ## Where the app shows these figures
 
-Settings › Performance shows one figure per mode, menu bar only, with the release or commit it was measured at. They come from one table, `measured` in `Sources/SightglassUI/Models/PerformanceModeInfo.swift`. After measuring a release, update that table with its figures and release name; a mode that was not re-measured keeps its older figure and commit. At 1.0.0: Efficient 0.83% (above); Balanced 0.75% from 0.1.0-beta.2 and Detailed 0.79% from `c17c7cd` ("Performance modes"), not re-measured.
+Settings › Performance shows one figure per mode, menu bar only, with the release or commit it was measured at. They come from one table, `measured` in `Sources/SightglassUI/Models/PerformanceModeInfo.swift`. After measuring a release, update that table with its figures and release name; a mode that was not re-measured keeps its older figure and commit. At 1.0.1: Efficient 0.59% (above); Balanced 0.75% from 0.1.0-beta.2 and Detailed 0.79% from `c17c7cd` ("Performance modes"), not re-measured.
 
 ## The second pre-release (0.1.0-beta.2, 0b35681)
 

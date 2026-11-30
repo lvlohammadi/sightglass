@@ -7,6 +7,45 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-30
+
+A fix release. **Correction:** the own-cost figures published with 1.0.0 were measured while a
+second copy of the app recorded the same history file, which inflates them; they are
+replaced by the figures below, measured with a private history file.
+
+### Measured
+
+- **Own cost**, five-minute runs at 7ce595d with a private history file (a copy of the owner's,
+  38 MB), default settings, `docs/overhead.md`: menu bar only **0.59%** of one core (0.57–0.71%,
+  3 runs) and 117 MB (115–121): budget 0.5%, 80 MB, **over**; CPU panel pinned **3.12%**
+  (3.10–3.14%, 2 runs) and 138 MB: budget 2%, 120 MB, **over**; main window on Overview
+  **11.6%** (11.5–11.7%, 2 runs) and 158 MB: budget 5%, 200 MB, **CPU over**.
+- **Accuracy**: `sightglass-verify`, default rounds, at 7ce595d, with the owner's installed 1.0.0
+  copy as the only recorder: 271 of 272 checks pass. The history check that failed at 1.0.0
+  passes. Failing: `process cpu (each process ≥ 1%)` (idle): 179 of 204 process rounds inside ±2 points against `ps` over a longer window (the rule needs 90%); median difference +0.30 points, worst −7.6 points.
+
+### Fixed
+
+- **History with two copies of the app.** A copy from before the recorder lock (the 0.1.0
+  pre-releases) and a newer copy writing one history file numbered owners separately, and the
+  newer copy pruned rows the older one still used: rows lost their owner and queries dropped
+  them (the 1.0.0 verifier read 0.0 s for a busy short-lived process). Maintenance now notices
+  owners numbered elsewhere, stops pruning and numbers after them; pruning checks inside its
+  transaction that no kept row loses its owner; a copy refuses to record while a pre-1.0.0
+  copy is running and says which to quit; and rows already left without an owner are removed
+  once at start (nothing says whose they were, so they cannot be restored) and counted.
+- **Short-lived processes keep their CPU time** through cache eviction, pruning and
+  compaction (a test with a burst of busy children).
+- **A history file per copy.** A copy with any bundle identifier but the released app's
+  records to its own `history-<id>.sqlite`; `scripts/measure-overhead.sh` refuses to measure a
+  copy that has the owner's file open.
+- **Idle cost.** The per-connection statistics interface opens on the first poll, not when the
+  network source is made, so the menu bar alone receives no flow events. With the window on
+  Overview, owner rows' network looked up every process each time a new process appeared; it
+  now does so at most every 5 s.
+- **The release guard.** `scripts/release.sh` runs the menu-bar-only guard tests and refuses
+  to tag when one fails.
+
 ## [1.0.0] - 2026-11-30
 
 The first release. It folds in everything since 0.1.0-beta.2, so a reader who never used the
@@ -423,7 +462,8 @@ toolchain (Xcode 27.2 or its Command Line Tools).
 - Flows were lost when the network statistics framework reused a source's address.
 - Unavailable readings were shown as zero in some sums; partial sums are now marked.
 
-[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v1.0.0...main
+[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v1.0.1...main
+[1.0.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.1
 [1.0.0]: https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.0
 [0.1.0-beta.2]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.1

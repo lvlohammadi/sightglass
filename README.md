@@ -18,7 +18,7 @@ Sightglass shows CPU, GPU, memory, disk, network, power and temperatures in the 
 and attributes them to apps, container runtimes, coding-agent sessions, local model servers
 and git worktrees. A reading it cannot trust is a dash with the reason, never a zero.
 
-**Version 1.0.** Apple silicon, macOS 27 or later.
+**Version 1.0.1.** Apple silicon, macOS 27 or later.
 
 ### Known limitations in 1.0
 
@@ -49,14 +49,15 @@ and git worktrees. A reading it cannot trust is a dash with the reason, never a 
   [docs/capabilities.md](docs/capabilities.md)); per-process network for other accounts in
   the helper (it needs the network statistics source to run as root); Cursor's exact plan
   limits (Cursor writes none locally).
-- **Own cost is over budget.** Measured: menu bar only 0.83% of one core and 86 MB (budget
-  0.5%, 80 MB); CPU panel pinned 4.50% and 131 MB (budget 2%, 120 MB); main window on Overview
-  11.9% and 152 MB (budget 5%, 200 MB; one run). The pinned panel's cost is SwiftUI's rendering
+- **Own cost is over budget.** Measured at 1.0.1: menu bar only 0.59% of one core and 117 MB
+  (budget 0.5%, 80 MB); CPU panel pinned 3.12% and 138 MB (budget 2%, 120 MB); main window on
+  Overview 11.6% and 158 MB (budget 5%, 200 MB). The figures published with 1.0.0 were
+  measured while another copy shared the history file and are replaced by these. The pinned panel's cost is SwiftUI's rendering
   of its per-second sections, which has no cheap fix; the window's is the Overview's live
   sections. The cost with background network recording on is not measured
   ([docs/overhead.md](docs/overhead.md)).
-- **Accuracy**: 271 of 272 verifier checks pass. Failing: the recorded history of a
-  short-lived busy process held 0.0 s of its 40 s of CPU time under load
+- **Accuracy**: 271 of 272 verifier checks pass at 1.0.1. Failing: per-process CPU at idle,
+  179 of 204 process rounds within 2 points of `ps`
   ([docs/accuracy-audit.md](docs/accuracy-audit.md)).
 
 ## Install
@@ -204,20 +205,24 @@ each with `--json`, and `serve --metrics` for Prometheus on 127.0.0.1: [Command-
 
 ## Own cost and accuracy
 
-Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes per run, at `94248b5`
-(1.0.0), default settings (Efficient, background recording off):
+Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes per run, at `7ce595d`
+(1.0.1), default settings (Efficient, background recording off), the measured copy recording
+to its own history file:
 
 | Configuration | Runs | CPU, share of one core: median (range) | Memory, peak | Budget | Verdict |
 |---|---|---|---|---|---|
-| Menu bar only | 3 | 0.83% (0.79–0.85%) | 86 MB | 0.5%, 80 MB | **over** |
-| CPU panel pinned | 3 | 4.50% (4.27–4.51%) | 131 MB | 2%, 120 MB | **over** |
-| Main window (Overview) | 1 | 11.9% | 152 MB | 5%, 200 MB | **CPU over** |
+| Menu bar only | 3 | 0.59% (0.57–0.71%) | 117 MB | 0.5%, 80 MB | **over** |
+| CPU panel pinned | 2 | 3.12% (3.10–3.14%) | 138 MB | 2%, 120 MB | **over** |
+| Main window (Overview) | 2 | 11.6% (11.5–11.7%) | 158 MB | 5%, 200 MB | **CPU over** |
+
+**Correction:** the 1.0.0 figures (menu bar 0.83%, panel 4.50%, window 11.9%) were measured
+while another copy of the app recorded the same history file, and are replaced by these.
 
 Method and every run: [docs/overhead.md](docs/overhead.md).
 
 Accuracy: the independent verifier (`sightglass-verify`) compares the figures with the
-system's own tools. At `94248b5` it passed 271 of 272 checks; the failing one is the
-recorded CPU time of a short-lived busy process under load (0.0 s recorded against 40 s).
+system's own tools. At `7ce595d` (1.0.1) it passed 271 of 272 checks; the failing one is
+per-process CPU at idle, 179 of 204 process rounds within 2 points of `ps`.
 [docs/accuracy-audit.md](docs/accuracy-audit.md) has every check.
 
 ## Documentation
