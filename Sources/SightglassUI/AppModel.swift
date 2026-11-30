@@ -69,6 +69,9 @@ final class AppModel {
         let plan = plan
         stream = Task { [weak self] in
             if let plan { await sampler.setPlan(plan) }
+            // Demo frequency costs nothing to read, and renders draw views that never appear on
+            // screen to ask for it: under --demo it is always on.
+            if DemoMode.isOn { await sampler.setFrequencyActive(true) }
             let snapshots = await sampler.snapshots()
             await sampler.start()
             for await snapshot in snapshots {

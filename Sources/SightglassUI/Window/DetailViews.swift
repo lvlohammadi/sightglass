@@ -10,18 +10,28 @@ struct CPUDetailView: View {
         let s = model.snapshot
         VStack(alignment: .leading, spacing: 18) {
             VStack(spacing: 0) {
-                HStack(alignment: .bottom, spacing: 30) {
+                HStack(alignment: .bottom, spacing: 26) {
                     stat(String(localized: "Total"), .percent(s?.cpu.total ?? .unavailable("")), hero: true)
                     stat(String(localized: "User"), .percent(s?.cpu.user ?? .unavailable("")))
                     stat(String(localized: "System"), .percent(s?.cpu.system ?? .unavailable("")))
                     stat(String(localized: "Idle"), .percent(s?.cpu.idle ?? .unavailable("")))
-                    Spacer()
-                    stat(String(localized: "Load 1 · 5 · 15 min"), Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
-                    stat(String(localized: "Processes · threads"), s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
-                    stat(String(localized: "Uptime"), s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
-                    stat(String(localized: "Cluster frequency"),
-                         .clusterFrequency(performance: s?.cpu.performanceFrequencyHz ?? .unavailable(String(localized: "Not read yet")),
-                                           efficiency: s?.cpu.efficiencyFrequencyHz ?? .unavailable(String(localized: "Not read yet"))))
+                    Spacer(minLength: 16)
+                    // Short labels in a 2 × 2 grid: at window width a single row broke them mid-word.
+                    Grid(alignment: .leading, horizontalSpacing: 26, verticalSpacing: 10) {
+                        GridRow {
+                            stat(String(localized: "Load"), Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
+                                .help(String(localized: "Load average over 1, 5 and 15 minutes"))
+                            stat(String(localized: "Uptime"), s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
+                        }
+                        GridRow {
+                            stat(String(localized: "Processes"), s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
+                                .help(String(localized: "Processes · threads"))
+                            stat(String(localized: "Frequency"),
+                                 .clusterFrequency(performance: s?.cpu.performanceFrequencyHz ?? .unavailable(String(localized: "Not read yet")),
+                                                   efficiency: s?.cpu.efficiencyFrequencyHz ?? .unavailable(String(localized: "Not read yet"))))
+                                .help(String(localized: "Performance · efficiency cluster frequency"))
+                        }
+                    }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 14)
                 StackedAreaGraph(total: range.slice(model.history.cpuTotal), lower: range.slice(model.history.cpuSystem),
@@ -46,10 +56,16 @@ struct CPUDetailView: View {
                     Text("Performance cluster \(Shown.percent(s?.cpu.performanceAverage ?? .unavailable("")).inline) · Efficiency cluster \(Shown.percent(s?.cpu.efficiencyAverage ?? .unavailable("")).inline)")
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                    let cores = s?.cpu.cores ?? []
-                    let ordered = cores.filter { $0.kind == .performance } + cores.filter { $0.kind == .efficiency }
-                    ForEach(ordered) { core in
+                // One row per cluster on a shared column count, so no core sits alone on a row.
+                let cores = s?.cpu.cores ?? []
+                let clusters = [cores.filter { $0.kind == .performance }, cores.filter { $0.kind == .efficiency }].filter { !$0.isEmpty }
+                let columns = min(max(clusters.map(\.count).max() ?? 1, 1), 8)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
+                    let ordered = clusters.flatMap { cluster in
+                        cluster.map { Optional($0) } + Array(repeating: nil, count: (columns - cluster.count % columns) % columns)
+                    }
+                    ForEach(Array(ordered.enumerated()), id: \.offset) { _, slot in
+                      if let core = slot {
                         let color = core.kind == .performance ? Tokens.Palette.cpu : Tokens.Palette.memory
                         VStack(alignment: .leading, spacing: 2) {
                             Text(core.label(among: cores)).capStyle()
@@ -63,6 +79,9 @@ struct CPUDetailView: View {
                         .card(radius: 12)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("\(core.kind == .performance ? "Performance" : "Efficiency") core \(core.label(among: cores)): \(Shown.percent(core.usage).spoken())")
+                      } else {
+                        Color.clear.frame(height: 1).accessibilityHidden(true)
+                      }
                     }
                 }
             }
@@ -83,8 +102,8 @@ struct CPUDetailView: View {
 
     private func stat(_ title: String, _ shown: Shown, hero: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).capStyle()
-            if hero { ValueText.hero(shown, color: Tokens.Palette.cpu) } else { ValueText.mid(shown) }
+            Text(title).capStyle().lineLimit(1).fixedSize()
+            if hero { ValueText.hero(shown, color: Tokens.Palette.cpu) } else { ValueText.mid(shown).lineLimit(1).fixedSize() }
         }
     }
 
