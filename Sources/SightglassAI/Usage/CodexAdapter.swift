@@ -63,6 +63,8 @@ public actor CodexAdapter: CodingToolAdapter {
         guard fm.fileExists(atPath: sessions) || fm.fileExists(atPath: archived) else {
             return .notInstalled(tool, looked: [sessions, archived], at: now)
         }
+        // Codex's own command answers while the logs are read, not after them.
+        async let cliRead = cli?.report(now: now)
         // The newest limits may sit in an old session that was resumed, so limits look at every
         // file; usage only needs files touched within the last 7 days.
         let horizon = now.addingTimeInterval(-7 * 86_400)
@@ -89,7 +91,7 @@ public actor CodexAdapter: CodingToolAdapter {
         var notes: [String] = []
         var days: [CodexCLIReport.Day] = []
         var daysAt: Date?
-        if let cli, let read = await cli.report(now: now) {
+        if let cli, let read = await cliRead {
             switch read.result {
             case .success(let report):
                 plan = report.plan

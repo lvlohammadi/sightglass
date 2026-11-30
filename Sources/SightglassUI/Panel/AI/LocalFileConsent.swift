@@ -36,8 +36,4 @@ final class LocalFileConsent {
         defaults.set(allowed, forKey: AIUsageSettings.localFilesKey(tool))
     }
 
-    /// The question asked on the card, in plain words.
-    static func question(_ tool: CodingTool) -> String {
-        String(localized: "Read \(tool.displayName)'s usage files on this Mac to show its limits and token counts? Nothing is sent anywhere.")
-    }
 }

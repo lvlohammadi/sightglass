@@ -47,6 +47,9 @@ struct KindActivityCard: View {
     var kinds: Set<OwnerKind>
     var color: Color
     var model: AppModel
+    /// Shown in place of "Reading history…" and "None recorded" when nothing of this kind runs
+    /// now, such as "No model server running".
+    var emptyText: String? = nil
     @State private var range: GraphRange = .hour
     @State private var activity = KindActivity()
     /// A snapshot cannot wait for the history query, so it leaves the card out.
@@ -68,8 +71,9 @@ struct KindActivityCard: View {
                 GraphScrubber(values: activity.values, times: activity.times, slots: max(activity.values.count, 2), ceiling: nil, color: color,
                               format: { String(localized: "\(Format.cpuPercent($0))% CPU") })
                 switch activity.state {
-                case .unavailable(let reason): Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-                case .loading where activity.values.isEmpty: Text("Reading history…").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                case .unavailable(let reason): Text(emptyText ?? reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                case .loading where activity.values.isEmpty:
+                    Text(emptyText ?? String(localized: "Reading history…")).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                 default: EmptyView()
                 }
             }

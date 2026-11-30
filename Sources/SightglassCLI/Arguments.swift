@@ -39,6 +39,7 @@ public struct Arguments: Equatable, Sendable {
         ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
     ] + HistoryCLI.commandTable + InsightsCLI.commandTable + [
         ("serve", "Prometheus metrics on 127.0.0.1, only when started with --metrics --port <n>"),
+        ("capture", "A shareable, anonymized fixture of this Mac's readings for the replay tests"),
     ]
 
     /// Options shared by the core commands, as (flag, summary).

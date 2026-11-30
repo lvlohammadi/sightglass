@@ -101,6 +101,7 @@ struct OwnerTable: View {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         AppRowView(row: row, selected: vm.selection == row.id).onTapGesture { vm.selection = row.id }
+                            .focusRing { vm.selection = row.id }
                     }
                 }
                 Hairline()
@@ -174,6 +175,7 @@ struct ProcessTable: View {
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
                         .onTapGesture { vm.selection = p.ownerKey }
+                        .focusRing { vm.selection = p.ownerKey }
                     }
                 }
                 Text("Window 2 s; processes of other users are not readable without elevated access.")

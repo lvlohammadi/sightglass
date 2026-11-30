@@ -24,6 +24,7 @@ struct InsightsContent: View {
                     }
                     ForEach(shown) { f in
                         FindingCard(finding: f, graph: vm.graphs[f.id], onDismiss: { vm.dismiss(f) }, onOpen: { openTimeline(f.evidence.range) })
+                            .focusRing(radius: Tokens.Radius.md) { openTimeline(f.evidence.range) }
                             .task { await vm.loadGraph(for: f) }
                     }
                 }

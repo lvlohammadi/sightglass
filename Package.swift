@@ -63,6 +63,8 @@ let package = Package(
         .testTarget(
             name: "SightglassCLITests",
             dependencies: ["SightglassCLI", "SightglassEngine", "SightglassDeveloper", "SightglassPackages", "SightglassInsights"],
+            // Expected command output, compared word for word by GoldenOutputTests.
+            exclude: ["Golden"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // The app's models (what is on screen, as engine demand), apart from the view tests.
@@ -79,6 +81,8 @@ let package = Package(
         .testTarget(
             name: "SightglassEngineTests",
             dependencies: ["SightglassEngine"],
+            // Captured fixtures (`sightglass capture`), read from disk by the replay tests.
+            exclude: ["Fixtures"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // History store: durable, exact history of vitals and per-owner use (SQLite).

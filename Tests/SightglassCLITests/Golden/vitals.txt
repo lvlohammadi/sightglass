@@ -1,0 +1,14 @@
+Sightglass VERSION · MacBook Pro · M3 Pro · 18 GB · macOS 27.2.1 · up 1 d 18 h
+
+CPU       100%   user 83%  system 17%   load 46.44 34.49 30.34
+          performance 100%  efficiency 100%   5 performance + 6 efficiency cores
+Memory    84%   15.2 GB of 18 GB   pressure warning   swap 6.5 GB
+          app 4 GB  wired 3.6 GB  compressed 7.5 GB  cached 2 GB
+GPU       —   — in use   power —
+Network   ↓ 8.2 KB/s  ↑ 33 KB/s   Wi-Fi (en0)
+Disk      —   read —  write —
+Power     —
+Thermal   —   fans —   state —
+Itself    — (this command, not the app)
+
+Rates measured over 2.00 s. — unavailable, never shown as zero. ≈ estimated.

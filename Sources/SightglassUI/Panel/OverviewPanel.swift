@@ -85,6 +85,7 @@ struct VitalCard: View {
     var title: String
     var note: String = ""
     var chip: Chip? = nil
+    var chipHelp: String = String(localized: "Memory pressure")
     var shown: Shown
     /// The 0...1 level the ring shows; nil leaves the ring empty.
     var level: Double? = nil
@@ -104,7 +105,7 @@ struct VitalCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(title).capStyle().lineLimit(1).fixedSize()
-                        if let chip { chip.help("Memory pressure") } else {
+                        if let chip { chip.help(chipHelp) } else {
                             Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                         }
                     }

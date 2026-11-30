@@ -148,6 +148,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let s = model.snapshot
         AgentFigureFeed.current = showsAgents ? model.developer.value.map { AgentFigure($0.agents) } : nil
         AIFigureFeed.current = showsAI ? AIFigure(ai: model.ai.value, agents: AgentFigureFeed.current, now: Date()) : nil
+        AIFigureFeed.incident = showsAI && AIPanelModel.shared.providers.contains(where: \.needsAttention)
         history.record(s)
         OwnerTrends.shared.record(s)
         ProcessTrends.shared.record(s)

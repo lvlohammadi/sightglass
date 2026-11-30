@@ -19,6 +19,9 @@ public struct EngineSources: Sendable {
     public var clusterFrequency: (any ClusterFrequencySource)?
     /// GPU power, read only while a view asks for it (`setGPUPowerActive`).
     public var gpuPower: (any GPUPowerSource)?
+    /// Where worktrees are looked up from processes' working directories (the disk; nothing
+    /// in fixture replays, so a replay does not depend on the Mac it runs on).
+    public var files: any FileProbing = SystemFileProbe()
     /// The process whose cost is reported as the monitor's own.
     public var selfPid: Int32
 
@@ -96,6 +99,7 @@ public actor Sampler: HistoryReading {
         self.clock = clock
         self.plan = plan
         self.memory = .unavailable("Not read yet", totalBytes: sources.machine.memoryBytes)
+        self.aggregator = OwnerAggregator(worktrees: WorktreeResolver(files: sources.files))
     }
 
     // MARK: Control

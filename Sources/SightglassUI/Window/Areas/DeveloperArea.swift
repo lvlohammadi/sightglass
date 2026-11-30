@@ -41,8 +41,8 @@ struct DeveloperAreaContent: View {
                 Spacer()
                 if case .stale(let since) = vm.phase { Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn) }
             }
-            if let pending = vm.pending {
-                ConfirmationCard(confirmation: .of(pending), onCancel: { vm.pending = nil }, onConfirm: { Task { await vm.confirm() } })
+            if let confirmation = vm.pendingConfirmation {
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
                     .frame(maxWidth: 520)
             }
             if let error = vm.lastError { Chip(text: error, style: .crit) }
@@ -57,8 +57,13 @@ struct DeveloperAreaContent: View {
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
                         } request: { a in Task { await vm.request(a) } }
+                        if let k8s = vm.kubernetes { KubernetesSection(state: k8s) }
                         PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
-                        RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded)
+                        RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded, output: vm.pruneOutput, running: vm.pruneRunning) { kind, runtime, reclaimable in
+                            guard let docker = RuntimeDiskSection.docker() else { return }
+                            vm.pending = .prune(kind: kind, runtime: runtime, command: PruneCommand.make(kind, socketPath: runtime.socketPath, docker: docker),
+                                                reclaimable: reclaimable)
+                        }
                         WorkUnitsSection(running: rows.running, receipts: rows.receipts,
                                          finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel)
                     }
@@ -75,6 +80,7 @@ struct DeveloperAreaContent: View {
         .task(id: rows.runtimes.map(\.endpoint.resolvedPath)) {
             while !Task.isCancelled {
                 await vm.refreshDisk()
+                await vm.refreshKubernetes()
                 diskLoaded = vm.update != nil
                 try? await Task.sleep(for: .seconds(60))
             }
@@ -85,14 +91,17 @@ struct DeveloperAreaContent: View {
         switch selection {
         case .worktree(let path):
             if let w = rows.worktrees.first(where: { $0.path == path }) {
-                WorktreeDetail(worktree: w, agents: rows.agents) { vm.pending = .removeWorktree(path: w.path, branch: w.branch) }
+                WorktreeDetail(worktree: w, agents: rows.agents, onRemove: { vm.pending = .removeWorktree(path: w.path, branch: w.branch) },
+                               onRemoveDiscardingChanges: { vm.pending = .removeWorktreeDiscardingChanges(path: w.path, branch: w.branch,
+                                                                                                         changedFiles: w.changedFiles.value ?? 0) })
             }
         case .container(let id):
             if let c = rows.groups.flatMap(\.containers).first(where: { $0.id == id }),
                let runtime = rows.runtimes.first(where: { $0.containers.contains { $0.id == id } }) {
                 ContainerDetail(container: c, runtime: runtime, onStop: { vm.pending = .stopContainer(id: c.id, name: c.name, runtime: runtime.endpoint) },
                                 request: { a in Task { await vm.request(a) } },
-                                logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) })
+                                logs: { [feed = vm.feed] in try await feed.logTail(containerID: c.id, runtime: runtime.endpoint) },
+                                processes: { [feed = vm.feed] in try await feed.containerProcesses(containerID: c.id, runtime: runtime.endpoint) })
             }
         case nil:
             EmptyView()

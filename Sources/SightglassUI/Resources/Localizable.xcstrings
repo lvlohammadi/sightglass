@@ -99,6 +99,16 @@
     "%arg free" : {
 
     },
+    "%arg free of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg free of %2$arg"
+          }
+        }
+      }
+    },
     "%arg has no uninstall command Sightglass can run" : {
 
     },
@@ -191,6 +201,16 @@
     },
     "%arg while on battery, in Low Power Mode or under heat" : {
 
+    },
+    "%arg · %arg namespaces" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · %2$arg namespaces"
+          }
+        }
+      }
     },
     "%arg · first token %arg" : {
       "localizations" : {
@@ -398,6 +418,9 @@
     "Activity" : {
 
     },
+    "Adapter" : {
+
+    },
     "Add" : {
 
     },
@@ -444,6 +467,9 @@
 
     },
     "Allow…" : {
+
+    },
+    "An AI provider's status page reports an incident" : {
 
     },
     "App" : {
@@ -522,6 +548,12 @@
 
     },
     "BAT" : {
+
+    },
+    "Back" : {
+
+    },
+    "Back to %arg" : {
 
     },
     "Balanced" : {
@@ -621,6 +653,19 @@
     "Cached" : {
 
     },
+    "Cached files, freed by macOS when needed" : {
+
+    },
+    "Caches with a clean command %arg · rebuildable dependency folders %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Caches with a clean command %1$arg · rebuildable dependency folders %2$arg"
+          }
+        }
+      }
+    },
     "Cancel" : {
 
     },
@@ -634,6 +679,9 @@
 
     },
     "Change…" : {
+
+    },
+    "Charge" : {
 
     },
     "Check Now" : {
@@ -669,7 +717,20 @@
     "Claude Code wrote no percentage" : {
 
     },
+    "Clean %arg in %arg?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean %1$arg in %2$arg?"
+          }
+        }
+      }
+    },
     "Clean selected (%arg)…" : {
+
+    },
+    "Clean…" : {
 
     },
     "Clear sites" : {
@@ -783,6 +844,9 @@
     "Custom URL" : {
 
     },
+    "Cycles" : {
+
+    },
     "DEV" : {
 
     },
@@ -804,6 +868,12 @@
     "Delete" : {
 
     },
+    "Delete %arg for good?" : {
+
+    },
+    "Deletes the changes with the worktree; asks twice first" : {
+
+    },
     "Density" : {
 
     },
@@ -823,6 +893,9 @@
 
     },
     "Developer" : {
+
+    },
+    "Developer space you can get back" : {
 
     },
     "Device batteries" : {
@@ -882,6 +955,9 @@
     "Each row is a share of the whole Mac, like the headline. Click for shares of one core." : {
 
     },
+    "Each tool's own files show its limits and token counts. Nothing is sent anywhere." : {
+
+    },
     "Edit this panel" : {
 
     },
@@ -898,6 +974,9 @@
 
     },
     "Estimate" : {
+
+    },
+    "Estimates: memory shared between apps is counted in each, and macOS decides what it reclaims." : {
 
     },
     "Events in range" : {
@@ -960,6 +1039,9 @@
     "Folder" : {
 
     },
+    "Forward" : {
+
+    },
     "Free disk" : {
 
     },
@@ -1014,7 +1096,13 @@
     "Group by domain" : {
 
     },
+    "Health" : {
+
+    },
     "Healthy" : {
+
+    },
+    "Heat" : {
 
     },
     "Hide app names" : {
@@ -1075,6 +1163,9 @@
 
     },
     "In use by another app: kept %arg" : {
+
+    },
+    "Incident" : {
 
     },
     "Include ⌘, ⌥ or ⌃" : {
@@ -1145,6 +1236,9 @@
 
     },
     "Kept loaded until %arg stops" : {
+
+    },
+    "Kubernetes" : {
 
     },
     "L" : {
@@ -1334,6 +1428,9 @@
     "Memory used" : {
 
     },
+    "Memory used over the last hour, with the stretches under pressure marked" : {
+
+    },
     "Memory: %arg used. %arg" : {
       "localizations" : {
         "en" : {
@@ -1491,6 +1588,9 @@
     "No message in the last five hours, so no window is open" : {
 
     },
+    "No model server running" : {
+
+    },
     "No network connection" : {
 
     },
@@ -1510,6 +1610,9 @@
 
     },
     "No package managers found." : {
+
+    },
+    "No pods." : {
 
     },
     "No power adapter is connected" : {
@@ -1584,6 +1687,9 @@
     "None" : {
 
     },
+    "None listed." : {
+
+    },
     "None recorded in this range" : {
 
     },
@@ -1627,6 +1733,9 @@
 
     },
     "Not measured" : {
+
+    },
+    "Not measured yet: open Packages to measure" : {
 
     },
     "Not measured; pass --size" : {
@@ -1719,6 +1828,9 @@
     "On disk" : {
 
     },
+    "On this Mac only" : {
+
+    },
     "On this Mac only; nothing is sent" : {
 
     },
@@ -1794,6 +1906,9 @@
     "Open this stretch in the Timeline" : {
 
     },
+    "Opens search for apps, areas and actions" : {
+
+    },
     "Options" : {
 
     },
@@ -1804,9 +1919,6 @@
 
     },
     "Overview" : {
-
-    },
-    "Overview ›" : {
 
     },
     "Own cost %arg CPU · %arg" : {
@@ -1917,10 +2029,16 @@
     "Power" : {
 
     },
+    "Power adapter" : {
+
+    },
     "Power and heat" : {
 
     },
     "Power did not rise above idle" : {
+
+    },
+    "Power source" : {
 
     },
     "Powered on" : {
@@ -1930,6 +2048,9 @@
 
     },
     "Pressure —" : {
+
+    },
+    "Pressure, last hour" : {
 
     },
     "Previous" : {
@@ -1998,6 +2119,9 @@
     "Quit" : {
 
     },
+    "Quit %arg" : {
+
+    },
     "Quit %arg?" : {
 
     },
@@ -2022,7 +2146,7 @@
     "Read %arg's usage files" : {
 
     },
-    "Read %arg's usage files on this Mac to show its limits and token counts? Nothing is sent anywhere." : {
+    "Read usage files" : {
 
     },
     "Reading" : {
@@ -2037,13 +2161,13 @@
     "Reading images, volumes and build cache…" : {
 
     },
-    "Reading its files is off · Settings › Privacy" : {
-
-    },
     "Reading recorded history…" : {
 
     },
     "Reading the drive's health log…" : {
+
+    },
+    "Reading the free-space trend…" : {
 
     },
     "Reading volume space…" : {
@@ -2076,6 +2200,9 @@
     "Recorded top processes · %arg" : {
 
     },
+    "Recording paused" : {
+
+    },
     "Refresh" : {
 
     },
@@ -2086,6 +2213,12 @@
 
     },
     "Remove %arg" : {
+
+    },
+    "Remove with uncommitted changes…" : {
+
+    },
+    "Remove worktree with uncommitted changes?" : {
 
     },
     "Remove worktree?" : {
@@ -2400,6 +2533,9 @@
     "Start %arg?" : {
 
     },
+    "Startup" : {
+
+    },
     "Startup disk" : {
 
     },
@@ -2419,6 +2555,9 @@
 
     },
     "Step forward" : {
+
+    },
+    "Stop %arg, idle" : {
 
     },
     "Stop %arg?" : {
@@ -2661,6 +2800,9 @@
     "Thermal pressure" : {
 
     },
+    "Thermal state" : {
+
+    },
     "This Mac" : {
 
     },
@@ -2671,6 +2813,9 @@
 
     },
     "This Mac has no battery" : {
+
+    },
+    "This Mac has no battery." : {
 
     },
     "This chip's CPU temperature sensors are not known yet" : {
@@ -2713,6 +2858,12 @@
 
     },
     "Threads are counted for your own processes; other users' processes need the optional helper." : {
+
+    },
+    "Time remaining" : {
+
+    },
+    "Time to full" : {
 
     },
     "Timeline" : {
@@ -2895,6 +3046,9 @@
     "What is using this Mac, and why." : {
 
     },
+    "What would free memory" : {
+
+    },
     "When" : {
 
     },
@@ -2907,7 +3061,13 @@
     "Who is using the CPU" : {
 
     },
+    "Who reads and writes" : {
+
+    },
     "Who used the CPU" : {
+
+    },
+    "Who uses the energy" : {
 
     },
     "Why" : {
@@ -2962,6 +3122,9 @@
 
     },
     "above" : {
+
+    },
+    "amber warning · red critical" : {
 
     },
     "band: usual here" : {
@@ -3161,6 +3324,9 @@
     "…" : {
 
     },
+    "›" : {
+
+    },
     "→" : {
 
     },
@@ -3184,6 +3350,12 @@
 
     },
     "≈ %arg requests that wrote code" : {
+
+    },
+    "⌘K" : {
+
+    },
+    "└" : {
 
     }
   },
