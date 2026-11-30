@@ -49,6 +49,26 @@ int64_t IOReportStateGetResidency(CFDictionaryRef _Nonnull channel, int32_t inde
 typedef int (^sg_ioreport_iterate_block)(CFDictionaryRef _Nonnull channel);
 void IOReportIterate(CFDictionaryRef _Nonnull samples, sg_ioreport_iterate_block _Nonnull block);
 
+// ---------------------------------------------------------------- NVMe SMART (public SDK: NVMeSMARTLibExternal.h)
+/// The NVMe health log (NVM Express 1.0c, 5.10.1.2), copied out of the SDK's packed struct.
+typedef struct {
+    uint8_t critical_warning;
+    uint16_t temperature_kelvin;
+    uint8_t available_spare;
+    uint8_t available_spare_threshold;
+    uint8_t percentage_used;
+    uint64_t data_units_read;     // thousands of 512-byte units
+    uint64_t data_units_written;
+    uint64_t power_cycles;
+    uint64_t power_on_hours;
+    uint64_t unsafe_shutdowns;
+    uint64_t media_errors;
+} sg_nvme_health;
+
+/// Reads the health log of an NVMe block device whose registry entry has "NVMe SMART Capable".
+/// 0 on success, otherwise the IOKit or COM error.
+int sg_nvme_smart_read(io_service_t service, sg_nvme_health * _Nonnull out);
+
 CF_IMPLICIT_BRIDGING_DISABLED
 
 // ---------------------------------------------------------------- SMC (well-known user client struct)
