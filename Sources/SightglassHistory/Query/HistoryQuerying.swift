@@ -241,6 +241,9 @@ public protocol HistoryQuerying: Sendable {
     func stackedWorktrees(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval,
                           top: Int) async throws -> StackedWorktrees
 
+    /// Who used a measure per step at any range, with the band of the total and the gaps.
+    func ownerTimeline(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> OwnerTimeline
+
     /// Owners whose name or key contains `text` (case-insensitive).
     func findOwners(matching text: String) async throws -> [Owner]
 

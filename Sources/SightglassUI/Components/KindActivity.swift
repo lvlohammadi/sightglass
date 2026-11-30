@@ -49,8 +49,14 @@ struct KindActivityCard: View {
     var model: AppModel
     @State private var range: GraphRange = .hour
     @State private var activity = KindActivity()
+    /// A snapshot cannot wait for the history query, so it leaves the card out.
+    @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
+        if !isSnapshot { card }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: title) {
                 Segmented(options: [GraphRange.hour, .sixHours, .day, .week].map { ($0, $0.label, true) }, selection: $range, label: String(localized: "Range"))

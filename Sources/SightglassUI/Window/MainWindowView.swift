@@ -124,7 +124,7 @@ private struct Sidebar: View {
             ForEach(areas) { area in
                 let on = state.area == area
                 Button {
-                    if area.isAvailable { state.area = area }
+                    state.area = area
                 } label: {
                     HStack(spacing: 9) {
                         Image(systemName: area.symbol)
@@ -132,9 +132,8 @@ private struct Sidebar: View {
                             .foregroundStyle(on ? Tokens.Palette.accentText : Tokens.Palette.text2)
                             .frame(width: 18)
                         Text(area.title).font(Tokens.Typography.bodyMedium)
-                            .foregroundStyle(area.isAvailable ? Tokens.Palette.text1 : Tokens.Palette.text3)
+                            .foregroundStyle(Tokens.Palette.text1)
                         Spacer()
-                        if !area.isAvailable { Text("Later").font(Tokens.Typography.chip).foregroundStyle(Tokens.Palette.text3) }
                     }
                     .padding(.horizontal, 10)
                     .frame(height: 32)
@@ -143,8 +142,6 @@ private struct Sidebar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!area.isAvailable)
-                .help(area.isAvailable ? "" : "\(area.title) is planned for a later milestone")
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .keyboardShortcut(shortcut(area), modifiers: .command)
             }

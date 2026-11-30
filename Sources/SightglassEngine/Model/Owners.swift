@@ -61,7 +61,8 @@ public struct OwnerUsage: Sendable, Codable, Equatable, Identifiable {
 
     public var id: OwnerID { owner.id }
 
-    public static let noNetwork = "Per-app network use is not available on this macOS without elevated access"
+    /// The engine itself has no per-app network; the network monitor adds it while a view reads it.
+    public static let noNetwork = "Per-app network is read only while a view shows it (and by `sightglass net`)"
 
     public static func empty(owner: Owner) -> OwnerUsage {
         OwnerUsage(owner: owner, processCount: 0, sessionCount: 0, cpu: .measured(0), memoryBytes: 0,

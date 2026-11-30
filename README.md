@@ -4,11 +4,10 @@ A macOS menu bar monitor that answers one question: **what is using this Mac, an
 It shows CPU, GPU, memory, disk, network, power and temperatures, and attributes them to
 apps, container runtimes, coding-agent sessions, local model servers and git worktrees.
 
-<p>
-  <img src="docs/screenshots/overview-dark.png" width="400" alt="The overview panel in dark mode: CPU, memory, GPU and network tiles, then the owners using the Mac now">
-  <img src="docs/screenshots/memory-light.png" width="400" alt="The memory panel in light mode: used memory, its composition, swap and compression">
-</p>
-<img src="docs/screenshots/menubar.png" width="400" alt="The combined menu bar item: the Sightglass glyph, CPU 17%, memory 76%, download 32 KB/s">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.jpg">
+  <img src="docs/screenshots/hero-light.jpg" alt="Sightglass: the This Mac panel open under its menu bar item, with the CPU, memory, developer and AI panels behind it">
+</picture>
 
 > **Status: pre-release 0.1.0-beta.2** (signed ad hoc, not by Apple; see Install).
 > Everything below works on the owner's M3 Pro with macOS 27.2. [What works on which
@@ -146,8 +145,10 @@ Other commands: `ports`, `net`, `worktrees`, `agents`, `containers`, `units`, `d
   newer release exists. It downloads and installs nothing; it shows what is new and opens
   the release page. The first-run screen and Settings have its switch.
 - Every other connection happens only for a feature you turn on: the public address lookup
-  (to a service you choose), provider status pages, and coding-tool limits after a
-  per-tool opt-in. The speed test runs only when you start it.
+  (to a service you choose), provider status pages, coding-tool limits after a
+  per-tool opt-in, and app update checks, one switch per source (Homebrew, App Store with
+  bundle identifiers only, each app's own feed, macOS). The speed test runs only when you
+  start it.
 - Local model servers are found on this Mac only. Credentials of other tools are read
   only after opt-in and are never stored.
 - Permissions are asked when a feature first needs them, each with its reason and a "Not

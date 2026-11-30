@@ -23,6 +23,8 @@ public enum HistoryUnit: Int, Sendable, Codable, CaseIterable {
     case partsPerMillion = 4
     /// A small enumerated level, such as memory or thermal pressure.
     case level = 5
+    /// A time, such as a round trip. Display unit: milliseconds.
+    case microseconds = 6
 
     /// Divides a stored level into the display unit.
     ///
@@ -35,6 +37,7 @@ public enum HistoryUnit: Int, Sendable, Codable, CaseIterable {
         case .bytes, .level: 1
         case .millidegreesCelsius: 1e3
         case .partsPerMillion: 1e6
+        case .microseconds: 1e3
         }
     }
 }
@@ -118,6 +121,13 @@ extension SeriesDescriptor {
     public static let thermalPressure = SeriesDescriptor(key: "thermal.pressure", kind: .gauge, unit: .level)
     /// Battery charge as a fraction in parts per million.
     public static let batteryCharge = SeriesDescriptor(key: "battery.charge", kind: .gauge, unit: .partsPerMillion)
+    /// Round trip to the router, in microseconds; one sample per probe round that got a reply.
+    public static let routerLatency = SeriesDescriptor(key: "quality.router", kind: .gauge, unit: .microseconds)
+    /// Round trip to the public target the user chose, in microseconds.
+    public static let internetLatency = SeriesDescriptor(key: "quality.internet", kind: .gauge, unit: .microseconds)
+    /// Lost probes to the public target: each round is 0 or 1 000 000, so a bucket's average is the loss fraction.
+    public static let internetLoss = SeriesDescriptor(key: "quality.loss", kind: .gauge, unit: .partsPerMillion)
+
     /// CPU time used by Sightglass itself.
     public static let selfCPU = SeriesDescriptor(key: "self.cpu", kind: .counter, unit: .coreNanoseconds)
     /// Sightglass's own memory footprint, in bytes.

@@ -27,7 +27,11 @@ A full run of `sightglass-verify` (30 idle and 30 load rounds) on a quiet Mac gi
 243 checks passing**. The one failure is `gpu.utilization` against the same driver counter
 read every 10 ms, 26 of 30 rounds inside tolerance (the rule needs 27): the driver's figure
 is an instant value that can jump between two reads a few milliseconds apart, and the
-output now states the exact read time. Not every defect in section 3 is closed: see "Status on 2026-11-30" below.
+output now states the exact read time. Every defect in section 3 below was fixed in M2
+(see `docs/ARCHITECTURE.md`, "Definitions of every number") except part 2 of D8: listeners of
+other users' processes are still not listed (the tool still says they need elevated access,
+while `netstat` run from Terminal shows them). "Status on 2026-11-30" below rechecks this and adds new findings; the sections after it are the
+audit as it was done, at `07a46eb` and `112fc73`.
 
 ## Status on 2026-11-30 (`df6fc92`): defects, newer numbers, the three load failures
 

@@ -62,6 +62,8 @@ public struct FigureDefinition: Sendable, Equatable {
               rounding: "one decimal below 100 GB; menu bar whole GB", source: "volumeTotalCapacity and volumeAvailableCapacityForImportantUsage (available includes purgeable)"),
         .init(name: "GPU use", unit: "% of the GPU", window: "from the previous read of the counter by any process to this read: Sightglass's sampling interval when nothing else reads it; another monitor reading it shortens the window", clock: "the driver's own", rounding: "whole percent",
               source: "IOAccelerator PerformanceStatistics, Device Utilization %; no cumulative GPU busy counter exists to recompute it over a chosen window (IOReport GPUPH is power-state residency, not busy time)"),
+        .init(name: "GPU power", unit: "watts, the GPU alone", window: "between two reads of the GPU feed while a view shows it (1 s with the Power panel open)", clock: uptime,
+              rounding: "one decimal from 1 W, whole mW below", source: "IOReport Energy Model, channel GPU Energy (nJ): the GPU's own energy counter, read twice and divided by the time between; agrees with the SMC's instant GPU power key (PG0C) on average"),
         .init(name: "System power", unit: "watts, the whole machine (SoC, memory, display, storage)", window: "the controller's reading, updated about once a second; follows a load change within about 1.5 s", clock: "the SMC's own",
               rounding: "one decimal from 1 W, whole mW below; menu bar one decimal below 10 W", source: "SMC key PSTR; the battery gauge's SystemLoad (60 s average) only as an estimate when the SMC fails"),
         .init(name: "Energy per owner", unit: "watts", window: sweep, clock: uptime, rounding: "one decimal from 1 W, whole mW below",

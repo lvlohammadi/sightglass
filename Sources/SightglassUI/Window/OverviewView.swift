@@ -1,4 +1,5 @@
 import SightglassEngine
+import SightglassNetwork
 import SwiftUI
 
 /// The window's Overview: `design/Overview.dc.html`.
@@ -12,7 +13,8 @@ struct OverviewView: View {
     var body: some View {
         let s = model.snapshot
         VStack(alignment: .leading, spacing: 18) {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 12)], spacing: 12) {
+            // Three columns: the six cards make two full rows instead of four and two.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 165), spacing: 12), count: 3), spacing: 12) {
                 card(String(localized: "CPU"), s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
                      model.history.cpuTotal, 1, Tokens.Palette.cpu, .cpu)
                 card(String(localized: "GPU"), s?.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } ?? "", .percent(s?.gpu.utilization ?? .unavailable("")), nil,
@@ -87,8 +89,9 @@ struct OverviewView: View {
             if slice == .owner {
                 OwnersTable(owners: Array(model.cpuOwners.prefix(10)), columns: [.cpu, .memory, .energy, .disk, .network],
                             cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale,
-                            remainder: s?.attribution?.remainder)
+                            remainder: s?.attribution?.remainder, networkRates: OwnersTable.networkRates(model.network.value))
                     .equatable()
+                    .readsOwnerNetwork()
             } else {
                 WorktreeTable(worktrees: s?.attribution?.worktrees ?? []).equatable()
             }
@@ -145,10 +148,30 @@ struct OwnersTable: View, Equatable {
     var scale: CPUScale = .oneCore
     /// What no row accounts for, shown last so the CPU column adds up to the busy cores.
     var remainder: Remainder? = nil
+    /// Per-app traffic from the network monitor (down plus up, bytes per second), by owner key and
+    /// by name, for owners whose own reading has no network figure.
+    var networkRates: [String: Double] = [:]
+
+    static func networkRates(_ sample: NetworkSample?) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for app in sample?.apps.value ?? [] {
+            guard let rate = app.rate else { continue }
+            let total = rate.rxBytesPerSecond + rate.txBytesPerSecond
+            out[app.app.key, default: 0] += total
+            out["name:" + app.app.name, default: 0] += total
+        }
+        return out
+    }
+
+    private func network(_ o: OwnerUsage) -> Reading<Double> {
+        if o.networkBytesPerSecond.isAvailable { return o.networkBytesPerSecond }
+        if let rate = networkRates[o.owner.id.key] ?? networkRates["name:" + o.owner.name] { return .measured(rate) }
+        return o.networkBytesPerSecond
+    }
 
     var body: some View {
         let top = max(owners.compactMap(\.cpu.value).max() ?? 1, 0.25)
-        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 0) {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
             GridRow {
                 header(String(localized: "Owner"))
                 ForEach(columns, id: \.self) { header(title($0), right: $0 != .cpu) }
@@ -161,9 +184,18 @@ struct OwnersTable: View, Equatable {
                         OwnerIcon(owner: o.owner)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(o.owner.name).font(Tokens.Typography.h3).lineLimit(1)
-                            Text(o.kindDescription).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
+                            // Whole, or the kind alone: "App · 6 proce…" says less than "App".
+                            ViewThatFits(in: .horizontal) {
+                                Text(o.kindDescription).lineLimit(1)
+                                Text(o.kindDescription.components(separatedBy: " · ").first ?? o.kindDescription).lineLimit(1)
+                                Text(o.kindDescription.components(separatedBy: " ").first ?? o.kindDescription).lineLimit(1)
+                            }
+                            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                         }
                     }
+                    // The owner column takes the room the figures do not need.
+                    .frame(minWidth: 120, maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                     ForEach(columns, id: \.self) { cell($0, o, top: top) }
                 }
                 .padding(.vertical, 7)
@@ -192,7 +224,7 @@ struct OwnersTable: View, Equatable {
         case .cpu:
             HStack(spacing: 8) {
                 InlineValue(shown: CPUFigures.owner(r.cpu, cores: cores, scale: scale)).frame(width: 48, alignment: .trailing)
-                UsageBar(fraction: (r.cpu.value ?? 0) / top, color: barColor.opacity(0.45)).frame(minWidth: 80)
+                UsageBar(fraction: (r.cpu.value ?? 0) / top, color: barColor.opacity(0.45)).frame(width: 56)
             }
         case .memory: InlineValue(shown: .bytes(r.memoryBytes), color: Tokens.Palette.text2)
         case .energy: InlineValue(shown: .watts(r.energyWatts), color: Tokens.Palette.text2)
@@ -224,13 +256,13 @@ struct OwnersTable: View, Equatable {
             HStack(spacing: 8) {
                 InlineValue(shown: CPUFigures.owner(o.cpu, cores: cores, scale: scale))
                     .frame(width: 48, alignment: .trailing)
-                UsageBar(fraction: (o.cpu.value ?? 0) / top, color: barColor).frame(minWidth: 80)
+                UsageBar(fraction: (o.cpu.value ?? 0) / top, color: barColor).frame(width: 56)
             }
         case .memory: Text(Format.bytes(o.memoryBytes).text)
         case .energy: InlineValue(shown: .watts(o.energyWatts))
         case .disk:
             InlineValue(shown: .rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), color: Tokens.Palette.text2)
-        case .network: InlineValue(shown: .rate(o.networkBytesPerSecond), color: Tokens.Palette.text2)
+        case .network: InlineValue(shown: .rate(network(o)), color: Tokens.Palette.text2)
         case .threads: Text(Format.grouped(o.threadCount)).foregroundStyle(Tokens.Palette.text2)
         case .cpuTime: Text(Format.duration(seconds: o.cpuTimeSeconds)).foregroundStyle(Tokens.Palette.text2)
         case .wakeups: InlineValue(shown: Shown.from(o.wakeupsPerSecond) { Format.grouped(Int($0.rounded())) }, color: Tokens.Palette.text2)

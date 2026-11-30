@@ -79,6 +79,7 @@ final class NetworkExplorer {
     }
 
     func lookUpPublicAddress() async {
+        guard !DemoMode.isOn else { return }   // demo shows no address of this Mac
         lastLookup = Date()
         publicAddress = await PublicAddressClient(settings: publicSettings).lookup()
     }

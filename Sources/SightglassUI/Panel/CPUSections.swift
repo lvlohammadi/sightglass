@@ -99,7 +99,7 @@ struct CPUCoresContent: View, Equatable {
                 Text(clusters)
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
-                    .help("Cluster frequency is not read yet; it needs a costlier counter that runs only while this panel is open.")
+                    .help("Average load of the performance and efficiency cores. The line under each cluster is its frequency, read from IOReport while this panel is open.")
             }
             CoreMap(cores: cores, performanceFrequency: performanceFrequency, efficiencyFrequency: efficiencyFrequency)
         }
