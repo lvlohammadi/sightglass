@@ -162,9 +162,9 @@ public enum SnapshotRenderer {
                 if let prepare = entry.prepare { await prepare(context) }
                 let url = directory.appendingPathComponent("\(entry.name)-\(dark ? "dark" : "light").png")
                 switch entry.frame {
-                case .panel:
+                case .panel, .bare:
                     let view = entry.build(context).frame(width: entry.size?.width, height: entry.size?.height)
-                    write(view, scheme: scheme, appearance: dark ? .darkAqua : .aqua, to: url)
+                    write(view, scheme: scheme, appearance: dark ? .darkAqua : .aqua, chrome: entry.frame == .panel, to: url)
                 case .window, .mainWindow:
                     let size = entry.size ?? CGSize(width: 900, height: 640)
                     writeWindow(entry.build(context), size: NSSize(width: size.width, height: size.height), dark: dark,
@@ -175,11 +175,12 @@ public enum SnapshotRenderer {
         }
     }
 
-    private static func write<V: View>(_ view: V, scheme: ColorScheme, appearance: NSAppearance.Name, to url: URL) {
+    private static func write<V: View>(_ view: V, scheme: ColorScheme, appearance: NSAppearance.Name, chrome: Bool = true, to url: URL) {
         guard wanted(url.lastPathComponent) else { return }
         let solid = Look.current.effectiveTheme == .solid
         let framed = view
             .background {
+                if chrome {
                 RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
                     .fill(solid ? (scheme == .dark ? Color(red: 27 / 255, green: 29 / 255, blue: 34 / 255) : .white)
                           : scheme == .dark ? Color(red: 30 / 255, green: 32 / 255, blue: 38 / 255).opacity(0.92)
@@ -187,6 +188,7 @@ public enum SnapshotRenderer {
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.panel, style: .continuous)
                         .strokeBorder(scheme == .dark ? Color.white.opacity(0.17) : Color.black.opacity(0.12), lineWidth: 1))
                     .shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.18), radius: 30, y: 14)
+                }
             }
             .padding(36)
             .background(wallpaper(scheme))

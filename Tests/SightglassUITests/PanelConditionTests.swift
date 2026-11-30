@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import SightglassEngine
 @testable import SightglassUI
 
 /// Failed and stale panels say so (review item: failed states that looked like loading).
@@ -18,5 +19,15 @@ import Testing
         #expect(store.state == .unavailable(reason: "Could not read") && store.value == nil)
         store.deactivate()
         #expect(store.state == .unavailable(reason: "Could not read"))
+    }
+}
+
+/// Figures and units do not part at a line break.
+@Suite struct UnbreakableTextTests {
+    @Test func durationsAndUnitsKeepTogether() {
+        let nb = "\u{00A0}"
+        let out = Format.unbreakable("Safari grew from 1.5 GB to 2.3 GB over 2 h 2 m (≈ 386 MB/h), which suggests a leak.")
+        #expect(out.contains("1.5\(nb)GB") && out.contains("2\(nb)h\(nb)2\(nb)m") && out.contains("386\(nb)MB/h"))
+        #expect(out.contains("which suggests a leak"))
     }
 }

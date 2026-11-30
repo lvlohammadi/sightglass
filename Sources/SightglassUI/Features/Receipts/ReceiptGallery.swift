@@ -45,10 +45,10 @@ enum ReceiptPreview {
 final class ReceiptGallery: GalleryEntries {
     override class var entries: [GalleryEntry] {
         [
-            GalleryEntry("feature-receipt-card") { _ in
+            GalleryEntry("feature-receipt-card", frame: .bare) { _ in
                 ReceiptView(unit: ReceiptPreview.unit, model: ReceiptPreview.loaded(), style: .card).frame(width: 420).padding(12)
             },
-            GalleryEntry("feature-receipt-sheet") { _ in
+            GalleryEntry("feature-receipt-sheet", frame: .bare) { _ in
                 ReceiptView(unit: ReceiptPreview.unit, model: ReceiptPreview.loaded(), style: .sheet).frame(width: 460).padding(12)
             },
         ]

@@ -18,6 +18,8 @@ struct GalleryEntry {
         /// Drawn by the SwiftUI image renderer on a panel's glass over the wallpaper; the size
         /// is the view's own unless `size` is given.
         case panel
+        /// On the wallpaper only, for a view that draws its own card (share card, receipt).
+        case bare
         /// Hosted in a real window and captured from the window server, for views the image
         /// renderer cannot draw (forms, lists, scroll views, AppKit controls). Needs `size`.
         case window

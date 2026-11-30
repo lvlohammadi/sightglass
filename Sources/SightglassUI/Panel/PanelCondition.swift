@@ -85,3 +85,16 @@ extension StoreState {
         }
     }
 }
+
+extension Format {
+    /// Text whose figures never break from their units or from each other: "2 h 2 m",
+    /// "386 MB/h" and "1.5 GB" stay on one line wherever the sentence wraps.
+    static func unbreakable(_ text: String) -> String {
+        let units = "(?:h|m|s|min|d|ms|%|°C|K?B|[KMGT]B(?:/[smh])?|W|Wh|Mb/s|GB/h|MB/h)"
+        var out = text
+        // A number and its unit; then a duration's parts ("2 h" + "2 m").
+        out = out.replacingOccurrences(of: "(\\d)\\s(\(units))(?=\\b|\\s|[,.)]|$)", with: "$1\u{00A0}$2", options: .regularExpression)
+        out = out.replacingOccurrences(of: "(\\d\u{00A0}[hmd])\\s(\\d)", with: "$1\u{00A0}$2", options: .regularExpression)
+        return out
+    }
+}
