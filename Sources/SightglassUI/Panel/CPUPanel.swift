@@ -166,10 +166,13 @@ struct CPUPanel: View {
     private func owners(_ s: Snapshot?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: String(localized: "Using the CPU")) {
-                CPUUnitHint(settings: model.settings)
-                OwnerListSwitch(mode: $listMode)
-                Button("All ›") { coordinator.openInWindow(.cpu) }
-                    .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                HintedTrailing {
+                    CPUUnitHint(settings: model.settings)
+                } rest: {
+                    OwnerListSwitch(mode: $listMode)
+                    Button("All ›") { coordinator.openInWindow(.cpu) }
+                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
             }
             let rows = rowsForRange()
             let measure = ProcessMeasure.cpu(cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale)

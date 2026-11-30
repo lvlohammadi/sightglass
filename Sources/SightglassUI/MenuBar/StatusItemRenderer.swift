@@ -200,6 +200,13 @@ enum StatusItemRenderer {
 
     private static var icons: [String: NSImage] = [:]
 
+    /// Whether this macOS has the SF Symbol, so a cell never reserves a slot it cannot fill.
+    static func hasSymbol(_ name: String) -> Bool {
+        guard !name.isEmpty else { return false }
+        if icons[name] != nil { return true }
+        return NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    }
+
     /// The label as text, or its symbol; false when the cell has neither.
     private static func drawLabel(_ cell: StatusContent.Cell, ink: Ink, x: inout CGFloat, rect: NSRect, baseline: CGFloat) -> Bool {
         if !cell.icon.isEmpty {

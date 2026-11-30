@@ -40,14 +40,20 @@ struct PowerPanel: View {
                             .padding(.horizontal, 6)
                     }
                     PlayheadBar(playhead: graphPlayhead, model: model)
-                    KeyValueCard {
-                        KeyValueRow(key: "CPU power", value: .dash("macOS 27 does not report CPU power to apps on this chip"))
-                        KeyValueRow(key: "GPU power", value: .watts(s?.gpu.powerWatts ?? .unavailable(GPUVitals.powerNotRead)))
-                        KeyValueRow(key: "Memory power", value: .dash("macOS 27 does not report memory power to apps on this chip"))
+                    // Only what this Mac measures: CPU and memory power are not reported to apps
+                    // on macOS 27, so they get no row at all, and GPU power only once it is read.
+                    if let gpu = s?.gpu.powerWatts, gpu.value != nil {
+                        KeyValueCard {
+                            KeyValueRow(key: "GPU power", value: .watts(gpu))
+                        }
                     }
                 }
             }
+            // A Mac whose sensors cannot be read gets no temperature section, not an empty one.
+            let sensorsUnreadable = (t?.sensors.isEmpty ?? false) && t?.cpuTemperatureCelsius.value == nil
+                && t?.cpuTemperatureCelsius.reason?.isEmpty == false
             let sec_temperatures = Group {
+                if !sensorsUnreadable {
                 VStack(alignment: .leading, spacing: 6) {
                     SectionTitle(title: String(localized: "Temperatures")) {
                         Text(fanText(t)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
@@ -71,6 +77,7 @@ struct PowerPanel: View {
                             .accessibilityLabel("\(sensor.name) \(Int(sensor.celsius.rounded())) degrees")
                         }
                     }
+                }
                 }
             }
             let sec_owners = Group {
@@ -96,7 +103,7 @@ struct PowerPanel: View {
                                     .help("CPU energy of this owner's processes")
                             }
                         }
-                        if let r = model.snapshot?.attribution?.remainder {
+                        if let r = model.snapshot?.attribution?.remainder, r.energyWatts.value != nil {
                             RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
                                          share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
                                          help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
@@ -173,7 +180,7 @@ struct PowerPanel: View {
         case .measured(let fans), .estimated(let fans):
             return fans.isEmpty ? "No fans" : "Fans " + fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
         default:
-            return "Fans —"
+            return ""
         }
     }
 

@@ -29,8 +29,18 @@ hand in the running app:
 
 - the optional privileged helper (never installed; its protocol and checks have unit tests);
 - the adapter for Apple's `container` runtime (tested only against recorded command output);
+- Kubernetes (tested only against recorded `kubectl` output; no local cluster was available);
+- llama.cpp, vLLM and Ollama figures (fixtures and mock servers only);
+- the Shortcuts and Spotlight actions in the Shortcuts app;
+- device battery levels with a real Bluetooth device;
+- drive health on an external drive;
+- settings sync between two Macs;
 - Claude Code's live limits through its status line;
 - Lens, Open at Login, and alert notifications arriving on screen.
+
+Not built: desktop widgets and Control Center controls. They need an App Group, which needs a
+Team ID from a paid Apple Developer membership
+([docs/capabilities.md](docs/capabilities.md)).
 
 One cost question is open: the CPU panel pinned on screen measured between 1.86% and 3.46%
 of one core across runs on a busy Mac, against a 2% budget. It is being re-measured
@@ -116,14 +126,15 @@ it: one owner per process, with a remainder row so the rows add up to the machin
 
 **History.** Recorded to a local SQLite file while the app runs. A playhead and a stretch
 selection on every graph, Rewind for the last hour, the usual range for this Mac, Receipts
-for builds and agent sessions, export as JSON or CSV.
+for builds and agent sessions, internet quality and its drops, export as JSON or CSV.
 
 **Insights and alerts.** Findings from recorded history, a "Why" chain of measured facts
 for a slow, hot or draining Mac, and alert rules that arrive as notifications.
 
-**Developer.** Git worktrees, coding-agent sessions, containers per runtime, listening
-ports, builds and tests as units of work, package caches and toolchains with each tool's
-own clean-up command, shown and confirmed before it runs.
+**Developer.** Git worktrees, coding-agent sessions, containers per runtime, Kubernetes pods
+on a local cluster, listening ports, builds and tests as units of work, package caches and
+toolchains, and app updates from Homebrew, the App Store, each app's own feed and macOS. Every
+clean-up, prune or update uses the tool's own command, shown and confirmed before it runs.
 
 <p align="center">
   <picture>
@@ -133,21 +144,24 @@ own clean-up command, shown and confirmed before it runs.
   </picture>
 </p>
 
-**AI.** Local model servers and their models, coding-tool usage read from each tool's own
-files, provider status pages (off by default).
+**AI.** Local model servers and their models (with generation speed for llama.cpp and vLLM),
+coding-tool usage read from each tool's own files or OpenCode's own command after a per-tool
+opt-in, provider status pages (off by default).
 
 **Network.** Traffic per app and per site, router and internet quality, a speed test when
 you ask for one.
 
-**Mac app.** Lens (⌃⌥⌘L) for the app in front, Search (⌃⌥⌘K), start at login, light and
-dark, Reduce Transparency, Increase Contrast and Reduce Motion honoured.
+**Mac app.** Lens (⌃⌥⌘L) for the app in front, Search (⌃⌥⌘K), Shortcuts and Spotlight
+actions, Bluetooth device batteries, the internal SSD's health, settings sync through a folder
+you choose, start at login, light and dark, Reduce Transparency, Increase Contrast and Reduce
+Motion honoured.
 
 <p align="center">
   <img src="docs/screenshots/styles.jpg" width="720" alt="The same panel in the available styles: glass and solid themes, palettes and graph styles">
 </p>
 
-**Command line.** `sightglass vitals`, `top`, `ports`, `history`, `why` and more, each with
-`--json`: [Command-line tool](https://github.com/lvlohammadi/sightglass/wiki/Command-line-tool).
+**Command line.** `sightglass vitals`, `top`, `ports`, `history`, `why`, `updates` and more,
+each with `--json`, and `serve --metrics` for Prometheus on 127.0.0.1: [Command-line tool](https://github.com/lvlohammadi/sightglass/wiki/Command-line-tool).
 
 ## Privacy
 
@@ -161,8 +175,11 @@ dark, Reduce Transparency, Increase Contrast and Reduce Motion honoured.
   per-tool opt-in, and app update checks, one switch per source (Homebrew, App Store with
   bundle identifiers only, each app's own feed, macOS). The speed test runs only when you
   start it.
-- Local model servers are found on this Mac only. Credentials of other tools are read
-  only after opt-in and are never stored.
+- Local model servers and Kubernetes clusters are queried on this Mac only; a remote
+  Kubernetes context is named and left alone. Credentials of other tools are read only after
+  opt-in and are never stored.
+- Settings sync (off by default) writes to a folder you choose; Sightglass itself sends
+  nothing.
 - Permissions are asked when a feature first needs them, each with its reason and a "Not
   now": Location only to show the Wi-Fi network's name, Notifications for alerts, and
   Local Network to measure how quickly the router answers.

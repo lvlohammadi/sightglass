@@ -279,7 +279,9 @@ enum Options {
     @Test func moduleItemsKeepTheirShortLabels() {
         for module in Module.allCases where module != .overview {
             let content = StatusContentBuilder.item(module, Fixtures.typical(), cells: [module.defaultItem], health: .calm, isOpen: false)
-            #expect(content.cells[0].label == module.menuLabel)
+            // A figure of another measure keeps its own label: the Power item's temperature reads TMP.
+            let metric = module.defaultItem.metric
+            #expect(content.cells[0].label == (metric.keepsOwnLabel ? metric.label : module.menuLabel))
         }
     }
 

@@ -135,7 +135,6 @@ struct CPUFactsContent: View, Equatable {
                         value: .clusterFrequency(performance: s?.cpu.performanceFrequencyHz ?? .unavailable(String(localized: "Not read yet")),
                                                  efficiency: s?.cpu.efficiencyFrequencyHz ?? .unavailable(String(localized: "Not read yet"))),
                         help: String(localized: "Average running frequency of the performance and efficiency cores, read only while this view is open.")))
-        rows.append(Row(key: String(localized: "CPU power"), value: .dash("This Mac does not report CPU power to apps on macOS 27")))
         rows.append(Row(key: String(localized: "Uptime"), value: s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash("Boot time not reported")))
         self.rows = rows
     }

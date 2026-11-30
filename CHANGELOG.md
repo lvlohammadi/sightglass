@@ -7,12 +7,9 @@ version being released into the release notes.
 
 ## [Unreleased]
 
-- **OpenCode** joins the coding tools: token use as OpenCode counts it, from its documented `opencode stats --json` (run with `--standalone`, so no background service is left running), after the same per-tool consent. OpenCode has no plan limit of its own, so the limit is a dash with that reason.
-- **Local models**: generation speed and context in use for llama.cpp's server (with `--metrics`) and vLLM, from their documented `/metrics` page, and each model's loaded context length. Unload stays Ollama-only, the one server with a documented unload request; it is now tested.
-
-- **AI provider incidents are badged outside the AI panel**: the AI menu bar item adds "!" in the warning tone, and the Overview panel's AI row shows an Incident chip, while provider status (off by default) reports an incident or degraded service.
-
 ### Added
+
+**Mac and system**
 
 - **Shortcuts and Spotlight actions**: Get Mac Vitals, Who Is Using the Mac, Open Sightglass
   Panel, Rewind the Mac (a moment of the last hour, in the Timeline) and Show App Updates, with
@@ -23,29 +20,17 @@ version being released into the release notes.
   shows a dash with the reason.
 - **Drive health** in the Disk panel: the internal SSD's own NVMe health log (wear, spare,
   temperature, hours powered on, data written, unsafe shutdowns, media errors and any critical
-  warning), read without administrator rights every ten minutes while shown.
+  warning), read without administrator rights every ten minutes while shown. A drive behind a
+  USB or Thunderbolt bridge shows a reason instead.
 - **Settings sync through a folder** (Settings › General › Sync, off by default): settings are
   written to `Sightglass Settings.plist` in a folder you choose, such as one a sync service
   shares between your Macs, and read back when another Mac changes it. No iCloud entitlement
-  and nothing sent by Sightglass; settings from another Mac take effect after a restart.
+  and nothing sent by Sightglass; settings from another Mac take effect after a restart, which
+  Settings offers.
 - **Localisation groundwork**: the engine's and modules' "unavailable" reasons (195) are now in
   the String Catalog, looked up in the app bundle from the app and from the command-line tool.
   What is not localisable yet, and why there is no second language, is in
   `docs/localisation.md`.
-- **App updates** in Packages › Updates: installed apps and packages with a newer version, from
-  Homebrew (`brew outdated`), the App Store (looked up by bundle identifier), each app's own
-  update feed (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and
-  available version, the source, the size when known and when it was checked; a version that
-  cannot be read is a dash with the reason, and a downgrade is never shown as an update.
-  Updating goes through the source's own way, after the exact command or page is shown:
-  `brew upgrade` with its output, the App Store page (or `mas upgrade`), the app's own updater,
-  Software Update. Running apps are flagged first. Off until you turn a source on: each has its
-  own switch in Settings › Privacy › Connections, with the hosts it contacts. Checks run at
-  most every six hours and on demand, never on battery in Efficient mode unless you ask, and
-  can post a notification (off by default). The Developer panel shows a row when updates exist.
-- `sightglass updates` (`--json`, `--source`, `--online`) lists them with the command or page
-  for each; it never runs them.
-
 - Shortcuts for Search and Lens can be changed in Settings › General, with a message when
   the other shortcut or another app already uses a combination, and a reset.
 - When every Sightglass item is hidden from the menu bar, a short guide says how to bring
@@ -53,11 +38,155 @@ version being released into the release notes.
 - A log of errors and state changes (subsystem `io.github.lvlohammadi.sightglass`), and
   **Copy diagnostics** in Settings › About for bug reports.
 
+**App updates**
+
+- **Packages › Updates**: installed apps and packages with a newer version, from Homebrew
+  (`brew outdated`), the App Store (looked up by bundle identifier), each app's own update feed
+  (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and available
+  version, the source, the size when known and when it was checked; a version that cannot be
+  read is a dash with the reason, and a downgrade is never shown as an update. Updating goes
+  through the source's own way, after the exact command or page is shown: `brew upgrade` with
+  its output, the App Store page (or `mas upgrade`), the app's own updater, Software Update.
+  Running apps are flagged first. Off until you turn a source on: each has its own switch in
+  Settings › Privacy › Connections, with the hosts it contacts. Checks run at most every six
+  hours and on demand, never on battery in Efficient mode unless you ask, and can post a
+  notification (off by default). The Developer panel shows a row when updates exist.
+- `sightglass updates` (`--json`, `--source`, `--online`) lists them with the command or page
+  for each; without `--online` it checks Homebrew only, and it never runs anything.
+
+**History and network**
+
+- **Internet quality is recorded continuously**: one probe round every 60, 30 or 15 s
+  (Efficient, Balanced, Detailed), paused in Low Power Mode, and only to the targets you
+  allowed (the router always; the public target and DNS host only when set). A lost probe is
+  never a 0 ms latency. Each drop is a marker on the Timeline, and a new **poor internet**
+  finding covers 10 minutes or more with loss of 5% or more, or a round trip of 150 ms or more.
+- History can now give the leading owners at any range with their band and gaps, a summary
+  of a selected stretch (average and peak cores, core-minutes, Wh, the leading owner), and
+  network use by app and site for today, this week and this month.
+- Each app's network rate is shown beside its owner in the owner table, the Apps area and Lens,
+  read only while one of those views is on screen.
+- **GPU power** from the GPU's own energy counter (IOReport), in the Power panel and `vitals`,
+  read only while asked for.
+
+**Window**
+
+- A search field in the sidebar opens the same search as ⌘K. The toolbar has back and forward
+  (⌘[ and ⌘]), a breadcrumb in detail views, the range control on the views that follow it,
+  and "Recording paused" and "On battery" chips.
+- **Disk and Power detail views** with tables and history over the toolbar's range.
+- **Memory detail**: recorded memory pressure as amber and red bands behind the graph, and what
+  would free memory (marked as estimates).
+- Keyboard use across the window areas: Tab reaches rows and cards, with a 2 pt focus ring, and
+  Return or Space does what a click does.
+
+**Panels**
+
+- The CPU owner lists show their unit ("% of 1 core" or "% of the Mac"); clicking it switches
+  the CPU-per-app setting. The Memory lists say their unit (footprint), and when footprints
+  add up past memory in use, a "Counted in more than one app" row shows the overlap.
+- The Overview panel has the pin button the module panels have.
+- The Developer and AI panels show **Retry** beside a stale or failed read, and still
+  placeholder rows while the first read runs.
+- Network, Developer and AI panel sections can be hidden and reordered in Settings › Menu bar ›
+  Module panels, as CPU, Memory, Disk and Power already could.
+- **Disk panel**: time until the startup disk is full, from the disk-filling forecast (marked ≈,
+  or the reason there is none), and "Developer space you can get back", linking to Packages.
+
+**Developer**
+
+- **Remove a worktree with uncommitted changes**, offered only when those changes are the one
+  thing blocking removal, after two confirmations: the first shows
+  `git worktree remove --force`, the second names how many changed files are deleted. Neither
+  button is the default.
+- The worktree detail draws its processes as a tree and breaks down its disk use (Git data,
+  each dependency folder, the rest).
+- The container detail lists the processes inside a running container.
+- **Runtime clean-up**: each row of the runtime disk table has **Clean…**, which shows the
+  runtime's own prune command, runs it after you confirm with its output shown, and refreshes
+  the figures. Not offered for Apple's `container`.
+- **Kubernetes** through `kubectl`, when it is installed: the current context, its namespaces,
+  and pods with state, ready count and restarts, plus CPU and memory when the metrics API
+  answers. Only a cluster whose API server is on this Mac is queried; a remote context is named
+  and left alone.
+
+**AI**
+
+- **OpenCode** joins the coding tools: token use as OpenCode counts it, from its documented
+  `opencode stats --json` (run with `--standalone`, so no background service is left running),
+  after the same per-tool consent. OpenCode has no plan limit of its own, so the limit is a dash
+  with that reason.
+- **Local models**: generation speed and context in use for llama.cpp's server (with
+  `--metrics`) and vLLM, from their documented `/metrics` page, and each model's loaded context
+  length. Unload stays Ollama-only, the one server with a documented unload request; it is now
+  tested.
+- **AI provider incidents are badged outside the AI panel**: the AI menu bar item adds "!" in
+  the warning tone, and the Overview panel's AI row shows an Incident chip, while provider
+  status (off by default) reports an incident or degraded service.
+
+**Command line**
+
+- `sightglass serve --metrics --port <n>` serves the Prometheus text format on 127.0.0.1 only,
+  leaving unavailable readings out.
+- `sightglass capture <file>` records an anonymised fixture of this Mac's readings (names,
+  paths and folders become tokens; arguments are dropped) for the replay tests.
+- `deps`, `caches` and `toolchains` reuse saved sizes when nothing changed, and say how many and
+  how old; `--refresh` measures again.
+
+**Helper**
+
+- Helper protocol 2: the optional helper also lists other accounts' listening ports and gives
+  each process's working directory. An older installed helper is reported as outdated.
+
+**Project**
+
 - `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), a beta-status section and an uninstall
   line in the README.
+- Golden-output tests for the command-line tool, and replay tests that run a recorded fixture
+  through the engine.
+
+### Changed
+
+- **Coding-tool files are read only after you allow it, per tool.** The AI panel has one
+  compact card, "Read usage files · On this Mac only", with a switch for each tool found; a
+  tool gets its own card only once allowed. Change it later in Settings › Privacy › Coding
+  tools. `sightglass ai usage` still reads on request.
+- **One switch per connection.** "AI provider status pages" in Settings › Privacy and first run
+  is the same stored value as the AI panel's Provider status switch; "Coding-tool limits" is now
+  "Codex live limits", the same value as the Codex card's Live limits switch. Claude Code's live
+  limits (no connection of Sightglass's own) are under Settings › Privacy › Coding tools.
+- **The AI menu bar item has its own figure**: the used share of the limit nearest to running
+  out when one is known and current, else the number of running coding agents, else the glyph
+  alone. It was a CPU placeholder.
+- `vitals` and `top` read the running app's sample, or take their own, and say which
+  (`source` in JSON). `top` always lists owners, other, the remainder and busy cores.
+- On a chip other than the M3 Pro, every reading from a private source (SMC temperatures, fans
+  and system power, cluster frequency, GPU power, the GPU driver's use and memory) is marked as
+  an estimate (≈).
+- Rows that macOS 27 never fills are hidden: the CPU and memory power rows are gone, and GPU
+  power, the temperature section, the fan line and the energy remainder show only once read.
+- The Power menu bar item's temperature label reads TMP; the default network cell shows its
+  number.
+- Area graphs fade from the line down. The Overview glyph settles once when its panel opens
+  (about 0.7 s), and not at all under Reduce Motion.
+- Free disk space reads the same in `vitals`, the Disk panel and `insights` ("free 28.0 GB ·
+  ≈ 6.9 GB more can be purged"); the Disk panel's figure is free space as `df` counts it.
+- `ai --provider` needs `--online` and names the host it contacts.
 
 ### Fixed
 
+- After a sleep, rates start a new window instead of showing a spike.
+- Codex limits read "Limit unknown" even with consent and Live limits on: the read was cut off
+  before the `codex` command could answer.
+- In the Apps area at narrow widths the owner column collapsed to nothing; it now keeps its
+  width and the inspector moves below the table.
+- The command-line tool: `history` lists the unattributed remainder, so owner rows add up to
+  the header; `receipt` with nothing recorded is an error, not 0 s and 0 Wh; an unknown
+  `net --scope`, a missing folder for `--folder` or `--root`, or a missing or malformed
+  `alerts --rules` file fails with one line and exit 64; `net verify` follows `--rounds`;
+  tiny energy prints `<1 mW`, never `0.00 W`; paths print with `~`.
+- Network rows show the app's own icon; the figure beside each bar is the bar's measure; week
+  and month use are hidden until history covers them.
 - Releases no longer include a `-dSYMs.zip`: the debug symbols carried the build machine's
   home-folder path. The two pre-releases had theirs removed. Source paths are now written as
   `Sources/…` in the binaries, and `scripts/release.sh` and CI fail if `strings` finds a
@@ -68,11 +197,27 @@ version being released into the release notes.
   beta.2 figures with the release they were measured at, from one table that
   `docs/overhead.md` names.
 
-### Changed
+### Known limitations
 
-- **Coding-tool files are read only after you allow it, per tool.** The AI view asks once on each tool's card; until you answer, the card shows a dash and no file of that tool is opened. Change it later in Settings › Privacy › Coding tools. `sightglass ai usage` still reads on request.
-- **One switch per connection.** "AI provider status pages" in Settings › Privacy and first run is the same stored value as the AI panel's Provider status switch; "Coding-tool limits" is now "Codex live limits", the same value as the Codex card's Live limits switch. Claude Code's live limits (no connection of Sightglass's own) are under Settings › Privacy › Coding tools.
-- **The AI menu bar item has its own figure**: the used share of the limit nearest to running out when one is known and current, else the number of running coding agents, else the glyph alone. It was a CPU placeholder. It uses the same per-module figure mechanism as the Developer item.
+- **Desktop widgets and Control Center controls are not built.** The extension must run in the
+  App Sandbox and needs an App Group to get data from the app; an App Group needs a Team ID,
+  which needs a paid Apple Developer membership (`docs/capabilities.md`).
+- **On-device phrasing is not built**: no model server was available to verify it.
+- **Per-process network for other accounts** is not in the helper: it needs the network
+  statistics source to run inside the helper as root.
+- **Golden files cover four commands** (five files): `vitals` text and JSON, `top`,
+  `top --worktrees` and `serve --metrics`. The other subcommands have none yet.
+- **Not tried by hand or against the real thing**: Kubernetes (fixtures only; no local cluster
+  was available); the Shortcuts actions in the Shortcuts app and Spotlight; device battery
+  levels with a real Bluetooth device; drive health on an external drive; settings sync between
+  two Macs; llama.cpp, vLLM and Ollama figures (fixtures and mock servers only); the optional
+  helper (never installed); the adapter for Apple's `container` runtime (recorded output only).
+- **Accuracy of the newer numbers** is checked only by smoke rounds; the quiet 30 + 30
+  verifier run is still owed (`docs/accuracy-audit.md`). The GPU utilisation figure is one
+  instant labelled as a 1.5-second window (G1).
+- **The CPU panel's own cost** measured between 1.86% and 3.46% of one core across runs on a
+  busy Mac, against a 2% budget. It is being re-measured on a quiet Mac
+  (`docs/overhead.md`). The other figures are from 0.1.0-beta.2 and not re-measured.
 
 ## [0.1.0-beta.2] - 2026-11-29
 

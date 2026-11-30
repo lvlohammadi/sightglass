@@ -162,14 +162,19 @@ struct Sparkline: View {
 
     var body: some View {
         let style = self.style ?? Look.current.graph
-        // A flat fill: a gradient under a graph that changes every second costs a render pass
-        // of its own each time (docs/overhead.md, core panels).
         let fill = color.opacity(max(fillOpacity, 0.22) * 0.55)
+        // Area fades from the line down (DESIGN 16.1): one path with one two-stop gradient,
+        // unlike the many-subpath gradients docs/overhead.md removed from bars.
+        // The gradient spans the shape's frame, so it starts at the series' peak, not the top.
+        let shown = values.suffix(max(slots, 1)).compactMap { $0 }.filter(\.isFinite)
+        let peak = ceiling.map { c in min(max((shown.max() ?? 0) / max(c, 1e-9), 0), 1) } ?? (1 / 1.15)
+        let fade = LinearGradient(colors: [color.opacity(min(max(fillOpacity, 0.22) * 1.6, 0.6)), color.opacity(0.06)],
+                                  startPoint: UnitPoint(x: 0.5, y: 1 - peak), endPoint: .bottom)
         ZStack {
             switch style {
             case .area:
                 if fillOpacity > 0 {
-                    SeriesArea(values: values, slots: slots, ceiling: ceiling).fill(fill)
+                    SeriesArea(values: values, slots: slots, ceiling: ceiling).fill(fade)
                 }
                 SeriesLine(values: values, slots: slots, ceiling: ceiling)
                     .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round))
