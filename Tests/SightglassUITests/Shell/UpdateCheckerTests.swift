@@ -93,6 +93,19 @@ private final class Harness {
         #expect(found.tagName == "v0.1.0-beta.2")
     }
 
+    /// A beta.2 install sees 1.0.0 as newer, with the beta pre-releases still listed beside it.
+    @Test func aBetaInstallIsOffered1_0_0() async {
+        let h = Harness()
+        let checker = h.make(current: "0.1.0-beta.2")
+        h.answer(200, "[\(release("v1.0.0")),\(release("v0.1.0-beta.2", prerelease: true)),\(release("v0.1.0-beta.1", prerelease: true))]")
+        await checker.check()
+        guard case .available(let found) = checker.state else { Issue.record("\(checker.state)"); return }
+        #expect(found.tagName == "v1.0.0")
+        let oneOh = h.make(current: "1.0.0")
+        await oneOh.check()
+        #expect(oneOh.state == .upToDate)
+    }
+
     @Test func aReleasePageOffGitHubIsIgnored() async {
         let h = Harness()
         h.answer(200, "[\(release("v9.0.0", url: "https://example.com/evil"))]")

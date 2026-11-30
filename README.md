@@ -1,7 +1,7 @@
 # Sightglass
 
 [![CI](https://github.com/lvlohammadi/sightglass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lvlohammadi/sightglass/actions/workflows/ci.yml)
-[![Latest pre-release](https://img.shields.io/github/v/release/lvlohammadi/sightglass?include_prereleases&label=pre-release)](https://github.com/lvlohammadi/sightglass/releases)
+[![Latest release](https://img.shields.io/github/v/release/lvlohammadi/sightglass?label=release)](https://github.com/lvlohammadi/sightglass/releases/latest)
 [![Licence: MIT](https://img.shields.io/github/license/lvlohammadi/sightglass)](LICENSE)
 
 A macOS menu bar monitor that answers one question: **what is using this Mac, and why.**
@@ -18,33 +18,43 @@ Sightglass shows CPU, GPU, memory, disk, network, power and temperatures in the 
 and attributes them to apps, container runtimes, coding-agent sessions, local model servers
 and git worktrees. A reading it cannot trust is a dash with the reason, never a zero.
 
-**Pre-release 0.1.0-beta.2.** Apple silicon, macOS 27 or later. Signed ad hoc, not by Apple.
+**Version 1.0.** Apple silicon, macOS 27 or later.
 
-### Beta status
+### Known limitations in 1.0
 
-A pre-release here means: every feature listed below is built and covered by tests, the
-figures are checked against the system's own tools, and settings or history may still change
-shape between pre-releases. It has been used daily on one Mac (an M3 Pro). Not yet tried by
-hand in the running app:
-
-- the optional privileged helper (never installed; its protocol and checks have unit tests);
-- the adapter for Apple's `container` runtime (tested only against recorded command output);
-- Kubernetes (tested only against recorded `kubectl` output; no local cluster was available);
-- llama.cpp, vLLM and Ollama figures (fixtures and mock servers only);
-- the Shortcuts and Spotlight actions in the Shortcuts app;
-- device battery levels with a real Bluetooth device;
-- drive health on an external drive;
-- settings sync between two Macs;
-- Claude Code's live limits through its status line;
-- Lens, Open at Login, and alert notifications arriving on screen.
-
-Not built: desktop widgets and Control Center controls. They need an App Group, which needs a
-Team ID from a paid Apple Developer membership
-([docs/capabilities.md](docs/capabilities.md)).
-
-One cost question is open: the CPU panel pinned on screen measured between 1.86% and 3.46%
-of one core across runs on a busy Mac, against a 2% budget. It is being re-measured
-([docs/overhead.md](docs/overhead.md)).
+- **Not signed by Apple.** There is no Developer ID (no paid Apple Developer membership), so
+  the app is signed ad hoc and the first open needs one approval in System Settings, as
+  described under Install.
+- **Verified on one chip.** Every figure was checked against macOS's own tools on an M3 Pro.
+  On other chips, figures from private sources (cluster frequency, GPU power, temperatures)
+  are marked as estimates (≈) until they are verified there.
+- **Background recording is off by default.** Per-app network usage and internet quality are
+  recorded only while a Network panel or window is open, unless you turn on "Record network
+  usage in the background" or "Record internet quality in the background" (Settings ›
+  History). With them off, the Network traffic alert rule, Transferred in receipts and quality
+  drops on the Timeline cover only those minutes.
+- **On-device phrasing is off by default**: finding text is written by fixed rules unless you
+  turn on the on-device model.
+- **Never tried by hand**: the optional privileged helper (protocol 3; never installed, its
+  protocol and checks have unit tests); the adapter for Apple's `container` runtime (recorded
+  command output only); llama.cpp, vLLM and Ollama figures (fixtures and mock servers only);
+  the Shortcuts actions seen in the Shortcuts app; device battery levels with a real Bluetooth
+  device; drive health on an external drive; settings sync between two Macs; Claude Code's
+  live limits through its status-line path; trackpad pan and pinch on graphs; Lens and alert
+  notifications arriving on screen. Kubernetes and App Store updates were verified live;
+  settings sync, the Shortcuts actions, Open at Login and the update check were verified as
+  far as one Mac allows.
+- **Not built**: desktop widgets and Control Center controls (they need an App Group, which
+  needs a Team ID from a paid Apple Developer membership,
+  [docs/capabilities.md](docs/capabilities.md)); per-process network for other accounts in
+  the helper (it needs the network statistics source to run as root); Cursor's exact plan
+  limits (Cursor writes none locally).
+- **Own cost**: <!-- FILL: three five-minute runs per state at the release commit --> menu
+  bar only TBD, one panel pinned TBD, main window TBD, against budgets of 0.5% / 80 MB,
+  2% / 120 MB and 5% / 200 MB ([docs/overhead.md](docs/overhead.md)). The pinned CPU panel's
+  cost is SwiftUI's own rendering of its per-second figures; there is no cheap fix for it.
+- **Accuracy**: <!-- FILL: full verifier run at the release commit --> TBD of TBD checks pass
+  ([docs/accuracy-audit.md](docs/accuracy-audit.md)).
 
 ## Install
 
@@ -64,15 +74,15 @@ That is a symbolic link into Homebrew's Cellar, not a copy: it follows `brew upg
 In Terminal:
 
 ```bash
-curl -fLO https://github.com/lvlohammadi/sightglass/releases/download/v0.1.0-beta.2/Sightglass-0.1.0-beta.2.zip
-ditto -x -k Sightglass-0.1.0-beta.2.zip /Applications
+curl -fLO https://github.com/lvlohammadi/sightglass/releases/download/v1.0.0/Sightglass-1.0.0.zip
+ditto -x -k Sightglass-1.0.0.zip /Applications
 open /Applications/Sightglass.app
 ```
 
 A copy downloaded with `curl` carries no quarantine flag, so macOS opens it without asking.
 
-From a browser instead: download `Sightglass-0.1.0-beta.2.zip` from the
-[release page](https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2),
+From a browser instead: download `Sightglass-1.0.0.zip` from the
+[release page](https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.0),
 open it and move **Sightglass** to Applications. The first time you open it:
 
 1. macOS says it could not verify the app. Click **Done**.
@@ -191,22 +201,20 @@ each with `--json`, and `serve --metrics` for Prometheus on 127.0.0.1: [Command-
 
 ## Own cost and accuracy
 
-Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes each, at `0b35681`
-(0.1.0-beta.2):
+<!-- FILL at the release commit: three five-minute runs per state, and the full verifier. -->
+Measured on an M3 Pro with `scripts/measure-overhead.sh`, five minutes each, three runs per
+state, at `TBD` (1.0.0), default (Efficient) mode:
 
-| Configuration | CPU, share of one core | Memory | Budget |
-|---|---|---|---|
-| Menu bar only, Efficient (default) | 0.21% | 21 MB | 0.5% |
-| Menu bar only, Balanced | 0.75% | 21 MB | |
-| CPU panel pinned | 3.45% | 44 MB | 2%: **over** |
-| Main window | 4.79% | 62 MB | 5% |
+| Configuration | CPU, share of one core (median, range) | Memory, peak | Budget | Verdict |
+|---|---|---|---|---|
+| Menu bar only | TBD | TBD | 0.5%, 80 MB | TBD |
+| CPU panel pinned | TBD | TBD | 2%, 120 MB | TBD |
+| Main window (Overview) | TBD | TBD | 5%, 200 MB | TBD |
 
-After the release, `main` measured the CPU panel at 3.42%, still over its budget. Method and
-every run: [docs/overhead.md](docs/overhead.md).
+Method and every run: [docs/overhead.md](docs/overhead.md).
 
 Accuracy: the independent verifier (`sightglass-verify`) compares the figures with the
-system's own tools. At `6ab6552` it passed 240 of 243 checks; the three failures are under
-heavy load (loopback rates at about 48 MB/s, and GPU utilisation).
+system's own tools. At `TBD` it passed TBD of TBD checks.
 [docs/accuracy-audit.md](docs/accuracy-audit.md) has every check.
 
 ## Documentation

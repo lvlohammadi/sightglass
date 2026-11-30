@@ -2,8 +2,10 @@
 
 ## Supported versions
 
-Fixes go into the latest release only. Sightglass is in pre-release (0.1.0-beta.2 is the
-latest); older pre-releases get no fixes.
+| Version | Supported |
+|---|---|
+| 1.0.x | Yes: fixes go into the latest 1.0 release |
+| 0.1.0 pre-releases (beta.1, beta.2) | No: update to 1.0 |
 
 ## Reporting a problem
 

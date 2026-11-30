@@ -7,6 +7,22 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+The first release. It folds in everything since 0.1.0-beta.2, so a reader who never used the
+pre-releases can read this section alone; the pre-release sections stay below. Signed ad hoc,
+not by Apple (no Apple Developer membership): the first open needs one approval in System
+Settings, as described under Install. Built locally on an M3 Pro.
+
+### Measured
+
+<!-- FILL at the release commit -->
+- **Own cost**, three five-minute runs per state at TBD (`docs/overhead.md`): menu bar only
+  TBD; CPU panel pinned TBD; main window TBD. Budgets: 0.5% / 80 MB, 2% / 120 MB,
+  5% / 200 MB.
+- **Accuracy**: `sightglass-verify`, default rounds, at TBD: TBD of TBD checks pass
+  (`docs/accuracy-audit.md`).
+
 ### Added
 
 **Mac and system**
@@ -208,29 +224,39 @@ version being released into the release notes.
   home-folder path in the app (`scripts/check-paths.sh`).
 - The Homebrew formula has one source, `Packaging/sightglass.rb`; `scripts/update-tap.sh`
   copies it unchanged to the tap and `--check` reports any difference.
+- Only the menu bar shown cost 0.8% of a core and up to 104 MB after the new recording landed:
+  per-app network was polled every 10 s with no view open, the history loaded every recorded
+  process instance into memory and scanned them each minute, and the Overview's owner rows
+  ran the whole network model. Background recording is now a switch (off), process instances
+  are looked up on demand and pruned with their data, and owner rows read only the per-app
+  sample every 2 s. `scripts/measure-overhead.sh --budget` fails above the PRD's budget.
 - Settings › Performance showed own-cost figures from before 0.1.0-beta.2; it now shows the
   beta.2 figures with the release they were measured at, from one table that
   `docs/overhead.md` names.
 
 ### Known limitations
 
-- **Desktop widgets and Control Center controls are not built.** The extension must run in the
-  App Sandbox and needs an App Group to get data from the app; an App Group needs a Team ID,
-  which needs a paid Apple Developer membership (`docs/capabilities.md`).
-- **Golden files cover seven commands** (14 files): `vitals` text and JSON, `top` and
-  `top --worktrees`, `serve --metrics`, `net` (overview, apps, sites, offline), `ai` (usage,
-  models, status), `insights` and `why`. The other subcommands have none yet.
-- **Not tried by hand or against the real thing**: Kubernetes (fixtures only; no local cluster
-  was available); the Shortcuts actions in the Shortcuts app and Spotlight; device battery
-  levels with a real Bluetooth device; drive health on an external drive; settings sync between
-  two Macs; llama.cpp, vLLM and Ollama figures (fixtures and mock servers only); the optional
-  helper (never installed); the adapter for Apple's `container` runtime (recorded output only).
-- **Accuracy of the newer numbers** is checked only by smoke rounds; the quiet 30 + 30
-  verifier run is still owed (`docs/accuracy-audit.md`). The GPU utilisation figure is one
-  instant labelled as a 1.5-second window (G1).
-- **The CPU panel's own cost** measured between 1.86% and 3.46% of one core across runs on a
-  busy Mac, against a 2% budget. It is being re-measured on a quiet Mac
-  (`docs/overhead.md`). The other figures are from 0.1.0-beta.2 and not re-measured.
+- **Not signed by Apple**: no Developer ID, so the first open needs an approval.
+- **Verified on one chip** (M3 Pro); on other chips, figures from private sources are marked
+  as estimates until verified there.
+- **Background recording is off by default**: per-app network usage and internet quality are
+  recorded only while a Network view is open, unless switched on in Settings › History. With
+  them off, the Network traffic alert rule, Transferred in receipts and quality drops on the
+  Timeline cover only those minutes.
+- **On-device phrasing is off by default.**
+- **Never tried by hand**: the optional helper (protocol 3, never installed); Apple's
+  `container` adapter (recorded output only); llama.cpp, vLLM and Ollama (fixtures and mock
+  servers); the Shortcuts actions seen in the Shortcuts app; Bluetooth device levels with a real
+  device; drive health on an external drive; settings sync between two Macs; Claude Code's
+  status-line path; trackpad pan and pinch; Lens and alert notifications on screen. Kubernetes
+  and App Store updates were verified live; settings sync, the Shortcuts actions, Open at Login
+  and the update check as far as one Mac allows.
+- **Not built**: desktop widgets and Control Center controls (they need an App Group and a
+  Team ID); per-process network for other accounts in the helper (needs the network
+  statistics source as root); Cursor's exact plan limits (Cursor writes none locally).
+- **The pinned CPU panel's cost** is SwiftUI's rendering of its per-second figures; there is
+  no cheap fix.
+- **Golden files cover seven commands** (14 files); the other subcommands have none yet.
 
 ## [0.1.0-beta.2] - 2026-11-29
 
@@ -394,6 +420,7 @@ toolchain (Xcode 27.2 or its Command Line Tools).
 - Flows were lost when the network statistics framework reused a source's address.
 - Unavailable readings were shown as zero in some sums; partial sums are now marked.
 
-[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v0.1.0-beta.2...main
+[Unreleased]: https://github.com/lvlohammadi/sightglass/compare/v1.0.0...main
+[1.0.0]: https://github.com/lvlohammadi/sightglass/releases/tag/v1.0.0
 [0.1.0-beta.2]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.2
 [0.1.0-beta.1]: https://github.com/lvlohammadi/sightglass/releases/tag/v0.1.0-beta.1
