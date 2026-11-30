@@ -1,5 +1,6 @@
 #!/bin/bash
-# Brings Sources/SightglassUI/Resources/Localizable.xcstrings up to date with the strings in the app's sources:
+# Brings Sources/SightglassUI/Resources/Localizable.xcstrings up to date with the strings in the app's sources
+# and in the engine, module and CLI targets:
 # String(localized:), LocalizedStringResource and SwiftUI's Text, Button, Toggle, Label…
 # New strings are added, strings no longer used are marked stale, translations are kept.
 #   scripts/update-strings.sh          (needs Xcode: xcstringstool)
@@ -13,7 +14,11 @@ trap 'rm -rf "$WORK"' EXIT
 
 [ -f "$CATALOG" ] || printf '{\n  "sourceLanguage" : "en",\n  "strings" : {\n\n  },\n  "version" : "1.0"\n}\n' > "$CATALOG"
 cp "$CATALOG" "$WORK/before.xcstrings"
-find Sources/SightglassUI -name '*.swift' -print0 | xargs -0 "$TOOL" extract --modern-localizable-strings --SwiftUI --output-directory "$WORK/data"
+# The app's own sources, and the engine and module targets whose text is looked up in the app
+# bundle (String(localized:bundle: .sightglass)).
+find Sources/SightglassUI Sources/SightglassEngine Sources/SightglassInsights Sources/SightglassDeveloper \
+     Sources/SightglassAI Sources/SightglassNetwork Sources/SightglassPackages Sources/SightglassHistory \
+     Sources/SightglassCLI -name '*.swift' -print0 | xargs -0 "$TOOL" extract --modern-localizable-strings --SwiftUI --output-directory "$WORK/data"
 "$TOOL" sync "$CATALOG" --stringsdata "$WORK"/data/*.stringsdata
 if [ "${1:-}" = "--check" ]; then
     if ! cmp -s "$CATALOG" "$WORK/before.xcstrings"; then

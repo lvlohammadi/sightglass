@@ -136,7 +136,7 @@ public actor CodexAdapter: CodingToolAdapter {
         case let m?: (slot, m.truncatingRemainder(dividingBy: 1440) == 0 ? "\(Int(m / 1440))-day" : "\(Int(m))-minute")
         case nil: (slot, slot == "primary" ? "Primary" : "Secondary")
         }
-        let reading: Reading<Double> = w.usedPercent.map { .measured($0 / 100) } ?? .unavailable("Codex wrote no percentage")
+        let reading: Reading<Double> = w.usedPercent.map { .measured($0 / 100) } ?? .unavailable(String(localized: "Codex wrote no percentage", bundle: .sightglass))
         return LimitWindow(id: id, label: label, lengthSeconds: minutes.map { $0 * 60 },
                            used: .judge(reading, asOf: asOf, now: now, maxAge: maxAge, validUntil: w.resetsAt),
                            resetsAt: w.resetsAt, countdownSeconds: LimitArithmetic.countdown(to: w.resetsAt, now: now))

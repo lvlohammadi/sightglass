@@ -170,7 +170,7 @@ public actor ClaudeCodeAdapter: CodingToolAdapter {
         var isActive: Bool?
 
         func judged(now: Date, maxAge: TimeInterval, asOf: Date?) -> LimitWindow {
-            let reading: Reading<Double> = percent.map { .measured($0 / 100) } ?? .unavailable("Claude Code wrote no percentage")
+            let reading: Reading<Double> = percent.map { .measured($0 / 100) } ?? .unavailable(String(localized: "Claude Code wrote no percentage", bundle: .sightglass))
             return LimitWindow(id: id, label: label, lengthSeconds: length,
                                used: .judge(reading, asOf: asOf, now: now, maxAge: maxAge, validUntil: resetsAt),
                                resetsAt: resetsAt, countdownSeconds: LimitArithmetic.countdown(to: resetsAt, now: now),
@@ -320,7 +320,7 @@ enum UsageEstimator {
         return UsageWindowKind.allCases.compactMap { kind in
             guard let interval = LimitArithmetic.window(kind, now: now, timeZone: timeZone, entryTimes: times) else {
                 return UsageEstimate(window: kind, start: now, end: now,
-                                     totals: .unavailable("No message in the last five hours, so no window is open"),
+                                     totals: .unavailable(String(localized: "No message in the last five hours, so no window is open", bundle: .sightglass)),
                                      byModel: [:], newestEntry: nil)
             }
             var totals = TokenTotals.zero

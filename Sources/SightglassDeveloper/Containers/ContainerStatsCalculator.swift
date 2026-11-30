@@ -26,28 +26,28 @@ enum ContainerStatsCalculator {
     /// CPU percent between `previous` and `current`. See the type's documentation.
     static func cpuPercent(previous: DockerStats.CPUStats?, current: DockerStats.CPUStats?) -> Reading<Double> {
         guard let current, let total = current.cpuUsage?.totalUsage, let system = current.systemCPUUsage else {
-            return .unavailable("The runtime did not report CPU counters")
+            return .unavailable(String(localized: "The runtime did not report CPU counters", bundle: .sightglass))
         }
         guard let previous, let previousTotal = previous.cpuUsage?.totalUsage,
               let previousSystem = previous.systemCPUUsage, previousSystem > 0 else {
-            return .unavailable("Needs a second sample")
+            return .unavailable(String(localized: "Needs a second sample", bundle: .sightglass))
         }
         var online = Double(current.onlineCPUs ?? 0)
         if online == 0 { online = Double(current.cpuUsage?.perCPUUsage?.count ?? 0) }
-        guard online > 0 else { return .unavailable("The runtime did not report how many CPUs are online") }
+        guard online > 0 else { return .unavailable(String(localized: "The runtime did not report how many CPUs are online", bundle: .sightglass)) }
         guard system >= previousSystem, total >= previousTotal else {
-            return .unavailable("The counters restarted between samples")
+            return .unavailable(String(localized: "The counters restarted between samples", bundle: .sightglass))
         }
         let cpuDelta = Double(total) - Double(previousTotal)
         let systemDelta = Double(system) - Double(previousSystem)
-        guard systemDelta > 0 else { return .unavailable("No time passed between the two samples") }
+        guard systemDelta > 0 else { return .unavailable(String(localized: "No time passed between the two samples", bundle: .sightglass)) }
         guard cpuDelta > 0 else { return .measured(0) }
         return .measured(cpuDelta / systemDelta * online * 100)
     }
 
     /// Memory in use without the inactive file cache.
     static func memoryUsed(_ memory: DockerStats.MemoryStats?) -> Reading<UInt64> {
-        guard let memory, let usage = memory.usage else { return .unavailable("The runtime did not report memory use") }
+        guard let memory, let usage = memory.usage else { return .unavailable(String(localized: "The runtime did not report memory use", bundle: .sightglass)) }
         let stats = memory.stats ?? [:]
         if let inactive = stats["total_inactive_file"], inactive < usage { return .measured(usage - inactive) }
         if let inactive = stats["inactive_file"], inactive < usage { return .measured(usage - inactive) }
@@ -56,7 +56,7 @@ enum ContainerStatsCalculator {
 
     /// The memory limit the percentage is taken against.
     static func memoryLimit(_ memory: DockerStats.MemoryStats?) -> Reading<UInt64> {
-        guard let limit = memory?.limit, limit > 0 else { return .unavailable("The runtime did not report a memory limit") }
+        guard let limit = memory?.limit, limit > 0 else { return .unavailable(String(localized: "The runtime did not report a memory limit", bundle: .sightglass)) }
         return .measured(limit)
     }
 

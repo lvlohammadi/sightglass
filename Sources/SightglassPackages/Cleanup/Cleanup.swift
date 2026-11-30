@@ -114,10 +114,10 @@ public struct CleanupPlanner: Sendable {
 
     /// A shared cache is cleaned only through its tool's own command.
     public func propose(cache: SharedCache) -> CleanupProposal {
-        let expected: Reading<UInt64> = cache.size.map { .estimated($0.allocatedBytes) } ?? .unavailable("Not measured")
+        let expected: Reading<UInt64> = cache.size.map { .estimated($0.allocatedBytes) } ?? .unavailable(String(localized: "Not measured", bundle: .sightglass))
         guard let command = cache.cleanCommand else {
             return CleanupProposal(id: cache.id, title: cache.name, action: nil, preview: "",
-                                   expectedFreedBytes: .unavailable("No command"),
+                                   expectedFreedBytes: .unavailable(String(localized: "No command", bundle: .sightglass)),
                                    blockers: [.noCommand(cache.noCommandReason ?? "No clean-up command")])
         }
         return CleanupProposal(id: cache.id, title: cache.name, action: .runCommand(command),
@@ -127,10 +127,10 @@ public struct CleanupPlanner: Sendable {
 
     /// A toolchain is removed only through its manager's own uninstall command, never while it runs.
     public func propose(toolchain: Toolchain) -> CleanupProposal {
-        let expected: Reading<UInt64> = toolchain.size.map { $0.exclusiveBytes } ?? .unavailable("Not measured")
+        let expected: Reading<UInt64> = toolchain.size.map { $0.exclusiveBytes } ?? .unavailable(String(localized: "Not measured", bundle: .sightglass))
         guard let command = toolchain.uninstallCommand else {
             return CleanupProposal(id: toolchain.id, title: "\(toolchain.runtime) \(toolchain.version.version)", action: nil, preview: "",
-                                   expectedFreedBytes: .unavailable("No command"),
+                                   expectedFreedBytes: .unavailable(String(localized: "No command", bundle: .sightglass)),
                                    blockers: [.noCommand("\(toolchain.managerID) has no uninstall command Sightglass can run")])
         }
         var blockers = commandBlockers(command)
@@ -149,7 +149,7 @@ public struct CleanupPlanner: Sendable {
         let rebuild = folder.rebuildSource.flatMap { s in s.rebuildHint.map { " (rebuild with `\($0)` from \(((s.lockfile ?? s.manifest) ?? "") as NSString).lastPathComponent))" } } ?? ""
         return CleanupProposal(id: folder.path, title: "\(folder.kind.rawValue) in \((folder.projectPath as NSString).lastPathComponent)",
                                action: .removeFolder(target), preview: "\(verb): \(folder.path)\(rebuild)",
-                               expectedFreedBytes: folder.size?.exclusiveBytes ?? .unavailable("Not measured"),
+                               expectedFreedBytes: folder.size?.exclusiveBytes ?? .unavailable(String(localized: "Not measured", bundle: .sightglass)),
                                blockers: folderBlockers(target))
     }
 

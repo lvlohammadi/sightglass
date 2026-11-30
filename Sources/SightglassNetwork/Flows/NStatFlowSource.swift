@@ -292,7 +292,7 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
         if let loadError { return .unavailable(loadError.message) }
         let raw = managerBox.withLock { $0 }
         guard let api, let manager = UnsafeMutableRawPointer(bitPattern: raw) else {
-            return .unavailable("The system network statistics interface refused a client")
+            return .unavailable(String(localized: "The system network statistics interface refused a client", bundle: .sightglass))
         }
         let refresh = state.withLock { s -> Bool in
             defer { s.polls += 1 }
@@ -302,13 +302,13 @@ public final class NStatFlowSource: FlowSource, @unchecked Sendable {
             let described = DispatchSemaphore(value: 0)
             api.queryDescriptions(manager) { described.signal() }
             guard described.wait(timeout: .now() + queryTimeout) == .success else {
-                return .unavailable("The system network statistics interface did not answer within \(Int(queryTimeout)) s")
+                return .unavailable(String(localized: "The system network statistics interface did not answer within \(Int(queryTimeout)) s", bundle: .sightglass))
             }
         }
         let done = DispatchSemaphore(value: 0)
         api.query(manager) { done.signal() }
         guard done.wait(timeout: .now() + queryTimeout) == .success else {
-            return .unavailable("The system network statistics interface did not answer within \(Int(queryTimeout)) s")
+            return .unavailable(String(localized: "The system network statistics interface did not answer within \(Int(queryTimeout)) s", bundle: .sightglass))
         }
         let takenAt = Date()
         let monotonic = SystemClock().now()

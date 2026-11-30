@@ -73,10 +73,10 @@ public enum NetworkDemoData {
         func r<T>(_ v: T) -> Reading<T> { joined ? .measured(v) : .unavailable(on ? notJoined : off) }
         let wifi = WiFiDetails(interface: "en0", rssi: r(-52), noise: r(-94), channel: r(149), band: r("5 GHz"), widthMHz: r(80),
                                transmitRateMbps: r(866), security: r("WPA3 Personal"),
-                               networkName: joined ? .unavailable("The network name needs Location permission") : .unavailable(on ? notJoined : off),
+                               networkName: joined ? .unavailable(String(localized: "The network name needs Location permission", bundle: .sightglass)) : .unavailable(on ? notJoined : off),
                                powerOn: on)
         return LinkDetails(primaryInterface: joined ? "en0" : nil, primaryDisplayName: joined ? "Wi-Fi" : nil, wifi: wifi, ethernetSpeeds: [:],
-                           primaryLinkRate: joined ? .measured(866_000_000) : .unavailable("No primary interface"),
+                           primaryLinkRate: joined ? .measured(866_000_000) : .unavailable(String(localized: "No primary interface", bundle: .sightglass)),
                            addresses: joined ? [LocalAddress(interface: "en0", address: IPAddress("192.168.1.24")!, prefixLength: 24)] : [],
                            routerIPv4: joined ? IPAddress("192.168.1.1") : nil, routerIPv6: nil,
                            dnsServers: joined ? [IPAddress("192.168.1.1")!] : [], searchDomains: [])

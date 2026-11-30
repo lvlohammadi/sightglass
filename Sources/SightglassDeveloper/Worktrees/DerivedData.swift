@@ -49,7 +49,7 @@ public enum DerivedData {
             let mine = byWorktree[worktrees[i].path] ?? []
             worktrees[i].derivedData = mine.map(\.path)
             guard !mine.isEmpty else { worktrees[i].derivedDataSize = .measured(0); continue }
-            guard let sizes else { worktrees[i].derivedDataSize = .unavailable("Not measured"); continue }
+            guard let sizes else { worktrees[i].derivedDataSize = .unavailable(String(localized: "Not measured", bundle: .sightglass)); continue }
             var total: Reading<UInt64> = .measured(0)
             for f in mine {
                 let (size, _) = sizes.size(of: f.path)

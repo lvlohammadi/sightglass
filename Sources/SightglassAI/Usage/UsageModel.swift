@@ -196,9 +196,9 @@ public struct ToolUsage: Sendable, Codable, Equatable, Identifiable {
 public enum LimitArithmetic {
     /// Seconds from `now` to `resetsAt`: measured while ahead, unavailable once passed or unknown.
     public static func countdown(to resetsAt: Date?, now: Date) -> Reading<Double> {
-        guard let resetsAt else { return .unavailable("The tool did not write a reset time") }
+        guard let resetsAt else { return .unavailable(String(localized: "The tool did not write a reset time", bundle: .sightglass)) }
         let remaining = resetsAt.timeIntervalSince(now)
-        guard remaining > 0 else { return .unavailable("Reset at \(AITime.clock(resetsAt)); no reading since") }
+        guard remaining > 0 else { return .unavailable(String(localized: "Reset at \(AITime.clock(resetsAt)); no reading since", bundle: .sightglass)) }
         return .measured(remaining)
     }
 

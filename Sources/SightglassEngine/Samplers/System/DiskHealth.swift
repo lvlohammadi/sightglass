@@ -59,7 +59,7 @@ public enum DiskHealthReader {
         let matching = IOServiceMatching("IOBlockStorageDevice") as NSMutableDictionary
         matching["IOPropertyMatch"] = ["NVMe SMART Capable": true]
         guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
-            return .unavailable("macOS did not list the internal drive")
+            return .unavailable(String(localized: "macOS did not list the internal drive", bundle: .sightglass))
         }
         defer { IOObjectRelease(iterator) }
         var lastError: Int32 = 0

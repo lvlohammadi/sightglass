@@ -54,7 +54,7 @@ public struct SizeReport: Sendable, Codable, Equatable {
         let exclusive = m.singlePrivateBytes + whollyInside
         if !m.measuredPrivateSize {
             exclusiveBytes = .estimated(singleBytes + whollyInside)
-            cloneSharedBytes = .unavailable("Clone sharing was not measured for this walk")
+            cloneSharedBytes = .unavailable(String(localized: "Clone sharing was not measured for this walk", bundle: .sightglass))
         } else if m.privateSizeUnreadable == 0 {
             exclusiveBytes = m.complete ? .measured(exclusive) : .estimated(exclusive)
             cloneSharedBytes = m.complete ? .measured(cloneShared) : .estimated(cloneShared)

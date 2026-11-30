@@ -147,7 +147,7 @@ public enum DeveloperCLI {
             list += await scanner.read(repository: entries, measureSizes: o.size, excluded: o.excluded)
         }
         if !o.size {
-            for i in list.indices { list[i].size = .unavailable("Not measured; pass --size") }
+            for i in list.indices { list[i].size = .unavailable(String(localized: "Not measured; pass --size", bundle: .sightglass)) }
         }
         let derived = DerivedData.folders()
         if o.size { for f in derived where list.contains(where: { Paths.contains($0.path, f.workspacePath) }) { _ = try? sizes.measureNow(f.path) } }
