@@ -108,14 +108,21 @@ struct FindingCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 6) {
-                    Text(FindingCard.title(finding)).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
-                    Chip(text: finding.rule.title, style: severityStyle)
-                    if finding.isEstimate { Chip(text: "estimate", style: .outline) }
-                    Spacer()
-                    Chip(text: statusText, style: finding.status.isOpen ? .accent : .plain)
+                // The title is never cut: when it and the chips do not fit one line, the chips
+                // move under it.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        title
+                        chips
+                        Spacer(minLength: 6)
+                        status
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        title
+                        HStack(spacing: 6) { chips; Spacer(minLength: 6); status }
+                    }
                 }
-                Text(finding.summary).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+                Text(Format.unbreakable(finding.summary)).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 18) {
                     ForEach(Array(finding.facts.prefix(4).enumerated()), id: \.offset) { _, fact in
                         FactLabel(label: fact.label, fact: fact)
@@ -128,19 +135,28 @@ struct FindingCard: View {
                     if finding.status.isOpen { Button("Dismiss", action: onDismiss).buttonStyle(.borderless).font(Tokens.Typography.smallSemibold) }
                 }
             }
-            Group {
-                if let graph, graph.values.contains(where: { $0 != nil }) {
-                    Sparkline(values: graph.values, color: color, ceiling: graph.ceiling, slots: graph.values.count, lineWidth: 1.3, showsNewest: false)
-                } else {
-                    Text("—").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-                }
+            // The evidence graph once it is read; no column at all without one.
+            if let graph, graph.values.contains(where: { $0 != nil }) {
+                Sparkline(values: graph.values, color: color, ceiling: graph.ceiling, slots: graph.values.count, lineWidth: 1.3, showsNewest: false)
+                    .frame(width: 150, height: 56)
             }
-            .frame(width: 150, height: 56)
         }
         .padding(Tokens.Space.cardPadH)
         .card()
         .opacity(finding.status.isOpen ? 1 : 0.7)
     }
+
+    private var title: some View {
+        Text(FindingCard.title(finding)).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
+            .lineLimit(1).fixedSize()
+    }
+
+    @ViewBuilder private var chips: some View {
+        Chip(text: finding.rule.title, style: severityStyle)
+        if finding.isEstimate { Chip(text: "estimate", style: .outline) }
+    }
+
+    private var status: some View { Chip(text: statusText, style: finding.status.isOpen ? .accent : .plain) }
 
     /// The owner, worktree or volume it is about; "This Mac" for system series and the machine.
     static func title(_ f: Finding) -> String {

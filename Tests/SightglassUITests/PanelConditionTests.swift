@@ -27,7 +27,7 @@ import Testing
     @Test func durationsAndUnitsKeepTogether() {
         let nb = "\u{00A0}"
         let out = Format.unbreakable("Safari grew from 1.5 GB to 2.3 GB over 2 h 2 m (≈ 386 MB/h), which suggests a leak.")
-        #expect(out.contains("1.5\(nb)GB") && out.contains("2\(nb)h\(nb)2\(nb)m") && out.contains("386\(nb)MB/h"))
+        #expect(out.contains("1.5\(nb)GB") && out.contains("2\(nb)h\(nb)2\(nb)m") && out.contains("386\(nb)MB/\u{2060}h"))
         #expect(out.contains("which suggests a leak"))
     }
 }

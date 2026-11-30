@@ -1103,6 +1103,9 @@
     "Free disk" : {
 
     },
+    "Frequency" : {
+
+    },
     "GPU" : {
 
     },
@@ -1404,7 +1407,13 @@
     "Live limits" : {
 
     },
+    "Load" : {
+
+    },
     "Load 1 · 5 · 15 min" : {
+
+    },
+    "Load average over 1, 5 and 15 minutes" : {
 
     },
     "Loading" : {
@@ -1536,6 +1545,9 @@
 
     },
     "Model servers" : {
+
+    },
+    "Model servers and agents" : {
 
     },
     "Module panels" : {
@@ -2115,6 +2127,9 @@
       }
     },
     "Performance mode" : {
+
+    },
+    "Performance · efficiency cluster frequency" : {
 
     },
     "Permission" : {

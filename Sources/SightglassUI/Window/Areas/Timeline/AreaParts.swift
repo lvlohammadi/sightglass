@@ -1,3 +1,4 @@
+import SightglassEngine
 import SightglassInsights
 import SwiftUI
 
@@ -59,8 +60,8 @@ struct FactLabel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            Text(fact.map(FactLabel.text) ?? "—").font(Tokens.Typography.figure(15)).foregroundStyle(fact == nil ? Tokens.Palette.text3 : Tokens.Palette.text1)
-                .monospacedDigit()
+            Text(fact.map { Format.unbreakable(FactLabel.text($0)) } ?? "—").font(Tokens.Typography.figure(15)).foregroundStyle(fact == nil ? Tokens.Palette.text3 : Tokens.Palette.text1)
+                .monospacedDigit().lineLimit(1).fixedSize()
         }
     }
 }
