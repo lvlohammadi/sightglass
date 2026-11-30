@@ -82,6 +82,15 @@ fi
 
 step "Tests"
 if ./scripts/test.sh >"$(mktemp -t sightglass-release-tests)" 2>&1; then ok "tests pass"; else problem "tests fail (run ./scripts/test.sh)"; fi
+# Background work nobody asked for: with only the menu bar shown and default settings, nothing
+# polls the network, records network or quality in the background, or runs the full network
+# model. These tests assert it; a release that fails them is not tagged.
+IDLE_TESTS="menuBarOnlyPollsNothingByDefault|BackgroundRecordingTests|OwnersOnlyNetworkTests|staleProcessLookupUsesAnIndex"
+if IDLE_OUT="$(./scripts/test.sh --filter "$IDLE_TESTS" 2>&1)" && echo "$IDLE_OUT" | grep -q "Test run with [1-9]"; then
+    ok "idle subsystems: nothing runs in the background by default"
+else
+    problem "idle subsystems: a menu-bar-only guard failed or did not run (./scripts/test.sh --filter '$IDLE_TESTS')"
+fi
 
 step "Building the app"
 rm -rf "$OUT"
