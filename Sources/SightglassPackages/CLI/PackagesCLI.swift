@@ -92,7 +92,7 @@ public enum PackagesCLI {
         do {
             options = try parse(argv)
         } catch {
-            FileHandle.standardError.write(Data("sightglass: \(error.message)\n\n\(usage)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(error.message, command: argv.first).utf8))
             return 64
         }
         if options.command == "help" {

@@ -143,3 +143,26 @@ import SightglassPackages
     }
 }
 
+
+@Suite struct CLIFaultTests {
+    /// A bad invocation prints one line and where the help is, not the whole usage text.
+    @Test func usageErrorsAreOneLineAndPointToHelp() {
+        #expect(CLIUsage.error("Unknown option --bogus", command: "top") == "sightglass top: Unknown option --bogus\nSee `sightglass top --help`.\n")
+        #expect(CLIUsage.error("Unknown command \"x\"", command: nil).hasPrefix("sightglass: "))
+    }
+
+    /// `top` has one schema whatever the source: owners, other, remainder and busy cores.
+    @Test func topJSONHasOneSchemaWithItsSource() throws {
+        let out = Commands.TopOutput(source: "app-live", windowSeconds: 2, owners: [], worktrees: nil, other: nil, remainder: nil,
+                                     totalProcessCount: 1, unreadableProcessCount: 0, attributedCPUFraction: .measured(1),
+                                     busyCores: .measured(0.5), windowStart: nil, windowEnd: nil, coreCount: 11)
+        let text = try Commands.jsonText(out, source: "app-live")
+        for key in ["\"source\"", "\"owners\"", "\"busyCores\"", "\"coreCount\"", "\"cpuConvention\""] { #expect(text.contains(key)) }
+    }
+
+    /// A worktree that is not a folder is an error, never a receipt of zero.
+    @Test func receiptForAMissingFolderFails() async {
+        let db = FileManager.default.temporaryDirectory.appendingPathComponent("receipt-\(UUID().uuidString).sqlite").path
+        #expect(await HistoryCLI.run(["receipt", "--worktree", "/nonexistent-\(UUID().uuidString)", "--db", db]) != 0)
+    }
+}
