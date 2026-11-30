@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Observation
 import SightglassEngine
 import SightglassNetwork
@@ -67,12 +68,31 @@ enum NetworkRows {
     }
 }
 
+/// The newest per-app network sample of the shared network model, for owner rows. Reading it
+/// never starts the network monitor: only a view that shows network does (`activate()`).
+@MainActor @Observable final class OwnerNetworkFeed {
+    static let shared = OwnerNetworkFeed()
+    var latest: NetworkSample?
+}
+
+extension View {
+    /// Keeps the shared network model reading while this view shows owners' network.
+    func readsOwnerNetwork() -> some View {
+        onAppear { NetworkPanelModel.shared.activate() }
+            .onDisappear { NetworkPanelModel.shared.deactivate() }
+    }
+}
+
 /// What the network panel and area show. Reads only between `activate()` and `deactivate()`.
 @MainActor @Observable
 final class NetworkPanelModel {
     enum ListMode: String, CaseIterable { case apps, sites }
 
-    private(set) var sample: NetworkSample?
+    private(set) var sample: NetworkSample? {
+        // The shared model's samples also give every owner its network rate (`OwnerNetwork`).
+        didSet { if publishesOwnerNetwork { OwnerNetworkFeed.shared.latest = sample } }
+    }
+    @ObservationIgnored var publishesOwnerNetwork = false
     private(set) var link: LinkDetails?
     private(set) var tunnel: Reading<TunnelState> = .unavailable("Not checked yet")
     private(set) var quality: QualityReport?
@@ -162,10 +182,13 @@ final class NetworkPanelModel {
 
     /// The one live source and model shared by the panel and the window. A `--render` run fills it
     /// before the first image so the pictures show real content.
-    static let sharedSource: any NetworkFeedSource = LiveNetworkSource()
+    static let sharedSource: any NetworkFeedSource = DemoMode.isOn ? DemoMode.networkSource() : LiveNetworkSource()
     static let shared: NetworkPanelModel = {
         let model = NetworkPanelModel(source: sharedSource)
+        model.publishesOwnerNetwork = true
         if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }
+        // The demo has one canned speed test in its history, so the card shows a result.
+        if DemoMode.isOn { model.runSpeedTest() }
         return model
     }()
 

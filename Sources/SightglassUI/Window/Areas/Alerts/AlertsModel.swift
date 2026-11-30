@@ -51,7 +51,12 @@ struct AlertTarget: Identifiable, Hashable, Sendable {
 
 /// Text of the rule sentence and the notification, tested without views.
 enum AlertText {
-    static func duration(_ seconds: TimeInterval) -> String { Format.duration(seconds: seconds) }
+    /// "5 m", "1 h", "1 h 30 m", with no-break spaces so a number never wraps away from its unit.
+    static func duration(_ seconds: TimeInterval) -> String {
+        var text = Format.duration(seconds: seconds)
+        if text.hasSuffix(" 0 m") { text.removeLast(4) }
+        return text.replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
 
     static func clock(_ minute: Int) -> String { String(format: "%02d:%02d", minute / 60, minute % 60) }
 
