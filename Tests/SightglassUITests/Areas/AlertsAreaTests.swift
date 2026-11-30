@@ -11,8 +11,12 @@ import SightglassInsights
 
     @Test func sentenceReadsLikeTheDesign() {
         let target = AlertTarget.of(busy, owners: [])
-        #expect(AlertText.sentence(busy, target: target)
-                == "When CPU is above 2 cores busy for at least 5\u{00A0}m; but not 22:00–07:00, at most once every 1\u{00A0}h.")
+        #expect(AlertText.sentence(busy, target: target, cores: 10)
+                == "When CPU is above 20% of all cores for at least 5\u{00A0}m; but not 22:00–07:00, at most once every 1\u{00A0}h.")
+        let pressure = AlertRule(id: "p", name: "Memory pressure", subject: .series(.memoryPressure), threshold: 0.5, duration: 120, minimumInterval: 900)
+        #expect(AlertText.sentence(pressure, target: AlertTarget.of(pressure, owners: [])).hasPrefix("When memory pressure is warning or worse for at least"))
+        let thermal = AlertRule(id: "t", name: "Throttling", subject: .series(.thermalPressure), threshold: 1.5, duration: 60, minimumInterval: 900)
+        #expect(AlertText.sentence(thermal, target: AlertTarget.of(thermal, owners: [])).hasPrefix("When thermal state is serious or worse for at least"))
         let swap = AlertRule(id: "s", name: "Swap", subject: .series(.swapUsed), threshold: 8 * 1_073_741_824, duration: 600, minimumInterval: 900)
         #expect(AlertText.sentence(swap, target: AlertTarget.of(swap, owners: [])) == "When swap is above 8 GB for at least 10\u{00A0}m, at most once every 15\u{00A0}m.")
         let xcode = areaOwner("Xcode")
