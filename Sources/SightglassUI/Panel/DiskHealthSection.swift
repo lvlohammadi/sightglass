@@ -111,7 +111,6 @@ struct DriveHealthRows: View {
                 KeyValueRow(key: String(localized: "Media errors"), value: Shown(text: Format.grouped(Int(clamping: h.mediaErrors))))
             }
             .font(Tokens.Typography.small)
-            .padding(.horizontal, 4)
             .help(h.model.map { String(localized: "\($0), as the drive reports it") } ?? "")
         }
     }

@@ -5,20 +5,27 @@ import SwiftUI
 /// stretch with its actions, and one with a pinned moment. Synthetic values, real views.
 final class PanelHistoryGallery: GalleryEntries {
     override class var entries: [GalleryEntry] {
-        [GalleryEntry("panel-history-states", size: CGSize(width: 400, height: 330)) { context in
-            PanelHistorySample(model: context.model)
+        // The height follows the content; the states are set before the capture (the image
+        // renderer never runs onAppear, which left the bars empty and the frame padded).
+        [GalleryEntry("panel-history-states", prepare: { _ in
+            PanelHistorySample.selected.select(PanelHistorySample.times[78], PanelHistorySample.times[98])
+            PanelHistorySample.pinned.toggle(at: PanelHistorySample.times[88])
+        }) { context in
+            PanelHistorySample(model: context.model).frame(width: 400)
         }]
     }
 }
 
 private struct PanelHistorySample: View {
     var model: AppModel
-    @State private var selected = GraphPlayhead()
-    @State private var pinned = GraphPlayhead()
+    @MainActor static let selected = GraphPlayhead()
+    @MainActor static let pinned = GraphPlayhead()
+    @MainActor static let times: [Date] = { let now = Date(); return (0..<120).map { now.addingTimeInterval(Double($0 - 119)) } }()
+    private var selected: GraphPlayhead { Self.selected }
+    private var pinned: GraphPlayhead { Self.pinned }
 
     var body: some View {
-        let now = Date()
-        let times = (0..<120).map { now.addingTimeInterval(Double($0 - 119)) }
+        let times = Self.times
         let values: [Double?] = (0..<120).map { i in 0.25 + 0.18 * sin(Double(i) / 9) + (i > 80 && i < 95 ? 0.3 : 0) }
         let band = [BandStep(x0: 0, x1: 1, yLow: 0.14, yHigh: 0.42, median: 0.28)]
         VStack(alignment: .leading, spacing: 10) {
@@ -28,9 +35,5 @@ private struct PanelHistorySample: View {
             PlayheadBar(playhead: pinned, model: model)
         }
         .padding(14)
-        .onAppear {
-            selected.select(times[78], times[98])
-            pinned.toggle(at: times[88])
-        }
     }
 }
