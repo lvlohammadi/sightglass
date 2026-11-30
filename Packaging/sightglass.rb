@@ -5,7 +5,7 @@ class Sightglass < Formula
   desc "Menu bar system monitor that shows what is using your Mac, and why"
   homepage "https://github.com/lvlohammadi/sightglass"
   url "https://github.com/lvlohammadi/sightglass/archive/refs/tags/v1.0.1.tar.gz"
-  sha256 "987e73399b670d31eaae47155598f5f86736635f1c6738590c6397ae0f08071a"
+  sha256 "a1f0fc5de50ea9f32ccc48a3fc1db8bbfd125382e7c30bd030cb94b34c748476"
   license "MIT"
   head "https://github.com/lvlohammadi/sightglass.git", branch: "main"
 
@@ -16,7 +16,7 @@ class Sightglass < Formula
 
   # CFBundleVersion of the release: the commit count of its tag, which a source archive
   # cannot count. scripts/release.sh prints it. A --HEAD build counts its git clone.
-  BUILD_NUMBER = "469".freeze
+  BUILD_NUMBER = "479".freeze
 
   def install
     ENV["SIGHTGLASS_BUILD_NUMBER"] = BUILD_NUMBER unless build.head?
