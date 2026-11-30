@@ -21,7 +21,8 @@ public struct VitalsTextValues: Sendable, Equatable {
         grab(#"app (\S+ \S+)\s+wired (\S+ \S+)\s+compressed (\S+ \S+)\s+cached (\S+ \S+)"#,
              ["memory.app", "memory.wired", "memory.compressed", "memory.cached"])
         grab(#"GPU\s+(\S+)%\s+(\S+ \S+) in use"#, ["gpu.percent", "gpu.memory"])
-        grab(#"Disk\s+(\S+ \S+) free of (\S+ \S+)"#, ["disk.free", "disk.total"])
+        // "Disk      494 GB, free 12.8 GB · ≈ 3.3 GB more can be purged": free now, then what macOS can purge.
+        grab(#"Disk\s+(\S+ \S+), free (\S+ \S+)(?: · ≈\s?(\S+ \S+) more can be purged)?"#, ["disk.total", "disk.free", "disk.purgeable"])
         grab(#"Power\s+(\S+) W"#, ["power.watts"])
         grab(#"battery (\S+)%"#, ["battery.percent"])
         grab(#"adapter (\S+) W"#, ["battery.adapter"])
@@ -81,8 +82,9 @@ extension Verifier {
         }
         bytes("memory.used", j["memory"]["usedBytes"].reading, tolMiB: 160)
         bytes("memory.swap", j["memory"]["swapUsedBytes"].reading, tolMiB: 80)
+        // The text shows the space free now; what macOS could purge is printed after it.
         add(Observation("text: disk.free", reference: ref, unit: .bytes, sightglass: decimalBytesFromText(t.values["disk.free"]),
-                        ref: boot?["availableBytes"].double, tolerance: 160 * 1_048_576, toleranceText: "±160 MiB (rounding + window)"))
+                        ref: boot?["freeBytes"].double, tolerance: 160 * 1_048_576, toleranceText: "±160 MiB (rounding + window)"))
     }
 
     /// Checks of the formatting and aggregation code itself, and of units against the system's
@@ -92,11 +94,13 @@ extension Verifier {
         let text = Shell.run(options.sightglass, ["vitals", "--sample", "--interval", "0.2"]).output
         let t = VitalsTextValues.parse(text)
         if let v = Native.volume("/") {
-            let shownFree = t.values["disk.free"].flatMap { Double($0.split(separator: " ").first ?? "") }
+            // Finder's figure includes what macOS can purge: free now plus the purgeable part shown after it.
+            let shownPurgeable = t.values["disk.purgeable"].flatMap { Double($0.split(separator: " ").first ?? "") } ?? 0
+            let shownFree = t.values["disk.free"].flatMap { Double($0.split(separator: " ").first ?? "") }.map { $0 + shownPurgeable }
             let shownTotal = t.values["disk.total"].flatMap { Double($0.split(separator: " ").first ?? "") }
-            add(Observation("presentation: disk free, number shown in GB", reference: "Finder: decimal GB of volumeAvailableCapacityForImportantUsage",
+            add(Observation("presentation: disk free + purgeable, numbers shown in GB", reference: "Finder: decimal GB of volumeAvailableCapacityForImportantUsage",
                             unit: .count, sightglass: shownFree, ref: v.important.map { $0 / 1e9 }, tolerance: 0.5, toleranceText: "±0.5 GB",
-                            note: "text: \(t.values["disk.free"] ?? "?") free of \(t.values["disk.total"] ?? "?")"))
+                            note: "text: \(t.values["disk.total"] ?? "?"), free \(t.values["disk.free"] ?? "?") · ≈\(t.values["disk.purgeable"] ?? "0") purgeable"))
             add(Observation("presentation: disk total, number shown in GB", reference: "Finder: decimal GB of volumeTotalCapacity",
                             unit: .count, sightglass: shownTotal, ref: v.total / 1e9, tolerance: 0.5, toleranceText: "±0.5 GB"))
         }

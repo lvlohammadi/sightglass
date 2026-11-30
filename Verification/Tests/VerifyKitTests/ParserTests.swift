@@ -232,7 +232,7 @@ func fixture(_ name: String) throws -> String {
                   app 5.1 GB  wired 3.8 GB  compressed 5.7 GB  cached 2.5 GB
         GPU       23%   1.2 GB in use
         Network   ↓ 5 KB/s  ↑ 3 KB/s   Wi-Fi (en0)
-        Disk      75.1 GB free of 460 GB   read 6.5 MB/s  write 1.8 MB/s
+        Disk      460 GB, free 75.1 GB · ≈ 3.3 GB more can be purged   read 6.5 MB/s  write 1.8 MB/s
         Power     14.2 W   battery 100% · on AC   adapter 68.0 W   health 90% · 211 cycles
         Thermal   67 °C   fans 2,322 · 2,495 rpm   state nominal
         """
@@ -240,7 +240,7 @@ func fixture(_ name: String) throws -> String {
         #expect(v["cpu.total"] == "18" && v["cpu.user"] == "11" && v["cpu.system"] == "7")
         #expect(v["memory.used"] == "14.6 GB" && v["memory.total"] == "18 GB" && v["memory.pressure"] == "normal")
         #expect(v["memory.cached"] == "2.5 GB")
-        #expect(v["disk.free"] == "75.1 GB" && v["disk.total"] == "460 GB")
+        #expect(v["disk.free"] == "75.1 GB" && v["disk.total"] == "460 GB" && v["disk.purgeable"] == "3.3 GB")
         #expect(v["battery.adapter"] == "68.0" && v["battery.health"] == "90" && v["battery.cycles"] == "211")
         #expect(v["thermal.cpu"] == "67")
         #expect(bytesFromText("14.6 GB") == 14.6 * 1_073_741_824)
