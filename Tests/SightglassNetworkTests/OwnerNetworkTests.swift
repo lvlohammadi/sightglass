@@ -57,3 +57,13 @@ import Testing
         #expect(!NetworkVerify.latencyPasses([]))
     }
 }
+
+@Suite struct IdleFlowSourceTests {
+    /// Making the source does not subscribe to flow events; the first poll does.
+    @Test func theStatisticsInterfaceOpensOnTheFirstPoll() {
+        let source = NStatFlowSource()
+        #expect(!source.isOpen)
+        _ = source.poll()
+        #expect(source.isOpen)
+    }
+}

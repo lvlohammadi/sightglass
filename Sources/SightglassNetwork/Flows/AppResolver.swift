@@ -20,8 +20,10 @@ public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
 
     private let source: any ProcessSource
     private let cache = Mutex(Cache())
-    /// A sweep is about 1 ms; at most one per second.
-    private let minimumSweepInterval: UInt64 = 1_000_000_000
+    /// A sweep plus classification is 10–20 ms with a few hundred processes, and short-lived
+    /// processes bring a new pid almost every sample: at most one every 5 s. A flow of a pid
+    /// first seen in between is charged to its process name until the next sweep.
+    private let minimumSweepInterval: UInt64 = 5_000_000_000
 
     /// Creates a lookup over a process source.
     public init(source: any ProcessSource = SystemProcessSource()) {
