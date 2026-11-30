@@ -96,6 +96,16 @@
     "%arg free" : {
 
     },
+    "%arg free of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg free of %2$arg"
+          }
+        }
+      }
+    },
     "%arg has no uninstall command Sightglass can run" : {
 
     },
@@ -399,6 +409,9 @@
     "Activity" : {
 
     },
+    "Adapter" : {
+
+    },
     "Add" : {
 
     },
@@ -525,6 +538,12 @@
     "BAT" : {
 
     },
+    "Back" : {
+
+    },
+    "Back to %arg" : {
+
+    },
     "Balanced" : {
 
     },
@@ -622,6 +641,9 @@
     "Cached" : {
 
     },
+    "Cached files, freed by macOS when needed" : {
+
+    },
     "Caches with a clean command %arg · rebuildable dependency folders %arg" : {
       "localizations" : {
         "en" : {
@@ -642,6 +664,9 @@
       "comment" : "Earbuds' charging case"
     },
     "Changes apply at the next launch." : {
+
+    },
+    "Charge" : {
 
     },
     "Check Now" : {
@@ -783,6 +808,9 @@
     "Custom URL" : {
 
     },
+    "Cycles" : {
+
+    },
     "DEV" : {
 
     },
@@ -903,6 +931,9 @@
     "Estimate" : {
 
     },
+    "Estimates: memory shared between apps is counted in each, and macOS decides what it reclaims." : {
+
+    },
     "Events in range" : {
 
     },
@@ -960,6 +991,9 @@
     "Fit value" : {
 
     },
+    "Forward" : {
+
+    },
     "Free disk" : {
 
     },
@@ -1012,6 +1046,12 @@
 
     },
     "Group by domain" : {
+
+    },
+    "Health" : {
+
+    },
+    "Heat" : {
 
     },
     "Hide app names" : {
@@ -1301,6 +1341,9 @@
     "Memory used" : {
 
     },
+    "Memory used over the last hour, with the stretches under pressure marked" : {
+
+    },
     "Memory: %arg used. %arg" : {
       "localizations" : {
         "en" : {
@@ -1569,6 +1612,9 @@
     "Off in System Settings" : {
 
     },
+    "On battery" : {
+
+    },
     "On disk" : {
 
     },
@@ -1650,6 +1696,9 @@
     "Open this stretch in the Timeline" : {
 
     },
+    "Opens search for apps, areas and actions" : {
+
+    },
     "Options" : {
 
     },
@@ -1660,9 +1709,6 @@
 
     },
     "Overview" : {
-
-    },
-    "Overview ›" : {
 
     },
     "Own cost %arg CPU · %arg" : {
@@ -1773,13 +1819,22 @@
     "Power" : {
 
     },
+    "Power adapter" : {
+
+    },
     "Power and heat" : {
+
+    },
+    "Power source" : {
 
     },
     "Pressure" : {
 
     },
     "Pressure —" : {
+
+    },
+    "Pressure, last hour" : {
 
     },
     "Previous" : {
@@ -1843,6 +1898,9 @@
 
     },
     "Quit" : {
+
+    },
+    "Quit %arg" : {
 
     },
     "Quit %arg?" : {
@@ -1918,6 +1976,9 @@
 
     },
     "Recorded top processes · %arg" : {
+
+    },
+    "Recording paused" : {
 
     },
     "Refresh" : {
@@ -2228,6 +2289,9 @@
     "Start %arg?" : {
 
     },
+    "Startup" : {
+
+    },
     "Startup disk" : {
 
     },
@@ -2247,6 +2311,9 @@
 
     },
     "Step forward" : {
+
+    },
+    "Stop %arg, idle" : {
 
     },
     "Stop %arg?" : {
@@ -2345,7 +2412,13 @@
     "Thermal pressure" : {
 
     },
+    "Thermal state" : {
+
+    },
     "This Mac" : {
+
+    },
+    "This Mac has no battery." : {
 
     },
     "This file is not a Sightglass settings export." : {
@@ -2361,6 +2434,12 @@
 
     },
     "Threads are counted for your own processes; other users' processes need the optional helper." : {
+
+    },
+    "Time remaining" : {
+
+    },
+    "Time to full" : {
 
     },
     "Timeline" : {
@@ -2516,6 +2595,9 @@
     "What is using this Mac, and why." : {
 
     },
+    "What would free memory" : {
+
+    },
     "When" : {
 
     },
@@ -2528,7 +2610,13 @@
     "Who is using the CPU" : {
 
     },
+    "Who reads and writes" : {
+
+    },
     "Who used the CPU" : {
+
+    },
+    "Who uses the energy" : {
 
     },
     "Why" : {
@@ -2580,6 +2668,9 @@
 
     },
     "above" : {
+
+    },
+    "amber warning · red critical" : {
 
     },
     "band: usual here" : {
@@ -2737,6 +2828,9 @@
     "…" : {
 
     },
+    "›" : {
+
+    },
     "→" : {
 
     },
@@ -2760,6 +2854,9 @@
 
     },
     "≈ %arg requests that wrote code" : {
+
+    },
+    "⌘K" : {
 
     },
     "└" : {

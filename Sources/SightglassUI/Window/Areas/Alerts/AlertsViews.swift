@@ -50,6 +50,7 @@ struct AlertRuleList: View {
                 .background(vm.selection == rule.id ? Tokens.Palette.accent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm))
                 .contentShape(Rectangle())
                 .onTapGesture { vm.edit(rule) }
+                .focusRing { vm.edit(rule) }
             }
         }
     }
