@@ -407,10 +407,12 @@ In rough priority order: desktop widgets and Control Center controls; Bluetooth 
 
 ## 16. Open items
 
-1. The product name.
-2. ~~Release route~~: decided 2026-11-29, ad-hoc signing and building from source only.
-3. Whether the app may use coding tools' stored sign-ins to read exact quota limits (section 7.6).
-4. Where the project lives on disk and the repository name. This file sits in the current workspace only until the repository exists.
+No item is open. Decided:
+
+1. ~~The product name~~: Sightglass.
+2. ~~Release route~~: decided 2026-11-29, ad-hoc signing and building from source only; pre-releases on GitHub through `scripts/release.sh`.
+3. ~~Coding tools' stored sign-ins~~: never read. Exact limits come from each tool itself, per tool and off by default ("Live limits"): Claude Code passes them to Sightglass as its status line, and the installed `codex` command reports Codex's.
+4. ~~Location and repository~~: `~/Developer/sightglass`, github.com/lvlohammadi/sightglass.
 
 ## 17. Left to the builder
 
@@ -441,16 +443,16 @@ Decisions taken after this document was accepted, in the order they were made.
    - Search across everything (⌘K) with actions.
    - A quick developer section in the menu bar panel.
    - Command-line tool output designed alongside the app.
-5. **Design.** Produced as a Claude Design canvas, "Sightglass Design", with sources kept in the repository under `design/`. The author accepts that the implementation may differ in detail from the canvas as long as it is executed to the same standard.
-6. **Build tooling.** This Mac has the Swift 6.4.2 command-line toolchain but not Xcode. Until Xcode is installed, the app is built with Swift Package Manager alone and wrapped into an app bundle by a script. Anything that needs Xcode (asset catalogs, the full test runner, Instruments) waits for it.
-7. **Repository.** `sightglass` under the author's GitHub account, created private. It becomes public at the first tagged pre-release that builds and runs, because a public repository cannot be fully withdrawn once indexed. Commits use the account's GitHub no-reply address, not a work address.
+5. **Design.** Produced as a Claude Design canvas, "Sightglass Design". The specification in the repository is `docs/DESIGN.md`; the canvas's HTML sources are kept outside the repository (owner, 2026-11-28: the repository holds only product code, tests and documentation). The author accepts that the implementation may differ in detail from the canvas as long as it is executed to the same standard.
+6. **Build tooling.** The app is built with Swift Package Manager and wrapped into an app bundle by `scripts/make-app.sh`; there is no Xcode project. Xcode 27.2 is installed since 2026-11-29 and adds the layered app icon, the String Catalog tool and Instruments; the Command Line Tools alone still build and test everything else.
+7. **Repository.** `sightglass` under the author's GitHub account, created private and public since 2026-11-29 at the owner's request, with 0.1.0-beta.2 as its first public pre-release. Commits use the account's GitHub no-reply address, not a work address, and nothing in the repository names the owner's employer or work projects.
 8. **Project location.** `~/Developer/sightglass`.
 9. **Coding-tool exact limits.** The recommended default stands: per-tool opt-in, off by default.
 10. **Menu bar first (2026-11-28).** Everything must be usable from the menu bar. So:
    - Each module can be its own menu bar item with its own full panel: CPU (with GPU), Memory, Network, Disk, Power and heat (battery, temperatures, fan speed read-only), Developer, AI. The combined item with the overview panel stays the default; the user picks which items show and in what order.
    - Every module panel has the same frame: a header with the title, a pin button that keeps the panel open as a small floating window, and a button that opens the same view in the main window; then the main figure, a live graph, the breakdown, "who is using it" (top owners), actions, and a range control.
    - The main window is secondary: nothing may require it.
-   - Design sources: `design/Panel*.dc.html`, with the `.mstrip`, `.mi`, `.pn`, `.pn-row` and `.pn-kv` classes in `design/meridian.css`.
+   - Design: the panels of the "Sightglass Design" canvas, specified in `docs/DESIGN.md` sections 7 and 16 (the canvas's HTML sources are outside the repository).
    - Build order for the interface: per-module items and panels first (CPU and Memory first), then the combined overview panel, then the main window.
 11. **M0 corrections (from `docs/capabilities.md`).** This Mac has 11 cores (6 efficiency, 5 performance), not 12. Interface byte counters come from the interface MIB because `getifaddrs` returns 32-bit, rounded values on macOS 27. System power and temperatures come from the SMC (read only); the battery gauge's power figure is a minute old and its temperature key is gone. CPU, Neural Engine and memory power stay unavailable, as section 4 expected.
 12. **The menu-bar-only CPU budget cannot be met at a one-second refresh on macOS 27.2 (open).** A bare AppKit app that changes one status item once a second uses 1.17% of one core on my M3 Pro (measured 2026-11-29, `docs/overhead.md`): AppKit re-renders each status item into the menu bar's replicas on every change, about 12 ms of main-thread time. That alone is more than the 0.5% budget in section 9, before any sampling. Sightglass therefore keeps the one-second default (goal G5 and the design), adds a "Menu bar refresh" setting (1, 2 or 5 s) and the glyph-only form, and publishes the measured cost of each. The author should choose between raising the menu-bar-only budget (to about 2%) or changing the default refresh.
