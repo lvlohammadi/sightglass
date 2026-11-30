@@ -150,19 +150,14 @@ struct PowerPanel: View {
         .gpuPower(model: model)
     }
 
-    /// "Not connected" only when the battery said so; any other missing reading is a dash.
-
     /// The recorded range's series and owners, ending `panOffset` before now.
     private func loadRecorded(_ range: GraphRange) {
         let end = Date().addingTimeInterval(graphPlayhead.panOffset)
-            recorded.load([.systemEnergy], range: range, store: model.historyStore, now: end)
-            recordedOwners.load(.energy, band: .systemEnergy, range: range, store: model.historyStore, now: end)
+        recorded.load([.systemEnergy], range: range, store: model.historyStore, now: end)
+        recordedOwners.load(.energy, band: .systemEnergy, range: range, store: model.historyStore, now: end)
     }
-    private func adapterText(_ b: BatteryVitals) -> Shown {
-        if let watts = b.adapterWatts.value { return Shown(text: Format.power(watts).text) }
-        if b.isOnACPower.value == false { return Shown(text: String(localized: "Not connected")) }
-        return .dash(b.adapterWatts.reason ?? "")
-    }
+
+    private func adapterText(_ b: BatteryVitals) -> Shown { .adapter(b) }
 
     private func share(_ o: OwnerUsage, of total: Double) -> (String, Chip.Style)? {
         guard let w = o.energyWatts.value, total > 0 else { return nil }
@@ -227,5 +222,15 @@ struct PowerPanel: View {
         }
         .padding(12)
         .card(radius: 12)
+    }
+}
+
+extension Shown {
+    /// The power adapter, said one way on every screen: its watts, "Not connected" when the
+    /// battery says it runs on battery, a dash with the reason otherwise.
+    static func adapter(_ b: BatteryVitals) -> Shown {
+        if let watts = b.adapterWatts.value { return Shown(text: Format.power(watts).text) }
+        if b.isOnACPower.value == false { return Shown(text: String(localized: "Not connected")) }
+        return .dash(b.adapterWatts.reason ?? "")
     }
 }

@@ -115,12 +115,11 @@ struct MemoryPanel: View {
 
     private var pastInterval: DateInterval? { RecordedProcesses.interval(playhead: graphPlayhead, range: range) }
 
-
     /// The recorded range's series and owners, ending `panOffset` before now.
     private func loadRecorded(_ range: GraphRange) {
         let end = Date().addingTimeInterval(graphPlayhead.panOffset)
-            recorded.load([.memoryUsed, .swapUsed], range: range, store: model.historyStore, now: end)
-            recordedOwners.load(.memory, band: .memoryUsed, range: range, store: model.historyStore, now: end)
+        recorded.load([.memoryUsed, .swapUsed], range: range, store: model.historyStore, now: end)
+        recordedOwners.load(.memory, band: .memoryUsed, range: range, store: model.historyStore, now: end)
         if range.isRecorded {
             let store = model.historyStore
             store.open()
@@ -128,6 +127,7 @@ struct MemoryPanel: View {
             Task { await pressureBands.load(store.reader, range: interval, slots: range.slots) }
         }
     }
+
     private func legend(_ title: String, _ color: Color) -> some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)

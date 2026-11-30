@@ -160,7 +160,7 @@ struct PowerDetailView: View {
                         }
                         FactRow(key: String(localized: "Health"), value: .percent(b.healthFraction))
                         FactRow(key: String(localized: "Cycles"), value: Shown.from(b.cycleCount) { Format.grouped($0) })
-                        FactRow(key: String(localized: "Adapter"), value: Shown.from(b.adapterWatts, unit: "W") { Format.fixed($0, decimals: 0) })
+                        FactRow(key: String(localized: "Adapter"), value: .adapter(b))
                     } else {
                         QuietNote(text: String(localized: "This Mac has no battery.")).padding(16)
                     }
