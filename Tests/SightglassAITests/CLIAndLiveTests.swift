@@ -109,3 +109,12 @@ struct LiveAITests {
         print("LIVE model poll (steady): \((t1 - t0).formatted(.units(allowed: [.microseconds, .milliseconds]))) servers=\(report.servers.count)")
     }
 }
+
+@Suite struct UsageAdapterListTests {
+    @Test func theCommandReadsEveryToolTheAppReads() {
+        let app = CodingToolUsageReader.defaultAdapters().map(\.tool)
+        #expect(AICLI.usageAdapters(codexCLI: false).map(\.tool) == app)
+        #expect(Set(app) == Set(CodingTool.allCases))
+        #expect(app.contains(.openCode))
+    }
+}

@@ -17,7 +17,7 @@ public enum AICLI {
 
       ai                 Everything below (provider status only with --provider and --online)
       ai models          Local model servers: loaded models, memory, unload timer, the server's own cost
-      ai usage           Claude Code, Codex and Cursor: the plan's limits from each tool's own source, ≈ local log counts
+      ai usage           Claude Code, Codex, Cursor and OpenCode: the plan's limits from each tool's own source, ≈ local log counts
       ai statusline      For Claude Code's statusLine setting: keeps the plan's limits Claude Code passes in
       ai status          Status pages of the providers named with --provider, only with --online
 
@@ -169,10 +169,13 @@ public enum AICLI {
         return (report, sessions)
     }
 
+    /// The app's adapter list; only the Codex command-line source follows `--codex-cli`.
+    static func usageAdapters(codexCLI: Bool) -> [any CodingToolAdapter] {
+        CodingToolUsageReader.defaultAdapters(codexCLI: CodexCLISource(isOn: { codexCLI }))
+    }
+
     static func readUsage(agents: [AgentSession], now: Date = Date(), timeZone: TimeZone = .current, codexCLI: Bool = false) async -> [ToolUsage] {
-        let adapters: [any CodingToolAdapter] = [
-            ClaudeCodeAdapter(), CodexAdapter(cli: CodexCLISource(isOn: { codexCLI })), CursorAdapter(),
-        ]
+        let adapters = usageAdapters(codexCLI: codexCLI)
         // Running `sightglass ai usage` is the owner asking for these files to be read.
         return await CodingToolUsageReader(adapters: adapters, consent: { _ in true }).read(now: now, timeZone: timeZone, agents: agents)
     }

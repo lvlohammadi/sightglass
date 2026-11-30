@@ -59,10 +59,12 @@ public actor CodingToolUsageReader {
         adapters.contains { lastConsent[$0.tool] != consent($0.tool) }
     }
 
-    /// Claude Code, Codex and Cursor, reading the current user's home folder.
-    public static func defaultAdapters(home: String = NSHomeDirectory(), policy: UsagePolicy = UsagePolicy()) -> [any CodingToolAdapter] {
+    /// Every coding tool, reading the current user's home folder. The app and `sightglass ai usage`
+    /// both use this list, so a tool added here shows in both.
+    public static func defaultAdapters(home: String = NSHomeDirectory(), policy: UsagePolicy = UsagePolicy(),
+                                       codexCLI: CodexCLISource = CodexCLISource()) -> [any CodingToolAdapter] {
         [ClaudeCodeAdapter(home: home, maxAge: policy.maxAge),
-         CodexAdapter(home: home, maxAge: policy.maxAge, cli: CodexCLISource()),
+         CodexAdapter(home: home, maxAge: policy.maxAge, cli: codexCLI),
          CursorAdapter(home: home),
          OpenCodeAdapter(home: home)]
     }
