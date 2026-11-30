@@ -30,7 +30,7 @@ public enum SightglassCommand {
             case .ports: try Commands.ports(arguments)
             }
         } catch let error as UsageError {
-            FileHandle.standardError.write(Data("sightglass: \(error.message)\n\n\(Arguments.usage)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(error.message, command: argv.first.flatMap { Arguments.Command(rawValue: $0) != nil ? $0 : nil }).utf8))
             exit(64)
         } catch {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))
@@ -104,9 +104,6 @@ enum Commands {
             print("\n" + appSampleNote(answer))
             return
         }
-        if !arguments.sample, let store = await HistoryCLI.recentStore() {
-            return try await HistoryCLI.vitals(store, json: arguments.json, database: HistoryConfiguration.defaultFileURL)
-        }
         let interval = arguments.interval ?? 1
         let s = try await sample(interval: interval, tiers: [.vitals, .sensors, .slow])
         if arguments.json { return try printJSON(s, source: "own-sample", sampledAt: s.timestamp) }
@@ -118,7 +115,7 @@ enum Commands {
     static func ownSampleNote(_ arguments: Arguments, interval: Double) -> String {
         arguments.sample
             ? String(format: "Sampled by this command over %.1f s (--sample).", interval)
-            : String(format: "Sampled by this command over %.1f s: Sightglass is not recording.", interval)
+            : String(format: "Sampled by this command over %.1f s: the Sightglass app is not running or did not answer.", interval)
     }
 
     // MARK: top
@@ -196,9 +193,6 @@ enum Commands {
         // listed by the app only while a view shows them, so --processes samples here.
         var live: LiveSnapshotExchange.Answer?
         if !arguments.sample, !arguments.processes, let answer = await appSample(), answer.snapshot.attribution != nil { live = answer }
-        if live == nil, !arguments.sample, !arguments.worktrees, let store = await HistoryCLI.recentStore() {
-            return try await HistoryCLI.top(store, arguments)
-        }
         if live == nil, arguments.processes { return try await processes(arguments) }
         let interval = arguments.interval ?? 2
         let s: Snapshot
@@ -232,9 +226,7 @@ enum Commands {
         }
         print(arguments.worktrees ? TopText.worktrees(attribution) : TopText.owners(shown, other: other, attribution: attribution))
         if let live { return print("\n" + appSampleNote(live)) }
-        print("\n" + (arguments.worktrees && !arguments.sample
-            ? String(format: "Sampled by this command over %.1f s: the app's history does not keep worktree rows for top.", interval)
-            : ownSampleNote(arguments, interval: interval)))
+        print("\n" + ownSampleNote(arguments, interval: interval))
     }
 
     // MARK: ports
@@ -282,7 +274,7 @@ enum VitalsText {
         var head = "Sightglass \(SightglassVersion.current) · \(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text) · macOS \(m.osVersion)"
         if let up = s.uptimeSeconds { head += " · up \(Format.duration(seconds: up))" }
 
-        func row(_ label: String, _ text: String) -> String { label.padding(toLength: 10, withPad: " ", startingAt: 0) + text }
+        func row(_ label: String, _ text: String) -> String { label.padding(toLength: max(10, label.count + 1), withPad: " ", startingAt: 0) + text }
         var lines = [head, ""]
 
         let load = s.cpu.loadAverage.map { String(format: "%.2f", $0) }.joined(separator: " ")
@@ -300,7 +292,7 @@ enum VitalsText {
         lines.append(row("Network", net))
 
         if let boot = s.disk.bootVolume {
-            lines.append(row("Disk", "\(Format.diskBytes(boot.availableBytes).text) free of \(Format.diskBytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
+            lines.append(row("Disk", "\(Format.diskBytes(boot.totalBytes).text), \(Format.volumeFree(boot))   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         } else {
             lines.append(row("Disk", "\(Text.dash)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         }

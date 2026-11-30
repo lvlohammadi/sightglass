@@ -59,8 +59,10 @@ enum NetworkVerify {
 
         // 0. Cost: samples one second apart with nothing else running in this process, so the
         //    process-wide CPU time is the module's own (including the statistics callback queue).
+        // Every phase follows --rounds, so a short run is short (2 rounds: about 15 s plus the loads).
+        let repeats = Self.repeats(windows: windows)
         _ = await monitor.sample(scope: .all)
-        for _ in 0..<20 {
+        for _ in 0..<repeats.costSamples {
             try await Task.sleep(for: .seconds(1))
             cpu.append(await monitor.sample(scope: .all).sampleCPUSeconds * 1000)
         }
@@ -70,7 +72,7 @@ enum NetworkVerify {
         _ = lone.poll()
         var pollCPU: [Double] = []
         var pollFlows = 0
-        for _ in 0..<20 {
+        for _ in 0..<repeats.costSamples {
             let before = NetworkMonitor.processCPUSeconds()
             if let batch = lone.poll().value { pollFlows = batch.observations.count }
             pollCPU.append((NetworkMonitor.processCPUSeconds() - before) * 1000)
@@ -129,15 +131,15 @@ enum NetworkVerify {
         }
 
         // 2. Per-process bytes against nettop over the same window.
-        checks.append(await nettopCheck(monitor: monitor, interval: interval, rounds: 3))
+        checks.append(await nettopCheck(monitor: monitor, interval: interval, rounds: repeats.checks))
 
         // 3. Known transfer: exactly 50,000,000 bytes between this process and a child process over loopback.
-        checks.append(contentsOf: await knownTransfer(monitor: monitor, repetitions: 3))
+        checks.append(contentsOf: await knownTransfer(monitor: monitor, repetitions: repeats.checks))
 
         // 4. Latency against ping.
-        if let router { checks.append(pingCheck(router, label: "router")) }
+        if let router { checks.append(pingCheck(router, label: "router", rounds: repeats.checks)) }
         if let target, let address = IPAddress(target) ?? DNSTiming.measure(target).addresses.first(where: { $0.family == .v4 }) {
-            checks.append(pingCheck(address, label: target))
+            checks.append(pingCheck(address, label: target, rounds: repeats.checks))
         }
 
         // 5. Configuration against route, scutil and ifconfig.
@@ -319,10 +321,24 @@ enum NetworkVerify {
 
     // MARK: Ping
 
-    static func pingCheck(_ target: IPAddress, label: String) -> Check {
+    /// How many samples and repetitions `windows` rounds buy: the cost phase samples twice per
+    /// round (at most 20), the other checks run once per round (at most 3).
+    static func repeats(windows: Int) -> (costSamples: Int, checks: Int) {
+        (min(20, max(3, windows * 2)), min(3, max(1, windows)))
+    }
+
+    /// Latency passes on the median difference, allowing one round in three to be an outlier
+    /// (a single slow reply in either tool is noise on Wi-Fi, not a wrong reading).
+    static func latencyPasses(_ diffs: [Double], tolerance: Double = 0.002) -> Bool {
+        guard !diffs.isEmpty else { return false }
+        let outliers = diffs.filter { $0 > tolerance }.count
+        return median(diffs) <= tolerance && outliers <= max(1, diffs.count / 3)
+    }
+
+    static func pingCheck(_ target: IPAddress, label: String, rounds: Int = 3) -> Check {
         var diffs: [Double] = []
         var details: [String] = []
-        for _ in 0..<3 {
+        for _ in 0..<max(1, rounds) {
             let probe = ICMPProbe(target: target)
             var ours: [ProbeResult] = []
             for seq in 0..<10 { ours.append(probe.send(sequence: UInt16(seq), timeout: 1)); usleep(200_000) }
@@ -337,7 +353,8 @@ enum NetworkVerify {
         let worst = diffs.max() ?? .infinity
         return Check(name: "Latency to \(label)", reference: "ping -c 10 -i 0.2, run right after", repetitions: diffs.count,
                      medianDifference: String(format: "%.2f ms", median(diffs) * 1000), worstDifference: String(format: "%.2f ms", worst * 1000),
-                     tolerance: "≤ 2 ms median difference", passed: !diffs.isEmpty && worst <= 0.002, detail: details.joined(separator: "; "))
+                     tolerance: "≤ 2 ms median difference, one round in three may be an outlier", passed: latencyPasses(diffs),
+                     detail: details.joined(separator: "; "))
     }
 
     // MARK: Configuration

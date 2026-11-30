@@ -140,6 +140,9 @@ public struct WorktreeUsage: Sendable, Codable, Equatable, Identifiable {
     public var energyWatts: Reading<Double>
     /// Names of the owners with processes here, busiest first.
     public var ownerNames: [String]
+    /// The same owners by id, so per-owner figures measured elsewhere (network traffic) can be
+    /// charged to the worktree; nil in data recorded before it existed.
+    public var ownerIDs: [OwnerID]? = nil
 
     public var id: String { path ?? "" }
 

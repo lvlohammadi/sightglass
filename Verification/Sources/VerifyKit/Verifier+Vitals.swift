@@ -13,11 +13,13 @@ extension Verifier {
         let preDF = sh("/bin/df", "-k", "/")
 
         // The window: Sightglass (JSON and text, side by side), top and iostat over the same seconds.
+        let pBefore = loadCoreCounters(load?.cpuPids ?? []), eBefore = loadCoreCounters(load?.efficiencyPids ?? [])
         let sg = RunningCommand(options.sightglass, ["vitals", "--sample", "--json", "--interval", String(I)])
         let sgText = RunningCommand(options.sightglass, ["vitals", "--sample", "--interval", String(I)])
         let top = RunningCommand("/usr/bin/top", ["-l", "2", "-s", String(I), "-n", "0"])
         let iostat = RunningCommand("/usr/sbin/iostat", ["-d", "-K", "-w", String(I), "-c", "2"])
         let r = sg.wait()
+        let pAfter = loadCoreCounters(load?.cpuPids ?? []), eAfter = loadCoreCounters(load?.efficiencyPids ?? [])
 
         // Straight after, most volatile first.
         let postVM = sh("/usr/bin/vm_stat")
@@ -63,6 +65,7 @@ extension Verifier {
         gpuChecks(j, ioreg: gpuReg.output, sampleTime: sampleB, slack: sampleSlack)
         batteryChecks(j, pmset: batt.output, ac: ac.output, ioreg: battReg.output)
         thermalChecks(j)
+        frequencyChecks(j, before: pBefore, after: pAfter, eBefore: eBefore, eAfter: eAfter)
         textVersusJSON(text: textR.output, json: j)
 
         lastVitalsTotal = j["cpu"]["total"].reading
@@ -310,11 +313,22 @@ extension Verifier {
         let mem = IORegPlist.number(stats, "In use system memory")
         add(Observation("gpu.memoryInUseBytes", reference: "ioreg IOAccelerator In use system memory (read after)", unit: .bytes,
                         sightglass: g["memoryInUseBytes"].reading, ref: mem, tolerance: max((mem ?? 0) * 0.1, 32 * 1_048_576), toleranceText: "±max(10%, 32 MiB)").info())
-        // Utilisation is not compared with the 10 ms samples: the driver's figure covers the time
-        // since the previous read by any process, so this tool's own reads (and the text run's)
-        // cut Sightglass's window short and no two readers ever cover the same window. The quiet
-        // step (`gpuRound`) checks it. Memory in use is a plain level and is compared here.
+        // The driver's utilisation is its own short figure: polled every 1 ms on this Mac it changes
+        // about every 12 ms (median), and reading it does not restart it (a reader resetting it would
+        // make 1 ms reads jump on every read; they do not). So Sightglass's value is the figure at its
+        // read instant, while the output states a window of about 1.5 s for it.
         let near = recorder.gpu(near: sampleTime, slack: slack)
+        add(Observation("gpu.utilization (instant at the read)", reference: "same counter every 10 ms, range within ±20 ms of the stated read",
+                        unit: .percentPoints, sightglass: g["utilization"].reading,
+                        ref: near.utilization.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 0.01,
+                        toleranceText: "±1 pp outside range", bracket: near.utilization))
+        if let w = stated["gpu"], w.end - w.start > 0.2 {
+            let readings = recorder.gpuReadings(from: w.start, to: w.end)
+            let mean = readings.isEmpty ? nil : readings.reduce(0, +) / Double(readings.count)
+            add(Observation("gpu.utilization (over the stated window)", reference: "mean of the counter read every 10 ms across the window the output states",
+                            unit: .percentPoints, sightglass: g["utilization"].reading, ref: mean, tolerance: 0.05,
+                            toleranceText: "±5 pp", note: "\(readings.count) reads; fails while the figure is one instant labelled as a window"))
+        }
         add(Observation("gpu.memoryInUseBytes", reference: "same counter, every 10 ms, range while the sample can be taken", unit: .bytes,
                         sightglass: g["memoryInUseBytes"].reading, ref: near.memory.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 1_048_576,
                         toleranceText: "±1 MiB outside range", bracket: near.memory))
@@ -348,46 +362,60 @@ extension Verifier {
         if wait > 0 { Thread.sleep(forTimeInterval: wait) }
         let after = recorder.readGPUOnce().utilization
         let bracket = Self.bracket(before, after)
-        add(Observation("gpu.utilization", reference: "same counter, alone, adjacent windows of equal length before and after", unit: .percentPoints,
+        // Kept for context only: both ends of this bracket are single readings of a ~12 ms figure, not windows.
+        add(Observation("gpu.utilization", reference: "same counter, alone, read once before and once after (two instants)", unit: .percentPoints,
                         sightglass: j["gpu"]["utilization"].reading, ref: bracket.map { ($0.lowerBound + $0.upperBound) / 2 }, tolerance: 0.15,
                         toleranceText: "±15 pp outside range", bracket: bracket,
-                        note: String(format: "windows %.2f s each", length)))
+                        note: String(format: "windows %.2f s each", length)).info())
     }
 
     /// Interface and disk rates against the same counters read every 10 ms by this tool and
     /// interpolated to Sightglass's window (bracket over where the window can be).
     func sameWindowRates(_ j: JSONValue, window: (Double, Double)) {
-        let ref = "same counter, every 10 ms, same window"
-        var feed = "network"
-        func bracket(_ f: (Double, Double) -> Double?) -> (mid: Double?, range: ClosedRange<Double>?) {
-            let v = (stated[feed].map(Self.jittered) ?? windowPlacements).compactMap { f($0.start, $0.end) }
-            return (v.isEmpty ? nil : v[v.count / 2], v.isEmpty ? nil : v.min()!...v.max()!)
+        // With the window the output states, a counter that only grows is bracketed exactly by this tool's
+        // reads around each edge (see `TickRecorder.counterRange`). Without it, the older placement bracket.
+        let exact = "same counter, read every 10 ms, exact bracket over the stated window"
+        let placed = "same counter, every 10 ms, bracket over where the window can be"
+        func range(_ feed: String, _ exactRange: (Double, Double) -> ClosedRange<Double>?, _ point: (Double, Double) -> Double?)
+            -> (mid: Double?, range: ClosedRange<Double>?, reference: String) {
+            if let w = stated[feed], let r = exactRange(w.start, w.end) {
+                return ((r.lowerBound + r.upperBound) / 2, r, exact)
+            }
+            let v = windowPlacements.compactMap { point($0.start, $0.end) }
+            return (v.isEmpty ? nil : v[v.count / 2], v.isEmpty ? nil : v.min()!...v.max()!, placed)
         }
-        var physical = [(Double, Double) -> (Double, Double)?]()
+        func sum(_ parts: [ClosedRange<Double>?]) -> ClosedRange<Double>? {
+            let p = parts.compactMap { $0 }
+            return p.isEmpty ? nil : p.map(\.lowerBound).reduce(0, +)...p.map(\.upperBound).reduce(0, +)
+        }
+        var physical: [String] = []
         for i in j["network"]["interfaces"].array {
             guard let name = i["name"].string else { continue }
-            if name.hasPrefix("en") { physical.append { a, b in self.recorder.interfaceRate(name, from: a, to: b) } }
-            for (key, pick) in [("downBytesPerSecond", 0), ("upBytesPerSecond", 1)] {
-                let b = bracket { a, e in self.recorder.interfaceRate(name, from: a, to: e).map { pick == 0 ? $0.rx : $0.tx } }
-                let tol = max((b.mid ?? 0) * 0.02, 200)
+            if name.hasPrefix("en") { physical.append(name) }
+            for (key, received) in [("downBytesPerSecond", true), ("upBytesPerSecond", false)] {
+                let b = range("network", { self.recorder.interfaceRateRange(name, from: $0, to: $1, received: received) },
+                              { a, e in self.recorder.interfaceRate(name, from: a, to: e).map { received ? $0.rx : $0.tx } })
                 let named = ["en0", "lo0", "utun7"].contains(name) ? "network.interfaces[\(name)].\(key)" : "network.interfaces[].\(key) (each other)"
-                add(Observation(named, reference: "IFMIB_IFDATA, " + ref, unit: .bytesPerSecond,
-                                sightglass: i[key].reading, ref: b.mid, tolerance: tol, toleranceText: "±max(2%, 200 B/s) outside bracket", bracket: b.range))
+                add(Observation(named, reference: "IFMIB_IFDATA, " + b.reference, unit: .bytesPerSecond, sightglass: i[key].reading, ref: b.mid,
+                                tolerance: max((b.mid ?? 0) * 0.01, 200), toleranceText: "±max(1%, 200 B/s) outside bracket", bracket: b.range))
             }
         }
-        for (key, pick) in [("downBytesPerSecond", 0), ("upBytesPerSecond", 1)] {
-            let b = bracket { a, e in
-                let rates = physical.compactMap { $0(a, e) }
-                return rates.isEmpty ? nil : rates.map { pick == 0 ? $0.0 : $0.1 }.reduce(0, +)
-            }
-            add(Observation("network.\(key)", reference: "Σ en* IFMIB_IFDATA, " + ref, unit: .bytesPerSecond, sightglass: j["network"][key].reading,
-                            ref: b.mid, tolerance: max((b.mid ?? 0) * 0.02, 200), toleranceText: "±max(2%, 200 B/s) outside bracket", bracket: b.range))
+        for (key, received) in [("downBytesPerSecond", true), ("upBytesPerSecond", false)] {
+            let b = range("network", { a, e in sum(physical.map { self.recorder.interfaceRateRange($0, from: a, to: e, received: received) }) },
+                          { a, e in
+                              let r = physical.compactMap { self.recorder.interfaceRate($0, from: a, to: e) }
+                              return r.isEmpty ? nil : r.map { received ? $0.rx : $0.tx }.reduce(0, +) })
+            add(Observation("network.\(key)", reference: "Σ en* IFMIB_IFDATA, " + b.reference, unit: .bytesPerSecond, sightglass: j["network"][key].reading,
+                            ref: b.mid, tolerance: max((b.mid ?? 0) * 0.01, 200), toleranceText: "±max(1%, 200 B/s) outside bracket", bracket: b.range))
         }
-        feed = "diskIO"
-        for (key, pick) in [("readBytesPerSecond", 0), ("writeBytesPerSecond", 1)] {
-            let b = bracket { a, e in self.recorder.diskRate(from: a, to: e).map { pick == 0 ? $0.read : $0.written } }
-            add(Observation("disk.\(key)", reference: "IOBlockStorageDriver, " + ref, unit: .bytesPerSecond, sightglass: j["disk"][key].reading,
-                            ref: b.mid, tolerance: max((b.mid ?? 0) * 0.05, 50_000), toleranceText: "±max(5%, 50 KB/s) outside bracket", bracket: b.range))
+        for (key, read) in [("readBytesPerSecond", true), ("writeBytesPerSecond", false)] {
+            let b = range("diskIO", { self.recorder.diskRateRange(from: $0, to: $1, read: read) },
+                          { a, e in self.recorder.diskRate(from: a, to: e).map { read ? $0.read : $0.written } })
+            add(Observation("disk.\(key)", reference: "IOBlockStorageDriver, " + b.reference, unit: .bytesPerSecond, sightglass: j["disk"][key].reading,
+                            ref: b.mid, tolerance: max((b.mid ?? 0) * 0.02, 50_000), toleranceText: "±max(2%, 50 KB/s) outside bracket", bracket: b.range))
+        }
+        if let w = stated["network"] {
+            remember("referenceLongestGap", recorder.longestGap(from: w.start, to: w.end))
         }
     }
 
@@ -399,8 +427,15 @@ extension Verifier {
         let p = PmsetBattery.parse(pmset)
         add(Observation("battery.chargeFraction", reference: "pmset -g batt", unit: .percentPoints, sightglass: b["chargeFraction"].reading,
                         ref: p.map { $0.percent / 100 }, tolerance: 0.005))
-        add(.text("battery.isCharging", reference: "pmset -g batt state", sightglass: b["isCharging"].readingBool.map { String($0) },
-                  ref: p.map { String($0.state == "charging") }))
+        // pmset words the state several ways; "finishing charge" is still charging. The gauge's own flag,
+        // read in the same moment, is the second reference; the note keeps pmset's words for a failure.
+        let reg0 = IORegPlist.array(ioreg)?.first
+        let gaugeCharging = (reg0?["IsCharging"] as? NSNumber)?.boolValue
+        add(.text("battery.isCharging", reference: "pmset -g batt state (charging or finishing charge)",
+                  sightglass: b["isCharging"].readingBool.map { String($0) }, ref: p.map { String($0.isCharging) },
+                  note: "pmset said \"\(p?.state ?? "?")\"; gauge IsCharging \(gaugeCharging.map(String.init) ?? "?")"))
+        add(.text("battery.isCharging", reference: "ioreg AppleSmartBattery IsCharging (read after)",
+                  sightglass: b["isCharging"].readingBool.map { String($0) }, ref: gaugeCharging.map { String($0) }))
         add(.text("battery.isOnACPower", reference: "pmset -g batt source", sightglass: b["isOnACPower"].readingBool.map { String($0) },
                   ref: p.map { String($0.onAC) }))
         if p?.onAC == true {

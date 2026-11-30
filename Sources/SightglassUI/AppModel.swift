@@ -60,6 +60,9 @@ final class AppModel {
         self.sampler = sampler
     }
 
+    /// Whether `start()` has run.
+    var isStarted: Bool { stream != nil }
+
     func start() {
         guard stream == nil else { return }
         let sampler = sampler

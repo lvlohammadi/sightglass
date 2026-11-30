@@ -125,9 +125,13 @@ struct DeveloperRows {
         return (path as NSString).lastPathComponent
     }
 
+    /// The folder written as `~` in paths. Renders set it to the fixtures' home, so their
+    /// paths read as this Mac's would; set once at launch, before any view reads it.
+    nonisolated(unsafe) static var displayHome = NSHomeDirectory()
+
     static func shortPath(_ path: String?) -> String {
         guard let path else { return "—" }
-        let home = NSHomeDirectory()
-        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+        let home = displayHome
+        return path == home || path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 }

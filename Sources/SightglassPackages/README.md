@@ -20,7 +20,7 @@ result.reports      // SizeReport: allocatedBytes, kilobytes (= du -sk), exclusi
 result.combined     // CombinedUsage: each file once across roots (= du -skc)
 
 let planner = CleanupPlanner()
-let proposal = planner.propose(folder: folder, root: "/Users/me/Developer")   // or cache:, toolchain:
+let proposal = planner.propose(folder: folder, root: "/Users/dev")   // or cache:, toolchain:
 CleanupExecutor().execute(proposal, confirmedPreview: proposal.preview, dryRun: true)
 ```
 

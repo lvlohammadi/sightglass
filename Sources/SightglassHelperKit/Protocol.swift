@@ -4,7 +4,7 @@ import Foundation
 /// first. The helper answers a fixed, read-only set of requests and nothing else.
 public enum HelperProtocol {
     /// Bumped when a request or a response changes shape. The app and the helper must agree.
-    public static let version = 1
+    public static let version = 2
     public static let label = "io.github.lvlohammadi.sightglass.helper"
     /// The socket, owned by the allowed user with mode 0600.
     public static let socketPath = "/var/run/\(label).socket"
@@ -16,6 +16,8 @@ public enum HelperProtocol {
     public static let maxRequestBytes = 512
     /// At most this many processes are returned in one answer.
     public static let maxProcesses = 16_384
+    /// At most this many listening sockets are returned in one answer.
+    public static let maxSockets = 4_096
 }
 
 /// What may be asked. Nothing here writes, signals, or runs anything.
@@ -25,6 +27,9 @@ public enum HelperOperation: String, Codable, Sendable, CaseIterable {
     /// Counters for every process the caller cannot read itself: those owned by root and by
     /// other accounts (WindowServer, kernel tasks, other users' apps).
     case otherProcesses
+    /// Listening sockets held by processes the caller cannot read (other accounts' servers, root's
+    /// daemons), so every open port has an owner. Addresses and ports only, no traffic.
+    case otherListeningPorts
 }
 
 public struct HelperRequest: Codable, Sendable, Equatable {
@@ -34,14 +39,18 @@ public struct HelperRequest: Codable, Sendable, Equatable {
     /// `otherProcesses`: the caller's own user id; processes of this user are left out (the
     /// caller reads them itself). Must equal the connecting user's id.
     public var callerUID: UInt32?
+    /// `otherListeningPorts`: also bound UDP sockets.
+    public var includeUDP: Bool?
 
-    public init(version: Int = HelperProtocol.version, id: Int, operation: HelperOperation, callerUID: UInt32? = nil) {
-        self.version = version; self.id = id; self.operation = operation; self.callerUID = callerUID
+    public init(version: Int = HelperProtocol.version, id: Int, operation: HelperOperation, callerUID: UInt32? = nil,
+                includeUDP: Bool? = nil) {
+        self.version = version; self.id = id; self.operation = operation; self.callerUID = callerUID; self.includeUDP = includeUDP
     }
 }
 
-/// One process, as `proc_pid_rusage` and `proc_pidinfo` report it to root. No arguments, no
-/// environment, no working directory: what attribution and the figures need, no more.
+/// One process, as `proc_pid_rusage` and `proc_pidinfo` report it to root. No arguments and no
+/// environment: what attribution and the figures need, and the working directory, which places
+/// another account's process in a worktree (PRD 4.7).
 public struct HelperProcess: Codable, Sendable, Equatable {
     public var pid: Int32
     public var parentPid: Int32
@@ -56,10 +65,13 @@ public struct HelperProcess: Codable, Sendable, Equatable {
     public var energyNanojoules: UInt64
     public var wakeups: UInt64
     public var threadCount: Int
+    /// Nil when the kernel does not report it (version 1 helpers never sent it).
+    public var workingDirectory: String?
 
     public init(pid: Int32, parentPid: Int32, uid: UInt32, startMicroseconds: UInt64, name: String, path: String?,
                 cpuTimeNanoseconds: UInt64, footprintBytes: UInt64, diskBytesRead: UInt64, diskBytesWritten: UInt64,
-                energyNanojoules: UInt64, wakeups: UInt64, threadCount: Int) {
+                energyNanojoules: UInt64, wakeups: UInt64, threadCount: Int, workingDirectory: String? = nil) {
+        self.workingDirectory = workingDirectory
         self.pid = pid; self.parentPid = parentPid; self.uid = uid; self.startMicroseconds = startMicroseconds
         self.name = name; self.path = path; self.cpuTimeNanoseconds = cpuTimeNanoseconds; self.footprintBytes = footprintBytes
         self.diskBytesRead = diskBytesRead; self.diskBytesWritten = diskBytesWritten; self.energyNanojoules = energyNanojoules
@@ -74,12 +86,13 @@ public struct HelperResponse: Codable, Sendable, Equatable {
     public var error: String?
     public var helperVersion: String?
     public var processes: [HelperProcess]?
+    public var sockets: [HelperListeningSocket]?
     public var takenAtMicroseconds: UInt64?
 
     public init(version: Int = HelperProtocol.version, id: Int, error: String? = nil, helperVersion: String? = nil,
-                processes: [HelperProcess]? = nil, takenAtMicroseconds: UInt64? = nil) {
+                processes: [HelperProcess]? = nil, sockets: [HelperListeningSocket]? = nil, takenAtMicroseconds: UInt64? = nil) {
         self.version = version; self.id = id; self.error = error; self.helperVersion = helperVersion
-        self.processes = processes; self.takenAtMicroseconds = takenAtMicroseconds
+        self.processes = processes; self.sockets = sockets; self.takenAtMicroseconds = takenAtMicroseconds
     }
 }
 
@@ -116,7 +129,7 @@ public enum HelperCodec {
         let request: HelperRequest
         do { request = try JSONDecoder().decode(HelperRequest.self, from: line) } catch { throw .unreadable }
         guard request.version == HelperProtocol.version else { throw .wrongVersion(request.version) }
-        if request.operation == .otherProcesses {
+        if request.operation == .otherProcesses || request.operation == .otherListeningPorts {
             guard request.callerUID == peerUID else { throw .wrongCaller }
         }
         return request

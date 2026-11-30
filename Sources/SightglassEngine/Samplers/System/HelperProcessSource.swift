@@ -68,7 +68,7 @@ public final class HelperProcessSource: ProcessSource {
             merged.processes.append(ProcessCounters(
                 pid: other.pid, parentPid: other.parentPid, responsiblePid: nil, uid: other.uid,
                 startTimeMicroseconds: other.startMicroseconds, name: other.name, executablePath: other.path,
-                arguments: nil, workingDirectory: nil, cpuTimeNanoseconds: other.cpuTimeNanoseconds,
+                arguments: nil, workingDirectory: other.workingDirectory, cpuTimeNanoseconds: other.cpuTimeNanoseconds,
                 footprintBytes: other.footprintBytes, diskBytesRead: other.diskBytesRead,
                 diskBytesWritten: other.diskBytesWritten, energyNanojoules: other.energyNanojoules,
                 wakeups: other.wakeups, threadCount: other.threadCount))

@@ -284,9 +284,9 @@ struct LastUsedTests {
 struct PackagesCLITests {
     @Test("Arguments parse")
     func parse() throws {
-        let o = try PackagesCLI.parse(["deps", "--root", "/a", "--root", "/b", "--json", "--with-stores", "--count", "5"])
+        let o = try PackagesCLI.parse(["deps", "--root", "/tmp", "--root", "/usr", "--json", "--with-stores", "--count", "5"])
         #expect(o.command == "deps")
-        #expect(o.roots == ["/a", "/b"])
+        #expect(o.roots == ["/tmp", "/usr"])
         #expect(o.json && o.withStores)
         #expect(o.count == 5)
         #expect(try PackagesCLI.parse(["caches", "--no-size"]).measure == false)

@@ -98,11 +98,11 @@ final class FakePermission: PermissionProvider {
     }
 
     @Test func unavailableIsNeverOffered() async {
-        let center = PermissionCenter(providers: [.notifications: FakePermission(.unavailable("Needs the app bundle"))],
+        let center = PermissionCenter(providers: [.notifications: FakePermission(.outsideApp)],
                                       defaults: freshDefaults())
         await center.refresh(.notifications)
         #expect(!center.shouldOffer(.notifications))
-        #expect(center.state(.notifications) == .unavailable("Needs the app bundle"))
+        #expect(center.state(.notifications) == .outsideApp)
     }
 
     @Test func systemStatesMapToTheFourStates() {

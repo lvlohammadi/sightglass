@@ -68,7 +68,10 @@ public enum InsightsCLI {
                 case "--lookback":
                     guard let m = Double(try value(arg)), m >= 5, m <= 1_440 else { throw Problem(message: "--lookback takes 5 to 1440 minutes") }
                     o.lookbackMinutes = m
-                case "--folder": o.folders.append((try value(arg) as NSString).expandingTildeInPath)
+                case "--folder":
+                    let path = try value(arg)
+                    if let problem = CLIUsage.folderProblem(arg, path) { throw Problem(message: problem) }
+                    o.folders.append((path as NSString).expandingTildeInPath)
                 case "--rules": o.rules = URL(fileURLWithPath: (try value(arg) as NSString).expandingTildeInPath)
                 case "--days":
                     guard let d = Double(try value(arg)), d > 0, d <= 90 else { throw Problem(message: "--days takes 1 to 90") }
@@ -110,7 +113,7 @@ public enum InsightsCLI {
             }
             return 0
         } catch let problem as Options.Problem {
-            FileHandle.standardError.write(Data("sightglass: \(problem.message)\n\n\(help)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(problem.message, command: arguments.first).utf8))
             return 64
         } catch {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))
@@ -234,11 +237,25 @@ public enum InsightsCLI {
         var cost: EvaluationCost
     }
 
+    /// One line about a decoding failure, without Foundation's whole error dump.
+    static func jsonProblem(_ error: any Error) -> String {
+        switch error as? DecodingError {
+        case .dataCorrupted: "not valid JSON"
+        case .keyNotFound(let key, _): "missing \"\(key.stringValue)\""
+        case .typeMismatch(_, let context), .valueNotFound(_, let context):
+            "wrong value at \(context.codingPath.map(\.stringValue).joined(separator: "."))"
+        default: "unreadable"
+        }
+    }
+
     static func alerts(_ o: Options, _ history: any HistoryQuerying, _ now: Date) async throws {
         let rules: [AlertRule]
         let source: String
         if let file = o.rules {
-            rules = try JSONDecoder().decode([AlertRule].self, from: Data(contentsOf: file))
+            guard let data = try? Data(contentsOf: file) else { throw Options.Problem(message: "--rules: cannot read \(file.path)") }
+            do { rules = try JSONDecoder().decode([AlertRule].self, from: data) } catch {
+                throw Options.Problem(message: "--rules: \(file.path) is not a list of alert rules (\(Self.jsonProblem(error)))")
+            }
             source = file.path
         } else {
             rules = exampleRules(coreCount: ProcessInfo.processInfo.activeProcessorCount)

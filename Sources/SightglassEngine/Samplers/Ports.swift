@@ -1,4 +1,5 @@
 import Foundation
+import SightglassHelperKit
 
 /// A socket that accepts connections or datagrams on a local port.
 public struct ListeningPort: Sendable, Codable, Hashable, Identifiable {
@@ -56,74 +57,31 @@ public protocol PortSource: Sendable {
     func listeningPorts(includeUDP: Bool) -> [ListeningPort]
 }
 
-/// Walks each readable process's file descriptors and keeps the listening sockets.
-/// Ports held by other users' processes are not visible without more privileges.
+/// Walks each readable process's file descriptors and keeps the listening sockets. When the
+/// optional privileged helper answers, the sockets of other accounts' and root's processes are
+/// added, so every open port has an owner; without it they are not visible.
 public struct SystemPortSource: PortSource {
-    public init() {}
+    public typealias Fetch = @Sendable (HelperRequest) -> HelperResponse?
+    private let fetch: Fetch
+
+    public init(fetch: @escaping Fetch = { HelperClient.send($0, timeout: 0.5) }) { self.fetch = fetch }
 
     public func listeningPorts(includeUDP: Bool = false) -> [ListeningPort] {
-        let wanted = Int(proc_listallpids(nil, 0))
-        var pids = [pid_t](repeating: 0, count: wanted + 256)
-        let listed = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.stride)))
-        guard listed > 0 else { return [] }
-
-        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: 1_024)
-        let stride = MemoryLayout<proc_fdinfo>.stride
-        var found: [(port: UInt16, proto: String, address: String, pid: Int32, name: String)] = []
-
-        for i in 0..<listed where pids[i] > 0 {
-            let pid = pids[i]
-            let needed = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
-            guard needed > 0 else { continue }
-            if Int(needed) / stride > fds.count {
-                fds = [proc_fdinfo](repeating: proc_fdinfo(), count: Int(needed) / stride + 64)
-            }
-            let got = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, Int32(fds.count * stride))
-            guard got > 0 else { continue }
-
-            var name: String?
-            var info = socket_fdinfo()
-            let infoSize = Int32(MemoryLayout<socket_fdinfo>.size)
-            for f in 0..<(Int(got) / stride) where fds[f].proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) {
-                guard proc_pidfdinfo(pid, fds[f].proc_fd, PROC_PIDFDSOCKETINFO, &info, infoSize) == infoSize else { continue }
-                let socket: in_sockinfo
-                let proto: String
-                if info.psi.soi_kind == Int32(SOCKINFO_TCP) {
-                    let tcp = info.psi.soi_proto.pri_tcp
-                    guard tcp.tcpsi_state == TSI_S_LISTEN else { continue }
-                    socket = tcp.tcpsi_ini; proto = "tcp"
-                } else if includeUDP, info.psi.soi_kind == Int32(SOCKINFO_IN), info.psi.soi_protocol == IPPROTO_UDP {
-                    socket = info.psi.soi_proto.pri_in; proto = "udp"
-                } else {
-                    continue
-                }
-                // The port sits in network byte order in the low 16 bits of an int.
-                let port = UInt16(truncatingIfNeeded: socket.insi_lport).bigEndian
-                guard port != 0 else { continue }
-                if name == nil { name = Self.processName(pid) }
-                found.append((port, proto, Self.address(socket), pid, name ?? "?"))
-            }
-        }
-
-        return ListeningPort.grouped(found)
+        Self.ports(own: ListeningSocketReader.sockets(includeUDP: includeUDP), others: helperSockets(includeUDP: includeUDP))
     }
 
-    private static func address(_ socket: in_sockinfo) -> String {
-        var local = socket.insi_laddr
-        var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
-        let v4 = socket.insi_vflag & UInt8(INI_IPV4) != 0, v6 = socket.insi_vflag & UInt8(INI_IPV6) != 0
-        if v4 && !v6 {
-            inet_ntop(AF_INET, &local.ina_46.i46a_addr4, &buffer, socklen_t(buffer.count))
-        } else {
-            inet_ntop(AF_INET6, &local.ina_6, &buffer, socklen_t(buffer.count))
-        }
-        return String(decoding: buffer.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    /// The helper's answer, or nil when it is not installed (its socket is missing, which fails at
+    /// once), does not answer or refuses.
+    func helperSockets(includeUDP: Bool) -> [HelperListeningSocket]? {
+        guard let response = fetch(HelperRequest(id: 1, operation: .otherListeningPorts, callerUID: getuid(), includeUDP: includeUDP)),
+              response.error == nil else { return nil }
+        return response.sockets
     }
 
-    private static func processName(_ pid: pid_t) -> String? {
-        var buffer = [CChar](repeating: 0, count: 2 * Int(MAXCOMLEN) + 1)
-        let length = proc_name(pid, &buffer, UInt32(buffer.count))
-        guard length > 0 else { return nil }
-        return String(decoding: buffer.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    /// Own sockets plus the helper's for processes not already read.
+    static func ports(own: [HelperListeningSocket], others: [HelperListeningSocket]?) -> [ListeningPort] {
+        let seen = Set(own.map(\.pid))
+        let all = own + (others ?? []).filter { !seen.contains($0.pid) }
+        return ListeningPort.grouped(all.map { ($0.port, $0.proto, $0.address, $0.pid, $0.name) })
     }
 }

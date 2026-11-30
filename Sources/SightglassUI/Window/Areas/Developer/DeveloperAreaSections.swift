@@ -30,12 +30,16 @@ struct WorktreesTable: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Worktrees")
             if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
-                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 56, .trailing),
-                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing), ("DERIVED", 70, .trailing), ("PROCS", 44, .trailing)])
+                // DerivedData is a column only when some worktree has it; an empty column says nothing.
+                let derived = worktrees.contains { !$0.derivedData.isEmpty }
+                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 64, .trailing),
+                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing)]
+                            + (derived ? [("DERIVED", 70, .trailing)] : []) + [("PROCS", 44, .trailing)])
                 VStack(spacing: 0) {
                     ForEach(worktrees) { w in
                         let selected = selection == .worktree(w.path)
-                        Button { selection = .worktree(w.path) } label: {
+                        // A second click on the selected row closes the detail.
+                        Button { selection = selected ? nil : .worktree(w.path) } label: {
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
@@ -43,11 +47,13 @@ struct WorktreesTable: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 InlineValue(shown: Shown.from(w.changedFiles) { String($0) }).frame(width: 64, alignment: .trailing)
-                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 56, alignment: .trailing)
+                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 64, alignment: .trailing)
                                 InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
                                     .frame(width: 84, alignment: .trailing)
                                 InlineValue(shown: .bytes(w.size)).frame(width: 70, alignment: .trailing)
-                                InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                if derived {
+                                    InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                }
                                 Text(String(w.activity.processes.count)).foregroundStyle(Tokens.Palette.text2).frame(width: 44, alignment: .trailing)
                             }
                             .font(Tokens.Typography.small).monospacedDigit()
@@ -65,10 +71,12 @@ struct WorktreesTable: View {
         }
     }
 
-    private func aheadBehind(_ w: Worktree) -> String {
+    static func aheadBehind(_ w: Worktree) -> String {
         guard let a = w.ahead.value, let b = w.behind.value else { return "—" }
-        return "\(a) \(b)"
+        return "↑\(a) ↓\(b)"
     }
+
+    private func aheadBehind(_ w: Worktree) -> String { Self.aheadBehind(w) }
 }
 
 struct AgentCards: View {
@@ -84,8 +92,8 @@ struct AgentCards: View {
                                 Text(a.tool).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                                 Spacer()
                                 if let state = a.activity.value {
-                                    Chip(text: state == .waiting ? "≈ waiting for you" : "≈ working", style: state == .waiting ? .warn : .plain)
-                                        .help(a.activityBasis)
+                                    Chip(text: state == .waiting ? "waiting" : "working", style: state == .waiting ? .warn : .plain)
+                                        .help("Inferred: \(a.activityBasis)")
                                 }
                             }
                             Text(DeveloperRows.shortPath(a.worktree ?? a.workingDirectory)).font(Tokens.Typography.small)
@@ -152,8 +160,10 @@ struct ContainersTable: View {
                             InlineValue(shown: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? ""), unit: "%") { Format.fixed($0, decimals: 1) })
                                 .frame(width: 54, alignment: .trailing)
                             InlineValue(shown: .bytes(c.figures?.memoryUsedBytes ?? .unavailable(c.figuresUnavailableReason ?? ""))).frame(width: 70, alignment: .trailing)
-                            Text(c.ports.map { String($0.hostPort) }.joined(separator: ",")).foregroundStyle(Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
-                            Text(c.health ?? "").foregroundStyle(c.health == "unhealthy" ? Tokens.Palette.crit : Tokens.Palette.text3).frame(width: 64, alignment: .trailing)
+                            Text(ContainersTable.portsText(c)).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize().frame(minWidth: 110, alignment: .trailing)
+                                .help(c.ports.map(\.dockerText).joined(separator: "\n"))
+                            let health = ContainersTable.health(c)
+                            Text(health ?? "").foregroundStyle(health == "unhealthy" ? Tokens.Palette.crit : Tokens.Palette.text3).frame(width: 64, alignment: .trailing)
                             if c.state == "running", let runtime {
                                 IconButton(symbol: "arrow.clockwise", label: String(localized: "Restart \(c.name)…")) { onRestart(c, runtime.endpoint) }
                             } else { Color.clear.frame(width: 28, height: 28) }
@@ -162,7 +172,7 @@ struct ContainersTable: View {
                         .padding(.horizontal, 10).padding(.vertical, 3)
                         .background(selection == .container(c.id) ? Tokens.Palette.accent.opacity(0.14) : .clear)
                         .contentShape(Rectangle())
-                        .onTapGesture { selection = .container(c.id) }
+                        .onTapGesture { selection = selection == .container(c.id) ? nil : .container(c.id) }
                         .contextMenu {
                             if let runtime { ContainerActionButtons(id: c.id, name: c.name, running: c.state == "running", runtime: runtime.endpoint, request: request) }
                         }
@@ -172,6 +182,17 @@ struct ContainersTable: View {
                 .card(radius: 12)
             }
         }
+    }
+}
+
+extension ContainersTable {
+    /// Health is a running container's: a stopped one keeps its last health check, which no longer applies.
+    static func health(_ c: ContainerInfo) -> String? { c.state == "running" ? c.health : nil }
+
+    /// The host ports, at most two and a count; the full list is in the cell's help.
+    static func portsText(_ c: ContainerInfo) -> String {
+        let ports = c.ports.map { String($0.hostPort) }
+        return ports.count <= 2 ? ports.joined(separator: ", ") : ports.prefix(2).joined(separator: ", ") + " +\(ports.count - 2)"
     }
 }
 
@@ -297,7 +318,7 @@ struct RuntimeDiskSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Runtime disk")
-            if !loaded { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
+            if !loaded && rows.isEmpty { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
             else if rows.isEmpty { EmptyLine(text: String(localized: "No container runtime found.")) }
             ForEach(rows) { row in
                 Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)

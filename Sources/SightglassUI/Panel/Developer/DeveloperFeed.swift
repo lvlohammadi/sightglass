@@ -166,9 +166,10 @@ final class PreviewDeveloperFeed: DeveloperFeed {
 
     func perform(_ action: DeveloperAction) async throws { performed.withLock { $0.append(action) } }
 
-    func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String] {
-        ["2026-11-29T10:00:01Z ready to accept connections", "2026-11-29T10:00:05Z checkpoint complete"]
-    }
+    /// The lines `logTail` returns.
+    static let sampleLog = ["2026-11-29T10:00:01Z ready to accept connections", "2026-11-29T10:00:05Z checkpoint complete"]
+
+    func logTail(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [String] { Self.sampleLog }
 
     func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow] {
         runtimes.map { RuntimeDiskRow(runtime: $0, disk: .measured(DeveloperPreviewData.disk)) }
@@ -245,6 +246,9 @@ final class DeveloperViewModel {
 
     /// Runtime disk use, read when a view asks (on open and every minute while it stays open).
     private(set) var disk: [RuntimeDiskRow] = []
+
+    /// Sets the disk rows directly, for renders and tests.
+    func receiveDisk(_ rows: [RuntimeDiskRow]) { disk = rows }
 
     func refreshDisk() async {
         let runtimes = update?.snapshot.runtimes.filter { $0.error == nil }.map(\.endpoint) ?? []
