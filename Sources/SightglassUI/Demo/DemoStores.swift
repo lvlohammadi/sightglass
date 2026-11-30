@@ -56,6 +56,28 @@ enum DemoJSON {
 
 enum DemoFixtures {
     static let home = "/Users/demo"
+
+    /// A local cluster with pods in mixed states; the metrics API answers for the running ones.
+    static var kubernetes: KubernetesState {
+        let none = "The metrics API did not answer"
+        return KubernetesState(context: "kind-atlas", server: "https://127.0.0.1:6443", namespaces: ["atlas", "default", "kube-system"], pods: [
+            KubernetesPod(namespace: "atlas", name: "api-6d8f7c9b4-k2m9x", state: "Running", ready: "1/1", restarts: 0,
+                          cpu: .measured(0.034), memoryBytes: .measured(148 << 20)),
+            KubernetesPod(namespace: "atlas", name: "search-indexer-7f5d6-p4q8w", state: "Pending", ready: "0/1", restarts: 0,
+                          cpu: .unavailable(none), memoryBytes: .unavailable(none)),
+            KubernetesPod(namespace: "atlas", name: "worker-58c9d7f6b-z7n3v", state: "CrashLoopBackOff", ready: "0/1", restarts: 9,
+                          cpu: .unavailable(none), memoryBytes: .unavailable(none)),
+            KubernetesPod(namespace: "kube-system", name: "coredns-5d78c9869d-8hj2s", state: "Running", ready: "1/1", restarts: 1,
+                          cpu: .measured(0.003), memoryBytes: .measured(22 << 20)),
+        ])
+    }
+
+    /// A context whose cluster is not on this Mac: named, never asked.
+    static var kubernetesRemote: KubernetesState {
+        KubernetesState(context: "staging", server: "https://k8s.example.com:6443",
+                        unreadReason: "The current context points at a cluster that is not on this Mac; Sightglass reads only local clusters",
+                        namespaces: [], pods: [])
+    }
     static let projects = "/Users/demo/Projects"
     static let gib: Double = 1_073_741_824
     static let mib: Double = 1_048_576
@@ -704,7 +726,7 @@ final class DemoDeveloperFeed: DeveloperFeed {
         PreviewDeveloperFeed.sampleProcesses
     }
 
-    func kubernetes() async -> KubernetesState? { nil }
+    func kubernetes() async -> KubernetesState? { DemoFixtures.kubernetes }
 
     /// Demo never runs a command: fixed output only.
     func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32 {

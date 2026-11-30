@@ -13,14 +13,21 @@ enum PackagesRows {
             .filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
     }
 
-    /// One hue per category, spread evenly around the wheel, so no two categories share a colour
-    /// however many there are.
+    /// One colour per category: eight hues chosen to stay apart (blue, purple, pink, orange,
+    /// yellow, teal, red, grey); beyond eight, hues spread evenly around the wheel.
     static func color(_ index: Int, of count: Int) -> Color {
-        Color(hue: hue(index, of: count), saturation: 0.58, brightness: 0.86)
+        if count <= palette.count { return Color(hue: palette[index].hue, saturation: palette[index].saturation, brightness: palette[index].brightness) }
+        return Color(hue: hue(index, of: count), saturation: 0.58, brightness: 0.86)
     }
 
+    static let palette: [(hue: Double, saturation: Double, brightness: Double)] = [
+        (0.58, 0.60, 0.88), (0.76, 0.55, 0.88), (0.93, 0.55, 0.90), (0.08, 0.65, 0.92),
+        (0.15, 0.70, 0.92), (0.47, 0.60, 0.78), (0.00, 0.62, 0.86), (0.60, 0.08, 0.70),
+    ]
+
     static func hue(_ index: Int, of count: Int) -> Double {
-        (0.58 + Double(index) / Double(max(count, 1))).truncatingRemainder(dividingBy: 1)
+        if count <= palette.count { return palette[index].hue }
+        return (0.58 + Double(index) / Double(max(count, 1))).truncatingRemainder(dividingBy: 1)
     }
 
     /// A command or path with the home folder written as `~`, as every other path in the area.
@@ -49,7 +56,21 @@ enum PackagesRows {
     }
 
     static func lastUsed(_ used: LastUsed, now: Date = Date()) -> Shown {
-        Shown.from(used.date) { Format.duration(seconds: max(0, now.timeIntervalSince($0))) + " ago" }
+        Shown.from(used.date) { ago(now.timeIntervalSince($0)) }
+    }
+
+    /// "now" under a minute, otherwise "3 h ago", "142 d ago": a zero second part is dropped.
+    static func ago(_ seconds: Double) -> String {
+        guard seconds.isFinite else { return "—" }
+        if seconds < 60 { return String(localized: "now") }
+        let text = Format.duration(seconds: seconds)
+        let trimmed = text.replacingOccurrences(of: " 0 h", with: "").replacingOccurrences(of: " 0 m", with: "")
+        return trimmed + " ago"
+    }
+
+    /// Whether any folder is hard-linked to files outside it, so the Linked column says something.
+    static func anyLinked(_ folders: [DependencyFolder]) -> Bool {
+        folders.contains { ($0.size?.hardLinkedOutsideBytes ?? 0) > 0 }
     }
 
     /// One line per suggestion, with the size.

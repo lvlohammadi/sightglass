@@ -44,7 +44,7 @@ public enum SnapshotRenderer {
         model.viewerAppeared()
         // The demo network model runs its canned speed test when first made; make it now, so the
         // result is in before the first image.
-        if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared }
+        if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared; DeveloperRows.displayHome = DemoFixtures.home }
         // Developer views draw fixture data: no folder, branch or container of this Mac appears
         // in an image, and every capture (the look variants too) shows the data, not "Reading…".
         // (Demo mode has its own developer data.)

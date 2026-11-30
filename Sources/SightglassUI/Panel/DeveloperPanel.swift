@@ -292,8 +292,8 @@ struct WorktreeLine: View {
     }
 }
 
-/// "repository / branch": only the repository gives way when space is short; the branch,
-/// which tells worktrees apart, stays whole.
+/// "repository / branch": the repository name stays whole; the branch is shortened from the
+/// middle only when the row is out of room.
 struct WorktreeTitle: View {
     var title: String
     var body: some View {
@@ -301,10 +301,10 @@ struct WorktreeTitle: View {
         let branch = parts.count > 1 ? parts.dropFirst().joined(separator: " / ") : title
         HStack(spacing: 0) {
             if parts.count > 1 {
-                Text(parts[0]).foregroundStyle(Tokens.Palette.text2).lineLimit(1).truncationMode(.tail)
+                Text(parts[0]).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
                 Text(" / ").foregroundStyle(Tokens.Palette.text3).fixedSize()
             }
-            Text(branch).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.head).layoutPriority(1)
+            Text(branch).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
         }
         .font(Tokens.Typography.bodyMedium)
         .help(title)

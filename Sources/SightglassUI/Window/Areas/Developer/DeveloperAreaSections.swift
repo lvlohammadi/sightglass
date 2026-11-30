@@ -30,8 +30,8 @@ struct WorktreesTable: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Worktrees")
             if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
-                // DerivedData is a column only when some worktree has it; an empty column says nothing.
-                let derived = worktrees.contains { !$0.derivedData.isEmpty }
+                // DerivedData is a column only when most worktrees have it; otherwise it is in the detail.
+                let derived = WorktreesTable.showsDerived(worktrees)
                 TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 64, .trailing),
                                       ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing)]
                             + (derived ? [("DERIVED", 70, .trailing)] : []) + [("PROCS", 44, .trailing)])
@@ -41,11 +41,9 @@ struct WorktreesTable: View {
                         // A second click on the selected row closes the detail.
                         Button { selection = selected ? nil : .worktree(w.path) } label: {
                             HStack(spacing: 10) {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
-                                    Text(DeveloperRows.status(w)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                                // One line: Changed and ↑ ↓ have their own columns.
+                                Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
+                                    .truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                                 InlineValue(shown: Shown.from(w.changedFiles) { String($0) }).frame(width: 64, alignment: .trailing)
                                 Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 64, alignment: .trailing)
                                 InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
@@ -69,6 +67,11 @@ struct WorktreesTable: View {
                 .card(radius: 12)
             }
         }
+    }
+
+    /// True when at least half the worktrees have DerivedData.
+    static func showsDerived(_ worktrees: [Worktree]) -> Bool {
+        !worktrees.isEmpty && worktrees.filter { !$0.derivedData.isEmpty }.count * 2 >= worktrees.count
     }
 
     static func aheadBehind(_ w: Worktree) -> String {
