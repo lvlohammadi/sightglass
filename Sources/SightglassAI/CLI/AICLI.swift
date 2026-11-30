@@ -13,17 +13,18 @@ public enum AICLI {
     """
 
     static let help = """
-    Usage: sightglass ai [models|usage|status] [options] [--json]
+    Usage: sightglass ai [models|usage|status|statusline] [options] [--json]
 
-      ai                 Everything below (provider status only with --provider)
+      ai                 Everything below (provider status only with --provider and --online)
       ai models          Local model servers: loaded models, memory, unload timer, the server's own cost
       ai usage           Claude Code, Codex and Cursor: the plan's limits from each tool's own source, ≈ local log counts
       ai statusline      For Claude Code's statusLine setting: keeps the plan's limits Claude Code passes in
-      ai status          Status pages of the providers named with --provider (none is contacted otherwise)
+      ai status          Status pages of the providers named with --provider, only with --online
 
       --endpoint <kind>@<port>   Also ask this local server (kind: ollama, lm-studio, openai-compatible)
       --speed-test <model>       models: run one speed test against <model> on the first server that lists it
       --provider <id>            status: read this provider's public status page (anthropic, openai, cursor, github)
+      --online                   Allows the provider status connection; the host contacted is printed (off otherwise)
       --interval <s>             models: seconds between the two samples a CPU rate needs (0.2 to 60, default 1)
       --now <time>               usage: read as if at this ISO 8601 time, so a closed window can be checked by hand
       --time-zone <id>           usage: count "today" in this zone (default: the Mac's)
@@ -38,6 +39,8 @@ public enum AICLI {
         var endpoints: [ModelServerEndpoint] = []
         var speedTestModel: String?
         var providers: [StatusProvider] = []
+        /// Provider status is an outbound connection, off unless asked for here.
+        var online = false
         var interval: Double = 1
         /// usage: run `codex app-server` now.
         var codexCLI = false
@@ -81,6 +84,8 @@ public enum AICLI {
                     let text = try value(a)
                     guard let z = TimeZone(identifier: text) else { throw Problem(message: "Unknown time zone \"\(text)\"") }
                     o.timeZone = z
+                case "--online":
+                    o.online = true
                 case "--provider":
                     let id = try value(a)
                     guard let p = StatusProvider.known.first(where: { $0.id == id }) else {
@@ -101,6 +106,9 @@ public enum AICLI {
                 i += 1
             }
             if o.speedTestModel != nil, o.sub != "models" { throw Problem(message: "--speed-test goes with ai models") }
+            if !o.providers.isEmpty, !o.online {
+                throw Problem(message: "Provider status contacts \(o.providers.compactMap { $0.summaryURL.host() }.joined(separator: ", ")); add --online to allow it")
+            }
             return o
         }
     }
@@ -162,7 +170,10 @@ public enum AICLI {
     }
 
     static func readStatus(_ providers: [StatusProvider]) async -> [ProviderStatus] {
-        await ProviderStatusMonitor(configuration: ProviderStatusConfiguration(enabled: providers)).poll()
+        guard !providers.isEmpty else { return [] }
+        // Says where it goes before going.
+        FileHandle.standardError.write(Data("Contacting \(providers.compactMap { $0.summaryURL.host() }.joined(separator: ", ")) for provider status.\n".utf8))
+        return await ProviderStatusMonitor(configuration: ProviderStatusConfiguration(enabled: providers)).poll()
     }
 
     // MARK: Commands
