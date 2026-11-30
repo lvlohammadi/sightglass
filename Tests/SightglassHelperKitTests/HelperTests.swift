@@ -29,23 +29,23 @@ import Testing
 
     @Test func anOperationOutsideTheListIsRefused() {
         #expect(throws: HelperCodec.Refusal.unreadable) {
-            try HelperCodec.request(from: line(#"{"version":1,"id":1,"operation":"run","callerUID":501}"#), peerUID: 501)
+            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"run","callerUID":501}"#), peerUID: 501)
         }
         #expect(throws: HelperCodec.Refusal.unreadable) { try HelperCodec.request(from: line("not json"), peerUID: 501) }
     }
 
     @Test func anotherProtocolVersionIsRefused() {
-        #expect(throws: HelperCodec.Refusal.wrongVersion(2)) {
-            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"hello"}"#), peerUID: 501)
+        #expect(throws: HelperCodec.Refusal.wrongVersion(1)) {
+            try HelperCodec.request(from: line(#"{"version":1,"id":1,"operation":"hello"}"#), peerUID: 501)
         }
     }
 
     @Test func aCallerCannotAskAsAnotherUser() {
         #expect(throws: HelperCodec.Refusal.wrongCaller) {
-            try HelperCodec.request(from: line(#"{"version":1,"id":1,"operation":"otherProcesses","callerUID":0}"#), peerUID: 501)
+            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"otherProcesses","callerUID":0}"#), peerUID: 501)
         }
         #expect(throws: HelperCodec.Refusal.wrongCaller) {
-            try HelperCodec.request(from: line(#"{"version":1,"id":1,"operation":"otherProcesses"}"#), peerUID: 501)
+            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"otherListeningPorts"}"#), peerUID: 501)
         }
     }
 
@@ -218,7 +218,7 @@ import Testing
     }
 
     @Test func aRefusalOrAnotherVersionFallsBackToo() {
-        for answer in [HelperResponse(id: 1, error: "refused: user 502"), HelperResponse(version: 2, id: 1, processes: [Self.other(400, "W")]),
+        for answer in [HelperResponse(id: 1, error: "refused: user 502"), HelperResponse(version: 1, id: 1, processes: [Self.other(400, "W")]),
                        HelperResponse(id: 99, processes: [Self.other(400, "W")])] {
             let source = HelperProcessSource(base: base, uid: 501, fetch: { _ in answer })
             #expect(source.sweep(includeThreads: false) == base.sweepValue)
@@ -236,5 +236,35 @@ import Testing
         #expect(HelperStatus.current(fetch: { _ in nil }, installed: true) == .notAnswering("No answer on its socket"))
         #expect(HelperStatus.current(fetch: { HelperResponse(id: $0.id, helperVersion: "1") }, installed: true) == .running(version: "1"))
         #expect(HelperStatus.current(fetch: { HelperResponse(version: 0, id: $0.id, helperVersion: "0") }, installed: true) == .outdated(helper: "0"))
+    }
+}
+
+
+@Suite struct HelperProtocolTwoTests {
+    func line(_ text: String) -> Data { Data(text.utf8) }
+
+    @Test func listeningPortsAreAskedAndAnsweredWithinTheCap() throws {
+        let request = try HelperCodec.request(from: line(#"{"version":2,"id":7,"operation":"otherListeningPorts","callerUID":501,"includeUDP":true}"#),
+                                              peerUID: 501)
+        #expect(request.operation == .otherListeningPorts && request.includeUDP == true)
+        let many = (0..<(HelperProtocol.maxSockets + 10)).map { HelperListeningSocket(port: 80, proto: "tcp", address: "*", pid: Int32($0), name: "d") }
+        var asked: (uid_t, Bool)?
+        let answer = HelperProcessReader.answer(request, helperVersion: "2", readPorts: { asked = ($0, $1); return many })
+        #expect(asked?.0 == 501 && asked?.1 == true)
+        #expect(answer.sockets?.count == HelperProtocol.maxSockets && answer.processes == nil)
+        // The answer survives the wire.
+        let decoded = try HelperCodec.response(from: HelperCodec.encode(answer))
+        #expect(decoded.sockets?.first == many.first)
+    }
+
+    @Test func versionOneProcessesDecodeWithoutAWorkingDirectory() throws {
+        let p = HelperProcess(pid: 5, parentPid: 1, uid: 0, startMicroseconds: 1, name: "d", path: nil, cpuTimeNanoseconds: 1,
+                              footprintBytes: 1, diskBytesRead: 0, diskBytesWritten: 0, energyNanojoules: 0, wakeups: 0, threadCount: 1,
+                              workingDirectory: "/srv")
+        var object = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? [String: Any])
+        #expect(object["workingDirectory"] as? String == "/srv")
+        object["workingDirectory"] = nil
+        let old = try JSONDecoder().decode(HelperProcess.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(old.workingDirectory == nil && old.pid == 5)
     }
 }
