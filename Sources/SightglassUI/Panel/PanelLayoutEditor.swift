@@ -48,6 +48,9 @@ struct PanelLayoutEditor: View {
         }
     }
 
+    /// Width of the S/M/L control, reserved on every row.
+    static let sizeSlot: CGFloat = 108
+
     private func row(_ block: PanelBlock) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "line.3.horizontal").foregroundStyle(Tokens.Palette.text3)
@@ -57,24 +60,30 @@ struct PanelLayoutEditor: View {
                 .accessibilityHidden(true)
             Text(block.kind.title).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 4)
-            if block.kind.sizes.count > 1 {
-                Segmented(options: block.kind.sizes.map { ($0, $0.short, true) },
-                          selection: Binding(get: { block.size }, set: { var b = block; b.size = $0; layout.update(b) }),
-                          label: String(localized: "Size"))
-                    .fixedSize()
-                    .help("Size: small, medium or large")
+            // Fixed slots for the size control and the options button, so every row lines its
+            // controls up in one column whether or not the block has them.
+            Color.clear.frame(width: Self.sizeSlot, height: 1).overlay(alignment: .trailing) {
+                if block.kind.sizes.count > 1 {
+                    Segmented(options: block.kind.sizes.map { ($0, $0.short, true) },
+                              selection: Binding(get: { block.size }, set: { var b = block; b.size = $0; layout.update(b) }),
+                              label: String(localized: "Size"))
+                        .fixedSize()
+                        .help("Size: small, medium or large")
+                }
             }
-            if block.kind.hasOptions {
-                Button {
-                    options = block.id
-                } label: { Image(systemName: "slider.horizontal.3") }
-                    .help("Options")
-                    .accessibilityLabel(String(localized: "Options for \(block.kind.title)"))
-                    .popover(isPresented: Binding(get: { options == block.id }, set: { if !$0 { options = nil } })) {
-                        BlockOptions(block: block) { layout.update($0) }
-                            .padding(14)
-                            .frame(width: 260)
-                    }
+            Color.clear.frame(width: 18, height: 1).overlay {
+                if block.kind.hasOptions {
+                    Button {
+                        options = block.id
+                    } label: { Image(systemName: "slider.horizontal.3") }
+                        .help("Options")
+                        .accessibilityLabel(String(localized: "Options for \(block.kind.title)"))
+                        .popover(isPresented: Binding(get: { options == block.id }, set: { if !$0 { options = nil } })) {
+                            BlockOptions(block: block) { layout.update($0) }
+                                .padding(14)
+                                .frame(width: 260)
+                        }
+                }
             }
             Button {
                 layout.remove(block.id)
@@ -83,7 +92,8 @@ struct PanelLayoutEditor: View {
         }
         .buttonStyle(.plain)
         .font(Tokens.Typography.small)
-        .padding(.horizontal, 8).padding(.vertical, 6)
+        .frame(height: 24)
+        .padding(.horizontal, 8).padding(.vertical, 4)
         .background(dragging == block.id ? Tokens.Palette.card2 : Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
         .accessibilityElement(children: .contain)

@@ -65,12 +65,14 @@ public enum SnapshotRenderer {
                           to: directory.appendingPathComponent("panel-\(module.rawValue)-\(scheme == .dark ? "dark" : "light").png"))
                 }
             }
+            // Settings › Menu bar draws its preview strip from this feed; the status bar fills it
+            // in the app, and here the sample does, so the strip shows figures and not dashes.
+            MenuBarPreviewFeed.shared.update(model.snapshot, health: model.health, history: Gallery.history(from: model.history))
             writeStatusItems(model: model, to: directory)
             await writeRegistered(model: model, coordinator: coordinator, gallery: gallery, to: directory)
             if gallery {
                 Gallery.writeMenuBar(model: model, to: directory)
                 writePanelGallery(model: model, coordinator: coordinator, to: directory)
-                MenuBarPreviewFeed.shared.update(model.snapshot, health: model.health, history: Gallery.history(from: model.history))
                 write(SymbolSheet(model: model), scheme: .dark, appearance: .darkAqua, to: directory.appendingPathComponent("symbols-dark.png"))
                 write(SymbolSheet(model: model), scheme: .light, appearance: .aqua, to: directory.appendingPathComponent("symbols-light.png"))
             }
