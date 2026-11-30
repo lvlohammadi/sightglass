@@ -615,6 +615,9 @@
     "Cached" : {
 
     },
+    "Cached files, freed by macOS when needed" : {
+
+    },
     "Cancel" : {
 
     },
@@ -859,6 +862,9 @@
 
     },
     "Estimate" : {
+
+    },
+    "Estimates: memory shared between apps is counted in each, and macOS decides what it reclaims." : {
 
     },
     "Events in range" : {
@@ -1257,6 +1263,9 @@
 
     },
     "Memory used" : {
+
+    },
+    "Memory used over the last hour, with the stretches under pressure marked" : {
 
     },
     "Memory: %arg used. %arg" : {
@@ -1728,6 +1737,9 @@
     "Pressure —" : {
 
     },
+    "Pressure, last hour" : {
+
+    },
     "Previous" : {
 
     },
@@ -1789,6 +1801,9 @@
 
     },
     "Quit" : {
+
+    },
+    "Quit %arg" : {
 
     },
     "Quit %arg?" : {
@@ -2183,6 +2198,9 @@
     "Step forward" : {
 
     },
+    "Stop %arg, idle" : {
+
+    },
     "Stop %arg?" : {
 
     },
@@ -2459,6 +2477,9 @@
     "What is using this Mac, and why." : {
 
     },
+    "What would free memory" : {
+
+    },
     "When" : {
 
     },
@@ -2529,6 +2550,9 @@
 
     },
     "above" : {
+
+    },
+    "amber warning · red critical" : {
 
     },
     "band: usual here" : {
