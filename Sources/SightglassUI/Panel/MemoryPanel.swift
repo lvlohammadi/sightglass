@@ -80,8 +80,7 @@ struct MemoryPanel: View {
         }
         .onChange(of: range, initial: true) { _, new in
             graphPlayhead.reset()
-            recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore)
-            recordedOwners.load(.memory, band: .memoryUsed, range: new, store: model.historyStore)
+            loadRecorded(new)
             model.requestOwnerWindow(new == .hour ? .memory : nil)
             baseline.load(.series(.memoryUsed), span: new.span, store: model.historyStore)
         }
@@ -91,11 +90,21 @@ struct MemoryPanel: View {
         .onChange(of: listMode) { _, mode in
             pastProcesses.load(.memory, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
         }
+        // Sideways scroll pans a recorded range; a pinch steps between ranges.
+        .onChange(of: graphPlayhead.panOffset) { _, _ in loadRecorded(range) }
+        .graphNavigation(range: $range, playhead: graphPlayhead)
         .onDisappear { recorded.clear(); recordedOwners.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
     }
 
     private var pastInterval: DateInterval? { RecordedProcesses.interval(playhead: graphPlayhead, range: range) }
 
+
+    /// The recorded range's series and owners, ending `panOffset` before now.
+    private func loadRecorded(_ range: GraphRange) {
+        let end = Date().addingTimeInterval(graphPlayhead.panOffset)
+            recorded.load([.memoryUsed, .swapUsed], range: range, store: model.historyStore, now: end)
+            recordedOwners.load(.memory, band: .memoryUsed, range: range, store: model.historyStore, now: end)
+    }
     private func legend(_ title: String, _ color: Color) -> some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)

@@ -33,3 +33,34 @@ import Testing
         #expect(RecordedOwners.window(empty, band: nil, interval: interval, slots: 4) == nil)
     }
 }
+
+/// Arrow keys, sideways scroll and pinch on a panel graph.
+@MainActor @Suite struct GraphNavigationTests {
+    @Test func panStaysBetweenNowAndAWeekBack() {
+        let playhead = GraphPlayhead()
+        playhead.pan(by: 3_600)
+        #expect(playhead.panOffset == 0)
+        playhead.pan(by: -7_200)
+        #expect(playhead.panOffset == -7_200)
+        playhead.pan(by: -30 * 86_400)
+        #expect(playhead.panOffset == -7 * 86_400)
+        playhead.reset()
+        #expect(playhead.panOffset == 0)
+    }
+
+    @Test func pinningStepsWithoutTogglingOff() {
+        let playhead = GraphPlayhead()
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        playhead.pin(at: t)
+        playhead.pin(at: t.addingTimeInterval(60))
+        #expect(playhead.past == t.addingTimeInterval(60))
+    }
+
+    @Test func pinchRequestsAreClearedOnceApplied() {
+        let playhead = GraphPlayhead()
+        playhead.zoom(1)
+        #expect(playhead.zoomRequest == 1)
+        playhead.clearZoom()
+        #expect(playhead.zoomRequest == 0)
+    }
+}

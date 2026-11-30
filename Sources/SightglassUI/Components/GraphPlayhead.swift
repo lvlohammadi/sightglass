@@ -16,8 +16,33 @@ final class GraphPlayhead {
     private(set) var pinned = false
     private(set) var selection: DateInterval?
 
+    /// How far a recorded range is panned back from now, in seconds (zero or less).
+    private(set) var panOffset: TimeInterval = 0
+    /// A pinch asked for a narrower (-1) or wider (+1) range; the panel applies and clears it.
+    private(set) var zoomRequest = 0
+
     /// A moment the panel should show instead of now: pinned, or a selection's end.
     var past: Date? { pinned ? time : nil }
+
+    /// Pins the playhead at `moment` (arrow-key stepping), without toggling it off.
+    func pin(at moment: Date) {
+        time = moment
+        pinned = true
+        selection = nil
+    }
+
+    /// Whether the graph shows a recorded range, the only kind that pans; live and 1 h end now.
+    var pannable = true
+
+    /// Pans a recorded range by `seconds` (negative is back in time), never past now or a week back.
+    func pan(by seconds: TimeInterval) {
+        guard pannable else { return }
+        let next = min(0, max(panOffset + seconds, -7 * 86_400))
+        if next != panOffset { panOffset = next }
+    }
+
+    func zoom(_ direction: Int) { zoomRequest = direction }
+    func clearZoom() { zoomRequest = 0 }
 
     func hover(_ moment: Date?) {
         guard !pinned else { return }
@@ -43,6 +68,7 @@ final class GraphPlayhead {
         time = nil
         pinned = false
         selection = nil
+        panOffset = 0
     }
 
     /// The index of the time nearest `moment` in `times`.
@@ -85,6 +111,17 @@ struct PlayheadBar: View {
             .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.accentText)
             .padding(.horizontal, 4)
             StretchSummaryCard(stretch: selection, model: model)
+        } else if playhead.past == nil, playhead.panOffset < 0 {
+            // Panned back: say where the graph ends, and offer the way back to now.
+            HStack {
+                Text("Ending \(Date().addingTimeInterval(playhead.panOffset).formatted(.dateTime.weekday(.abbreviated).hour().minute()))")
+                    .font(Tokens.Typography.smallSemibold).monospacedDigit().foregroundStyle(Tokens.Palette.text1)
+                Spacer()
+                Button("Now") { playhead.reset() }
+                    .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.horizontal, 4)
         } else if let time = playhead.past {
             HStack {
                 Text("At \(time.formatted(.dateTime.hour().minute().second()))").font(Tokens.Typography.smallSemibold)
@@ -181,5 +218,31 @@ struct StretchSummaryCard: View {
         if let minutes = s.coreMinutes { parts.append(String(localized: "\(Format.trimmed(minutes)) core-min")) }
         if let wh = s.wattHours { parts.append(String(localized: "\(Format.trimmed(wh)) Wh")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Keyboard and trackpad on a panel graph (DESIGN.md 7.1.1): a pinch steps to the next
+/// narrower or wider range, and a new range starts from now again.
+struct GraphNavigation: ViewModifier {
+    @Binding var range: GraphRange
+    var playhead: GraphPlayhead
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: range, initial: true) { _, new in playhead.pannable = new.isRecorded }
+            .onChange(of: playhead.zoomRequest) { _, request in
+            guard request != 0 else { return }
+            playhead.clearZoom()
+            let ranges = GraphRange.allCases.filter(\.isAvailable)
+            guard let i = ranges.firstIndex(of: range) else { return }
+            let next = min(max(i + request, 0), ranges.count - 1)
+            if next != i { range = ranges[next] }
+        }
+    }
+}
+
+extension View {
+    func graphNavigation(range: Binding<GraphRange>, playhead: GraphPlayhead) -> some View {
+        modifier(GraphNavigation(range: range, playhead: playhead))
     }
 }

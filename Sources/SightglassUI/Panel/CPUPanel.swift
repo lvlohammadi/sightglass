@@ -46,8 +46,7 @@ struct CPUPanel: View {
             playhead = nil; pinned = false
             graphPlayhead.reset()
             model.requestOwnerWindow(new == .hour ? .cpu : nil)
-            recorded.load([.cpuTotal, .gpuUtilization], range: new, store: model.historyStore)
-            recordedOwners.load(.cpuTime, band: .cpuTotal, range: new, store: model.historyStore)
+            loadRecorded(new)
             baseline.load(.series(.cpuTotal), span: new.span, store: model.historyStore)
         }
         .onChange(of: pastInterval) { _, interval in
@@ -56,6 +55,9 @@ struct CPUPanel: View {
         .onChange(of: listMode) { _, mode in
             pastProcesses.load(.cpuTime, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
         }
+        // Sideways scroll pans a recorded range; a pinch steps between ranges.
+        .onChange(of: graphPlayhead.panOffset) { _, _ in loadRecorded(range) }
+        .graphNavigation(range: $range, playhead: graphPlayhead)
         .onDisappear { model.requestOwnerWindow(nil); recorded.clear(); recordedOwners.clear(); graphPlayhead.reset() }
         .processList(active: listMode == .processes || !expanded.isEmpty, model: model)
         .clusterFrequency(model: model)
@@ -97,6 +99,13 @@ struct CPUPanel: View {
     }
 
     /// The last hour stacked by owner, with a playhead and one activity strip per owner.
+
+    /// The recorded range's series and owners, ending `panOffset` before now.
+    private func loadRecorded(_ range: GraphRange) {
+        let end = Date().addingTimeInterval(graphPlayhead.panOffset)
+            recorded.load([.cpuTotal, .gpuUtilization], range: range, store: model.historyStore, now: end)
+            recordedOwners.load(.cpuTime, band: .cpuTotal, range: range, store: model.historyStore, now: end)
+    }
     private func history(_ window: HistoryWindow, cores: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HistoryGraph(window: window, color: Tokens.Palette.cpu, ceiling: Double(max(cores, 1)), playhead: $playhead, pinned: $pinned)

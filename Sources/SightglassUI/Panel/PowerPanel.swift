@@ -132,15 +132,24 @@ struct PowerPanel: View {
         }
         .onChange(of: range, initial: true) { _, new in
             graphPlayhead.reset()
-            recorded.load([.systemEnergy], range: new, store: model.historyStore)
-            recordedOwners.load(.energy, band: .systemEnergy, range: new, store: model.historyStore)
+            loadRecorded(new)
             model.requestOwnerWindow(new == .hour ? .energy : nil)
         }
+        // Sideways scroll pans a recorded range; a pinch steps between ranges.
+        .onChange(of: graphPlayhead.panOffset) { _, _ in loadRecorded(range) }
+        .graphNavigation(range: $range, playhead: graphPlayhead)
         .onDisappear { recorded.clear(); recordedOwners.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
         .gpuPower(model: model)
     }
 
     /// "Not connected" only when the battery said so; any other missing reading is a dash.
+
+    /// The recorded range's series and owners, ending `panOffset` before now.
+    private func loadRecorded(_ range: GraphRange) {
+        let end = Date().addingTimeInterval(graphPlayhead.panOffset)
+            recorded.load([.systemEnergy], range: range, store: model.historyStore, now: end)
+            recordedOwners.load(.energy, band: .systemEnergy, range: range, store: model.historyStore, now: end)
+    }
     private func adapterText(_ b: BatteryVitals) -> Shown {
         if let watts = b.adapterWatts.value { return Shown(text: Format.power(watts).text) }
         if b.isOnACPower.value == false { return Shown(text: String(localized: "Not connected")) }

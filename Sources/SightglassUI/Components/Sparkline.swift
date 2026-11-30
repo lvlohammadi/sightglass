@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Where the points of a series fall in a rectangle. Pure, so the gap and scaling rules
@@ -267,6 +268,8 @@ struct GraphScrubber: View {
     /// The graph's width, stored when it changes, so a one-second update reads no geometry.
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
+    /// Scroll and pinch while the pointer is over the graph; removed when it leaves.
+    @State private var monitor: GraphEventMonitor?
 
     var body: some View {
         Color.clear
@@ -277,11 +280,19 @@ struct GraphScrubber: View {
                 case .active(let location):
                     index = SeriesLayout.index(atX: location.x, count: min(values.count, slots), slots: slots, width: width)
                     playhead?.hover(time(at: index))
+                    if monitor == nil, let playhead { monitor = GraphEventMonitor(playhead: playhead, step: bucketSeconds) }
                 case .ended:
                     index = nil
                     playhead?.hover(nil)
+                    monitor = nil
                 }
             }
+            .onDisappear { monitor = nil }
+            // Left and right step the pinned moment one bucket at a time.
+            .focusable(playhead != nil)
+            .focusEffectDisabled()
+            .onKeyPress(.leftArrow) { step(-1) }
+            .onKeyPress(.rightArrow) { step(1) }
             .gesture(playhead == nil ? nil : DragGesture(minimumDistance: 0)
                 .onChanged { value in
                     if dragStart == nil { dragStart = value.startLocation.x }
@@ -323,6 +334,21 @@ struct GraphScrubber: View {
 
     private var shownTimes: [Date] { Array(times.suffix(min(values.count, slots))) }
 
+    /// Seconds per bucket, from the times; zero when there are fewer than two.
+    private var bucketSeconds: TimeInterval {
+        let t = shownTimes
+        return t.count > 1 ? t[1].timeIntervalSince(t[0]) : 0
+    }
+
+    private func step(_ direction: Int) -> KeyPress.Result {
+        guard let playhead, !shownTimes.isEmpty else { return .ignored }
+        let current = playhead.past.flatMap { GraphPlayhead.index(of: $0, in: shownTimes) } ?? (shownTimes.count - 1)
+        let next = min(max(current + direction, 0), shownTimes.count - 1)
+        playhead.pin(at: shownTimes[next])
+        index = next
+        return .handled
+    }
+
     private func time(at index: Int?) -> Date? {
         guard let index, shownTimes.indices.contains(index) else { return nil }
         return shownTimes[index]
@@ -359,5 +385,40 @@ struct GraphScrubber: View {
         let time = shownTimes.indices.contains(index) ? shownTimes[index].formatted(.dateTime.hour().minute().second()) : ""
         let text = value.map(format) ?? "—"
         return time.isEmpty ? text : "\(text) · \(time)"
+    }
+}
+
+/// Sideways scroll pans a recorded range, a pinch changes the range, both only while the
+/// pointer is over one graph. Vertical scrolling passes through to the panel.
+@MainActor
+final class GraphEventMonitor {
+    private var token: Any?
+    private var magnification: CGFloat = 0
+
+    init(playhead: GraphPlayhead, step: TimeInterval) {
+        token = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify]) { [weak self] event in
+            guard let self else { return event }
+            switch event.type {
+            case .scrollWheel where abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) && step > 0:
+                // Content follows the fingers: a swipe right shows earlier time.
+                let points = event.hasPreciseScrollingDeltas ? event.scrollingDeltaX / 4 : event.scrollingDeltaX
+                playhead.pan(by: -Double(points) * step)
+                return nil
+            case .magnify:
+                magnification += event.magnification
+                if event.phase == .ended || event.phase == .cancelled { magnification = 0 }
+                if abs(magnification) > 0.25 {
+                    playhead.zoom(magnification > 0 ? -1 : 1)
+                    magnification = 0
+                }
+                return nil
+            default:
+                return event
+            }
+        }
+    }
+
+    isolated deinit {
+        if let token { NSEvent.removeMonitor(token) }
     }
 }
