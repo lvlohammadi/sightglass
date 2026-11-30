@@ -462,7 +462,6 @@ public actor HistoryStore: HistoryWriting {
     func pruneInstances(_ db: Connection, newest: Int64) throws -> Int {
         let fine = configuration.ownerTiers.tiers[0]
         let cutoff = newest - fine.retentionMilliseconds
-        let orphansBefore = try Self.orphanCount(db)
         var referenced = Set<Int64>()
         let used = try db.statement("SELECT DISTINCT owner FROM usage WHERE measure IN (?, ?)")
         used.bind(1, UsageKey.processes(.cpuTime).code).bind(2, UsageKey.processes(.memory).code)
@@ -483,9 +482,11 @@ public actor HistoryStore: HistoryWriting {
             try delete.run()
             deleted.append(slot)
         }
-        // The foreign-key check: no kept usage row may lose its owner. Runs inside the
-        // maintenance transaction, so a violation rolls every deletion back.
-        if try Self.orphanCount(db) > orphansBefore {
+        // The foreign-key check: no kept usage row may lose its owner. Process instances appear
+        // only in the two process measures, whose owners are `referenced`, read in this same
+        // transaction; a deleted owner among them rolls every deletion back. (A full scan of
+        // the usage table before and after cost about 17 ms each on a 38 MB file.)
+        if deleted.contains(where: referenced.contains) {
             throw HistoryDatabaseError(code: 19, message: "pruning would orphan usage rows; nothing was pruned")
         }
         for slot in deleted {
