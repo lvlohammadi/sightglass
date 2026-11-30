@@ -33,6 +33,16 @@ other users' processes are still not listed (the tool still says they need eleva
 while `netstat` run from Terminal shows them). "Status on 2026-11-30" below rechecks this and adds new findings; the sections after it are the
 audit as it was done, at `07a46eb` and `112fc73`.
 
+## The three failures of the full run at 461aede (resolved 2026-11-30)
+
+| Check | Who was wrong | Cause | Proof |
+|---|---|---|---|
+| `cpu.performanceFrequencyHz` under load | **The app** | IOReport has two channels per cluster, `PCPU`/`ECPU` and `PCPM`/`ECPM`; the source summed both. `PCPU` stays in its top state (4,056 MHz) whatever the load; only `PCPM` follows the clock the cores run at. The figure was their mean, +6.7% | Under 1, 3, 4 and 5 busy P cores the kernel's cycle counters of the busy processes read 3,575–3,576 MHz, `PCPM` 3,576, `PCPU` 4,056. The source now uses the `…CPM` channels (`ClusterFrequencyCalculator.residency`); a fixture test with the real states gives 3,576 and 2,640 MHz. After the fix the command reported 3,576 MHz in four of four rounds against 3,576 from the counters |
+| `history: load child core-seconds` | **The app** | Two causes. (1) Every copy of the app with its own bundle identifier (release, development and measurement builds) passes its own single-instance lock and records into the same database: during the check, three copies were recording, and 5-second buckets held 8–11 samples covering 30–56 s of windows, so a 40-second range showed 53.9 core-seconds for a process that used 39.7 (`ps`). (2) A sample's whole window was put in the bucket of its end, so a range that is not a whole number of sweeps was charged for up to one sweep before its start | (1) The database's own process list shows `SightglassApp` and `SightglassPerf` running beside the owner's copy in exactly the minutes where buckets hold several samples; with one recorder, buckets hold one sample of about 10 s. Fixed with a lock per database file (`RecorderLock`, taken before recording; a second copy only reads); test `aSecondRecorderOfTheSameDatabaseIsRefused`, and `twoRecordersOfOneDatabaseDoubleTheUsage` keeps the cause as a fixture. (2) The recorder cuts samples at bucket boundaries (`UsageSample.split`); tests show 45 core-seconds in a 45-second range at one core (50 before), exact conservation, memory kept whole. The verifier's span is now whole buckets |
+| `memory.swapGrowthBytesPerSecond` (once) | **The check** | Its reference was the change in `vm.swapusage` over the whole command (about 1.5 s) while Sightglass's figure covers its stated 1-second window; swap moves in bursts | The reference is now `vm.swapusage` read every 10 ms, bracketed by the reads around each edge of the stated window (unit tests `LevelChangeBracket`); the longer-window rate stays as an info row |
+
+Background per-app network recording (off by default since pull request 79) is not used by any check: `net apps` samples in the command itself.
+
 ## Status on 2026-11-30 (`df6fc92`): defects, newer numbers, the three load failures
 
 Checked with short smoke rounds only (1 idle and 1 load round), on a Mac saturated by other

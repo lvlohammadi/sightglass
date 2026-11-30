@@ -149,14 +149,24 @@ final class RecordedHistoryStore {
 
     @ObservationIgnored private var recording: Task<Void, Never>?
     @ObservationIgnored private var recorder: HistoryRecorder?
+    @ObservationIgnored private var recorderLock: RecorderLock?
 
     /// Records every snapshot the sampler publishes into the SQLite store, until `stopRecording`.
     /// What a snapshot carries, and so what is recorded and how finely, follows the
     /// performance mode (`recordedSeries`).
     func startRecording(from sampler: Sampler, configuration: HistoryConfiguration = HistoryConfiguration()) {
         guard recording == nil else { return }
+        // One recorder per database: another copy of the app (another bundle identifier, so its own
+        // single-instance lock) may already be recording this file. Then this copy only reads.
+        guard let lock = RecorderLock.claim(database: configuration.fileURL) else {
+            let holder = RecorderLock.holder(database: configuration.fileURL).map { " (process \($0))" } ?? ""
+            Log.history.notice("Another Sightglass is recording this history\(holder, privacy: .public); this copy only reads it")
+            return
+        }
+        recorderLock = lock
         let store: HistoryStore
         do { store = try HistoryStore(configuration: configuration) } catch {
+            recorderLock = nil
             Log.history.error("History could not be opened for recording: \(String(describing: error), privacy: .private)")
             state = .unavailable(reason: "History could not be opened: \(error)")
             return
@@ -188,6 +198,7 @@ final class RecordedHistoryStore {
         recording?.cancel()
         recording = nil
         await recorder?.stop()
+        recorderLock = nil
     }
 }
 

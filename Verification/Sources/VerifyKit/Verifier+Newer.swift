@@ -111,10 +111,13 @@ extension Verifier {
     // MARK: Recorded history
 
     /// The app's recorded history must show the load the tool is making, at the right time and size.
-    /// Reads the database the owner's running app writes (read only). The span is 40 s ending 10 s ago,
-    /// inside the load phase, so the recorder has flushed it.
+    /// Reads the database the owner's running app writes (read only). The span is 40 s of whole buckets
+    /// ending 10–15 s ago, inside the load phase, so the recorder has flushed it. It is right only while
+    /// one copy of the app records that database (see `RecorderLock` in SightglassHistory).
     func historyRound() {
-        let end = (Clock.wall() - 10).rounded(.down), start = end - 40
+        // Whole 5-second buckets (the store's finest owner tier), ending at least 10 s ago so they are
+        // written: the history sums exactly these buckets, and the reference covers the same span.
+        let end = ((Clock.wall() - 10) / 5).rounded(.down) * 5, start = end - 40
         let iso = ISO8601DateFormatter()
         // `history --from/--to` accepts whole seconds only (its own JSON prints fractions).
         iso.formatOptions = [.withInternetDateTime]

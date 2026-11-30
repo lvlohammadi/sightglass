@@ -196,8 +196,16 @@ extension Verifier {
         add(Observation("memory.swapTotalBytes", reference: "sysctl vm.swapusage", unit: .bytes,
                         sightglass: m["swapTotalBytes"].reading, ref: s2?.total, tolerance: 1_048_576))
         let swapRate = (s1?.used).flatMap { a in (s2?.used).map { b in (b - a) / max(postSys.started - preSys.started, 0.001) } }
-        add(Observation("memory.swapGrowthBytesPerSecond", reference: "Δ vm.swapusage ÷ Δt", unit: .bytesPerSecond,
-                        sightglass: m["swapGrowthBytesPerSecond"].reading, ref: swapRate, tolerance: 2_097_152))
+        // The rate over the whole command (≈1.5 s) is context only: swap moves in bursts, so a burst inside
+        // Sightglass's 1 s window gives another rate over a longer one. The check is the same window.
+        add(Observation("memory.swapGrowthBytesPerSecond", reference: "Δ vm.swapusage ÷ Δt over the whole command", unit: .bytesPerSecond,
+                        sightglass: m["swapGrowthBytesPerSecond"].reading, ref: swapRate, tolerance: 2_097_152).info())
+        if let w = stated["memory"], let range = recorder.swapGrowthRange(from: w.start, to: w.end) {
+            add(Observation("memory.swapGrowthBytesPerSecond", reference: "vm.swapusage read every 10 ms, bracket over the stated window",
+                            unit: .bytesPerSecond, sightglass: m["swapGrowthBytesPerSecond"].reading,
+                            ref: (range.lowerBound + range.upperBound) / 2, tolerance: 1_048_576, toleranceText: "±1 MiB/s outside bracket",
+                            bracket: range))
+        }
 
         let p1 = SysctlText.values(preSys.output)["kern.memorystatus_vm_pressure_level"]
         let p2 = SysctlText.values(postSys.output)["kern.memorystatus_vm_pressure_level"]

@@ -117,6 +117,13 @@ public enum Native {
         return (pt > 0.05 ? pc / pt : nil, et > 0.05 ? ec / et : nil)
     }
 
+    /// `vm.swapusage` used bytes, read directly.
+    public static func swapUsed() -> Double? {
+        var usage = xsw_usage()
+        var size = MemoryLayout<xsw_usage>.size
+        return sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0 ? Double(usage.xsu_used) : nil
+    }
+
     /// CPU time and energy of one of this tool's own processes.
     public static func rusage(_ pid: Int32) -> (cpuSeconds: Double, energyJoules: Double)? {
         var info = rusage_info_v6()
@@ -168,6 +175,7 @@ public struct CounterSample: Sendable {
     public var disk: (read: Double, written: Double)?
     public var gpu: (utilization: Double?, memory: Double?)
     public var children: [Int32: Double]   // CPU seconds of this tool's load children
+    public var swapUsed: Double? = nil
 }
 
 /// Reads the counters every few milliseconds in the background, so each reference can be
@@ -202,7 +210,8 @@ public final class TickRecorder: @unchecked Sendable {
                 var children: [Int32: Double] = [:]
                 for pid in pids { if let r = Native.rusage(pid) { children[pid] = r.cpuSeconds } }
                 let s = CounterSample(time: Clock.wall(), ticks: Native.coreTicks(), interfaces: Native.interfaceBytes(),
-                                      disk: io.diskTotals(), gpu: skipGPU ? (nil, nil) : io.gpu(), children: children)
+                                      disk: io.diskTotals(), gpu: skipGPU ? (nil, nil) : io.gpu(), children: children,
+                                      swapUsed: Native.swapUsed())
                 lock.lock()
                 samples.append(s)
                 // Keep the last two minutes.
@@ -285,6 +294,20 @@ public final class TickRecorder: @unchecked Sendable {
         func v(_ x: CounterSample) -> Double? { x.disk.map { read ? $0.read : $0.written } }
         guard let s0 = v(a0), let s1 = v(b0), let e0 = v(a1), let e1 = v(b1) else { return nil }
         return Self.counterRange(start: start, end: end, before: (s0, s1), after: (e0, e1))
+    }
+
+    /// The range a level's change per second can take between two instants, from the reads on either
+    /// side of each: the level at the start lies between its two reads, likewise at the end.
+    public static func levelChangeRange(start: Double, end: Double, before s: (Double, Double), after e: (Double, Double)) -> ClosedRange<Double>? {
+        guard end > start else { return nil }
+        let low = (min(e.0, e.1) - max(s.0, s.1)) / (end - start), high = (max(e.0, e.1) - min(s.0, s.1)) / (end - start)
+        return low...high
+    }
+
+    public func swapGrowthRange(from start: Double, to end: Double) -> ClosedRange<Double>? {
+        guard let (a0, b0) = bounds(start), let (a1, b1) = bounds(end),
+              let s0 = a0.swapUsed, let s1 = b0.swapUsed, let e0 = a1.swapUsed, let e1 = b1.swapUsed else { return nil }
+        return Self.levelChangeRange(start: start, end: end, before: (s0, s1), after: (e0, e1))
     }
 
     /// GPU utilisation readings (each the driver's ~10 ms figure) taken inside a window, for its average.
