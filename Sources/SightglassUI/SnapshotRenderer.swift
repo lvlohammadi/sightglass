@@ -350,7 +350,7 @@ public enum SnapshotRenderer {
             window.setFrameOrigin(NSPoint(x: screen.frame.minX + 40, y: screen.frame.minY + 40))
             RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         }
-        if behindDesktop, let image = ownWindowImage(window) {
+        if behindDesktop, NSScreen.main != nil, let image = ownWindowImage(window) {
             if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]), (try? png.write(to: url)) != nil {
                 window.orderOut(nil)
                 NSApp.setActivationPolicy(.prohibited)
