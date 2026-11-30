@@ -279,3 +279,12 @@ func fixture(_ name: String) throws -> String {
         #expect(Verifier.spearman([(1, 1)]) == nil)
     }
 }
+
+@Suite struct DiskUnits {
+    @Test func purgeableInMegabytesIsNotGigabytes() {
+        #expect(Verifier.decimalGB("482 MB") == 0.482)
+        #expect(Verifier.decimalGB("12.8 GB") == 12.8)
+        #expect(Verifier.decimalGB("1.2 TB") == 1_200)
+        #expect(Verifier.decimalGB("x") == nil)
+    }
+}

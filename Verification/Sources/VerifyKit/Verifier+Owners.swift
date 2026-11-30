@@ -6,7 +6,19 @@ extension Verifier {
 
     /// `sightglass top --processes --json` against ps CPU time and footprint(1).
     func processesRound(index: Int) {
+        // The processes using CPU now are read every 10 ms during the command, like the load
+        // children, so each is compared over Sightglass's own window. `ps` over the whole
+        // command (its launch included) is a different window: a bursty idle process can use
+        // 5 points more or less in it, which is the window, not the reading.
+        let warm = PS.parse(sh("/bin/ps", "-A", "-o", "pid=,time=,rss=").output)
+        Thread.sleep(forTimeInterval: 0.5)
         let pre = sh("/bin/ps", "-A", "-o", "pid=,time=,rss=")
+        let busy = PS.parse(pre.output).compactMap { pid, row in (warm[pid].map { row.cpu > $0.cpu } ?? false) ? pid : nil }
+        // Idle phase only: under load, reading 40 more processes every 10 ms competes with the
+        // load children for the same cores and disturbs their own check.
+        let watched = (load?.cpuPids ?? []) + (load == nil ? Array(busy.prefix(40)) : [])
+        recorder.setChildren(watched)
+        defer { recorder.setChildren(load?.cpuPids ?? []) }
         let loadBefore = loadRusage()
         let sg = RunningCommand(options.sightglass, ["top", "--sample", "--processes", "--json", "--count", "500", "--interval", String(options.topInterval)])
         let r = sg.wait()
@@ -25,11 +37,23 @@ extension Verifier {
             map[pid] = row["owner"].string
             byFootprint.append((pid, row["footprintBytes"].double ?? 0))
             guard let x = a[pid], let y = b[pid], y.cpu >= x.cpu else { continue }
-            let refCPU = (y.cpu - x.cpu) / dt
             let sgCPU = row["cpu"].double ?? 0
-            if max(refCPU, sgCPU) >= 0.01 {
-                add(Observation("process cpu (each process ≥ 1%)", reference: "ps TIME before and after (longer window)", unit: .oneCore,
-                                sightglass: sgCPU, ref: refCPU, tolerance: 0.02, toleranceText: "±2 points (PRD §9)"))
+            let windows = Self.placements(started: r.started, ended: r.ended, interval: Double(options.topInterval))
+                .compactMap { recorder.childCPU(pid, from: $0.start, to: $0.end) }
+            if !windows.isEmpty, !(load?.cpuPids.contains(pid) ?? false) {
+                let ref = windows.sorted()[windows.count / 2]
+                if max(ref, sgCPU) >= 0.01 {
+                    add(Observation("process cpu (each process ≥ 1%)", reference: "proc_pid_rusage every 10 ms, Sightglass's window", unit: .oneCore,
+                                    sightglass: sgCPU, ref: ref, tolerance: 0.02, toleranceText: "±2 points outside bracket (PRD §9)",
+                                    bracket: windows.min()!...windows.max()!))
+                }
+            } else {
+                // Not read every 10 ms (the load phase, or idle before the command): ps over the longer window.
+                let refCPU = (y.cpu - x.cpu) / dt
+                if max(refCPU, sgCPU) >= 0.01 {
+                    add(Observation("process cpu (each process ≥ 1%, longer window)", reference: "ps TIME before and after (longer window)", unit: .oneCore,
+                                    sightglass: sgCPU, ref: refCPU, tolerance: 0.02, toleranceText: "±2 points (PRD §9)"))
+                }
             }
         }
         ownerOfPid = map
