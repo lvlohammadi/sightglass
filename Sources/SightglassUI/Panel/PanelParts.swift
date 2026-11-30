@@ -179,7 +179,8 @@ struct SectionTitle<Trailing: View>: View {
 
     var body: some View {
         HStack {
-            Text(title).capStyle().accessibilityAddTraits(.isHeader)
+            // The title stays on one line; trailing extras that do not fit give way instead.
+            Text(title).capStyle().lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             trailing
         }

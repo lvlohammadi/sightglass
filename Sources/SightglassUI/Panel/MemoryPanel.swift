@@ -212,10 +212,13 @@ struct MemoryPanel: View {
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: String(localized: "Holding memory")) {
-                MemoryUnitHint()
-                OwnerListSwitch(mode: $listMode)
-                Button("All ›") { coordinator.openInWindow(.memory) }
-                    .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                HintedTrailing {
+                    MemoryUnitHint()
+                } rest: {
+                    OwnerListSwitch(mode: $listMode)
+                    Button("All ›") { coordinator.openInWindow(.memory) }
+                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
             }
             let rows = Array(model.memoryOwners.prefix(Look.current.ownerRows))
             if listMode == .processes, pastInterval != nil {

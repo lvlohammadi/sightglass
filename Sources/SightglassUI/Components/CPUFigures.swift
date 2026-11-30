@@ -68,8 +68,8 @@ struct UnitCapsule: View {
 
     var body: some View {
         Text(text)
-            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            .padding(.horizontal, 6).padding(.vertical, 1)
+            .font(.system(size: 10, weight: .medium)).foregroundStyle(Tokens.Palette.text3)
+            .padding(.horizontal, 5).padding(.vertical, 1)
             .overlay(Capsule().strokeBorder(Tokens.Palette.line, lineWidth: 1))
             .lineLimit(1).fixedSize()
     }
@@ -81,5 +81,21 @@ struct MemoryUnitHint: View {
         UnitCapsule(text: String(localized: "footprint"))
             .help(String(localized: "Each row is the app's physical footprint, as Activity Monitor's Memory column: its own memory plus its compressed pages. Memory two apps share is counted in both, so the rows can add up past memory in use."))
             .accessibilityLabel(String(localized: "Unit: physical footprint"))
+    }
+}
+
+/// A section header's trailing controls with a unit hint in front, dropping the hint when the
+/// header has no room for it, so the title never wraps (wider figure faces, narrow panels).
+struct HintedTrailing<Hint: View, Rest: View>: View {
+    @ViewBuilder var hint: Hint
+    @ViewBuilder var rest: Rest
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { hint; rest }
+            HStack(spacing: 6) { rest }
+        }
+        // Offered the header's free width before the title's spacer takes a share of it.
+        .layoutPriority(1)
     }
 }

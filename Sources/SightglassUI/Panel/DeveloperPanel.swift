@@ -235,12 +235,19 @@ struct AgentLine: View {
             Tile(mark: String(agent.tool.prefix(2)), size: 22)
             VStack(alignment: .leading, spacing: 0) {
                 Text(agent.tool).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                    .lineLimit(1).fixedSize()
                 Text(agent.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.head)
             }
             Spacer(minLength: 6)
             if agent.stateKnown {
                 // The state is always an estimate (≈).
-                Chip(text: agent.waiting ? "≈ waiting for you" : "≈ working", style: agent.waiting ? .warn : .plain)
+                // The full state where it fits; in wider figure faces, the short one, so the
+                // tool's name never wraps.
+                ViewThatFits(in: .horizontal) {
+                    Chip(text: agent.waiting ? "≈ waiting for you" : "≈ working", style: agent.waiting ? .warn : .plain)
+                    Chip(text: agent.waiting ? "≈ waiting" : "≈ working", style: agent.waiting ? .warn : .plain)
+                        .help("Waiting for you")
+                }
             }
             InlineValue(shown: agent.cpu).frame(width: 52, alignment: .trailing)
             InlineValue(shown: agent.memory).frame(width: 60, alignment: .trailing)
