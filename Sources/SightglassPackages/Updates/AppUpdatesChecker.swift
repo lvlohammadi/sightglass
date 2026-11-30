@@ -112,7 +112,6 @@ public struct AppUpdatesChecker: Sendable {
             return ([], UpdateSourceStatus(source: .appStore, state: .checked, itemsChecked: 0, checkedAt: at))
         }
         let mas = environment.which("mas")
-        let country = (Locale.current.region?.identifier ?? "US").lowercased()
         var out: [AppUpdate] = []
         var failures = 0
         for (index, app) in storeApps.enumerated() {
@@ -120,8 +119,9 @@ public struct AppUpdatesChecker: Sendable {
             if index >= 20 { try? await Task.sleep(for: storeLookupSpacing) }
             guard let bundle = app.bundleID,
                   var components = URLComponents(string: "https://itunes.apple.com/lookup") else { continue }
-            components.queryItems = [URLQueryItem(name: "bundleId", value: bundle), URLQueryItem(name: "entity", value: "macSoftware"),
-                                     URLQueryItem(name: "country", value: country)]
+            // The bundle identifier is all that is sent: no storefront country, so Apple's default
+            // storefront answers. An app sold only in other storefronts is counted as not answered.
+            components.queryItems = [URLQueryItem(name: "bundleId", value: bundle), URLQueryItem(name: "entity", value: "macSoftware")]
             guard let url = components.url, let (data, status) = try? await fetcher.get(url), status == 200,
                   let store = UpdateParsers.storeLookup(data)?.first(where: { $0.bundleID == bundle }) else {
                 failures += 1

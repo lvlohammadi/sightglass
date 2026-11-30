@@ -1,0 +1,18 @@
+Why is it slow?  (08:50:00–09:00:00)
+  No measured cause in the last 10 m: CPU 11% busy, memory pressure normal, no throttling.
+    ■ noProblem
+
+Why is it hot?  (08:50:00–09:00:00)
+  CPU 62 °C. Not hot: the CPU reached 62 °C at most and the thermal state stayed nominal.
+    • CPU 62 °C: CPU average 62 °C · CPU hottest 62 °C · highest thermal level 0
+    ■ noProblem
+
+Why is the battery draining?  (08:30:00–09:00:00)
+  No battery charge recorded in the last 30 m.
+    ■ notEnoughData
+
+Why is the disk filling?  (03:00:00–09:00:00)
+  Free disk space is not recorded.
+    ■ notEnoughData
+
+Cost: 0 history queries (), 0.0 ms wall, 0.0 ms process CPU.

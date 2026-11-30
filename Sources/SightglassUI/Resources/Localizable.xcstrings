@@ -221,6 +221,9 @@
         }
       }
     },
+    "%arg · external" : {
+
+    },
     "%arg · first token %arg" : {
       "localizations" : {
         "en" : {
@@ -230,6 +233,9 @@
           }
         }
       }
+    },
+    "%arg · internal" : {
+
     },
     "%arg%%" : {
 

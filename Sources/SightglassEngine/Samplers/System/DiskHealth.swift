@@ -52,28 +52,114 @@ public struct DiskHealth: Sendable, Equatable, Codable {
     }
 }
 
+/// One drive's health, or why it cannot be read: every internal drive, and every external one
+/// with a medium attached.
+public struct DriveHealth: Sendable, Equatable, Codable, Identifiable {
+    public var id: String
+    /// The drive's product name ("APPLE SSD AP0512Z"), or its interconnect when it gives none.
+    public var name: String
+    public var isInternal: Bool
+    /// How it is connected, as macOS names it ("Apple Fabric", "USB", "Thunderbolt").
+    public var interconnect: String?
+    public var health: Reading<DiskHealth>
+
+    public init(id: String, name: String, isInternal: Bool, interconnect: String?, health: Reading<DiskHealth>) {
+        self.id = id; self.name = name; self.isInternal = isInternal; self.interconnect = interconnect; self.health = health
+    }
+}
+
 public enum DiskHealthReader {
-    /// The first internal NVMe drive's health, or unavailable with the reason.
-    public static func read() -> Reading<DiskHealth> {
-        var iterator: io_iterator_t = 0
-        let matching = IOServiceMatching("IOBlockStorageDevice") as NSMutableDictionary
-        matching["IOPropertyMatch"] = ["NVMe SMART Capable": true]
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else {
-            return .unavailable(String(localized: "macOS did not list the internal drive", bundle: .sightglass))
+    /// What the registry says about one block storage device, and the result of reading its log.
+    public struct Device: Sendable {
+        public var id: String
+        public var productName: String?
+        /// "Internal" or "External".
+        public var location: String?
+        public var interconnect: String?
+        public var smartCapable: Bool
+        public var hasMedia: Bool
+        /// The health log: nil when not read (not capable), otherwise the status and figures.
+        public var log: (status: Int32, health: DiskHealth?)?
+
+        public init(id: String, productName: String?, location: String?, interconnect: String?, smartCapable: Bool, hasMedia: Bool,
+                    log: (status: Int32, health: DiskHealth?)?) {
+            self.id = id; self.productName = productName; self.location = location; self.interconnect = interconnect
+            self.smartCapable = smartCapable; self.hasMedia = hasMedia; self.log = log
         }
+    }
+
+    /// Every internal drive and every external drive with a medium, internal first. Disk images
+    /// and empty card readers are left out.
+    public static func readAll() -> [DriveHealth] { drives(from: devices()) }
+
+    /// The first internal drive's health, or unavailable with the reason.
+    public static func read() -> Reading<DiskHealth> {
+        let all = readAll()
+        return all.first(where: \.isInternal)?.health ?? all.first?.health
+            ?? .unavailable(String(localized: "macOS did not list the internal drive", bundle: .sightglass))
+    }
+
+    /// Which devices are shown and what each shows. Pure, so every case is tested.
+    public static func drives(from devices: [Device]) -> [DriveHealth] {
+        devices.compactMap { d -> DriveHealth? in
+            if d.interconnect == "Virtual Interface" { return nil }
+            let isInternal = d.location == "Internal"
+            guard d.smartCapable || d.hasMedia else { return nil }
+            let name = d.productName.flatMap { $0.isEmpty ? nil : $0 } ?? d.interconnect ?? (isInternal ? "Internal drive" : "External drive")
+            let health: Reading<DiskHealth>
+            if let log = d.log, log.status == 0, let h = log.health {
+                health = .measured(h)
+            } else if let log = d.log {
+                health = .unavailable("The drive's health log could not be read (error \(String(format: "0x%08x", UInt32(bitPattern: log.status))))")
+            } else if isInternal {
+                health = .unavailable("This drive does not offer an NVMe health log")
+            } else {
+                let link = d.interconnect.map { " over \($0)" } ?? ""
+                health = .unavailable("Connected\(link): macOS does not pass this drive's health log through to apps")
+            }
+            return DriveHealth(id: d.id, name: name, isInternal: isInternal, interconnect: d.interconnect, health: health)
+        }
+        .enumerated().sorted { ($0.element.isInternal ? 0 : 1, $0.offset) < ($1.element.isInternal ? 0 : 1, $1.offset) }.map(\.element)
+    }
+
+    /// Every block storage device macOS lists, with the health log read where the drive offers one.
+    static func devices() -> [Device] {
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDevice"), &iterator) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(iterator) }
-        var lastError: Int32 = 0
+        var out: [Device] = []
         while case let service = IOIteratorNext(iterator), service != 0 {
             defer { IOObjectRelease(service) }
-            var raw = sg_nvme_health()
-            let status = sg_nvme_smart_read(service, &raw)
-            if status == 0 {
-                return .measured(DiskHealth(model: model(of: service), raw: raw))
+            func property(_ key: String) -> Any? { IORegistryEntryCreateCFProperty(service, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() }
+            let protocolInfo = property("Protocol Characteristics") as? [String: Any]
+            let deviceInfo = property("Device Characteristics") as? [String: Any]
+            let capable = property("NVMe SMART Capable") as? Bool ?? false
+            var entryID: UInt64 = 0
+            IORegistryEntryGetRegistryEntryID(service, &entryID)
+            var log: (Int32, DiskHealth?)?
+            if capable {
+                var raw = sg_nvme_health()
+                let status = sg_nvme_smart_read(service, &raw)
+                log = (status, status == 0 ? DiskHealth(model: model(of: service), raw: raw) : nil)
             }
-            lastError = status
+            let name = (deviceInfo?["Product Name"] as? String)?.trimmingCharacters(in: .whitespaces) ?? model(of: service)
+            out.append(Device(id: String(entryID), productName: name, location: protocolInfo?["Physical Interconnect Location"] as? String,
+                              interconnect: protocolInfo?["Physical Interconnect"] as? String, smartCapable: capable,
+                              hasMedia: hasMedia(service), log: log))
         }
-        return .unavailable(lastError == 0 ? "No drive here reports NVMe health"
-                                           : "The drive's health log could not be read (error \(String(format: "0x%08x", UInt32(bitPattern: lastError))))")
+        return out
+    }
+
+    /// True when an IOMedia sits below the device: a disk is inserted or attached.
+    static func hasMedia(_ service: io_service_t) -> Bool {
+        var iterator: io_iterator_t = 0
+        guard IORegistryEntryCreateIterator(service, kIOServicePlane, IOOptionBits(kIORegistryIterateRecursively), &iterator) == KERN_SUCCESS else { return false }
+        defer { IOObjectRelease(iterator) }
+        while case let child = IOIteratorNext(iterator), child != 0 {
+            defer { IOObjectRelease(child) }
+            if IOObjectConformsTo(child, "IOMedia") != 0 { return true }
+        }
+        return false
     }
 
     /// The controller's "Model Number", from the device or one of its parents.

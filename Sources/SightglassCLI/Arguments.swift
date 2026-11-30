@@ -20,6 +20,8 @@ public struct Arguments: Equatable, Sendable {
     public var processes = false
     /// vitals and top: sample here even when the app is recording.
     public var sample = false
+    /// `<command> --help`: the command whose own help to print.
+    public var helpFor: Command?
 
     /// Every command the tool answers, in the order the help lists them. The help table is
     /// built from this list, so the columns always line up and no command is left out.
@@ -77,6 +79,37 @@ public struct Arguments: Equatable, Sendable {
         """
     }
 
+    /// One core command's help: its summary and only the options it takes.
+    public static func usage(for command: Command) -> String {
+        let flags: [String]
+        switch command {
+        case .vitals: flags = ["--json", "--interval <s>", "--sample", "-h, --help"]
+        case .top: flags = ["--json", "--interval <s>", "--count <n>", "--by <key>", "--worktrees", "--processes", "--sample", "-h, --help"]
+        case .ports: flags = ["--json", "-h, --help"]
+        case .help, .version: return usage
+        }
+        let summary = commandTable.first { $0.name == command.rawValue }?.summary ?? ""
+        let rows = optionTable.filter { flags.contains($0.flag) }.map { row -> (String, String) in
+            // "top: rows to show" → "Rows to show": the scope is the command itself.
+            guard let colon = row.summary.range(of: ": "), row.summary[..<colon.lowerBound].allSatisfy({ $0.isLetter || $0 == "," || $0 == " " }) else {
+                return (row.flag, row.summary)
+            }
+            let rest = row.summary[colon.upperBound...]
+            return (row.flag, rest.prefix(1).uppercased() + rest.dropFirst())
+        }
+        return """
+            Usage: sightglass \(command.rawValue) [options]
+
+              \(summary)
+
+            Options:
+            \(table(rows))
+
+            A dash (—) means the reading is unavailable; it is never shown as zero.
+            A leading ≈ marks an estimate.
+            """
+    }
+
     public static func parse(_ argv: [String]) throws -> Arguments {
         var args = Arguments()
         var sawCommand = false
@@ -92,6 +125,7 @@ public struct Arguments: Equatable, Sendable {
             let a = argv[i]
             switch a {
             case "-h", "--help", "help":
+                if sawCommand { args.helpFor = args.command }
                 args.command = .help
                 return args
             case "--version":

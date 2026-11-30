@@ -1,0 +1,17 @@
+SITE               NAME FROM               DOWN         UP  ↓ WINDOW  ↑ WINDOW  APPS
+media.example.org  observedOnThisMac   1.1 KB/s   0.1 KB/s      2 KB     187 B  Music, Safari
+www.example.com    observedOnThisMac   1.1 KB/s   0.1 KB/s      2 KB     183 B  Safari, App Store
+203.0.113.14       address only        0.3 KB/s  <0.1 KB/s     576 B      48 B  Music
+mail.example.net   observedOnThisMac   0.2 KB/s  <0.1 KB/s     424 B      35 B  Music, Mail, Messages
+203.0.113.12       address only        0.2 KB/s  <0.1 KB/s     364 B      30 B  Safari
+203.0.113.16       address only        0.1 KB/s  <0.1 KB/s     288 B      24 B  Mail
+203.0.113.18       address only       <0.1 KB/s  <0.1 KB/s      48 B       4 B  Mail
+203.0.113.20       address only       <0.1 KB/s  <0.1 KB/s      44 B       3 B  Messages
+203.0.113.22       address only       <0.1 KB/s  <0.1 KB/s      37 B       3 B  App Store
+Host names appear only where this Mac reported one; otherwise the address is shown. No reverse lookups.
+Window 2.00 s, 42 flows. Payload bytes per flow; interface counters include headers.
+
+INTERFACE  MEASURED ↓  ATTRIBUTED ↓  REMAINDER ↓  MEASURED ↑  ATTRIBUTED ↑  REMAINDER ↑  ≈HEADERS ↓/↑
+en0              6 KB          6 KB        311 B       568 B         517 B         51 B      52 B/0 B
+Remainder = measured − attributed: headers, acknowledgements, other users' and root's processes,
+Network.framework's own-stack flows. Per-app rows plus the remainder equal the interface exactly.

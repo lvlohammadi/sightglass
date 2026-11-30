@@ -32,6 +32,14 @@ public enum NetworkCLI {
     the difference is shown as the unattributed remainder, never hidden.
     """
 
+    static let subcommands = ["apps", "sites", "connections", "quality", "speedtest", "verify"]
+
+    /// `net --help` is the family's help; `net <sub> --help` is that subcommand's own.
+    static func help(for argv: [String]) -> String {
+        guard let sub = argv.first(where: subcommands.contains) else { return usage }
+        return CLIUsage.subcommandHelp(usage, command: "net \(sub)", siblings: subcommands)
+    }
+
     struct Options {
         var command = "overview"
         var json = false
@@ -101,7 +109,7 @@ public enum NetworkCLI {
             case "--interface": o.interface = try value(a)
             default:
                 if a.hasPrefix("-") { throw UsageFailure(message: "Unknown option \(a)") }
-                guard !sawCommand, ["apps", "sites", "connections", "quality", "speedtest", "verify"].contains(a) else {
+                guard !sawCommand, subcommands.contains(a) else {
                     throw UsageFailure(message: "Unknown net command \"\(a)\"")
                 }
                 o.command = a
@@ -116,6 +124,7 @@ public enum NetworkCLI {
     public static func run(_ argv: [String]) async -> Int32 {
         // Hidden: the receiving end of `net verify`'s known transfer.
         if argv == ["_receive"] { return LoopbackTransfer.receive() }
+        if argv.first == "help" || argv.contains("-h") || argv.contains("--help") { print(help(for: argv)); return 0 }
         let options: Options
         do { options = try parse(argv) } catch let failure as UsageFailure {
             FileHandle.standardError.write(Data(CLIUsage.error(failure.message, command: "net").utf8))

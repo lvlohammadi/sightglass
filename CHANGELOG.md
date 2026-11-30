@@ -205,8 +205,9 @@ version being released into the release notes.
 - **On-device phrasing is not built**: no model server was available to verify it.
 - **Per-process network for other accounts** is not in the helper: it needs the network
   statistics source to run inside the helper as root.
-- **Golden files cover four commands** (five files): `vitals` text and JSON, `top`,
-  `top --worktrees` and `serve --metrics`. The other subcommands have none yet.
+- **Golden files cover seven commands** (14 files): `vitals` text and JSON, `top` and
+  `top --worktrees`, `serve --metrics`, `net` (overview, apps, sites, offline), `ai` (usage,
+  models, status), `insights` and `why`. The other subcommands have none yet.
 - **Not tried by hand or against the real thing**: Kubernetes (fixtures only; no local cluster
   was available); the Shortcuts actions in the Shortcuts app and Spotlight; device battery
   levels with a real Bluetooth device; drive health on an external drive; settings sync between

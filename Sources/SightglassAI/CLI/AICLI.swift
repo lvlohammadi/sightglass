@@ -17,20 +17,28 @@ public enum AICLI {
 
       ai                 Everything below (provider status only with --provider and --online)
       ai models          Local model servers: loaded models, memory, unload timer, the server's own cost
-      ai usage           Claude Code, Codex and Cursor: the plan's limits from each tool's own source, ≈ local log counts
+      ai usage           Claude Code, Codex, Cursor and OpenCode: the plan's limits from each tool's own source, ≈ local log counts
       ai statusline      For Claude Code's statusLine setting: keeps the plan's limits Claude Code passes in
       ai status          Status pages of the providers named with --provider, only with --online
 
       --endpoint <kind>@<port>   Also ask this local server (kind: ollama, lm-studio, openai-compatible)
       --speed-test <model>       models: run one speed test against <model> on the first server that lists it
       --provider <id>            status: read this provider's public status page (anthropic, openai, cursor, github)
-      --online                   Allows the provider status connection; the host contacted is printed (off otherwise)
+      --online                   status: allows the provider status connection; the host contacted is printed (off otherwise)
       --interval <s>             models: seconds between the two samples a CPU rate needs (0.2 to 60, default 1)
       --now <time>               usage: read as if at this ISO 8601 time, so a closed window can be checked by hand
       --time-zone <id>           usage: count "today" in this zone (default: the Mac's)
       --codex-cli                usage: ask the installed codex command for the plan's limits now (Codex contacts its server)
       --json                     Machine-readable output
     """
+
+    static let subcommands = ["models", "usage", "status", "statusline"]
+
+    /// `ai --help` is the family's help; `ai <sub> --help` is that subcommand's own.
+    static func help(for arguments: [String]) -> String {
+        guard let sub = arguments.first(where: subcommands.contains) else { return help }
+        return CLIUsage.subcommandHelp(help, command: "ai \(sub)", siblings: subcommands)
+    }
 
     struct Options {
         struct Problem: Error { var message: String }
@@ -115,7 +123,7 @@ public enum AICLI {
 
     /// Runs `arguments` (the words after `ai`) and returns the exit status.
     public static func run(_ arguments: [String]) async -> Int32 {
-        if arguments.contains("--help") || arguments.contains("-h") { print(help); return 0 }
+        if arguments.contains("--help") || arguments.contains("-h") { print(help(for: arguments)); return 0 }
         if arguments.first == "statusline" {
             // Claude Code runs this after every response with a JSON payload on standard input.
             let payload = FileHandle.standardInput.readDataToEndOfFile()
@@ -161,10 +169,13 @@ public enum AICLI {
         return (report, sessions)
     }
 
+    /// The app's adapter list; only the Codex command-line source follows `--codex-cli`.
+    static func usageAdapters(codexCLI: Bool) -> [any CodingToolAdapter] {
+        CodingToolUsageReader.defaultAdapters(codexCLI: CodexCLISource(isOn: { codexCLI }))
+    }
+
     static func readUsage(agents: [AgentSession], now: Date = Date(), timeZone: TimeZone = .current, codexCLI: Bool = false) async -> [ToolUsage] {
-        let adapters: [any CodingToolAdapter] = [
-            ClaudeCodeAdapter(), CodexAdapter(cli: CodexCLISource(isOn: { codexCLI })), CursorAdapter(),
-        ]
+        let adapters = usageAdapters(codexCLI: codexCLI)
         // Running `sightglass ai usage` is the owner asking for these files to be read.
         return await CodingToolUsageReader(adapters: adapters, consent: { _ in true }).read(now: now, timeZone: timeZone, agents: agents)
     }
@@ -240,7 +251,7 @@ public enum AICLI {
         let now = o.now ?? Date()
         let tools = await readUsage(agents: [], now: now, timeZone: o.timeZone ?? .current, codexCLI: o.codexCLI)
         if o.json { return try printJSON(UsageOutput(takenAt: now, tools: tools)) }
-        print(renderUsage(tools, now: now))
+        print(renderUsage(tools, now: now, timeZone: o.timeZone ?? .current))
     }
 
     struct StatusOutput: Encodable {
@@ -288,7 +299,7 @@ public enum AICLI {
         ].joined(separator: "\n")
     }
 
-    static func renderUsage(_ tools: [ToolUsage], now: Date) -> String {
+    static func renderUsage(_ tools: [ToolUsage], now: Date, timeZone: TimeZone = .current) -> String {
         var lines: [String] = []
         for u in tools {
             let plan = u.plan.map { "  plan \($0)" } ?? ""
@@ -303,16 +314,16 @@ public enum AICLI {
                     used = Format.percent(v) + "% used"
                 } else if let since = w.used.staleSince {
                     let last = w.used.lastKnown?.value.map { " (last \(Format.percent($0))%)" } ?? ""
-                    used = "stale since \(stamp(since, now: now))\(last)"
+                    used = "stale since \(stamp(since, now: now, timeZone: timeZone))\(last)"
                 } else {
                     used = "— " + (w.used.current.reason ?? "")
                 }
                 let age = w.used.ageSeconds.map { "  written \(AITime.duration($0)) ago" } ?? ""
                 let reset: String
                 if let v = w.countdownSeconds.value, let at = w.resetsAt {
-                    reset = "  resets in \(AITime.duration(v)) (\(stamp(at, now: now)))"
+                    reset = "  resets in \(AITime.duration(v)) (\(stamp(at, now: now, timeZone: timeZone)))"
                 } else if let at = w.resetsAt {
-                    reset = "  window ended \(stamp(at, now: now))"
+                    reset = "  window ended \(stamp(at, now: now, timeZone: timeZone))"
                 } else {
                     reset = ""
                 }
@@ -321,12 +332,12 @@ public enum AICLI {
             if u.estimates.isEmpty, let r = u.estimatesUnavailableReason { lines.append("  estimate: " + r) }
             if let at = u.vendorDailyTokensReadAt, !u.vendorDailyTokens.isEmpty {
                 let days = u.vendorDailyTokens.suffix(7).map { "\($0.date) \(Format.grouped($0.tokens))" }.joined(separator: ", ")
-                lines.append("  tokens per day, as \(u.tool.displayName) counts them (read \(stamp(at, now: now))): \(days)")
+                lines.append("  tokens per day, as \(u.tool.displayName) counts them (read \(stamp(at, now: now, timeZone: timeZone))): \(days)")
             }
             if !u.estimates.isEmpty { lines.append("  ≈ counted from this Mac's logs (no limit, no countdown)") }
             for e in u.estimates {
                 let label: String = switch e.window {
-                case .currentBlock: e.totals.isAvailable ? "5-hour block since \(stamp(e.start, now: now))" : "5-hour block"
+                case .currentBlock: e.totals.isAvailable ? "5-hour block since \(stamp(e.start, now: now, timeZone: timeZone))" : "5-hour block"
                 case .today: "today"
                 case .last7Days: "last 7 days"
                 }
@@ -376,11 +387,14 @@ public enum AICLI {
         }
     }
 
-    /// "15:42" today, "Nov 17 15:42" otherwise, in the Mac's time zone.
-    static func stamp(_ date: Date, now: Date) -> String {
+    /// "15:42" today, "Nov 17 15:42" otherwise, in the Mac's time zone (or `timeZone`).
+    static func stamp(_ date: Date, now: Date, timeZone: TimeZone = .current) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = Calendar.current.isDate(date, inSameDayAs: now) ? "HH:mm" : "MMM d HH:mm"
+        f.timeZone = timeZone
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        f.dateFormat = calendar.isDate(date, inSameDayAs: now) ? "HH:mm" : "MMM d HH:mm"
         return f.string(from: date)
     }
 

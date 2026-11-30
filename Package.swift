@@ -125,7 +125,7 @@ let package = Package(
         .testTarget(
             name: "SightglassNetworkTests",
             dependencies: ["SightglassNetwork", "SightglassEngine"],
-            exclude: ["Fixtures"],
+            exclude: ["Fixtures", "Golden"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // Packages and toolchains: package managers, shared caches, dependency folders, runtime versions.
@@ -152,6 +152,7 @@ let package = Package(
         .testTarget(
             name: "SightglassAITests",
             dependencies: ["SightglassAI", "SightglassEngine", "SightglassDeveloper"],
+            exclude: ["Golden"],
             resources: [.copy("Fixtures")],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
@@ -166,6 +167,7 @@ let package = Package(
         .testTarget(
             name: "SightglassInsightsTests",
             dependencies: ["SightglassInsights", "SightglassHistory", "SightglassEngine"],
+            exclude: ["Golden"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
         // The optional privileged helper (PRD 7.10, 11): its protocol, shared with the engine, and

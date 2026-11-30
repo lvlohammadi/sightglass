@@ -235,7 +235,7 @@ struct AppUpdatesCheckerTests {
         for url in fetcher.requested {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.map(\.name).sorted()
             #expect(url.host == "itunes.apple.com")
-            #expect(items == ["bundleId", "country", "entity"])
+            #expect(items == ["bundleId", "entity"])
         }
     }
 

@@ -1,0 +1,11 @@
+Link      no default route
+Wi-Fi     Wi-Fi is off
+          network name: — Wi-Fi is off
+Router    —
+DNS       —
+Address   —
+Tunnel    — No tunnel interface is up
+
+INTERFACE  KIND  DOWN  UP
+
+— Wi-Fi is off

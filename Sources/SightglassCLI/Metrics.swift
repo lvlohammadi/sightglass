@@ -18,9 +18,9 @@ public enum PrometheusText {
             for (period, value) in zip(["1m", "5m", "15m"], s.cpu.loadAverage) { out.sample("sightglass_load_average", ["period": period], value) }
         }
         out.gauge("sightglass_memory_total_bytes", "Physical memory", .measured(Double(s.memory.totalBytes)))
-        out.gauge("sightglass_memory_used_bytes", "Memory in use, as Activity Monitor counts it", s.memory.usedBytes.map(Double.init))
-        out.gauge("sightglass_memory_compressed_bytes", "Memory held by the compressor", s.memory.compressedBytes.map(Double.init))
-        out.gauge("sightglass_swap_used_bytes", "Swap in use", s.memory.swapUsedBytes.map(Double.init))
+        out.gauge("sightglass_memory_used_bytes", "Memory in use, as Activity Monitor counts it", s.memory.usedBytes.map { Double($0) })
+        out.gauge("sightglass_memory_compressed_bytes", "Memory held by the compressor", s.memory.compressedBytes.map { Double($0) })
+        out.gauge("sightglass_swap_used_bytes", "Swap in use", s.memory.swapUsedBytes.map { Double($0) })
         if let pressure = s.memory.pressure.value {
             out.family("sightglass_memory_pressure", "1 for the current memory pressure level")
             out.sample("sightglass_memory_pressure", ["level": pressure.rawValue], 1)

@@ -1,0 +1,15 @@
+Claude Code  source: local-limit-file
+  5-hour           42% used  resets in 1 h 30 m (13:30)  written 2 m ago
+  Weekly           18% used  resets in 3 d 0 h (Dec 2 12:00)  written 2 m ago
+  ≈ counted from this Mac's logs (no limit, no countdown)
+    today                          ≈120 msgs  in 18,000  out 240,000  cache write 610,000  cache read 9,500,000
+
+Codex  source: local-limit-file
+  5-hour           stale since 10:00 (last 25%)  resets in 10 m (12:10)  written 2 h 0 m ago
+  estimate: No session logs in the last 7 days
+
+Cursor  source: none
+  Cursor is not installed (looked in /Applications/Cursor.app)
+
+OpenCode  source: none
+  OpenCode is not installed (looked in opencode on PATH, ~/.opencode/bin)
