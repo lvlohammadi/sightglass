@@ -56,7 +56,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             model.historyStore.startRecording(from: model.sampler, configuration: configuration)
             // Per-app network traffic goes into the same history; per-site traffic is saved beside it.
             if let store = model.historyStore.usageWriter {
-                NetworkHistoryRecorder.shared.start { await store.record($0) }
+                NetworkHistoryRecorder.shared.start(attribution: { [weak model] in model?.snapshot?.attribution }) { await store.record($0) }
                 // Internet quality, continuously at a low rate that follows the performance mode.
                 let quality = QualityRecorder(write: { sample, marker in
                     if let sample { await store.record(sample) }

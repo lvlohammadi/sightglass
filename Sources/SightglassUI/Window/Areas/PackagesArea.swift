@@ -75,7 +75,7 @@ struct PackagesAreaContent: View {
             GeometryReader { proxy in
                 HStack(spacing: 2) {
                     ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
-                        RoundedRectangle(cornerRadius: 3).fill(PackagesRows.color(i))
+                        RoundedRectangle(cornerRadius: 3).fill(PackagesRows.color(i, of: parts.count))
                             .frame(width: max(2, proxy.size.width * CGFloat(part.bytes) / CGFloat(max(total, 1)) - 2))
                     }
                 }
@@ -85,7 +85,7 @@ struct PackagesAreaContent: View {
             FlowRows(spacing: 14) {
                 ForEach(Array(parts.enumerated()), id: \.offset) { i, part in
                     HStack(spacing: 5) {
-                        RoundedRectangle(cornerRadius: 2).fill(PackagesRows.color(i)).frame(width: 8, height: 8)
+                        RoundedRectangle(cornerRadius: 2).fill(PackagesRows.color(i, of: parts.count)).frame(width: 8, height: 8)
                         Text(part.name).foregroundStyle(Tokens.Palette.text2)
                         Text(Format.diskBytes(part.bytes).text).foregroundStyle(Tokens.Palette.text1).monospacedDigit()
                     }
@@ -105,7 +105,7 @@ struct PackagesAreaContent: View {
             VStack(spacing: 0) {
                 ForEach(u.tools) { t in
                     HStack(spacing: 10) {
-                        Text(t.name).font(Tokens.Typography.bodyMedium).frame(width: 90, alignment: .leading)
+                        Text(t.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail).frame(width: 110, alignment: .leading)
                         InlineValue(shown: Shown.from(t.version) { $0.version }).frame(width: 80, alignment: .leading)
                         Text(t.ecosystem.displayName).foregroundStyle(Tokens.Palette.text3)
                         Spacer()
@@ -119,11 +119,14 @@ struct PackagesAreaContent: View {
                         Toggle("", isOn: binding(c.id, in: \.selectedCaches)).labelsHidden().toggleStyle(.checkbox)
                             .disabled(c.cleanCommand == nil).help(c.noCommandReason ?? c.cleanCommand?.effect ?? "")
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(c.name).font(Tokens.Typography.bodyMedium)
-                            Text(DeveloperRows.shortPath(c.path)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            Text(c.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail)
+                            Text(DeveloperRows.shortPath(c.path)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
                         }
+                        .layoutPriority(1)
                         Spacer()
-                        Text(c.cleanCommand?.displayString ?? "no clean command").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                        // Empty when there is no command; the disabled checkbox's help says why.
+                        Text(c.cleanCommand.map { PackagesRows.tilde($0.displayString) } ?? "").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            .lineLimit(1).truncationMode(.middle)
                         InlineValue(shown: PackagesRows.size(c.size)).frame(width: 80, alignment: .trailing)
                     }
                     .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)
@@ -153,7 +156,8 @@ struct PackagesAreaContent: View {
                                 .disabled(!(f.rebuildSource?.canRebuild ?? false)).frame(width: 20)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(DeveloperRows.folderName(f.projectPath) + " / " + DeveloperRows.folderName(f.path)).font(Tokens.Typography.bodyMedium)
-                                Text(DeveloperRows.shortPath(f.path)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                                    .lineLimit(1).truncationMode(.tail)
+                                Text(DeveloperRows.shortPath(f.path)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             InlineValue(shown: PackagesRows.own(f.size)).frame(width: 80, alignment: .trailing)
@@ -190,11 +194,12 @@ struct PackagesAreaContent: View {
                             .disabled(t.uninstallCommand == nil || t.isDefault)
                             .help(t.isDefault ? String(localized: "The default toolchain is not offered for removal")
                                   : t.uninstallCommand?.effect ?? String(localized: "\(t.managerID) has no uninstall command Sightglass can run"))
-                        Text("\(t.runtime) \(t.version.version)").font(Tokens.Typography.bodyMedium).frame(width: 140, alignment: .leading)
-                        Text(t.managerID).foregroundStyle(Tokens.Palette.text3)
+                        Text("\(t.runtime) \(t.version.version)").font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail)
+                            .frame(width: 160, alignment: .leading)
+                        Text(t.managerID).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                         if t.isDefault { Chip(text: "default", style: .outline) }
                         Spacer()
-                        Text(t.uninstallCommand?.displayString ?? "no uninstall command").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                        Text(t.uninstallCommand.map { PackagesRows.tilde($0.displayString) } ?? "").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
                             .lineLimit(1).truncationMode(.middle)
                         InlineValue(shown: PackagesRows.lastUsed(t.lastUsed)).lineLimit(1).frame(width: 140, alignment: .trailing)
                         InlineValue(shown: PackagesRows.size(t.size)).frame(width: 80, alignment: .trailing)
