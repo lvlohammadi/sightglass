@@ -95,8 +95,8 @@ extension Verifier {
         let t = VitalsTextValues.parse(text)
         if let v = Native.volume("/") {
             // Finder's figure includes what macOS can purge: free now plus the purgeable part shown after it.
-            let shownPurgeable = t.values["disk.purgeable"].flatMap { Double($0.split(separator: " ").first ?? "") } ?? 0
-            let shownFree = t.values["disk.free"].flatMap { Double($0.split(separator: " ").first ?? "") }.map { $0 + shownPurgeable }
+            let shownPurgeable = t.values["disk.purgeable"].flatMap(Self.decimalGB) ?? 0
+            let shownFree = t.values["disk.free"].flatMap(Self.decimalGB).map { $0 + shownPurgeable }
             let shownTotal = t.values["disk.total"].flatMap { Double($0.split(separator: " ").first ?? "") }
             add(Observation("presentation: disk free + purgeable, numbers shown in GB", reference: "Finder: decimal GB of volumeAvailableCapacityForImportantUsage",
                             unit: .count, sightglass: shownFree, ref: v.important.map { $0 / 1e9 }, tolerance: 0.5, toleranceText: "±0.5 GB",
@@ -142,5 +142,20 @@ extension Verifier {
         let stamp = JSONValue.parse(json)?["timestamp"].string ?? ""
         add(.text("presentation: JSON timestamp resolution", reference: "fractional seconds present", sightglass: stamp.contains(".") ? "sub-second" : "whole seconds (\(stamp))",
                   ref: "sub-second"))
+    }
+}
+
+extension Verifier {
+    /// "12.8 GB", "482 MB", "1.2 TB" as decimal gigabytes, the unit Finder shows.
+    static func decimalGB(_ text: String) -> Double? {
+        let parts = text.split(separator: " ")
+        guard parts.count == 2, let value = Double(parts[0]) else { return nil }
+        switch parts[1] {
+        case "TB": return value * 1_000
+        case "GB": return value
+        case "MB": return value / 1_000
+        case "KB": return value / 1_000_000
+        default: return nil
+        }
     }
 }
