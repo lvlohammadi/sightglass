@@ -9,6 +9,13 @@ version being released into the release notes.
 
 ### Added
 
+- **Shortcuts and Spotlight actions**: Get Mac Vitals, Who Is Using the Mac, Open Sightglass
+  Panel, Rewind the Mac (a moment of the last hour, in the Timeline) and Show App Updates, with
+  Spotlight phrases. They answer from what the running app already measures.
+- **Device batteries**: connected Bluetooth keyboards, mice, trackpads and headphones (left,
+  right and case), as a panel block and an optional Power panel section (off by default). Read
+  without any permission, once a minute and only while shown; a device that reports no level
+  shows a dash with the reason.
 - **App updates** in Packages › Updates: installed apps and packages with a newer version, from
   Homebrew (`brew outdated`), the App Store (looked up by bundle identifier), each app's own
   update feed (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and
