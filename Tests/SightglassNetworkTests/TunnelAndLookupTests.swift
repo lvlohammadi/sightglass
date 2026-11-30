@@ -144,9 +144,9 @@ import Testing
 
 @Suite struct CLIParseTests {
     @Test func parsesCommandsAndOptions() throws {
-        let o = try NetworkCLI.parse(["sites", "--json", "--group-domains", "--interval", "1.5", "--scope", "utun7", "--count", "3"])
+        let o = try NetworkCLI.parse(["sites", "--json", "--group-domains", "--interval", "1.5", "--scope", "lo0", "--count", "3"])
         #expect(o.command == "sites" && o.json && o.grouping == .registrableDomain && o.interval == 1.5 && o.count == 3)
-        #expect(o.scope == .interface("utun7"))
+        #expect(o.scope == .interface("lo0"))
         #expect(try NetworkCLI.parse([]).command == "overview")
         #expect(try NetworkCLI.parse(["quality", "--target", "1.1.1.1", "--rounds", "4", "--no-router"]).probeRouter == false)
         #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["bogus"]) }

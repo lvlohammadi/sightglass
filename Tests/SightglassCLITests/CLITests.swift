@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-import SightglassDeveloper
-import SightglassEngine
+@testable import SightglassDeveloper
+@testable import SightglassEngine
 @testable import SightglassInsights
-import SightglassPackages
+@testable import SightglassPackages
 @testable import SightglassCLI
 
 @Suite struct ArgumentsTests {
@@ -124,8 +124,8 @@ import SightglassPackages
 
 @Suite struct InsightsDiskHoldingsTests {
     @Test func folderOptionIsRepeatable() throws {
-        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/code/a", "--folder", "~/b"])
-        #expect(o.folders == ["/code/a", NSHomeDirectory() + "/b"])
+        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/tmp", "--folder", "~"])
+        #expect(o.folders == ["/tmp", NSHomeDirectory()])
         #expect(try InsightsCLI.Options.parse(["insights"]).folders.isEmpty)
     }
 
@@ -164,5 +164,39 @@ import SightglassPackages
     @Test func receiptForAMissingFolderFails() async {
         let db = FileManager.default.temporaryDirectory.appendingPathComponent("receipt-\(UUID().uuidString).sqlite").path
         #expect(await HistoryCLI.run(["receipt", "--worktree", "/nonexistent-\(UUID().uuidString)", "--db", db]) != 0)
+    }
+}
+
+/// Values that cannot be right fail with one line and exit 64, never a silent default.
+@Suite struct BadValueTests {
+    @Test func missingFoldersAreRejectedEverywhere() throws {
+        #expect(CLIUsage.folderProblem("--folder", "/nonexistent-\(UUID().uuidString)")?.contains("no folder") == true)
+        #expect(CLIUsage.folderProblem("--folder", "/etc/hosts")?.contains("is a file") == true)
+        #expect(CLIUsage.folderProblem("--folder", "~") == nil)
+        #expect(throws: (any Error).self) { try DeveloperCLI.Options.parse(["worktrees", "--folder", "/nonexistent"]) }
+        #expect(throws: (any Error).self) { try InsightsCLI.Options.parse(["insights", "--folder", "/nonexistent"]) }
+        #expect(throws: (any Error).self) { try PackagesCLI.parse(["deps", "--root", "/nonexistent"]) }
+    }
+
+    @Test func rulesFileProblemsAreOneLine() {
+        let corrupted = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "x"))
+        #expect(InsightsCLI.jsonProblem(corrupted) == "not valid JSON")
+    }
+}
+
+@Suite struct SmallFaultTests {
+    @Test func freeSpaceIsSaidOneWay() {
+        var v = VolumeSpace(name: "Macintosh HD", mountPoint: "/", totalBytes: 494_000_000_000, availableBytes: 34_900_000_000,
+                            purgeableBytes: .measured(6_900_000_000), isBoot: true)
+        #expect(Format.volumeFree(v) == "free 28 GB · ≈ 6.9 GB more can be purged" || Format.volumeFree(v) == "free 28.0 GB · ≈ 6.9 GB more can be purged")
+        #expect(v.freeNowBytes == 28_000_000_000)
+        v.purgeableBytes = .unavailable("x")
+        #expect(Format.volumeFree(v).hasPrefix("free 34.9 GB") && !Format.volumeFree(v).contains("purged"))
+    }
+
+    @Test func rootIsNotAWorktreeAndTinyEnergyIsNotZero() {
+        #expect(DeveloperCLI.worktreeCell("/") == "—" && DeveloperCLI.worktreeCell(nil) == "—")
+        #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
+        #expect(Format.power(0.0002).text == "<1 mW")
     }
 }

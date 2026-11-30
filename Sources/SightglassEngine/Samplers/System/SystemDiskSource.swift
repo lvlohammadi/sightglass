@@ -56,7 +56,7 @@ public final class SystemDiskSpaceSource: DiskSpaceSource {
             let available = free + Int(purgeable.value ?? 0)
             return VolumeSpace(name: values.volumeName ?? mounted.lastPathComponent, mountPoint: mounted.path,
                                totalBytes: UInt64(total), availableBytes: UInt64(available),
-                               purgeableBytes: purgeable, isBoot: mounted.path == "/")
+                               purgeableBytes: purgeable, isBoot: mounted.path == "/", freeBytes: UInt64(max(0, free)))
         }
     }
 }

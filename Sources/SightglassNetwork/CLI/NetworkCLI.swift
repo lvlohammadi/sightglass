@@ -89,7 +89,12 @@ public enum NetworkCLI {
                 case "tunnel": o.scope = .tunnel
                 case "loopback": o.scope = .loopback
                 case "all": o.scope = .all
-                default: o.scope = .interface(t)
+                default:
+                    // Anything else must be an interface of this Mac.
+                    guard if_nametoindex(t) != 0 else {
+                        throw UsageFailure(message: "--scope must be external, physical, tunnel, loopback, all or an interface name (en0…), got \"\(t)\"")
+                    }
+                    o.scope = .interface(t)
                 }
             case "--target": o.target = try value(a)
             case "--dns": o.dns = try value(a)
