@@ -17,7 +17,7 @@ enum HistoryCLI {
           sightglass history [--last 1h | --from <ISO8601> --to <ISO8601>] [--step <s>] [--count <n>] [--json] [--db <path>]
           sightglass receipt (--worktree <path> | --owner <name or key> ...) [--last 1h | --from … --to …] [--json] [--db <path>]
 
-        Both read the database the app records (default \(HistoryConfiguration.defaultFileURL.path)).
+        Both read the database the app records (default \(TopText.shortenHome(HistoryConfiguration.defaultFileURL.path))).
         --last takes s, m, h or d (30m, 2h, 7d). Times are local in text output, ISO 8601 UTC in JSON.
         A dash (—) means not recorded; a leading ≈ marks an estimate.
         """
@@ -57,7 +57,7 @@ enum HistoryCLI {
 
     static func open(_ url: URL) throws -> HistoryReader {
         guard FileManager.default.fileExists(atPath: url.path) else {
-            throw UsageError("No recorded history at \(url.path). Sightglass records while it runs.")
+            throw UsageError("No recorded history at \(TopText.shortenHome(url.path)). Sightglass records while it runs.")
         }
         return try HistoryReader(configuration: HistoryConfiguration(fileURL: url, checkIntegrityOnOpen: false))
     }
@@ -209,10 +209,10 @@ enum HistoryCLI {
         }
         let cores = Double(MachineInfo.current().coreCount)
         func line(_ label: String, _ key: SeriesKey, _ text: (HistoryOutput.Total) -> String) {
-            guard let t = totals[key.rawValue] else { return print(label.padding(toLength: 10, withPad: " ", startingAt: 0) + "—") }
-            print(label.padding(toLength: 10, withPad: " ", startingAt: 0) + (t.estimated ? "≈ " : "") + text(t))
+            guard let t = totals[key.rawValue] else { return print(label.padding(toLength: max(10, label.count + 1), withPad: " ", startingAt: 0) + "—") }
+            print(label.padding(toLength: max(10, label.count + 1), withPad: " ", startingAt: 0) + (t.estimated ? "≈ " : "") + text(t))
         }
-        print("History \(span(o.range)), from \(o.database.path)\n")
+        print("History \(span(o.range)), from \(TopText.shortenHome(o.database.path))\n")
         line("CPU", SeriesDescriptor.cpuTotal.key) {
             "average \(Format.percent(($0.average ?? 0) / cores))%, peak \(Format.percent(($0.peak ?? 0) / cores))%"
                 + ($0.peakAt.map { " at \(clock.string(from: $0))" } ?? "") + ", \(Format.duration(seconds: Double($0.sum) / 1e9)) of core time"

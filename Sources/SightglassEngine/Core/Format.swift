@@ -128,3 +128,13 @@ public enum CLIUsage {
         return "\(name): \(message)\nSee `\(name) --help`.\n"
     }
 }
+
+extension CLIUsage {
+    /// Nil when `path` (with `~` expanded) is an existing folder; otherwise the one-line problem.
+    public static func folderProblem(_ flag: String, _ path: String) -> String? {
+        var isDirectory: ObjCBool = false
+        let expanded = (path as NSString).expandingTildeInPath
+        guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory) else { return "\(flag): no folder at \(path)" }
+        return isDirectory.boolValue ? nil : "\(flag): \(path) is a file, not a folder"
+    }
+}

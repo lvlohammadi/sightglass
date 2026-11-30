@@ -11,6 +11,8 @@ struct TrafficRow: Equatable, Identifiable {
     var name: String
     var isEstimated: Bool
     var kind: OwnerKind?
+    /// The app's bundle, for its icon.
+    var bundlePath: String? = nil
     var rate: TrafficRate?
     var total: TrafficAmount
     var share: Double
@@ -32,7 +34,7 @@ enum NetworkRows {
         let source = range?.apps ?? live ?? []
         let sum = source.reduce(UInt64(0)) { $0 + $1.amount.totalBytes }
         return source.prefix(limit).map { a in
-            TrafficRow(id: a.app.key, name: a.app.name, isEstimated: false, kind: a.app.kind, rate: rates[a.app.key] ?? nil,
+            TrafficRow(id: a.app.key, name: a.app.name, isEstimated: false, kind: a.app.kind, bundlePath: a.app.bundlePath, rate: rates[a.app.key] ?? nil,
                        total: a.amount, share: sum > 0 ? Double(a.amount.totalBytes) / Double(sum) : 0,
                        children: a.sites.prefix(5).map { TrafficChild(id: $0.item.key, name: $0.item.label, isEstimated: $0.item.isEstimated, total: $0.amount) })
         }
@@ -56,6 +58,30 @@ enum NetworkRows {
         guard let t = tunnel.value, t.active, t.fullTunnel else { return nil }
         let name = t.serviceName ?? t.owner?.processName ?? t.interface ?? "tunnel"
         return "Sites via \(name)"
+    }
+
+    /// The usage periods worth showing: today, then the week only when recorded history reaches
+    /// before today, and the month only when it reaches before this week. Otherwise the longer
+    /// period repeats the shorter one's figure.
+    static func visibleUsage(_ usage: [UsagePeriod], now: Date = Date(), calendar: Calendar = .current) -> [UsagePeriod] {
+        guard let today = usage.first else { return [] }
+        var out = [today]
+        let startOfDay = calendar.startOfDay(for: now)
+        let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? startOfDay
+        if usage.count > 1, let since = usage[1].since, since < startOfDay { out.append(usage[1]) }
+        if usage.count > 2, let since = usage[2].since, since < startOfWeek, usage[2].total != usage[1].total { out.append(usage[2]) }
+        return out
+    }
+
+    /// Whether the usage rows need an interface column: only with more than one interface.
+    static func showsInterfaces(_ usage: [UsagePeriod]) -> Bool {
+        Set(usage.flatMap { $0.byInterface.filter { $0.amount.totalBytes > 0 }.map(\.name) }).count > 1
+    }
+
+    /// "↓ 2.1 MB/s ↑ 40 KB/s" now, or a dash when nothing moved in the last window.
+    static func rateText(_ rate: TrafficRate?) -> String {
+        guard let r = rate, r.rxBytesPerSecond + r.txBytesPerSecond >= 1 else { return "—" }
+        return "↓ " + Format.rate(bytesPerSecond: r.rxBytesPerSecond).text
     }
 
     /// Bytes of a total as text, through the engine's formatter.
@@ -182,8 +208,11 @@ final class NetworkPanelModel {
 
     /// The one live source and model shared by the panel and the window. A `--render` run fills it
     /// before the first image so the pictures show real content.
-    static let sharedSource: any NetworkFeedSource = DemoMode.isOn ? DemoMode.networkSource() : LiveNetworkSource()
+    static let sharedSource: any NetworkFeedSource =
+        DemoMode.isOn ? DemoMode.networkSource() : (RenderPrefill.isRendering ? GalleryNetworkSource() as any NetworkFeedSource : LiveNetworkSource())
     static let shared: NetworkPanelModel = {
+        // A render run draws fixture data, never this Mac's traffic.
+        if RenderPrefill.isRendering && !DemoMode.isOn { return .demo() }
         let model = NetworkPanelModel(source: sharedSource)
         model.publishesOwnerNetwork = true
         if RenderPrefill.isRendering { model.apply(RenderPrefill.network(sharedSource)) }
@@ -191,6 +220,12 @@ final class NetworkPanelModel {
         if DemoMode.isOn { model.runSpeedTest() }
         return model
     }()
+
+    /// Adds a finished speed test (from a fixture or an import).
+    func addSpeedResult(_ result: SpeedTestResult) { speed.add(result) }
+
+    /// Shows as reading (for fixtures of an open view) without starting any reads.
+    func markShown() { isActive = true }
 
     /// Everything one fill read.
     struct Filled: Sendable {

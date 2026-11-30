@@ -73,7 +73,10 @@ public enum PackagesCLI {
                     throw PackagesUsageError("--source must be homebrew, appstore, feed or macos, got \"\(text)\"")
                 }
                 o.sources.insert(kind)
-            case "--root": o.roots.append(try value(a))
+            case "--root":
+                let path = try value(a)
+                if let problem = CLIUsage.folderProblem(a, path) { throw PackagesUsageError(problem) }
+                o.roots.append(path)
             case "--cache-file": o.cacheFile = try value(a)
             case "--refresh": o.refresh = true
             case "--count":

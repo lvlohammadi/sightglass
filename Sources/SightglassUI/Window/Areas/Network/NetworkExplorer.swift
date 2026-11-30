@@ -71,7 +71,12 @@ final class NetworkExplorer {
         if connections.isOn(.publicAddress) { publicAddress = .unavailable("Not looked up yet") }
     }
 
-    static let shared = NetworkExplorer(source: NetworkPanelModel.sharedSource)
+    static let shared: NetworkExplorer = {
+        let explorer = NetworkExplorer(source: NetworkPanelModel.sharedSource)
+        // A render run draws views offscreen, where the range read in `.task` never starts.
+        if RenderPrefill.isRendering { explorer.report = NetworkDemoData.report(range: TrafficRange.today()) }
+        return explorer
+    }()
 
     func refresh(now: Date = Date()) async {
         guard let interval = range.interval(now: now) else { report = nil; return }

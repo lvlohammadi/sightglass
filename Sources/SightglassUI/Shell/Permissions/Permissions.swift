@@ -51,8 +51,11 @@ enum PermissionState: Equatable, Sendable {
     case granted
     /// Refused, in the system prompt or later in System Settings.
     case denied
-    /// Cannot be asked here (no app bundle, or blocked by a profile).
+    /// Cannot be asked here (blocked by a profile, or a state macOS does not name).
     case unavailable(String)
+    /// Running outside an app bundle (a development build): the system has no record to ask
+    /// about. Never seen in the app from Applications, so never described to users.
+    case outsideApp
 }
 
 /// One permission's system interface, behind a protocol so tests never show a system prompt.
@@ -131,7 +134,8 @@ struct PermissionPrompt: View {
             } else if center.shouldOffer(kind) {
                 row {
                     Button("Not now") { center.decline(kind) }
-                    Button("Allow") { Task { await center.allow(kind) } }.keyboardShortcut(.defaultAction)
+                    Button("Allow") { Task { await center.allow(kind) } }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }
             } else if center.state(kind) == .denied {
                 row {
@@ -210,12 +214,12 @@ final class NotificationPermission: PermissionProvider {
     }
 
     func state() async -> PermissionState {
-        guard let center else { return .unavailable(String(localized: "Needs the app bundle")) }
+        guard let center else { return .outsideApp }
         return Self.map(await center.notificationSettings().authorizationStatus)
     }
 
     func request() async -> PermissionState {
-        guard let center else { return .unavailable(String(localized: "Needs the app bundle")) }
+        guard let center else { return .outsideApp }
         _ = try? await center.requestAuthorization(options: [.alert, .sound])
         return await state()
     }
