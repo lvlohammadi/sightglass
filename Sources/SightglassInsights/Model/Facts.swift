@@ -57,6 +57,8 @@ public enum FactUnit: String, Sendable, Codable, CaseIterable {
     case fractionPerHour
     /// A length of time.
     case seconds
+    /// A short time such as a network round trip, in milliseconds.
+    case milliseconds
     /// A plain count.
     case count
     /// An enumerated level (memory pressure 0...2, thermal pressure 0...3).
@@ -115,6 +117,7 @@ public enum FactFormat {
         case .fraction: return Format.percent(value) + "%"
         case .fractionPerHour: return (value < 0 ? "−" : "+") + Format.percent(abs(value)) + "%/h"
         case .seconds: return Format.duration(seconds: value)
+        case .milliseconds: return Format.fixed(value, decimals: value < 10 ? 1 : 0) + " ms"
         case .count: return Format.grouped(Int(value.rounded()))
         case .level: return Format.fixed(value, decimals: 0)
         case .ratio: return Format.trimmed(value) + "×"

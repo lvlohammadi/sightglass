@@ -5,7 +5,7 @@ An independent check of every number Sightglass reports, done apart from the peo
 ## State at 0.1.0-beta.2 (6ab6552, 2026-11-29)
 
 A full run of `sightglass-verify` (default rounds, 30 idle and 30 load) at the release commit
-gives **240 of 243 checks passing**, on the owner's Mac with their apps running. All three
+gives **240 of 243 checks passing**, on my Mac with my usual apps running. All three
 failures are in the load phase, each 25 of 30 rounds inside tolerance (the rule needs 27):
 
 - `network.interfaces[lo0].downBytesPerSecond` and `upBytesPerSecond`: loopback at about
@@ -28,8 +28,10 @@ A full run of `sightglass-verify` (30 idle and 30 load rounds) on a quiet Mac gi
 read every 10 ms, 26 of 30 rounds inside tolerance (the rule needs 27): the driver's figure
 is an instant value that can jump between two reads a few milliseconds apart, and the
 output now states the exact read time. Every defect in section 3 below was fixed in M2
-(see `docs/ARCHITECTURE.md`, "Definitions of every number"); the sections that follow are
-the audit as it was done, at `07a46eb` and `112fc73`.
+(see `docs/ARCHITECTURE.md`, "Definitions of every number") except part 2 of D8: listeners of
+other users' processes are still not listed (the tool still says they need elevated access,
+while `netstat` run from Terminal shows them). The sections that follow are the audit as it was
+done, at `07a46eb` and `112fc73`.
 
 ## Method
 

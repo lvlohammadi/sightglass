@@ -476,9 +476,9 @@ The engine builds the per-process list only while a Processes view or an opened 
 
 Single processes are live only. In a history range (6 h, 24 h, 7 d, 7.1.1) the graphs, hero and Apps rows follow the range; the Processes view keeps showing the current processes, because per-process history is not recorded.
 
-### 16.7 A panel the owner composes
+### 16.7 A panel you compose
 
-The combined item's panel is a list of blocks the owner edits. The default is the Overview of section 7: four vitals cards in two columns, the essentials line, apps by CPU, and the own-cost line with Rewind and Why.
+The combined item's panel is a list of blocks you edit. The default is the Overview of section 7: four vitals cards in two columns, the essentials line, apps by CPU, and the own-cost line with Rewind and Why.
 
 | Block | Options | Sizes |
 |---|---|---|

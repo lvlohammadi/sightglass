@@ -9,6 +9,20 @@ version being released into the release notes.
 
 ### Added
 
+- **App updates** in Packages › Updates: installed apps and packages with a newer version, from
+  Homebrew (`brew outdated`), the App Store (looked up by bundle identifier), each app's own
+  update feed (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and
+  available version, the source, the size when known and when it was checked; a version that
+  cannot be read is a dash with the reason, and a downgrade is never shown as an update.
+  Updating goes through the source's own way, after the exact command or page is shown:
+  `brew upgrade` with its output, the App Store page (or `mas upgrade`), the app's own updater,
+  Software Update. Running apps are flagged first. Off until you turn a source on: each has its
+  own switch in Settings › Privacy › Connections, with the hosts it contacts. Checks run at
+  most every six hours and on demand, never on battery in Efficient mode unless you ask, and
+  can post a notification (off by default). The Developer panel shows a row when updates exist.
+- `sightglass updates` (`--json`, `--source`, `--online`) lists them with the command or page
+  for each; it never runs them.
+
 - Shortcuts for Search and Lens can be changed in Settings › General, with a message when
   the other shortcut or another app already uses a combination, and a reset.
 - When every Sightglass item is hidden from the menu bar, a short guide says how to bring
@@ -16,8 +30,17 @@ version being released into the release notes.
 - A log of errors and state changes (subsystem `io.github.lvlohammadi.sightglass`), and
   **Copy diagnostics** in Settings › About for bug reports.
 
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), a beta-status section and an uninstall
+  line in the README.
+
 ### Fixed
 
+- Releases no longer include a `-dSYMs.zip`: the debug symbols carried the build machine's
+  home-folder path. The two pre-releases had theirs removed. Source paths are now written as
+  `Sources/…` in the binaries, and `scripts/release.sh` and CI fail if `strings` finds a
+  home-folder path in the app (`scripts/check-paths.sh`).
+- The Homebrew formula has one source, `Packaging/sightglass.rb`; `scripts/update-tap.sh`
+  copies it unchanged to the tap and `--check` reports any difference.
 - Settings › Performance showed own-cost figures from before 0.1.0-beta.2; it now shows the
   beta.2 figures with the release they were measured at, from one table that
   `docs/overhead.md` names.
@@ -32,11 +55,11 @@ version being released into the release notes.
 
 Second pre-release. Signed ad hoc, not by Apple (no Apple Developer membership): the first
 launch needs one approval in System Settings, as described under Install. Built locally on
-the owner's Mac.
+my Mac.
 
 ### Measured
 
-- **Own cost**, five minutes each on the owner's M3 Pro at 0b35681 (`docs/overhead.md`): menu bar only 0.21% CPU and 21 MB in Efficient (the default), 0.75% and 21 MB in Balanced; CPU panel 3.45% and 44 MB (**over its 2% budget**); main window 4.79% and 62 MB (within 5%).
+- **Own cost**, five minutes each on my M3 Pro at 0b35681 (`docs/overhead.md`): menu bar only 0.21% CPU and 21 MB in Efficient (the default), 0.75% and 21 MB in Balanced; CPU panel 3.45% and 44 MB (**over its 2% budget**); main window 4.79% and 62 MB (within 5%).
 - **Accuracy**: `sightglass-verify` with default rounds at 6ab6552 (the commits after it change how coding-tool usage is read and the Insights model, not the engine or the verifier): 240 of 243 checks pass. The three failures are under load, each 25 of 30 rounds inside tolerance (27 needed): loopback download and upload rate at about 48 MB/s, and GPU utilisation under the new check that reads the counter alone before and after (`docs/accuracy-audit.md`). The verifier now asks `vitals` and `top` for a live sample.
 
 ### Added
@@ -54,10 +77,10 @@ the owner's Mac.
   can be chosen or given as a URL (off by default).
 - Settings in sections that fit the window; accessibility labels; every user-visible string
   localised through the String Catalog; right-to-left layouts checked.
-- An optional privileged helper, installed only by the owner from Settings › Privacy (with
+- An optional privileged helper, installed only when you choose to, from Settings › Privacy (with
   macOS's administrator prompt) or with `sudo`: a read-only root daemon that measures the
   processes of root and other accounts instead of leaving them in the unreadable remainder.
-- Panel layout: the combined panel is made of blocks the owner arranges; module panels'
+- Panel layout: the combined panel is made of blocks you arrange; module panels'
   sections can be hidden and reordered.
 - The adapter for Apple's `container` runtime, beside the Docker-compatible ones, read
   through its command line (`container list` and `container stats`).
@@ -79,18 +102,18 @@ the owner's Mac.
 ### Not checked by hand
 
 - The adapter for Apple's `container` runtime is tested against recorded output only; the
-  runtime is not installed on the owner's Mac.
+  runtime is not installed on my Mac.
 - The optional privileged helper was not installed for this release.
 
 ## [0.1.0-beta.1] - 2026-11-29
 
 The first pre-release, for testing on Apple silicon Macs with macOS 27. It is signed ad hoc,
 not by Apple: Sightglass has no Apple Developer membership, so the first launch needs one
-approval in System Settings (see Install below). It was built locally on the owner's Mac.
+approval in System Settings (see Install below). It was built locally on my Mac.
 
 ### Known gaps
 
-- **Own cost, measured over five minutes each on the owner's M3 Pro** (`docs/overhead.md`):
+- **Own cost, measured over five minutes each on my M3 Pro** (`docs/overhead.md`):
   menu bar only in Efficient mode (the default) 0.50% of one core and 21 MB, at its 0.5%
   budget; main window 3.38% and 59 MB, within 5%; one CPU panel pinned 4.37% and 94 MB,
   **over its 2% budget**. Balanced mode with only the menu bar costs 2.18%.

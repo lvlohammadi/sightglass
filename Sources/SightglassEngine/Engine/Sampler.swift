@@ -17,6 +17,8 @@ public struct EngineSources: Sendable {
     public var tunnel: (any TunnelSource)?
     /// Cluster frequencies, read only while a view asks for them (`setFrequencyActive`).
     public var clusterFrequency: (any ClusterFrequencySource)?
+    /// GPU power, read only while a view asks for it (`setGPUPowerActive`).
+    public var gpuPower: (any GPUPowerSource)?
     /// The process whose cost is reported as the monitor's own.
     public var selfPid: Int32
 
@@ -44,6 +46,7 @@ public actor Sampler: HistoryReading {
     /// Views listing single processes; the per-process list is built only while one is open.
     private var processListViewers = 0
     private var frequencyViewers = 0
+    private var gpuPowerViewers = 0
     private var historyActive = true
     /// How many times each feed was read: for tests and the cost of a tick.
     public private(set) var readCounts: [Feed: Int] = [:]
@@ -154,6 +157,12 @@ public actor Sampler: HistoryReading {
         frequencyViewers = max(0, frequencyViewers + (active ? 1 : -1))
     }
 
+    /// A view that shows GPU power opened (true) or closed (false). Counted; while none is open
+    /// the GPU energy counter is not read.
+    public func setGPUPowerActive(_ active: Bool) {
+        gpuPowerViewers = max(0, gpuPowerViewers + (active ? 1 : -1))
+    }
+
     /// Whether a view is listing single processes.
     public var processListActive: Bool { processListViewers > 0 }
 
@@ -233,7 +242,15 @@ public actor Sampler: HistoryReading {
         if feeds.contains(.memory) { sampleMemory(now: clock.now()) }
         if feeds.contains(.network) { sampleNetwork(now: clock.now()) }
         if feeds.contains(.diskIO) { sampleDiskIO(now: clock.now()) }
-        if feeds.contains(.gpu) { markRead(.gpu, now: clock.now()); gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source") }
+        if feeds.contains(.gpu) {
+            markRead(.gpu, now: clock.now())
+            gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source")
+            if gpuPowerViewers > 0, let power = sources.gpuPower {
+                gpu.powerWatts = power.readGPUPower()
+            } else {
+                gpu.powerWatts = .unavailable(sources.gpuPower == nil ? "No GPU power source" : GPUVitals.powerNotRead)
+            }
+        }
         if feeds.contains(.processes) { sampleProcesses(now: clock.now()) }
         if feeds.contains(.sensors) { sampleSensors(now: clock.now()) }
         if feeds.contains(.battery) { markRead(.battery, now: clock.now()); battery = sources.battery?.readBattery() ?? .unavailable("No battery source") }
@@ -305,7 +322,7 @@ public actor Sampler: HistoryReading {
         do {
             let interfaces = try source.readInterfaces()
             network = NetworkCalculator.vitals(previous: previousInterfaces, current: interfaces, elapsedSeconds: seconds)
-            if let details = (source as? SystemNetworkSource)?.routeDetails() {
+            if let details = (source as? any NetworkRouteSource)?.routeDetails() {
                 network.router = details.router
                 network.dnsServers = details.dns
             }
@@ -543,6 +560,7 @@ extension EngineSources {
         // Through the optional privileged helper when it is installed; the same source without it.
         sources.processes = HelperProcessSource(base: SystemProcessSource())
         sources.clusterFrequency = SystemClusterFrequencySource()
+        sources.gpuPower = SystemGPUPowerSource()
         return sources
     }
 }

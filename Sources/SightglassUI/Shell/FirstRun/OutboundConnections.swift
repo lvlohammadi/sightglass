@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SightglassAI
+import SightglassPackages
 
 /// Every connection Sightglass may make to another machine, with its switch (PRD §10). All
 /// are off except the update check. The modules that make these calls read the switch here
@@ -13,7 +14,30 @@ import SightglassAI
 final class OutboundConnections {
     enum Connection: String, CaseIterable, Identifiable, Sendable {
         case updateCheck, publicAddress, providerStatus, codexLimits
+        /// App updates, one switch per source (Packages › Updates).
+        case appUpdatesHomebrew, appUpdatesAppStore, appUpdatesFeeds, appUpdatesMacOS
         var id: String { rawValue }
+
+        /// The app-update source this switch controls, if it is one.
+        var updateSource: UpdateSourceKind? {
+            switch self {
+            case .appUpdatesHomebrew: .homebrew
+            case .appUpdatesAppStore: .appStore
+            case .appUpdatesFeeds: .appFeed
+            case .appUpdatesMacOS: .macOS
+            default: nil
+            }
+        }
+
+        /// The switch for an app-update source.
+        static func of(_ source: UpdateSourceKind) -> Connection {
+            switch source {
+            case .homebrew: .appUpdatesHomebrew
+            case .appStore: .appUpdatesAppStore
+            case .appFeed: .appUpdatesFeeds
+            case .macOS: .appUpdatesMacOS
+            }
+        }
 
         var defaultOn: Bool { self == .updateCheck }
 
@@ -23,6 +47,10 @@ final class OutboundConnections {
             case .publicAddress: String(localized: "Public address lookup")
             case .providerStatus: String(localized: "AI provider status pages")
             case .codexLimits: String(localized: "Codex live limits")
+            case .appUpdatesHomebrew: String(localized: "App updates: Homebrew")
+            case .appUpdatesAppStore: String(localized: "App updates: App Store")
+            case .appUpdatesFeeds: String(localized: "App updates: apps' own feeds")
+            case .appUpdatesMacOS: String(localized: "App updates: macOS")
             }
         }
 
@@ -33,6 +61,10 @@ final class OutboundConnections {
             case .publicAddress: String(localized: "the lookup service you choose")
             case .providerStatus: "status.openai.com, status.claude.com, …"
             case .codexLimits: String(localized: "Codex's server, through the codex command")
+            case .appUpdatesHomebrew: String(localized: "formulae.brew.sh, by Homebrew itself; nothing about your packages is sent")
+            case .appUpdatesAppStore: String(localized: "itunes.apple.com, with your App Store apps' bundle identifiers only")
+            case .appUpdatesFeeds: String(localized: "each app's own update feed host, one request per app")
+            case .appUpdatesMacOS: String(localized: "Apple's software update servers, through softwareupdate")
             }
         }
     }
@@ -57,7 +89,8 @@ final class OutboundConnections {
         switch connection {
         case .providerStatus: AIPanelModel.providerStatusKey
         case .codexLimits: AIUsageSettings.codexCLIKey
-        case .updateCheck, .publicAddress: "outbound.\(connection.rawValue)"
+        case .updateCheck, .publicAddress, .appUpdatesHomebrew, .appUpdatesAppStore, .appUpdatesFeeds, .appUpdatesMacOS:
+            "outbound.\(connection.rawValue)"
         }
     }
 

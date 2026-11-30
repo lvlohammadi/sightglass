@@ -1,6 +1,6 @@
 # What Sightglass itself costs
 
-PRD §9 sets a budget for the monitor's own use of the machine and asks that every release publish its figures with the method. These are the figures for each pre-release on the owner's Mac.
+PRD §9 sets a budget for the monitor's own use of the machine and asks that every release publish its figures with the method. These are the figures for each pre-release on my Mac.
 
 - **Machine:** MacBook Pro (14-inch, Nov 2023), Apple M3 Pro, 11 cores, 18 GB, macOS 27.2.1, on AC power, other apps running as usual.
 - **Build:** `scripts/make-app.sh` (release build, ad-hoc signed `build/Sightglass.app`).
@@ -33,7 +33,7 @@ Tried and not kept: drawing the gauges, share bars, core map and live graphs as 
 
 ## The CPU panel, comparable sections (2026-11-30, `perf/cpu-panel-cost`)
 
-Four runs on this Mac with a renamed copy (own bundle id and preferences, first run done), started by path with the CPU panel pinned on screen and stopped by its pid; the owner's copy kept running.
+Four runs on this Mac with a renamed copy (own bundle id and preferences, first run done), started by path with the CPU panel pinned on screen and stopped by its pid; my own copy kept running.
 
 | Run | What | Result |
 |---|---|---|
@@ -259,6 +259,6 @@ The footprint stays at 18 to 21 MB with only the menu bar. Opening a panel loads
 ## Not measured yet
 
 - On battery power, and with Low Power Mode on. The policy steps one mode toward Efficient then (unit-tested), but no run was made on battery.
-- The main window on the Timeline (the Timeline does not exist yet).
+- The main window on the Timeline: the Timeline area exists now, but no overhead run has been made with it open.
 - Energy: the app's own `ri_energy_nj` is shown in its footer, but no run recorded it here.
 - Any chip other than M3 Pro.

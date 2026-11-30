@@ -196,3 +196,13 @@ private func freshDefaults() -> UserDefaults {
                 #"do shell script quoted form of "/a b/remove-helper.sh" with administrator privileges"#)
     }
 }
+
+@MainActor @Suite struct RetiredSettingsTests {
+    /// The old vitals interval was stored and never read; loading settings now clears it.
+    @Test func retiredVitalsIntervalIsCleared() {
+        let defaults = freshDefaults()
+        defaults.set(2.5, forKey: "vitalsInterval")
+        _ = AppSettings(defaults: defaults)
+        #expect(defaults.object(forKey: "vitalsInterval") == nil)
+    }
+}

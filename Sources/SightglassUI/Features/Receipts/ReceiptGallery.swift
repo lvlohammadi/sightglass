@@ -20,7 +20,7 @@ enum ReceiptPreview {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
     static let unit = ReceiptUnit(id: "preview", kind: .build, title: "swift build -c release",
                                   span: DateInterval(start: start, duration: 252), previousSpan: DateInterval(start: start.addingTimeInterval(-3_600), duration: 221),
-                                  scope: .worktree(path: "/Users/me/Developer/sightglass", title: "sightglass"), scopeIsWider: true)
+                                  scope: .worktree(path: "/Users/dev/shop", title: "shop"), scopeIsWider: true)
     static let current = ReceiptFigures(duration: 252, coveredSeconds: 252, coreSeconds: .measured(1_412), peakMemoryBytes: .measured(6_871_947_674),
                                         energyWattHours: .measured(2.31), transferredBytes: .unavailable("Per-app network is not reported on this macOS"),
                                         writtenBytes: .measured(1_830_000_000))

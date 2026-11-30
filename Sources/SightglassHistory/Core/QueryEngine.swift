@@ -230,3 +230,39 @@ enum QueryEngine {
                            coveredSeconds: Double(s.total.durationNanoseconds) / 1e9, owners: listed, other: other)
     }
 }
+
+extension QueryEngine {
+    /// Stacked owners per step with the step's range of the total: the lowest stored bucket
+    /// average inside the step and the highest single sample.
+    static func banded(_ rows: [UsageRow], measure: OwnerMeasure, step: Int64, top: Int)
+        -> (slots: [Int64], points: [OwnerTimelinePoint])
+    {
+        let slots = topSlots(rows, top: top)
+        let position = Dictionary(uniqueKeysWithValues: slots.enumerated().map { ($1, $0) })
+        let divisor = measure.unit.displayDivisor
+        let points: [OwnerTimelinePoint] = group(rows.map { ($0.t, $0.width) }, step: step).compactMap { group in
+            var total: UsageBucket?
+            var lowest = Double.infinity
+            var sums = [Int64](repeating: 0, count: slots.count)
+            for index in group.members {
+                let row = rows[index]
+                if row.slot == OwnerSlot.total {
+                    total.merge(row.bucket)
+                    lowest = min(lowest, level(row.bucket.sum, total: row.bucket, measure: measure))
+                } else if let p = position[row.slot] {
+                    sums[p] = sums[p].saturatingAdd(row.bucket.sum)
+                }
+            }
+            guard let total else { return nil }
+            let named = sums.reduce(Int64(0)) { $0.saturatingAdd($1) }
+            return OwnerTimelinePoint(start: TimeMath.date(group.start), width: TimeInterval(group.end - group.start) / 1_000,
+                                      values: sums.map { level($0, total: total, measure: measure) },
+                                      other: level(total.sum - named, total: total, measure: measure),
+                                      total: level(total.sum, total: total, measure: measure),
+                                      lowest: lowest.isFinite ? lowest : nil, highest: total.maximum / divisor,
+                                      highestAt: TimeMath.date(total.maximumAtMilliseconds),
+                                      coveredSeconds: Double(total.durationNanoseconds) / 1e9, estimated: total.estimatedCount > 0)
+        }
+        return (slots, points)
+    }
+}

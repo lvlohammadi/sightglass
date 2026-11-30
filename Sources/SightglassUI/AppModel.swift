@@ -37,7 +37,7 @@ final class AppModel {
     let machine = MachineInfo.current()
 
     /// Module stores, created on first use so a menu-bar-only app builds none of them.
-    @ObservationIgnored private lazy var stores = ModuleStores()
+    @ObservationIgnored private lazy var stores = DemoMode.isOn ? DemoMode.stores() : ModuleStores()
     /// Recorded history on disk. (`history` is the engine's in-memory hour of vitals.)
     var historyStore: RecordedHistoryStore { stores.historyStore }
     var developer: ModuleStore<DeveloperSnapshot> { stores.developer }
@@ -125,6 +125,12 @@ final class AppModel {
     }
 
     private func apply(_ snapshot: Snapshot) async {
+        var snapshot = snapshot
+        // Per-app network from the network monitor, while a view reads it (`OwnerNetwork`).
+        if var attribution = snapshot.attribution {
+            attribution.owners = OwnerNetwork.merge(attribution.owners, sample: OwnerNetworkFeed.shared.latest)
+            snapshot.attribution = attribution
+        }
         self.snapshot = snapshot
         if let ac = snapshot.battery.isOnACPower.value, snapshot.battery.isPresent, onBattery == ac { onBattery = !ac }
         // Owners change only when the process tier runs, every 2 to 5 s.
