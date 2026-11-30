@@ -102,7 +102,7 @@ struct AlertEditor: View {
                             Toggle("between", isOn: Binding(get: { draft.quietHours != nil }, set: {
                                 vm.draft?.quietHours = $0 ? QuietHours(from: (22, 0), to: (7, 0)) : nil
                             }))
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(.visibleCheckbox)
                             if let q = draft.quietHours {
                                 Text("\(AlertText.clock(q.startMinute))–\(AlertText.clock(q.endMinute))").font(Tokens.Typography.mono)
                                 Stepper("", value: Binding(get: { q.startMinute / 60 }, set: { vm.draft?.quietHours?.startMinute = (($0 % 24) + 24) % 24 * 60 }))

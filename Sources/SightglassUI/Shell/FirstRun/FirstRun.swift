@@ -84,7 +84,7 @@ struct FirstRunView: View {
                                                                 set: { settings.setEnabled(item.module, $0) }))
                     }
                 }
-                Toggle("Glyph only", isOn: $settings.glyphOnly).padding(.top, 4)
+                Toggle("Glyph only", isOn: $settings.glyphOnly).toggleStyle(.visibleCheckbox).padding(.top, 4)
             }
 
             section(String(localized: "Connections")) {
@@ -98,6 +98,7 @@ struct FirstRunView: View {
         }
         .padding(24)
         .frame(width: 460, alignment: .leading)
+        .toggleStyle(.visibleCheckbox)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
@@ -113,16 +114,34 @@ struct OutboundConnectionsList: View {
     @Bindable var connections: OutboundConnections
 
     var body: some View {
+        // One line per connection; where it goes is one click away, in the info popover.
         VStack(alignment: .leading, spacing: 6) {
             ForEach(OutboundConnections.Connection.allCases) { connection in
-                Toggle(isOn: Binding(get: { connections.isOn(connection) }, set: { connections.set(connection, $0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(connection.title)
-                        Text(connection.destination).font(.caption).foregroundStyle(.secondary)
-                    }
+                HStack(spacing: 6) {
+                    Toggle(connection.title, isOn: Binding(get: { connections.isOn(connection) }, set: { connections.set(connection, $0) }))
+                        .toggleStyle(.visibleCheckbox)
+                    ConnectionInfoButton(connection: connection)
+                    Spacer(minLength: 0)
                 }
             }
         }
+    }
+}
+
+/// Where a connection goes, in a popover.
+struct ConnectionInfoButton: View {
+    let connection: OutboundConnections.Connection
+    @State private var shown = false
+
+    var body: some View {
+        Button { shown.toggle() } label: { Image(systemName: "info.circle").foregroundStyle(Tokens.Palette.text3) }
+            .buttonStyle(.borderless)
+            .help(connection.destination)
+            .accessibilityLabel(Text("Where \(connection.title) connects"))
+            .popover(isPresented: $shown, arrowEdge: .trailing) {
+                Text(connection.destination).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .padding(12).frame(width: 260, alignment: .leading)
+            }
     }
 }
 

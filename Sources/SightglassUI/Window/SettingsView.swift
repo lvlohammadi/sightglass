@@ -67,9 +67,10 @@ struct PanelLayoutSettings: View {
     var body: some View {
         let layout = Binding(get: { styles.panelLayout }, set: { styles.panelLayout = $0 })
         ViewThatFits(in: .horizontal) {
+            // The editor takes the width the preview leaves, so block names are not cut.
             HStack(alignment: .top, spacing: 14) {
-                editor(layout).frame(width: 280)
-                PanelLayoutPreview(layout: styles.panelLayout)
+                editor(layout).frame(minWidth: 320, maxWidth: .infinity, alignment: .leading)
+                PanelLayoutPreview(layout: styles.panelLayout).fixedSize()
             }
             VStack(alignment: .leading, spacing: 14) {
                 editor(layout)
@@ -131,7 +132,7 @@ struct ModuleSectionsSettings: View {
                             Toggle(entry.section.title, isOn: Binding(get: { entry.shown }, set: { shown in
                                 var s = styles.sections(module); s.setShown(entry.section, shown); styles.sections[module] = s
                             }))
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(.visibleCheckbox)
                             Spacer()
                             Button { var s = styles.sections(module); s.move(entry.section, by: -1); styles.sections[module] = s } label: {
                                 Image(systemName: "chevron.up")
@@ -429,7 +430,7 @@ private struct CellEditor: View {
                 HStack(spacing: 12) { cellOptions; Spacer(minLength: 0); colourPicker }
                 VStack(alignment: .leading, spacing: 6) { HStack(spacing: 12) { cellOptions }; colourPicker }
             }
-            .toggleStyle(.checkbox)
+            .toggleStyle(.visibleCheckbox)
             .controlSize(.small)
             .padding(.leading, title == nil ? 0 : 20)
         }

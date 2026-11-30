@@ -64,6 +64,8 @@ struct SettingsRoot: View {
             .background(Tokens.Palette.window)
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+        // Checkboxes with a visible border (macOS 27's unchecked box is borderless in light mode).
+        .toggleStyle(.visibleCheckbox)
     }
 
     private var content: some View { sectionContent(section) }
@@ -403,17 +405,12 @@ struct CodingToolPrivacyList: View {
     @Bindable var feed: AIPanelModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Read on this Mac only; nothing is sent.").font(.caption).foregroundStyle(.secondary)
             ForEach(CodingTool.allCases, id: \.self) { tool in
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle(isOn: Binding(get: { consent.isAllowed(tool) }, set: { consent.set(tool, allowed: $0) })) {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Read \(tool.displayName)'s usage files")
-                            Text("On this Mac only; nothing is sent").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    live(tool)
-                }
+                Toggle("Read \(tool.displayName)'s usage files",
+                       isOn: Binding(get: { consent.isAllowed(tool) }, set: { consent.set(tool, allowed: $0) }))
+                live(tool).padding(.leading, 21)
             }
         }
         .onAppear { feed.refreshClaudeLiveState() }
