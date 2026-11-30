@@ -55,7 +55,7 @@ struct StubProcesses: ProcessSource {
     func counters(for pid: Int32) -> ProcessCounters? { processes.value.first { $0.pid == pid } }
 }
 
-let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac", chip: "Apple Test", osVersion: "27.0",
+let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac", chip: "Apple M3 Pro", osVersion: "27.0",
                               memoryBytes: 8 << 30, performanceCores: 1, efficiencyCores: 1, bootTime: nil)
 
 @Suite struct SamplerTests {
