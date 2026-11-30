@@ -102,6 +102,13 @@ enum AIRows {
     /// Where the limits came from, in one or two words.
     /// Memory a model holds: a dash with the reason when it is not loaded, or when the server
     /// reports nothing for it, never "0 B" for something absent.
+    /// The server's own figure in its own units, since `ollama ps` counts 1,000,000 bytes per MB
+    /// and Sightglass, like Activity Monitor, 1,048,576.
+    static func memoryHelp(_ m: LocalModel) -> String {
+        guard let bytes = m.memoryHeldBytes.value, bytes > 0 else { return "" }
+        return String(localized: "The server reports \(Format.diskBytes(bytes).text) (1,000,000 bytes per MB); shown here as Activity Monitor counts memory")
+    }
+
     static func memoryHeld(_ m: LocalModel) -> Shown {
         if m.loaded.value == false { return .dash(String(localized: "Not loaded")) }
         switch m.memoryHeldBytes {

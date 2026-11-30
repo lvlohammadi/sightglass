@@ -61,7 +61,8 @@ struct SettingsRoot: View {
             }
             .navigationTitle(Text(section.title))
             .navigationSplitViewColumnWidth(min: 460, ideal: 560)
-            .background(Tokens.Palette.window)
+            // One background from the toolbar down: under a full-size toolbar too.
+            .background(Tokens.Palette.window.ignoresSafeArea())
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         // Checkboxes with a visible border (macOS 27's unchecked box is borderless in light mode).
@@ -191,14 +192,38 @@ struct PrivacySettingsView: View {
             SettingsGroup(title: String(localized: "Connections")) {
                 OutboundConnectionsList(connections: connections).padding(12)
             }
+            SettingsGroup(title: String(localized: "Background recording")) {
+                BackgroundRecordingRows(history: .shared)
+            }
             SettingsGroup(title: String(localized: "Coding tools")) {
                 CodingToolPrivacyList(consent: feed.consent, feed: feed).padding(12)
+            }
+            SettingsGroup(title: String(localized: "Findings")) {
+                FindingPhrasingSettings(connections: connections).padding(12)
             }
             SettingsGroup(title: String(localized: "Permissions")) {
                 PermissionRow(kind: .location, center: permissions)
             }
             HelperSettingsGroup(installer: .shared)
         }
+    }
+}
+
+/// The two recordings that run while no view shows them. Both off by default: with only the
+/// menu bar shown, nothing else is sampled (PRD section 9).
+struct BackgroundRecordingRows: View {
+    @Bindable var history: HistorySettings
+
+    var body: some View {
+        AdaptiveRow(String(localized: "Network usage")) {
+            Toggle("Record network usage in the background", isOn: $history.recordNetworkInBackground)
+        }
+        .help("Per-app traffic history, the Network traffic alert rule and Transferred in receipts, for every minute. Off: only minutes while the Network panel or window is open. Costs about 0.4% of one core.")
+        Hairline()
+        AdaptiveRow(String(localized: "Internet quality")) {
+            Toggle("Record internet quality in the background", isOn: $history.recordQualityInBackground)
+        }
+        .help("A router round trip every minute (and the public target and DNS host when set), so drops appear on the Timeline. Off: quality is shown live in the Network panel and window and not recorded.")
     }
 }
 
@@ -299,6 +324,9 @@ struct HistorySettingsView: View {
                 }
             }
             Text("Changes apply at the next launch.").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            SettingsGroup(title: String(localized: "Background recording")) {
+                BackgroundRecordingRows(history: history)
+            }
         }
         .onAppear { size = HistorySettings.fileSize() }
     }
@@ -431,6 +459,35 @@ struct CodingToolPrivacyList: View {
                 .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
         case .cursor, .openCode:
             EmptyView()
+        }
+    }
+}
+
+/// Wording findings with a model server on this Mac: the switch (the same one as in the
+/// connections list) and, optionally, which model to use.
+struct FindingPhrasingSettings: View {
+    @Bindable var connections: OutboundConnections
+    var phrasing: FindingPhrasing = .shared
+    @AppStorage(FindingPhrasing.modelKey) private var model = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(OutboundConnections.Connection.findingPhrasing.title,
+                   isOn: Binding(get: { connections.isOn(.findingPhrasing) }, set: { connections.set(.findingPhrasing, $0) }))
+                .toggleStyle(.visibleCheckbox)
+            Text("Uses a model server on this Mac (Ollama, LM Studio or similar) to reword each finding's sentence. A worded sentence is shown only when it keeps every number and name, and it is marked as generated. Alerts and notifications always use the rule's own sentence.")
+                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Text("Model").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                TextField(String(localized: "Smallest listed"), text: $model).textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 180)
+                    .onSubmit { phrasing.reset() }
+                if let current = phrasing.current, connections.isOn(.findingPhrasing) {
+                    Text("Using \(current.model)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                } else if let reason = phrasing.unavailableReason, connections.isOn(.findingPhrasing) {
+                    Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                }
+            }
+            .disabled(!connections.isOn(.findingPhrasing))
         }
     }
 }

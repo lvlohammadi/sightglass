@@ -220,6 +220,16 @@
     "%arg while on battery, in Low Power Mode or under heat" : {
 
     },
+    "%arg · %arg namespaces" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · %2$arg namespaces"
+          }
+        }
+      }
+    },
     "%arg · external" : {
 
     },
@@ -434,6 +444,9 @@
     "7 days" : {
 
     },
+    "A router round trip every minute (and the public target and DNS host when set), so drops appear on the Timeline. Off: quality is shown live in the Network panel and window and not recorded." : {
+
+    },
     "AGT" : {
 
     },
@@ -610,6 +623,9 @@
 
     },
     "Back to %arg" : {
+
+    },
+    "Background recording" : {
 
     },
     "Balanced" : {
@@ -834,7 +850,7 @@
     "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent." : {
 
     },
-    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute." : {
+    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App), no region, at most 20 a minute. With mas installed, mas outdated decides which apps have an update." : {
 
     },
     "Container" : {
@@ -952,6 +968,9 @@
 
     },
     "Detailed" : {
+
+    },
+    "Details: %arg" : {
 
     },
     "Developer" : {
@@ -1092,6 +1111,9 @@
     "Figures" : {
 
     },
+    "Find newer versions of your apps. Each source is off until you turn it on." : {
+
+    },
     "Finder" : {
 
     },
@@ -1138,6 +1160,12 @@
 
     },
     "General" : {
+
+    },
+    "Generated from the rule's sentence: %arg" : {
+
+    },
+    "Generated. The rule's sentence: %arg" : {
 
     },
     "GitHub answered HTTP %arg" : {
@@ -1608,6 +1636,9 @@
     "Network" : {
 
     },
+    "Network usage" : {
+
+    },
     "Never checked" : {
 
     },
@@ -1687,6 +1718,9 @@
 
     },
     "No message in the last five hours, so no window is open" : {
+
+    },
+    "No model server on this Mac lists a model" : {
 
     },
     "No model server running" : {
@@ -1977,9 +2011,6 @@
     "Open Developer in the main window" : {
 
     },
-    "Open Menu Bar Settings" : {
-
-    },
     "Open System Settings" : {
 
     },
@@ -2020,6 +2051,9 @@
 
     },
     "Open logs in Terminal" : {
+
+    },
+    "Open menu bar settings" : {
 
     },
     "Open release page" : {
@@ -2119,6 +2153,9 @@
           }
         }
       }
+    },
+    "Per-app traffic history, the Network traffic alert rule and Transferred in receipts, for every minute. Off: only minutes while the Network panel or window is open. Costs about 0.4% of one core." : {
+
     },
     "Performance" : {
 
@@ -2346,6 +2383,12 @@
     "Reclaimable" : {
 
     },
+    "Record internet quality in the background" : {
+
+    },
+    "Record network usage in the background" : {
+
+    },
     "Recorded since %arg" : {
 
     },
@@ -2505,6 +2548,9 @@
     "See what your Mac is doing, and who is doing it." : {
 
     },
+    "Sees only minutes while a Network view is open. Turn on Record network usage in the background in Settings › History." : {
+
+    },
     "Segments" : {
 
     },
@@ -2586,9 +2632,6 @@
     "Sightglass Settings" : {
 
     },
-    "Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click." : {
-
-    },
     "Sightglass has not measured anything yet. Try again in a few seconds." : {
 
     },
@@ -2640,6 +2683,9 @@
 
     },
     "Slice" : {
+
+    },
+    "Smallest listed" : {
 
     },
     "Software Update…" : {
@@ -2937,6 +2983,9 @@
     "The same span before this one" : {
 
     },
+    "The server reports %arg (1,000,000 bytes per MB); shown here as Activity Monitor counts memory" : {
+
+    },
     "The server reports no memory for this model" : {
 
     },
@@ -2953,6 +3002,12 @@
 
     },
     "The sync folder is missing. Choose it again, or another folder." : {
+
+    },
+    "The system network statistics interface changed in this macOS release" : {
+
+    },
+    "The system network statistics interface could not be loaded on this macOS" : {
 
     },
     "The system network statistics interface did not answer within %arg s" : {
@@ -3096,6 +3151,9 @@
     "Total memory is unknown" : {
 
     },
+    "Turn on Record network usage in the background (Settings › History)" : {
+
+    },
     "Type a shortcut…" : {
 
     },
@@ -3195,6 +3253,12 @@
     "User" : {
 
     },
+    "Uses a model server on this Mac (Ollama, LM Studio or similar) to reword each finding's sentence. A worded sentence is shown only when it keeps every number and name, and it is marked as generated. Alerts and notifications always use the rule's own sentence." : {
+
+    },
+    "Using %arg" : {
+
+    },
     "Using energy" : {
 
     },
@@ -3264,9 +3328,6 @@
     "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
 
     },
-    "Where %arg connects" : {
-
-    },
     "Who is using it" : {
 
     },
@@ -3306,6 +3367,12 @@
     "Window 2 s; processes of other users are not readable without elevated access." : {
 
     },
+    "Word findings with a local model" : {
+
+    },
+    "Worded by %arg on this Mac" : {
+
+    },
     "Work" : {
 
     },
@@ -3331,6 +3398,9 @@
 
     },
     "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {
+
+    },
+    "a model server on this Mac only (localhost); nothing leaves this Mac" : {
 
     },
     "about %arg of battery" : {

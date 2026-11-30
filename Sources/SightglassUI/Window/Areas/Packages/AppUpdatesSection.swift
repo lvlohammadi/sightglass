@@ -45,7 +45,7 @@ struct AppUpdatesSection: View {
     /// What each source contacts and sends, with its switch. Nothing is checked until one is on.
     private var firstUse: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click.")
+            Text("Find newer versions of your apps. Each source is off until you turn it on.")
                 .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
             sourceSwitches
         }
@@ -55,14 +55,14 @@ struct AppUpdatesSection: View {
     private var sourceSwitches: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(UpdateSourceKind.allCases, id: \.self) { source in
-                Toggle(isOn: Binding(get: { store.connections.isOn(.of(source)) }, set: { store.connections.set(.of(source), $0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(AppUpdatesRows.sourceName(source)).font(Tokens.Typography.bodyMedium)
-                        Text(AppUpdatesRows.hosts(source)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                // One line per source; what it contacts and sends is behind the info button.
+                HStack(spacing: 6) {
+                    Toggle(AppUpdatesRows.sourceName(source),
+                           isOn: Binding(get: { store.connections.isOn(.of(source)) }, set: { store.connections.set(.of(source), $0) }))
+                        .toggleStyle(.visibleCheckbox)
+                    InfoButton(text: AppUpdatesRows.hosts(source), label: AppUpdatesRows.sourceName(source))
+                    Spacer(minLength: 0)
                 }
-                .toggleStyle(.visibleCheckbox)
             }
         }
     }
@@ -149,7 +149,7 @@ enum AppUpdatesRows {
     static func hosts(_ s: UpdateSourceKind) -> String {
         switch s {
         case .homebrew: String(localized: "Runs brew outdated. Homebrew itself refreshes its index from formulae.brew.sh when it is older than its own interval; nothing about your packages is sent.")
-        case .appStore: String(localized: "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute.")
+        case .appStore: String(localized: "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App), no region, at most 20 a minute. With mas installed, mas outdated decides which apps have an update.")
         case .appFeed: String(localized: "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent.")
         case .macOS: String(localized: "Runs softwareupdate --list, which contacts Apple's software update servers; Sightglass sends nothing itself.")
         }

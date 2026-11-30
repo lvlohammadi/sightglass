@@ -85,6 +85,13 @@ public actor HistoryStore: HistoryWriting {
     private var unsavedSeries: Set<SeriesKey> = []
     private var unsavedOwners: Set<Int64> = []
     private var seenOwners: [Int64: Int64] = [:]
+    /// Process instances held in `ownerSlots`/`ownerInfo`, with when each was last recorded.
+    /// Only processes recorded in the last `instanceCacheMilliseconds` stay in memory; older
+    /// ones are looked up in the file when they come back (`slot(for:at:)`).
+    private var cachedInstances: [Int64: Int64] = [:]
+    private var lastInstancePruneMs: Int64?
+    static let instanceCacheMilliseconds: Int64 = 10 * 60_000
+    static let instancePruneEveryMilliseconds: Int64 = 10 * 60_000
     private var pendingVitals: [PendingKey: SeriesBucket] = [:]
     private var pendingUsage: [Int64: [ResolvedUsageSample]] = [:]
     private var pendingGaps: [Gap] = []
@@ -150,6 +157,7 @@ public actor HistoryStore: HistoryWriting {
                 if result != "ok" { throw HistoryDatabaseError(code: 11, message: "quick_check: \(result)") }
             }
             found = try Schema.migrate(connection, migrations: configuration.migrations)
+            try Schema.ensureIndexes(connection)
             let retiered = try reconcileWidths(connection, configuration)
             return Opened(connection: connection,
                           report: OpenReport(recovered: nil, movedAsideTo: nil, schemaVersionFound: found,
@@ -164,6 +172,7 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: url.path)
         try configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
+        try Schema.ensureIndexes(connection)
         _ = try reconcileWidths(connection, configuration)
         return Opened(connection: connection,
                       report: OpenReport(recovered: reason, movedAsideTo: moved, schemaVersionFound: found,
@@ -348,7 +357,11 @@ public actor HistoryStore: HistoryWriting {
             state.nextSeriesID = max(state.nextSeriesID, id + 1)
         }
         series.reset()
-        let owners = try db.statement("SELECT id, kind, key, name, bundle_path FROM owners")
+        // Single process instances (tens of thousands after a day) stay in the file: they are
+        // looked up when recorded again, so launch neither reads nor holds them all.
+        state.nextOwnerSlot = max(1, (try db.integer("SELECT max(id) FROM owners") ?? 0) + 1)
+        let owners = try db.statement("SELECT id, kind, key, name, bundle_path FROM owners WHERE kind != ?")
+        owners.bind(1, SubjectInfo.processKind)
         while try owners.step() {
             let slot = owners.int64(0)
             state.nextOwnerSlot = max(state.nextOwnerSlot, slot + 1)
@@ -401,6 +414,10 @@ public actor HistoryStore: HistoryWriting {
 
     private func slot(for subject: SubjectInfo, at time: Int64) -> Int64 {
         let slot: Int64
+        if subject.kind == SubjectInfo.processKind, ownerSlots[subject.identity] == nil, let stored = storedInstance(subject) {
+            ownerSlots[subject.identity] = stored.slot
+            ownerInfo[stored.slot] = stored.info
+        }
         if let known = ownerSlots[subject.identity] {
             slot = known
             if let info = ownerInfo[known], info.name != subject.name || info.bundlePath != subject.bundlePath {
@@ -415,7 +432,56 @@ public actor HistoryStore: HistoryWriting {
             unsavedOwners.insert(slot)
         }
         seenOwners[slot] = max(seenOwners[slot] ?? .min, time)
+        if subject.kind == SubjectInfo.processKind { cachedInstances[slot] = max(cachedInstances[slot] ?? .min, time) }
         return slot
+    }
+
+    /// A process instance already in the file, by its identity (the UNIQUE(kind, key) index).
+    private func storedInstance(_ subject: SubjectInfo) -> (slot: Int64, info: SubjectInfo)? {
+        guard let db, let s = try? db.statement("SELECT id, name, bundle_path FROM owners WHERE kind = ? AND key = ?") else { return nil }
+        s.bind(1, subject.kind).bind(2, subject.key)
+        defer { s.reset() }
+        guard (try? s.step()) == true else { return nil }
+        return (s.int64(0), SubjectInfo(kind: subject.kind, key: subject.key, name: s.text(1) ?? subject.key, bundlePath: s.text(2)))
+    }
+
+    /// Lets go of process instances not recorded for a while; they stay in the file.
+    private func evictInstances(olderThan cutoff: Int64) {
+        for (slot, seen) in cachedInstances where seen < cutoff && !unsavedOwners.contains(slot) {
+            if let info = ownerInfo.removeValue(forKey: slot) { ownerSlots[info.identity] = nil }
+            cachedInstances[slot] = nil
+        }
+    }
+
+    /// Deletes process instances that no kept usage row refers to and that were last seen
+    /// before the finest owner tier ends: coarser tiers keep only the top owners per bucket,
+    /// so the rest have no data left. Bounds the owners table by the history kept.
+    @discardableResult
+    func pruneInstances(_ db: Connection, newest: Int64) throws -> Int {
+        let fine = configuration.ownerTiers.tiers[0]
+        let cutoff = newest - fine.retentionMilliseconds
+        var referenced = Set<Int64>()
+        let used = try db.statement("SELECT DISTINCT owner FROM usage WHERE measure IN (?, ?)")
+        used.bind(1, UsageKey.processes(.cpuTime).code).bind(2, UsageKey.processes(.memory).code)
+        while try used.step() { referenced.insert(used.int64(0)) }
+        used.reset()
+        let candidates = try db.statement("SELECT id FROM owners WHERE kind = ? AND last_seen < ?")
+        candidates.bind(1, SubjectInfo.processKind).bind(2, cutoff)
+        var gone: [Int64] = []
+        while try candidates.step() {
+            let slot = candidates.int64(0)
+            if !referenced.contains(slot) { gone.append(slot) }
+        }
+        candidates.reset()
+        let delete = try db.statement("DELETE FROM owners WHERE id = ?")
+        for slot in gone where !unsavedOwners.contains(slot) {
+            delete.bind(1, slot)
+            try delete.run()
+            if let info = ownerInfo.removeValue(forKey: slot) { ownerSlots[info.identity] = nil }
+            cachedInstances[slot] = nil
+            seenOwners[slot] = nil
+        }
+        return gone.count
     }
 
     /// Adds one vitals sample.
@@ -670,7 +736,12 @@ public actor HistoryStore: HistoryWriting {
             }
             try saveSeen(db)
             report.droppedRows += try dropExpired(db, newest: newest)
+            if lastInstancePruneMs.map({ newest - $0 >= Self.instancePruneEveryMilliseconds }) ?? true {
+                report.droppedRows += try pruneInstances(db, newest: newest)
+                lastInstancePruneMs = newest
+            }
         }
+        evictInstances(olderThan: newest - Self.instanceCacheMilliseconds)
         report.capSteps = try enforceCap(db, report: &report)
         // Give back free pages when a quarter of the file is free (after a big roll-up or a
         // cap eviction); in steady state freed pages are reused and nothing happens here.
@@ -949,6 +1020,14 @@ public actor HistoryStore: HistoryWriting {
     }
 
     /// Row counts per tier, for diagnostics and benchmarks.
+    /// Process instances held in memory (tests: the menu-bar-only memory bound).
+    var heldInstanceCount: Int { ownerInfo.values.reduce(0) { $0 + ($1.kind == SubjectInfo.processKind ? 1 : 0) } }
+
+    /// Process-instance rows in the file (tests: the owners table bound).
+    func storedInstanceCount() throws -> Int {
+        Int(try connection().integer("SELECT count(*) FROM owners WHERE kind = '\(SubjectInfo.processKind)'") ?? 0)
+    }
+
     public func rowCounts() throws -> (vitals: [Int], usage: [Int]) {
         let db = try connection()
         var vitals: [Int] = [], usage: [Int] = []

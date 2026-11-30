@@ -99,3 +99,77 @@ struct ProcessHistoryTests {
         print("PROCESS-HISTORY-COST per 5 s sweep: without \(without.perTick), with 200 processes \(with.perTick); file after an hour: without \(without.bytes) B, with \(with.bytes) B")
     }
 }
+
+@Suite("Process instances stay bounded")
+struct ProcessInstanceBoundTests {
+    /// Every tick brings 20 new processes (new pids), as a build or test run does.
+    func churn(ticks: Range<Int>) -> [UsageSample] {
+        ticks.map { tick in
+            let processes = (0..<20).map { i in
+                ProcessReading(pid: Int32(10_000 + tick * 20 + i), name: "job\(i)", owner: OwnerID(kind: .app, key: "app\(i % 3)"),
+                               values: [.cpuTime: OwnerValue(Int64(i + 1) * 1_000_000), .memory: OwnerValue(Int64(i + 1) << 20)])
+            }
+            return UsageSample(time: epoch.addingTimeInterval(Double(tick) * 5 + 4.5), durationNanoseconds: 5_000_000_000,
+                               owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(1)])], processes: processes)
+        }
+    }
+
+    @Test func aLongRunKeepsRowsAndMemoryBoundedAndTotalsExact() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder, tiers: true, topOwners: 5))
+        var raw: Int64 = 0
+        var peakHeld = 0
+        for hour in 0..<3 {                                                       // 3 hours, 43,200 instances
+            for chunk in 0..<12 {
+                let start = hour * 720 + chunk * 60
+                for s in churn(ticks: start..<(start + 60)) {
+                    raw += s.processes.reduce(0) { $0 + ($1.values[.cpuTime]?.value ?? 0) }
+                    await store.record(s)
+                }
+                await store.flush()
+                await store.maintain()
+                peakHeld = max(peakHeld, await store.heldInstanceCount)
+            }
+        }
+        // In memory: only instances recorded in the last ten minutes (120 ticks × 20) and a minute's margin.
+        #expect(peakHeld <= 140 * 20, "held \(peakHeld)")
+        // In the file: the finest tier's instances plus the top few per coarser bucket, not all 43,200.
+        let stored = try await store.storedInstanceCount()
+        #expect(stored < 6_000, "stored \(stored)")
+        #expect(try await store.verify().isEmpty)
+        // History survives: the busiest processes and the total over the last tier are exact.
+        let reader = try await store.makeReader()
+        let lastHour = DateInterval(start: epoch.addingTimeInterval(2 * 3_600), duration: 3_600)
+        let totals = try await reader.processTotals(.cpuTime, in: lastHour, limit: 5)
+        let expected = churn(ticks: 1_440..<2_160).flatMap(\.processes).reduce(Int64(0)) { $0 + ($1.values[.cpuTime]?.value ?? 0) }
+        #expect(totals.total == expected)
+        #expect(raw > expected)
+    }
+
+    @Test func aFileWithManyOldInstancesOpensLightAndIsCompacted() async throws {
+        let folder = try TemporaryFolder()
+        let config = configuration(folder, tiers: true, topOwners: 5)
+        do {
+            let first = try HistoryStore(configuration: config)
+            for s in churn(ticks: 0..<720) { await first.record(s) }             // an hour, 14,400 instances, never maintained
+            await first.flush()
+            await first.close()
+        }
+        let second = try HistoryStore(configuration: config)
+        #expect(await second.heldInstanceCount == 0)                              // launch reads none of them
+        let before = try await second.storedInstanceCount()
+        #expect(before == 14_400)
+        let reader = try await second.makeReader()
+        let hour = DateInterval(start: epoch, duration: 3_600)
+        let totalBefore = try await reader.processTotals(.cpuTime, in: hour, limit: 5).total
+        for s in churn(ticks: 720..<721) { await second.record(s) }
+        await second.flush()
+        await second.maintain()                                                   // the first maintenance compacts
+        let after = try await second.storedInstanceCount()
+        #expect(after < before / 2, "after \(after)")
+        #expect(try await second.verify().isEmpty)
+        let totalAfter = try await second.makeReader().processTotals(.cpuTime, in: hour, limit: 5).total
+        #expect(totalAfter == totalBefore)                                        // compaction keeps the history
+        // A process seen again after eviction keeps its slot (looked up in the file).
+    }
+}

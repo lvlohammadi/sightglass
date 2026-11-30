@@ -16,6 +16,8 @@ final class NetworkHistoryRecorder {
     private let source: any NetworkFeedSource
     private let isViewOpen: @MainActor () -> Bool
     private let privacy: @MainActor () -> PrivacySettings
+    /// Whether to sample while no view does (Settings › History › Recording). Off by default.
+    private let inBackground: @MainActor () -> Bool
     private let archiveURL: URL?
     private let interval: Double
     private var loop: Task<Void, Never>?
@@ -26,17 +28,20 @@ final class NetworkHistoryRecorder {
     private var attribution: @MainActor () -> Attribution? = { nil }
 
     init(source: any NetworkFeedSource, isViewOpen: @escaping @MainActor () -> Bool, privacy: @escaping @MainActor () -> PrivacySettings,
+         inBackground: @escaping @MainActor () -> Bool = { false },
          archiveURL: URL? = NetworkHistoryRecorder.defaultArchiveURL, interval: Double = 10) {
         self.source = source
         self.isViewOpen = isViewOpen
         self.privacy = privacy
+        self.inBackground = inBackground
         self.archiveURL = archiveURL
         self.interval = interval
     }
 
     /// The app's recorder, over the shared network source and the panel's privacy choices.
     static let shared = NetworkHistoryRecorder(source: NetworkPanelModel.sharedSource, isViewOpen: { NetworkPanelModel.shared.isActive },
-                                               privacy: { NetworkPanelModel.shared.privacy })
+                                               privacy: { NetworkPanelModel.shared.privacy },
+                                               inBackground: { HistorySettings.shared.recordNetworkInBackground })
 
     /// Where the per-site history is saved: beside the recorded history, in the user's Library.
     static var defaultArchiveURL: URL? {
@@ -71,9 +76,11 @@ final class NetworkHistoryRecorder {
         await source.restore(archive)
     }
 
-    /// One step: sample if no view does, write each closed minute, save every five minutes.
+    /// One step: sample if no view does and background recording is on, write each closed
+    /// minute, save every five minutes. With background recording off and no view open, the
+    /// per-connection feed is not polled: only minutes a view sampled are recorded.
     func tick(now: Date, writer: Writer) async {
-        if !isViewOpen() { _ = await source.sample() }
+        if !isViewOpen() && inBackground() { _ = await source.sample() }
         let minute = Date(timeIntervalSince1970: floor(now.timeIntervalSince1970 / 60) * 60)
         if let current = attribution() { placements[minute, default: Placements()].record(current) }
         let from = lastMinute ?? minute

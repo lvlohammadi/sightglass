@@ -40,7 +40,6 @@ Since 0.1.0-beta.2, on `main` (details in `CHANGELOG.md`):
   membership, which I do not have (`docs/capabilities.md`).
 - **Notarised releases.** Also need that membership. Releases are signed ad hoc; building from
   source avoids the approval a download needs.
-- **On-device phrasing of findings.** Not built: no model server was available to verify it.
 - **A second language.** Needs translation and review by a fluent speaker
   (`docs/localisation.md`).
 
@@ -52,12 +51,11 @@ Since 0.1.0-beta.2, on `main` (details in `CHANGELOG.md`):
 - **Accuracy.** The quiet 30 + 30 verifier run for the newer checks; fix the GPU utilisation
   window (G1); confirm the P-cluster frequency reading (G4); re-test the VPN reading (D2)
   (`docs/accuracy-audit.md`).
-- **Per-process network for other accounts** in the helper, which needs the network statistics
-  source to run inside it as root.
 - **Golden files** for the other subcommands. They cover seven today (`vitals`, `top`,
   `serve --metrics`, `net`, `ai`, `insights`, `why`); the rest print from inside the command
   functions and need a pure renderer first.
-- **Checks by hand** not done yet: the optional helper installed; Apple's `container` runtime;
+- **Checks by hand** not done yet: the optional helper installed (protocol 3, including its
+  network counts); Apple's `container` runtime;
   Kubernetes on a local cluster; the Shortcuts actions in the Shortcuts app and Spotlight;
   device batteries with a real Bluetooth device; drive health on an external drive; settings
   sync between two Macs; llama.cpp, vLLM and Ollama servers; Lens, Open at Login, the Claude

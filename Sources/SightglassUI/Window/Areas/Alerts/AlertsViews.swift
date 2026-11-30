@@ -92,6 +92,13 @@ struct AlertEditor: View {
                         word("for at least")
                         Stepper(AlertText.duration(draft.duration), value: Binding(get: { draft.duration / 60 }, set: { vm.draft?.duration = max(1, $0) * 60 }), in: 1...240)
                     }
+                    if AlertEditor.needsNetworkRecording(draft.subject), !HistorySettings.shared.recordNetworkInBackground {
+                        GridRow {
+                            word("")
+                            Text("Sees only minutes while a Network view is open. Turn on Record network usage in the background in Settings › History.")
+                                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     GridRow {
                         word(String(localized: "Then"))
                         Text("notify, and mark it on the Timeline").font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2)
@@ -137,6 +144,14 @@ struct AlertEditor: View {
 }
 
 /// How the notification will look: the last replayed firing's numbers, or the rule itself.
+extension AlertEditor {
+    /// Per-app network rules read the background network recording.
+    static func needsNetworkRecording(_ subject: AlertSubject) -> Bool {
+        if case .owner(_, let measure) = subject { return measure == .networkIn || measure == .networkOut }
+        return false
+    }
+}
+
 struct NotificationPreview: View {
     var rule: AlertRule
     var firing: AlertFiring?

@@ -258,7 +258,11 @@ final class ModuleStores {
             return PackagesInventory(caches: await caches.caches, toolchains: await toolchains.toolchains,
                                      runningJobs: await scanner.runningJobs())
         }
-        let networkMonitor = LazyBox { NetworkMonitor() }
+        // The optional helper adds other accounts' bytes; without it this is the plain monitor.
+        let networkMonitor = LazyBox {
+            NetworkMonitor(otherAccounts: HelperNetworkSource(),
+                           owners: EngineOwnerLookup(source: HelperProcessSource(base: SystemProcessSource())))
+        }
         network = ModuleStore(interval: .seconds(1)) { await networkMonitor.value.sample() }
         let aiMonitor = LazyBox { AIMonitor() }
         ai = ModuleStore(interval: .seconds(5)) { await aiMonitor.value.poll() }

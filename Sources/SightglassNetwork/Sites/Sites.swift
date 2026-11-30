@@ -52,6 +52,11 @@ public struct Site: Hashable, Sendable, Codable, Identifiable {
     /// The placeholder used where site history is off or has expired.
     public static let notRecorded = Site(key: "not-recorded", label: "Site not recorded", hostName: nil, address: nil,
                                          nameSource: nil, role: nil, isEstimated: false)
+
+    /// Where the bytes of other accounts' processes go: the helper counts their bytes per
+    /// process and interface but does not read whom they talked to.
+    public static let otherAccount = Site(key: "other-account", label: "Sites not read for other accounts", hostName: nil,
+                                          address: nil, nameSource: nil, role: nil, isEstimated: false)
 }
 
 /// Host names seen for exact addresses on this Mac.

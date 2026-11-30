@@ -27,7 +27,7 @@ struct IntentPerformTests {
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await who.perform() }
         let open = OpenPanelIntent(); open.panel = .cpu
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await open.perform() }
-        var rewind = RewindIntent(); rewind.minutesAgo = 5
+        let rewind = RewindIntent(); rewind.minutesAgo = 5
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await rewind.perform() }
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await ShowUpdatesIntent().perform() }
     }
@@ -37,11 +37,11 @@ struct IntentPerformTests {
         IntentBridge.host = host
         defer { IntentBridge.host = nil }
         for choice in [PanelChoice.overview, .cpu, .memory, .network, .disk, .power, .developer, .ai] {
-            var open = OpenPanelIntent(); open.panel = choice
+            let open = OpenPanelIntent(); open.panel = choice
             _ = try await open.perform()
         }
         #expect(host.panels.map(\.rawValue) == ["overview", "cpu", "memory", "network", "disk", "power", "developer", "ai"])
-        var rewind = RewindIntent(); rewind.minutesAgo = 15
+        let rewind = RewindIntent(); rewind.minutesAgo = 15
         _ = try await rewind.perform()
         #expect(host.areas == [.timeline])
         #expect(RewindRequest.shared.take() == 0.75)

@@ -108,6 +108,14 @@ enum Schema {
         },
     ]
 
+    /// Indexes that speed up reads without changing the format, so they are not a migration: a
+    /// build that does not know them still opens the file (the app and an older copy can share it).
+    /// `owners_by_kind_seen` lets the minute's maintenance find stale process instances without
+    /// reading every owner (tens of thousands after a day of per-process history).
+    static func ensureIndexes(_ db: Connection) throws {
+        try db.execute("CREATE INDEX IF NOT EXISTS owners_by_kind_seen ON owners(kind, last_seen)")
+    }
+
     /// Raised when the file was written by a newer build.
     struct NewerSchema: Error {
         let found: Int

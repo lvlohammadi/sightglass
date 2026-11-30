@@ -14,7 +14,7 @@ struct VisibleCheckboxStyle: ToggleStyle {
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .fill(configuration.isOn ? Color.accentColor : Tokens.Palette.surface)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .strokeBorder(configuration.isOn ? Color.clear : Tokens.Palette.line2, lineWidth: 1)
+                        .strokeBorder(configuration.isOn ? Color.clear : Tokens.Palette.text3, lineWidth: 1)
                     if configuration.isOn {
                         Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
                     }

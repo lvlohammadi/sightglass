@@ -68,7 +68,8 @@ public enum HelperProcessReader {
     /// The answer to a request that passed validation.
     public static func answer(_ request: HelperRequest, helperVersion: String,
                               read: (uid_t) -> [HelperProcess] = otherProcesses(excludingUID:),
-                              readPorts: (uid_t, Bool) -> [HelperListeningSocket] = otherListeningPorts(excludingUID:includeUDP:)) -> HelperResponse {
+                              readPorts: (uid_t, Bool) -> [HelperListeningSocket] = otherListeningPorts(excludingUID:includeUDP:),
+                              network: HelperNetworkAccount? = nil) -> HelperResponse {
         switch request.operation {
         case .hello:
             return HelperResponse(id: request.id, helperVersion: helperVersion)
@@ -81,6 +82,16 @@ public enum HelperProcessReader {
         case .otherListeningPorts:
             return HelperResponse(id: request.id, helperVersion: helperVersion,
                                   sockets: Array(readPorts(request.callerUID ?? 0, request.includeUDP ?? false).prefix(HelperProtocol.maxSockets)))
+        case .otherNetwork:
+            guard let network else { return HelperResponse(id: request.id, error: "network counting is not running", helperVersion: helperVersion) }
+            let now = HelperNetworkAccount.microsecondsNow()
+            switch network.read(excludingUID: request.callerUID ?? 0, now: now) {
+            case .failure(let failure):
+                return HelperResponse(id: request.id, error: "network statistics: \(failure)", helperVersion: helperVersion)
+            case .success(let rows):
+                return HelperResponse(id: request.id, helperVersion: helperVersion, takenAtMicroseconds: now,
+                                      network: rows, networkSinceMicroseconds: network.sinceMicroseconds)
+            }
         }
     }
 }

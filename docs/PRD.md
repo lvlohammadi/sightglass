@@ -212,7 +212,7 @@ Findings come from deterministic rules. Each one names the entity, gives the num
 - Idle cost: a container, model or worktree that holds memory or disk but has done nothing for a set time.
 - Connectivity drops and periods of poor internet quality.
 
-Phrasing by an on-device language model is **Later**. Findings must stay reproducible and traceable.
+Phrasing by an on-device language model is optional and off by default. Findings stay reproducible and traceable: the rule's sentence is the record, a worded one is shown only when it keeps every number and name, it is marked as generated, and alerts and notifications never use it.
 
 ### 7.5 Developer view (R1)
 
@@ -381,7 +381,7 @@ Capacity is the author working with Claude Code. No date is fixed: milestones sh
 
 ## 13. Later
 
-In rough priority order: desktop widgets and Control Center controls; Bluetooth batteries; disk health; Prometheus endpoint; more coding-tool providers; Shortcuts and Spotlight actions; Kubernetes context and pods; on-device model phrasing of findings; more languages; settings sync.
+In rough priority order: desktop widgets and Control Center controls; Bluetooth batteries; disk health; Prometheus endpoint; more coding-tool providers; Shortcuts and Spotlight actions; Kubernetes context and pods; more languages; settings sync.
 
 ## 14. Success measures
 

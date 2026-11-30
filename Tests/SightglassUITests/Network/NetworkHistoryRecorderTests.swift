@@ -14,7 +14,8 @@ import Testing
     @Test func writesEachClosedMinuteWithNetworkMeasuresOnly() async {
         let source = FakeNetworkSource()
         let open = Mutex(false)
-        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { open.withLock { $0 } }, privacy: { PrivacySettings() }, archiveURL: nil)
+        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { open.withLock { $0 } }, privacy: { PrivacySettings() },
+                                              inBackground: { true }, archiveURL: nil)
         let written = Mutex<[UsageSample]>([])
         let writer: NetworkHistoryRecorder.Writer = { sample in written.withLock { $0.append(sample) } }
         let t0 = Date(timeIntervalSince1970: 1_800_000_030)
@@ -32,6 +33,18 @@ import Testing
         #expect(browser?.values[.cpuTime] == nil)
         #expect(samples[0].durationNanoseconds == 60_000_000_000)
         #expect(browser?.owner.id == OwnerID(kind: .app, key: "browser"))
+    }
+
+    /// The menu-bar-only guard: with no Network view open and background recording off (the
+    /// default), the recorder never polls the per-connection feed.
+    @Test func menuBarOnlyPollsNothingByDefault() async {
+        let source = FakeNetworkSource()
+        let recorder = NetworkHistoryRecorder(source: source, isViewOpen: { false }, privacy: { PrivacySettings() }, archiveURL: nil)
+        let writer: NetworkHistoryRecorder.Writer = { _ in }
+        let t0 = Date(timeIntervalSince1970: 1_800_000_030)
+        for i in 0..<30 { await recorder.tick(now: t0.addingTimeInterval(Double(i) * 10), writer: writer) }
+        #expect(source.calls.withLock { $0 } == 0)
+        #expect(HistorySettings(defaults: UserDefaults(suiteName: "sightglass.test.\(UUID().uuidString)")!).recordNetworkInBackground == false)
     }
 
     @Test func savesAndRestoresTheSiteHistory() async throws {
