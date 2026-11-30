@@ -10,7 +10,7 @@ A macOS menu bar monitor that answers one question: **what is using this Mac, an
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hero-dark.jpg">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/hero-light.jpg">
-    <img src="docs/screenshots/hero-light.jpg" width="720" alt="Sightglass in the menu bar with its overview panel open: CPU, memory, GPU and network, then the apps, agents and runtimes using the Mac now">
+    <img src="docs/screenshots/hero-light.jpg" width="720" alt="Sightglass: the This Mac panel open under its menu bar item, with the CPU, memory, developer and AI panels behind it">
   </picture>
 </p>
 
@@ -95,7 +95,7 @@ Every route, updating and uninstalling: [Installation](https://github.com/lvloha
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/modules-dark.jpg">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/modules-light.jpg">
-    <img src="docs/screenshots/modules-light.jpg" width="720" alt="The module panels side by side: CPU and GPU, Memory, Network, Disk, Power and heat">
+    <img src="docs/screenshots/modules-light.jpg" width="720" alt="Every module panel side by side: Network, Disk, CPU and GPU, Memory, Power and heat, Developer and AI">
   </picture>
 </p>
 
@@ -129,7 +129,7 @@ own clean-up command, shown and confirmed before it runs.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/developer-ai-dark.jpg">
     <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/developer-ai-light.jpg">
-    <img src="docs/screenshots/developer-ai-light.jpg" width="720" alt="The Developer and AI panels: worktrees, agents and containers; local models and coding-tool usage">
+    <img src="docs/screenshots/developer-ai-light.jpg" width="720" alt="The Developer area with worktrees, agent sessions and containers, beside the Developer and AI panels">
   </picture>
 </p>
 
@@ -151,12 +151,26 @@ dark, Reduce Transparency, Increase Contrast and Reduce Motion honoured.
 
 ## Privacy
 
-- No telemetry, no analytics, no crash upload, no server run by the project.
-- One connection is on by default: a daily check of GitHub releases for a newer version.
-  It downloads nothing.
-- Everything else that leaves the Mac is off until you turn it on: the public address
-  lookup, provider status pages and coding-tool live limits. Details:
-  [Privacy and permissions](https://github.com/lvlohammadi/sightglass/wiki/Privacy-and-permissions).
+- No telemetry, analytics or crash upload, and no server run by the project.
+- History stays on this Mac, in a local SQLite file. Site names from network traffic never leave it.
+- One connection is on by default: once a day Sightglass asks `api.github.com` whether a
+  newer release exists. It downloads and installs nothing; it shows what is new and opens
+  the release page. The first-run screen and Settings have its switch.
+- Every other connection happens only for a feature you turn on: the public address lookup
+  (to a service you choose), provider status pages, coding-tool limits after a
+  per-tool opt-in, and app update checks, one switch per source (Homebrew, App Store with
+  bundle identifiers only, each app's own feed, macOS). The speed test runs only when you
+  start it.
+- Local model servers are found on this Mac only. Credentials of other tools are read
+  only after opt-in and are never stored.
+- Permissions are asked when a feature first needs them, each with its reason and a "Not
+  now": Location only to show the Wi-Fi network's name, Notifications for alerts, and
+  Local Network to measure how quickly the router answers.
+- Nothing is written to hardware: temperatures and fans are read only.
+- The optional privileged helper (Settings › Privacy) runs as root only after you install it
+  with an administrator password. It answers one read-only question, only to your copy of
+  Sightglass, and is removed from the same place.
+- Every connection and its switch: [Privacy and permissions](https://github.com/lvlohammadi/sightglass/wiki/Privacy-and-permissions).
 
 ## Own cost and accuracy
 

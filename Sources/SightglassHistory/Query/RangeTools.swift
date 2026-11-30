@@ -97,6 +97,7 @@ extension HistoryUnit {
         case .millidegreesCelsius: "°C"
         case .partsPerMillion: "fraction"
         case .level: "level"
+        case .microseconds: "ms"
         }
     }
 }

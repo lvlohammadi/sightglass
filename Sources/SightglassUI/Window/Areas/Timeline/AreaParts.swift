@@ -5,6 +5,7 @@ import SwiftUI
 
 /// A titled card section.
 struct AreaSection<Content: View>: View {
+    @Environment(\.areaSectionFills) private var fills
     var title: String
     var trailing: String?
     @ViewBuilder var content: Content
@@ -20,9 +21,15 @@ struct AreaSection<Content: View>: View {
         }
         .padding(.vertical, Tokens.Space.cardPad)
         .padding(.horizontal, Tokens.Space.cardPadH)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // In a row that asks for it, fills the row's height so cards side by side share one height.
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .card()
     }
+}
+
+extension EnvironmentValues {
+    /// Set on a row of cards (with `.fixedSize(horizontal: false, vertical: true)`) to give them one height.
+    @Entry var areaSectionFills = false
 }
 
 /// The state line of an area: loading, empty, unavailable or stale, never a blank or a zero.

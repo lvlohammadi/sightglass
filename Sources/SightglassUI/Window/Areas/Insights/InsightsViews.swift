@@ -168,7 +168,7 @@ struct FindingCard: View {
         case .memoryPressure, .swapGrowth, .leakSuspect, .idleCost: Tokens.Palette.memory
         case .batteryDrain: Tokens.Palette.power
         case .diskFilling: Tokens.Palette.disk
-        case .networkDominance, .connectivityDrops: Tokens.Palette.network
+        case .networkDominance, .connectivityDrops, .poorInternet: Tokens.Palette.network
         }
     }
 }
@@ -189,7 +189,8 @@ struct RuleList: View {
                     }
                     .toggleStyle(.switch).controlSize(.mini)
                     if let note = vm.note(for: rule) {
-                        Text(note).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).fixedSize(horizontal: false, vertical: true)
+                        // Almost no prose (DESIGN 12): the reason is on hover.
+                        Text("No data to judge").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).help(note)
                     }
                 }
             }

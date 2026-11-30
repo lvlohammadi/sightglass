@@ -9,6 +9,20 @@ version being released into the release notes.
 
 ### Added
 
+- **App updates** in Packages › Updates: installed apps and packages with a newer version, from
+  Homebrew (`brew outdated`), the App Store (looked up by bundle identifier), each app's own
+  update feed (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and
+  available version, the source, the size when known and when it was checked; a version that
+  cannot be read is a dash with the reason, and a downgrade is never shown as an update.
+  Updating goes through the source's own way, after the exact command or page is shown:
+  `brew upgrade` with its output, the App Store page (or `mas upgrade`), the app's own updater,
+  Software Update. Running apps are flagged first. Off until you turn a source on: each has its
+  own switch in Settings › Privacy › Connections, with the hosts it contacts. Checks run at
+  most every six hours and on demand, never on battery in Efficient mode unless you ask, and
+  can post a notification (off by default). The Developer panel shows a row when updates exist.
+- `sightglass updates` (`--json`, `--source`, `--online`) lists them with the command or page
+  for each; it never runs them.
+
 - Shortcuts for Search and Lens can be changed in Settings › General, with a message when
   the other shortcut or another app already uses a combination, and a reset.
 - When every Sightglass item is hidden from the menu bar, a short guide says how to bring

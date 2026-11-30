@@ -70,8 +70,9 @@ final class ShellGallery: GalleryEntries {
         var hour: [Double?] = []
         for i in 0..<60 {
             let wave: Double = 0.05 * sin(Double(i) / 6)
-            let burst: Double = i > 50 ? 0.3 : 0
-            hour.append(i % 17 == 0 ? nil : 0.08 + wave + burst)
+            // A rise over the last ten minutes, eased in rather than a step.
+            let burst: Double = i > 48 ? 0.3 * min(1, Double(i - 48) / 6) : 0
+            hour.append(0.08 + wave + burst)
         }
         return LensSummary(appName: usage?.owner.name ?? "Terminal", usage: usage, hour: hour, hourAverage: 0.1,
                            verdict: LensSummary.verdict(now: usage?.cpu.value, hour: hour))

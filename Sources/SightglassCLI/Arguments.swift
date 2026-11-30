@@ -35,8 +35,11 @@ public struct Arguments: Equatable, Sendable {
         ("deps", "Dependency and build-output folders in your projects (sightglass deps --help)"),
         ("caches", "Shared package caches and stores, with their clean-up commands (never run)"),
         ("toolchains", "Installed runtime versions and package managers"),
+        ("updates", "Apps and packages with a newer version, and how to update each (lists only)"),
         ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
-    ] + HistoryCLI.commandTable + InsightsCLI.commandTable
+    ] + HistoryCLI.commandTable + InsightsCLI.commandTable + [
+        ("serve", "Prometheus metrics on 127.0.0.1, only when started with --metrics --port <n>"),
+    ]
 
     /// Options shared by the core commands, as (flag, summary).
     static let optionTable: [(flag: String, summary: String)] = [
@@ -46,7 +49,7 @@ public struct Arguments: Equatable, Sendable {
         ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
         ("--worktrees", "top: slice by git worktree instead of by owner"),
         ("--processes", "top: one row per process (with its owner) instead of per owner"),
-        ("--sample", "vitals, top: sample here even while the app is recording (otherwise its history is read)"),
+        ("--sample", "vitals, top: sample here instead of reading the running app's sample or its history"),
         ("-h, --help", "Show this help"),
         ("--version", "Show the version"),
     ]

@@ -185,6 +185,7 @@ public enum AlertEvaluator {
             case .millidegreesCelsius: .celsius
             case .partsPerMillion: .fraction
             case .level: .level
+            case .microseconds: .milliseconds
             }
         case .owner(_, let measure):
             switch measure {

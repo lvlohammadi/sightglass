@@ -12,12 +12,18 @@ import SightglassInsights
     @Test func sentenceReadsLikeTheDesign() {
         let target = AlertTarget.of(busy, owners: [])
         #expect(AlertText.sentence(busy, target: target)
-                == "When CPU is above 2 cores busy for at least 5 m; but not 22:00–07:00, at most once every 1 h 0 m.")
+                == "When CPU is above 2 cores busy for at least 5\u{00A0}m; but not 22:00–07:00, at most once every 1\u{00A0}h.")
         let swap = AlertRule(id: "s", name: "Swap", subject: .series(.swapUsed), threshold: 8 * 1_073_741_824, duration: 600, minimumInterval: 900)
-        #expect(AlertText.sentence(swap, target: AlertTarget.of(swap, owners: [])) == "When swap is above 8 GB for at least 10 m, at most once every 15 m.")
+        #expect(AlertText.sentence(swap, target: AlertTarget.of(swap, owners: [])) == "When swap is above 8 GB for at least 10\u{00A0}m, at most once every 15\u{00A0}m.")
         let xcode = areaOwner("Xcode")
         let owner = AlertRule(id: "o", name: "Xcode", subject: .owner(xcode.id, .cpuTime), threshold: 1.5, duration: 600, minimumInterval: 3_600)
         #expect(AlertText.sentence(owner, target: AlertTarget.of(owner, owners: [xcode])).hasPrefix("When Xcode CPU is above 150 % of a core"))
+    }
+
+    @Test func durationsNeverWrapFromTheirUnit() {
+        #expect(AlertText.duration(5_400) == "1\u{00A0}h\u{00A0}30\u{00A0}m")
+        #expect(AlertText.duration(3_600) == "1\u{00A0}h")
+        #expect(!AlertText.duration(600).contains(" "))
     }
 
     @Test func backtestLineUsesTheModulesEvaluator() async throws {
@@ -64,7 +70,7 @@ import SightglassInsights
     }
 
     @Test func notificationText() {
-        #expect(AlertText.notification(busy, firing: nil) == ("CPU busy", "Held for 5 m or more"))
+        #expect(AlertText.notification(busy, firing: nil) == ("CPU busy", "Held for 5\u{00A0}m or more"))
         let f = AlertFiring(ruleID: "cpu", time: areaAt(5), since: areaAt(0), level: 2.5, extreme: 2.6,
                             facts: [Fact("level", 2.5, .cores), Fact("held for", 300, .seconds)])
         #expect(AlertText.notification(busy, firing: f).body == "level 2.5 cores · held for 5 m")

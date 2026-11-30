@@ -140,7 +140,8 @@ final class ReceiptModel {
             ("Duration", Shown(text: Self.duration(f.duration))),
             ("Core time", Shown.from(mark(f.coreSeconds)) { Self.duration($0) }),
             ("Peak memory", .bytes(mark(f.peakMemoryBytes))),
-            ("Energy", Shown.from(mark(f.energyWattHours), unit: "Wh") { Format.trimmed($0) }),
+            // One decimal always, so two energies side by side read alike ("2.0 Wh" beside "2.3 Wh").
+            ("Energy", Shown.from(mark(f.energyWattHours), unit: "Wh") { Format.fixed($0, decimals: 1) }),
             ("Transferred", Self.decimal(mark(f.transferredBytes))),
             ("Written", Self.decimal(mark(f.writtenBytes))),
         ]

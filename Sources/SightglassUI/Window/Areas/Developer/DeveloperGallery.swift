@@ -36,8 +36,15 @@ final class DeveloperGallery: GalleryEntries {
                               : runtimes.isEmpty ? "No container runtime found." : "No running containers.").padding(16)
                 }
             },
+            // From fixture data: no host is contacted to draw these.
+            GalleryEntry("section-updates") { _ in
+                AppUpdatesSection(store: AppUpdatesPreviewData.store()).frame(width: 980).padding(20)
+            },
+            GalleryEntry("section-updates-first-use") { _ in
+                AppUpdatesSection(store: AppUpdatesPreviewData.store(on: false)).frame(width: 980).padding(20)
+            },
             GalleryEntry("area-packages") { _ in
-                PackagesAreaContent(vm: packagesModel()).frame(width: 1100).frame(maxHeight: .infinity, alignment: .top)
+                PackagesAreaContent(vm: packagesModel(), updates: AppUpdatesPreviewData.store()).frame(width: 1100).frame(maxHeight: .infinity, alignment: .top)
             },
         ]
     }
@@ -51,7 +58,8 @@ final class DeveloperGallery: GalleryEntries {
     @MainActor static func developerModel(_ context: GalleryContext, timeout: TimeInterval = 30) -> DeveloperViewModel {
         if let developer { return developer }
         let vm = DeveloperViewModel(feed: PreviewDeveloperFeed(nil))
-        let update: DeveloperUpdate? = blocking(timeout) {
+        let update: DeveloperUpdate? = DemoMode.isOn ? DeveloperUpdate(snapshot: DemoFixtures.developer(now: Date()), ports: DemoMode.listeningPorts)
+            : blocking(timeout) {
             let monitor = DeveloperMonitor(configuration: DeveloperConfiguration(folders: ScanFolders.paths()))
             _ = await monitor.poll()
             try? await Task.sleep(for: .seconds(2))
@@ -69,7 +77,8 @@ final class DeveloperGallery: GalleryEntries {
     @MainActor static func packagesModel(timeout: TimeInterval = 180) -> PackagesViewModel {
         if let scanned { return scanned }
         let vm = PackagesViewModel(feed: PreviewPackagesFeed())
-        if let update = blocking(timeout, { await LivePackagesFeed(roots: ScanFolders.paths()).scan() }) { vm.receive(update) }
+        if let update = DemoMode.isOn ? DemoFixtures.packagesUpdate(now: Date())
+            : blocking(timeout, { await LivePackagesFeed(roots: ScanFolders.paths()).scan() }) { vm.receive(update) }
         else { vm.markUnavailable("Not scanned within \(Int(timeout)) s") }
         scanned = vm
         return vm
