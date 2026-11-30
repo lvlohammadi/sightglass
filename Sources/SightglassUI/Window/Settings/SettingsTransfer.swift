@@ -23,7 +23,7 @@ enum SettingsTransfer {
     /// Keys, or key prefixes, that belong to this Mac only.
     static let localPrefixes = [
         "NSWindow Frame", "NSSplitView", "NSNavPanel", "NSNavLast", "NSTableView", "NSToolbar", "NSOSPLastRootDirectory",
-        "pinnedPanel", "permission.", "firstRun.", "updates.lastCheck", "sightglass.render",
+        "pinnedPanel", "permission.", "firstRun.", "updates.lastCheck", "sightglass.render", "sync.",
     ]
 
     static func isLocal(_ key: String) -> Bool { localPrefixes.contains { key.hasPrefix($0) } }

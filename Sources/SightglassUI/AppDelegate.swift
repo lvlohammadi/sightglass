@@ -38,6 +38,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         liveResponder?.start()
         // First launch: what Sightglass reads, the menu bar choice, permissions.
         if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
+        // Settings sync through a folder, when the user turned it on (Settings › General › Sync).
+        if !DemoMode.isOn, !arguments(contains: "--render") { SettingsSync.shared.start() }
         // Asks once a day whether a newer release exists, when the user left that on.
         UpdateChecker.shared.start()
         // App updates (Packages › Updates): looks hourly whether a check is due; nothing while every source is off.

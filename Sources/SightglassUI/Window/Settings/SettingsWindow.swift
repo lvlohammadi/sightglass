@@ -146,6 +146,7 @@ struct GeneralSettings: View {
                     Button("Import…") { SettingsTransfer.importWithPanel() }
                 }
             }
+            SettingsSyncGroup(sync: .shared)
         }
     }
 }
