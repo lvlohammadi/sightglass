@@ -75,7 +75,7 @@ enum StatusContentBuilder {
 
     static func text(_ metric: ItemMetric, _ s: Snapshot?) -> Cell {
         if metric == .agents { return agents(AgentFigureFeed.current) }
-        if metric == .aiUsage { return aiUsage(AIFigureFeed.current) }
+        if metric == .aiUsage { return aiUsage(AIFigureFeed.current, incident: AIFigureFeed.incident) }
         guard let s else { return Cell(label: metric.label, value: metric == .pressure ? "" : "—", tone: .unavailable) }
         switch metric {
         case .pressure:
@@ -122,23 +122,28 @@ enum StatusContentBuilder {
         case .agents:
             return agents(AgentFigureFeed.current)
         case .aiUsage:
-            return aiUsage(AIFigureFeed.current)
+            return aiUsage(AIFigureFeed.current, incident: AIFigureFeed.incident)
         }
     }
 
     /// "AI 81%" (amber from 75%, red from 90%), "AI 2" running agents, the glyph alone when
     /// nothing is known, "—" before the stores have been read.
-    static func aiUsage(_ figure: AIFigure?) -> Cell {
+    /// A provider incident adds "!" in the warning tone (red stays red), as the agents cell marks a waiting session.
+    static func aiUsage(_ figure: AIFigure?, incident: Bool = false) -> Cell {
         let label = ItemMetric.aiUsage.label
+        var c: Cell
         switch figure {
-        case nil: return Cell(label: label, value: "—", tone: .unavailable)
+        case nil: c = Cell(label: label, value: "—", tone: .unavailable)
         case .limit(let used)?:
-            var c = Cell(label: label, value: Format.percent(used) + "%")
+            c = Cell(label: label, value: Format.percent(used) + "%")
             if used >= 0.9 { c.tone = .crit } else if used >= 0.75 { c.tone = .warn }
-            return c
-        case .agents(let n)?: return Cell(label: label, value: "\(n)")
-        case .none?: return Cell(label: label, value: "")
+        case .agents(let n)?: c = Cell(label: label, value: "\(n)")
+        case .none?: c = Cell(label: label, value: "")
         }
+        guard incident else { return c }
+        c.value = (c.value == "—" ? "" : c.value) + "!"
+        if c.tone != .crit { c.tone = .warn }
+        return c
     }
 
     /// "AGT 3", or "AGT 3!" in the warning tone when a session waits for the user.
@@ -312,7 +317,9 @@ enum StatusContentBuilder {
         case .agents:
             return agentsPhrase(AgentFigureFeed.current)
         case .aiUsage:
-            return aiUsagePhrase(AIFigureFeed.current)
+            let phrase = aiUsagePhrase(AIFigureFeed.current)
+            guard AIFigureFeed.incident else { return phrase }
+            return phrase.isEmpty ? "AI provider incident" : phrase + ", AI provider incident" // not-localised
         }
     }
 }

@@ -102,3 +102,25 @@ private func scratchDefaults() throws -> UserDefaults {
         #expect(content.cells[0].label == Module.ai.menuLabel)
     }
 }
+
+@MainActor @Suite(.serialized) struct AIIncidentBadgeTests {
+    @Test func anIncidentMarksTheAICellWithoutHidingItsFigure() {
+        let calm = StatusContentBuilder.aiUsage(.limit(0.4), incident: false)
+        #expect(calm.value == "40%" && calm.tone == .normal)
+        let marked = StatusContentBuilder.aiUsage(.limit(0.4), incident: true)
+        #expect(marked.value == "40%!" && marked.tone == .warn)
+        #expect(StatusContentBuilder.aiUsage(.limit(0.95), incident: true).tone == .crit)   // red stays red
+        #expect(StatusContentBuilder.aiUsage(AIFigure.none, incident: true).value == "!")   // glyph plus the mark
+        #expect(StatusContentBuilder.aiUsage(nil, incident: true).value == "!")
+    }
+
+    @Test func theCellReadsTheFeed() {
+        let (figure, incident) = (AIFigureFeed.current, AIFigureFeed.incident)
+        defer { AIFigureFeed.current = figure; AIFigureFeed.incident = incident }
+        AIFigureFeed.current = .agents(2)
+        AIFigureFeed.incident = true
+        let content = StatusContentBuilder.item(.ai, Fixtures.typical(), cells: [Module.ai.defaultItem], health: .calm, isOpen: false)
+        #expect(content.cells[0].value == "2!")
+        #expect(StatusContentBuilder.phrase(.aiUsage, Fixtures.typical()) == "2 coding agents running, AI provider incident")
+    }
+}
