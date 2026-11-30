@@ -35,7 +35,7 @@ struct AppUpdatesSection: View {
                 if !store.output.isEmpty { outputBox }
                 rows
                 statuses
-                Toggle(String(localized: "Notify me when updates are found"), isOn: $notify).toggleStyle(.checkbox).font(Tokens.Typography.small)
+                Toggle(String(localized: "Notify me when updates are found"), isOn: $notify).toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
             }
         }
     }
@@ -62,7 +62,7 @@ struct AppUpdatesSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .toggleStyle(.checkbox)
+                .toggleStyle(.visibleCheckbox)
             }
         }
     }

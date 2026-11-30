@@ -116,7 +116,7 @@ struct PackagesAreaContent: View {
                 }
                 ForEach(u.caches) { c in
                     HStack(spacing: 10) {
-                        Toggle("", isOn: binding(c.id, in: \.selectedCaches)).labelsHidden().toggleStyle(.checkbox)
+                        Toggle("", isOn: binding(c.id, in: \.selectedCaches)).labelsHidden().toggleStyle(.visibleCheckbox)
                             .disabled(c.cleanCommand == nil).help(c.noCommandReason ?? c.cleanCommand?.effect ?? "")
                         VStack(alignment: .leading, spacing: 0) {
                             Text(c.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail)
@@ -152,7 +152,7 @@ struct PackagesAreaContent: View {
                 VStack(spacing: 0) {
                     ForEach(u.folders) { f in
                         HStack(spacing: 10) {
-                            Toggle("", isOn: binding(f.path, in: \.selectedFolders)).labelsHidden().toggleStyle(.checkbox)
+                            Toggle("", isOn: binding(f.path, in: \.selectedFolders)).labelsHidden().toggleStyle(.visibleCheckbox)
                                 .disabled(!(f.rebuildSource?.canRebuild ?? false)).frame(width: 20)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(DeveloperRows.folderName(f.projectPath) + " / " + DeveloperRows.folderName(f.path)).font(Tokens.Typography.bodyMedium)
@@ -190,7 +190,7 @@ struct PackagesAreaContent: View {
                 ForEach(u.toolchains) { t in
                     HStack(spacing: 10) {
                         // Offered only through the manager's own command, and never for the default.
-                        Toggle("", isOn: binding(t.id, in: \.selectedToolchains)).labelsHidden().toggleStyle(.checkbox)
+                        Toggle("", isOn: binding(t.id, in: \.selectedToolchains)).labelsHidden().toggleStyle(.visibleCheckbox)
                             .disabled(t.uninstallCommand == nil || t.isDefault)
                             .help(t.isDefault ? String(localized: "The default toolchain is not offered for removal")
                                   : t.uninstallCommand?.effect ?? String(localized: "\(t.managerID) has no uninstall command Sightglass can run"))
@@ -223,7 +223,7 @@ struct PackagesAreaContent: View {
             ForEach(found, id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2) }
         }
         .font(Tokens.Typography.small)
-        .toggleStyle(.checkbox)
+        .toggleStyle(.visibleCheckbox)
     }
 
     private func binding(_ id: String, in keyPath: ReferenceWritableKeyPath<PackagesViewModel, Set<String>>) -> Binding<Bool> {

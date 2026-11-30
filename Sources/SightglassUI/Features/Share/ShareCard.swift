@@ -126,7 +126,7 @@ struct ShareMomentButton: View {
         IconButton(symbol: "square.and.arrow.up", label: String(localized: "Share this moment")) { open = true }
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Toggle("Hide app names", isOn: $model.hideNames).toggleStyle(.checkbox)
+                    Toggle("Hide app names", isOn: $model.hideNames).toggleStyle(.visibleCheckbox)
                     switch model.phase {
                     case .noHistory:
                         Text("No history recorded in this range").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)

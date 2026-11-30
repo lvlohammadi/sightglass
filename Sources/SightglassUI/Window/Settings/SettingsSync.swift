@@ -69,6 +69,12 @@ final class SettingsSync {
         startWatching()
     }
 
+    /// Puts a state on show without touching any folder (`--render` only).
+    func showForGallery(folder: URL, status: Status) {
+        self.folder = folder
+        self.status = status
+    }
+
     func turnOff() {
         stopWatching()
         folder = nil
