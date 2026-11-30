@@ -207,7 +207,7 @@ public struct LastUsed: Sendable, Codable, Equatable {
     }
 
     /// Nothing known.
-    public static let unknown = LastUsed(date: .unavailable("No evidence of use could be read"), evidence: .none)
+    public static let unknown = LastUsed(date: .unavailable(String(localized: "No evidence of use could be read", bundle: .sightglass)), evidence: .none)
 }
 
 /// An installed runtime or toolchain version.

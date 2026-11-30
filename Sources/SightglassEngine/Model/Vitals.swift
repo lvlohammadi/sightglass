@@ -66,18 +66,18 @@ public struct MemoryVitals: Sendable, Codable, Equatable {
     public var freeBytes: Reading<UInt64>
     /// Physical memory in none of the figures above: total − used − cached − free. macOS reports
     /// no page queue for it, so it is an estimate, shown as its own segment so the bar adds up.
-    public var otherBytes: Reading<UInt64> = .unavailable("Not read yet")
+    public var otherBytes: Reading<UInt64> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
     public var usedFraction: Reading<Double>
     public var pressure: Reading<MemoryPressure>
     public var swapUsedBytes: Reading<UInt64>
     public var swapTotalBytes: Reading<UInt64>
     public var swapGrowthBytesPerSecond: Reading<Double>
     /// What the compressed pages would take uncompressed, and the ratio.
-    public var compressedOriginalBytes: Reading<UInt64> = .unavailable("Not read yet")
-    public var pageinsPerSecond: Reading<Double> = .unavailable("Not read yet")
-    public var pageoutsPerSecond: Reading<Double> = .unavailable("Not read yet")
-    public var swapinsPerSecond: Reading<Double> = .unavailable("Not read yet")
-    public var swapoutsPerSecond: Reading<Double> = .unavailable("Not read yet")
+    public var compressedOriginalBytes: Reading<UInt64> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var pageinsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var pageoutsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var swapinsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var swapoutsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
 
     public var compressionRatio: Reading<Double> {
         compressedOriginalBytes.combined(with: compressedBytes) { original, packed in
@@ -126,7 +126,7 @@ public struct NetworkVitals: Sendable, Codable, Equatable {
     /// `tunnel` says which.
     public var tunnelActive: Bool = false
     /// The tunnel decision with its state: estimated when decided, unavailable when not read.
-    public var tunnel: Reading<TunnelStatus> = .unavailable("Not read")
+    public var tunnel: Reading<TunnelStatus> = .unavailable(String(localized: "Not read", bundle: .sightglass))
 
     public static func unavailable(_ reason: String) -> NetworkVitals {
         NetworkVitals(interfaces: [], downBytesPerSecond: .unavailable(reason),
@@ -306,7 +306,7 @@ public struct SelfCost: Sendable, Codable, Equatable {
     public var footprintBytes: Reading<UInt64>
     public var energyWatts: Reading<Double>
 
-    public static let unknown = SelfCost(cpu: .unavailable("Waiting for a second sample"),
-                                         footprintBytes: .unavailable("Not read yet"),
-                                         energyWatts: .unavailable("Waiting for a second sample"))
+    public static let unknown = SelfCost(cpu: .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)),
+                                         footprintBytes: .unavailable(String(localized: "Not read yet", bundle: .sightglass)),
+                                         energyWatts: .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)))
 }

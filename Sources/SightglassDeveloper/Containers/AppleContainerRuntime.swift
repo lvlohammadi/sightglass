@@ -141,23 +141,23 @@ struct AppleContainer: Equatable {
         let running = state == "running"
         var figures: ContainerFigures?
         if running, let s = stats {
-            let limit: Reading<UInt64> = (s.memoryLimitBytes ?? memoryBytes).map { .measured($0) } ?? .unavailable("The tool did not report a memory limit")
-            let used: Reading<UInt64> = s.memoryUsageBytes.map { .measured($0) } ?? .unavailable("The tool did not report memory use")
+            let limit: Reading<UInt64> = (s.memoryLimitBytes ?? memoryBytes).map { .measured($0) } ?? .unavailable(String(localized: "The tool did not report a memory limit", bundle: .sightglass))
+            let used: Reading<UInt64> = s.memoryUsageBytes.map { .measured($0) } ?? .unavailable(String(localized: "The tool did not report memory use", bundle: .sightglass))
             figures = ContainerFigures(
                 // The tool's own figure over its two-second window: 1.0 is one CPU of the container's VM.
-                cpuPercent: s.cpuUtilization.map { .measured($0 * 100) } ?? .unavailable("The tool did not report CPU use"),
+                cpuPercent: s.cpuUtilization.map { .measured($0 * 100) } ?? .unavailable(String(localized: "The tool did not report CPU use", bundle: .sightglass)),
                 memoryUsedBytes: used, memoryLimitBytes: limit,
                 memoryPercent: used.combined(with: limit) { Double($0) / Double(max($1, 1)) * 100 },
-                networkReceivedBytes: s.networkRxBytes.map { .measured($0) } ?? .unavailable("Not reported"),
-                networkSentBytes: s.networkTxBytes.map { .measured($0) } ?? .unavailable("Not reported"),
-                blockReadBytes: s.blockReadBytes.map { .measured($0) } ?? .unavailable("Not reported"),
-                blockWrittenBytes: s.blockWriteBytes.map { .measured($0) } ?? .unavailable("Not reported"),
-                pids: s.numProcesses.map { .measured($0) } ?? .unavailable("Not reported"),
+                networkReceivedBytes: s.networkRxBytes.map { .measured($0) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass)),
+                networkSentBytes: s.networkTxBytes.map { .measured($0) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass)),
+                blockReadBytes: s.blockReadBytes.map { .measured($0) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass)),
+                blockWrittenBytes: s.blockWriteBytes.map { .measured($0) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass)),
+                pids: s.numProcesses.map { .measured($0) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass)),
                 readAt: nil, windowSeconds: 2)
         }
         return ContainerInfo(id: id, name: id, image: image, state: running ? "running" : state == "stopping" ? "running" : "exited",
                              statusText: state, createdAt: created, compose: nil, ports: ports, bindSources: [], health: nil,
-                             restartCount: .unavailable("Apple container does not report restarts"), oomKilled: nil, exitCode: nil,
+                             restartCount: .unavailable(String(localized: "Apple container does not report restarts", bundle: .sightglass)), oomKilled: nil, exitCode: nil,
                              limits: ContainerLimits(memoryBytes: memoryBytes, cpus: cpus.map(Double.init), cpuset: nil, pids: nil, restartPolicy: nil),
                              figures: figures,
                              figuresUnavailableReason: running ? (stats == nil ? "Statistics not read yet" : nil) : "Not running",

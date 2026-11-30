@@ -47,24 +47,24 @@ public struct PublicAddressClient: Sendable {
 
     /// Looks the address up. Unavailable, with no network call, while the switch is off or no URL is set.
     public func lookup() async -> Reading<PublicAddressInfo> {
-        guard settings.enabled else { return .unavailable("Public address lookup is off") }
-        guard let url = settings.url else { return .unavailable("No public address lookup is set") }
-        guard url.scheme == "https" || url.scheme == "http" else { return .unavailable("The lookup URL must be http or https") }
+        guard settings.enabled else { return .unavailable(String(localized: "Public address lookup is off", bundle: .sightglass)) }
+        guard let url = settings.url else { return .unavailable(String(localized: "No public address lookup is set", bundle: .sightglass)) }
+        guard url.scheme == "https" || url.scheme == "http" else { return .unavailable(String(localized: "The lookup URL must be http or https", bundle: .sightglass)) }
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("Sightglass", forHTTPHeaderField: "User-Agent")
         do {
             let (data, response) = try await session.data(for: request)
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-                return .unavailable("The lookup answered HTTP \(http.statusCode)")
+                return .unavailable(String(localized: "The lookup answered HTTP \(http.statusCode)", bundle: .sightglass))
             }
             guard let info = Self.parse(data, source: url.host ?? url.absoluteString) else {
-                return .unavailable("The lookup's answer had no IP address")
+                return .unavailable(String(localized: "The lookup's answer had no IP address", bundle: .sightglass))
             }
             // Location and operator come from a third party's database: an estimate.
             return .estimated(info)
         } catch {
-            return .unavailable("The lookup failed: \(error.localizedDescription)")
+            return .unavailable(String(localized: "The lookup failed: \(error.localizedDescription)", bundle: .sightglass))
         }
     }
 

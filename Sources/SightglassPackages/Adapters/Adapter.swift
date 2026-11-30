@@ -83,7 +83,7 @@ extension MachineEnvironment {
               version: () -> DetectedVersion?, evidence: [String] = []) -> DetectedTool? {
         guard let executable else { return nil }
         let reading: Reading<DetectedVersion> = version().map { .measured($0) }
-            ?? .unavailable("The version could not be read from files or `--version`")
+            ?? .unavailable(String(localized: "The version could not be read from files or `--version`", bundle: .sightglass))
         return DetectedTool(id: id, name: name, ecosystem: ecosystem, executablePath: executable, version: reading,
                             evidence: evidence.isEmpty ? [executable] : evidence)
     }

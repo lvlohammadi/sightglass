@@ -105,13 +105,13 @@ public struct SpeedTest: Sendable {
         guard response.status == 200 else { throw SourceError("\(path) answered HTTP \(response.status)") }
 
         let timing = try Self.parseTiming(endpoint.kind, response.body, wallSeconds: wall)
-        let mean: Reading<Double> = samples.isEmpty ? .unavailable("No power reading during the test") : .measured(samples.reduce(0, +) / Double(samples.count))
+        let mean: Reading<Double> = samples.isEmpty ? .unavailable(String(localized: "No power reading during the test", bundle: .sightglass)) : .measured(samples.reduce(0, +) / Double(samples.count))
         let energyWh = mean.map { $0 * wall / 3600 }
         let perWh: Reading<Double> = timing.tokens.combined(with: energyWh) { t, wh in wh > 0 ? Double(t) / wh : 0 }
         let perWhReading: Reading<Double> = perWh.value.map { .estimated($0) } ?? perWh
         let aboveIdle: Reading<Double> = mean.combined(with: idle) { m, i in max(0, m - i) * wall / 3600 }
         var perAbove: Reading<Double> = timing.tokens.combined(with: aboveIdle) { t, wh in wh > 0 ? Double(t) / wh : 0 }
-        if let v = perAbove.value { perAbove = (aboveIdle.value ?? 0) > 0 ? .estimated(v) : .unavailable("Power did not rise above idle") }
+        if let v = perAbove.value { perAbove = (aboveIdle.value ?? 0) > 0 ? .estimated(v) : .unavailable(String(localized: "Power did not rise above idle", bundle: .sightglass)) }
         return SpeedTestResult(endpoint: endpoint, model: model, generatedTokens: timing.tokens, tokensPerSecond: timing.tokensPerSecond,
                                timeToFirstTokenSeconds: timing.firstToken, wallSeconds: wall, meanSystemWatts: mean,
                                idleSystemWatts: idle, tokensPerWattHour: perWhReading, tokensPerWattHourAboveIdle: perAbove,
@@ -119,7 +119,7 @@ public struct SpeedTest: Sendable {
     }
 
     private func sampleMean(for seconds: Double) async -> Reading<Double> {
-        guard seconds > 0 else { return .unavailable("Idle draw was not sampled") }
+        guard seconds > 0 else { return .unavailable(String(localized: "Idle draw was not sampled", bundle: .sightglass)) }
         var values: [Double] = []
         let clock = ContinuousClock()
         let end = clock.now + .seconds(seconds)
@@ -127,7 +127,7 @@ public struct SpeedTest: Sendable {
             if let w = power.systemWatts().value { values.append(w) }
             try? await Task.sleep(for: .seconds(powerInterval))
         }
-        return values.isEmpty ? .unavailable("No power reading before the test") : .measured(values.reduce(0, +) / Double(values.count))
+        return values.isEmpty ? .unavailable(String(localized: "No power reading before the test", bundle: .sightglass)) : .measured(values.reduce(0, +) / Double(values.count))
     }
 
     /// Token count and speed from a server's answer.
@@ -141,10 +141,10 @@ public struct SpeedTest: Sendable {
         case .ollama:
             guard let count = number(object["eval_count"]).map({ Int($0) }) else { throw SourceError("Ollama's answer has no eval_count") }
             let speed: Reading<Double> = number(object["eval_duration"]).flatMap { ns in ns > 0 ? .measured(Double(count) / (ns / 1e9)) : nil }
-                ?? .unavailable("Ollama did not report eval_duration")
+                ?? .unavailable(String(localized: "Ollama did not report eval_duration", bundle: .sightglass))
             let first: Reading<Double> = {
                 guard let load = number(object["load_duration"]), let prompt = number(object["prompt_eval_duration"]) else {
-                    return .unavailable("Ollama did not report prompt timing")
+                    return .unavailable(String(localized: "Ollama did not report prompt timing", bundle: .sightglass))
                 }
                 return .measured((load + prompt) / 1e9)
             }()
@@ -153,17 +153,17 @@ public struct SpeedTest: Sendable {
             let usage = object["usage"] as? [String: Any]
             let completion = number(usage?["completion_tokens"]).map { Int($0) }
             if let stats = object["stats"] as? [String: Any], let tps = number(stats["tokens_per_second"]) {
-                let first: Reading<Double> = number(stats["time_to_first_token"]).map { .measured($0) } ?? .unavailable("Not reported")
-                return (completion.map { .measured($0) } ?? .unavailable("No usage in the answer"), .measured(tps), first)
+                let first: Reading<Double> = number(stats["time_to_first_token"]).map { .measured($0) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass))
+                return (completion.map { .measured($0) } ?? .unavailable(String(localized: "No usage in the answer", bundle: .sightglass)), .measured(tps), first)
             }
             if let timings = object["timings"] as? [String: Any], let n = number(timings["predicted_n"]),
                let ms = number(timings["predicted_ms"]), ms > 0 {
-                let first: Reading<Double> = number(timings["prompt_ms"]).map { .measured($0 / 1000) } ?? .unavailable("Not reported")
+                let first: Reading<Double> = number(timings["prompt_ms"]).map { .measured($0 / 1000) } ?? .unavailable(String(localized: "Not reported", bundle: .sightglass))
                 return (.measured(Int(n)), .measured(n / (ms / 1000)), first)
             }
             guard let completion else { throw SourceError("The answer has no usage.completion_tokens") }
-            let speed: Reading<Double> = wallSeconds > 0 ? .estimated(Double(completion) / wallSeconds) : .unavailable("No elapsed time")
-            return (.measured(completion), speed, .unavailable("This server does not report it"))
+            let speed: Reading<Double> = wallSeconds > 0 ? .estimated(Double(completion) / wallSeconds) : .unavailable(String(localized: "No elapsed time", bundle: .sightglass))
+            return (.measured(completion), speed, .unavailable(String(localized: "This server does not report it", bundle: .sightglass)))
         }
     }
 }

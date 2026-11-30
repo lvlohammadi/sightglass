@@ -84,7 +84,7 @@ public enum DiskIOCalculator {
     public static func rates(previous: DiskIOSnapshot?, current: DiskIOSnapshot, elapsedSeconds: Double)
         -> (read: Reading<Double>, write: Reading<Double>) {
         guard let previous else {
-            let waiting: Reading<Double> = .unavailable("Waiting for a second sample")
+            let waiting: Reading<Double> = .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass))
             return (waiting, waiting)
         }
         var read = 0.0, write = 0.0, measured = 0, reset = 0

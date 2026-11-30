@@ -36,7 +36,7 @@ public final class SystemGPUPowerSource: GPUPowerSource, @unchecked Sendable {
         if let failure { return .unavailable(failure) }
         let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         guard let subscription, let subscribed, let current = IOReportCreateSamples(subscription, subscribed, nil) else {
-            return .unavailable("IOReport did not return a sample")
+            return .unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass))
         }
         let before = lock.withLock {
             defer { previous = (current, now) }
@@ -46,7 +46,7 @@ public final class SystemGPUPowerSource: GPUPowerSource, @unchecked Sendable {
         // start a new one instead of averaging over it.
         guard let before, now > before.time, Double(now - before.time) / 1e9 <= Self.longestWindow,
               let delta = IOReportCreateSamplesDelta(before.sample, current, nil) else {
-            return .unavailable("Waiting for a second sample")
+            return .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass))
         }
         var channels: [GPUEnergyCalculator.Channel] = []
         IOReportIterate(delta) { channel in
@@ -99,12 +99,12 @@ public enum GPUEnergyCalculator {
     /// Watts from the `GPU Energy` channel's energy over the window. Measured: the counter is the
     /// GPU's own energy accounting, read twice and divided by the time between the reads.
     public static func watts(_ channels: [Channel], seconds: Double) -> Reading<Double> {
-        guard seconds > 0 else { return .unavailable("No time passed between samples") }
+        guard seconds > 0 else { return .unavailable(String(localized: "No time passed between samples", bundle: .sightglass)) }
         guard let gpu = channels.first(where: { $0.name == "GPU Energy" }) else {
-            return .unavailable("This Mac has no GPU energy channel")
+            return .unavailable(String(localized: "This Mac has no GPU energy channel", bundle: .sightglass))
         }
-        guard let scale = joules(perUnit: gpu.unit) else { return .unavailable("Unknown GPU energy unit \(gpu.unit)") }
-        guard gpu.value >= 0 else { return .unavailable("The GPU energy counter went backwards") }
+        guard let scale = joules(perUnit: gpu.unit) else { return .unavailable(String(localized: "Unknown GPU energy unit \(gpu.unit)", bundle: .sightglass)) }
+        guard gpu.value >= 0 else { return .unavailable(String(localized: "The GPU energy counter went backwards", bundle: .sightglass)) }
         return .measured(Double(gpu.value) * scale / seconds)
     }
 }

@@ -79,6 +79,7 @@ struct DiskPanel: View {
                 case .volumes: sec_volumes
                 case .activity: sec_activity
                 case .owners: sec_owners
+                case .health: DiskHealthSection()
                 default: EmptyView()
                 }
             }
