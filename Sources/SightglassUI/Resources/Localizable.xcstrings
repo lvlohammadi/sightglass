@@ -118,6 +118,9 @@
     "%arg has no uninstall command Sightglass can run" : {
 
     },
+    "%arg is also running and records the same history in an older way. Quit it to record here." : {
+
+    },
     "%arg is available" : {
 
     },

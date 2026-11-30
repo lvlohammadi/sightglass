@@ -27,3 +27,13 @@ import Testing
         #expect(!AlertEditor.needsNetworkRecording(.owner(app, .cpuTime)))
     }
 }
+
+@Suite struct PreLockRecorderTests {
+    @Test func aPreReleaseCopyStopsRecordingHere() {
+        let apps = [RecordingApp(bundleIdentifier: "io.github.lvlohammadi.sightglass", version: "0.1.0", pid: 10),
+                    RecordingApp(bundleIdentifier: "io.github.lvlohammadi.sightglass.perf", version: "1.0.1", pid: 20)]
+        #expect(PreLockRecorder.running(apps, ownPid: 20) == "Sightglass 0.1.0 (pid 10)")
+        #expect(PreLockRecorder.running([apps[1]], ownPid: 30) == nil)          // a copy with the lock is fine
+        #expect(PreLockRecorder.running([apps[0]], ownPid: 10) == nil)          // not itself
+    }
+}
