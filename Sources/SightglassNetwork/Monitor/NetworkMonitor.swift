@@ -70,6 +70,7 @@ public actor NetworkMonitor {
     }
 
     private let flows: any FlowSource
+    private let otherAccounts: (any OtherAccountsNetworkSource)?
     private let interfaces: any NetworkSource
     private let resolver: AppResolver
     private var sites: SiteResolver
@@ -84,14 +85,17 @@ public actor NetworkMonitor {
     private var lastObservations: [FlowObservation] = []
     private var mediumInterfaces: [FlowMedium: String]
 
-    /// Creates a monitor.
-    public init(flows: any FlowSource = NStatFlowSource(), interfaces: any NetworkSource = SystemNetworkSource(),
+    /// Creates a monitor. `otherAccounts` adds the bytes of processes this app cannot read (the
+    /// optional helper's counts), so they leave the reconciliation remainder.
+    public init(flows: any FlowSource = NStatFlowSource(), otherAccounts: (any OtherAccountsNetworkSource)? = nil,
+                interfaces: any NetworkSource = SystemNetworkSource(),
                 owners: any OwnerLookup = EngineOwnerLookup(), names: NameBook = NameBook(),
                 roles: NetworkRoles = NetworkRoles(), history: any TrafficHistory = InMemoryTrafficHistory(),
                 privacy: PrivacySettings = PrivacySettings(), clock: any EngineClock = SystemClock(),
                 mediumInterfaces: [FlowMedium: String] = [:], loadHostsFile: Bool = true) {
         self.mediumInterfaces = mediumInterfaces
         self.flows = flows
+        self.otherAccounts = otherAccounts
         self.interfaces = interfaces
         self.resolver = AppResolver(lookup: owners)
         if loadHostsFile, let text = try? String(contentsOfFile: "/etc/hosts", encoding: .utf8) {
@@ -119,6 +123,7 @@ public actor NetworkMonitor {
     public func sample(scope: InterfaceScope = .external, grouping: SiteGrouping = .fullName) async -> NetworkSample {
         let cpuStart = Self.processCPUSeconds()
         let polled = flows.poll()
+        let others = otherAccounts?.poll() ?? []
         let now = clock.now()
         let date = Date()
         let counters = (try? interfaces.readInterfaces()) ?? []
@@ -196,6 +201,18 @@ public actor NetworkMonitor {
                         tcpState: d.metadata.tcpState, firstSeen: state.firstSeen, lastSeen: state.lastSeen,
                         total: TrafficAmount(d.cumulative), window: amount, rate: window.map { TrafficRate(amount, seconds: $0) },
                         isClosed: d.isClosed, isNewInWindow: d.isNew))
+                }
+                // Other accounts' processes: per process and interface, no sites (the helper does
+                // not read whom they talked to), measured by the kernel like the user's own flows.
+                for o in others {
+                    let metadata = o.metadata
+                    let app = resolver.app(for: metadata)
+                    let interface = Self.interface(for: metadata, media: mediumInterfaces)
+                    let slice = privacy.apply(to: TrafficSlice(
+                        app: app, site: .otherAccount, interface: interface, interfaceKind: kinds[interface] ?? Self.kind(of: interface),
+                        transport: o.transport, isIPv6: false, amount: TrafficAmount(o.delta)))
+                    let key = "\(slice.app.key)|\(slice.site.key)|\(interface)|\(slice.transport.rawValue)|false"
+                    if var existing = merged[key] { existing.amount += slice.amount; merged[key] = existing } else { merged[key] = slice }
                 }
                 slices = Array(merged.values)
                 connections.sort {

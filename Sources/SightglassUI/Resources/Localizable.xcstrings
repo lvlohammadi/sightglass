@@ -2921,6 +2921,12 @@
     "The source does not say the download size" : {
 
     },
+    "The system network statistics interface changed in this macOS release" : {
+
+    },
+    "The system network statistics interface could not be loaded on this macOS" : {
+
+    },
     "The system network statistics interface did not answer within %arg s" : {
 
     },

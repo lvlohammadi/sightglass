@@ -52,6 +52,7 @@ round, not a measured accuracy. The quiet 30 + 30 run that gives the numbers is 
 | D7 memory free | Fixed | 96.6 MiB against 96.2 MiB from `vm_stat` |
 | D8 part 1, one row per address | Fixed | Rows carry `addresses`; the new check compares each row's addresses with `lsof` (0 differ) |
 | D8 part 2, other users' listeners | Fixed when the helper is installed | The helper (protocol 2) lists other accounts' and root's listening sockets with their owners; without it they are still not visible to an app, and the tool says so. Unit-tested; not checked against an installed helper |
+| Other accounts' network bytes | Counted when the helper is installed | The helper (protocol 3) runs the network statistics source as root and answers per-process byte counters for processes this account cannot read; the app charges them to their owners, so the remainder shrinks by that much. Unit-tested; not checked against an installed helper |
 | D9 partial sums | Fixed | Both deterministic checks report `estimated` |
 | D13 JSON dates | Fixed | Sub-second; `bootTime` within 1 ms of `kern.boottime` |
 | D10–D12, D14 | Not re-checked | Code reading needed; not done in this pass |
