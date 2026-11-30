@@ -1,6 +1,8 @@
 # Roadmap
 
-Milestones from `docs/PRD.md` section 12 and their state.
+Milestones from `docs/PRD.md` section 12, what is blocked, and what comes next.
+
+## Done
 
 | Milestone | Scope | State |
 |---|---|---|
@@ -10,23 +12,52 @@ Milestones from `docs/PRD.md` section 12 and their state.
 | M3 Developer | Worktrees, agents, containers, ports, packages and toolchains | Done in the app (Developer and Packages areas and panel) and the CLI |
 | M4 AI | Local models, coding-tool usage, provider status | Done in the app (AI area and panel) and the CLI; provider status pages are polled only when their switch is on (off by default) |
 | M5 Network | Per-app and per-site traffic, quality, speed test, Wi-Fi | Done in the app (Network area and panel) and the CLI |
-| M6 Release | Alerts, export, accessibility pass, published overhead figures, Homebrew tap | Alerts with notifications, Share and Timeline export, overhead figures, accessibility labels, localisation, the release script and the Homebrew tap (`lvlohammadi/tap`) done |
+| M6 Release | Alerts, export, accessibility pass, published overhead figures, Homebrew tap | Done: alerts with notifications, Share and Timeline export, overhead figures, accessibility labels, localisation, the release script and the Homebrew tap (`lvlohammadi/tap`) |
 
-Checked by hand in the running app (build 148, 2026-11-29, before 0.1.0-beta.1): a second
-launch hands over to the first; a pinned panel comes back after a relaunch; first run appears
-on a clean preferences domain; search opens from `--search` (its results are checked by
-`SearchActionTests`). Not checked by hand: Lens, Open at Login, the Claude Code status-line
-path, the permission prompts, alert notifications arriving on screen.
+Since 0.1.0-beta.2, on `main` (details in `CHANGELOG.md`):
 
-Own cost (`docs/overhead.md`): the menu bar alone is within budget in Efficient (0.21% of one
-core) and Balanced (0.75%) at 0.1.0-beta.2. The CPU panel pinned on screen is the open
-question: its figure ranged from 1.86% to 3.46% across runs on a busy Mac, against a 2%
-budget, and it is being re-measured on a quiet Mac with three runs per build.
+- App updates in Packages › Updates and `sightglass updates`, each source off until turned on.
+- Internet quality recorded continuously, with drop markers and a poor-internet finding; owner
+  history at any range; stretch summaries; network use by period.
+- Per-app network on owners, GPU power, `serve --metrics`, `capture`, golden-output and replay
+  tests, and the command-line faults from a hands-on check.
+- Window: sidebar search field, back and forward, Disk and Power detail views, memory pressure
+  bands, keyboard use with focus rings.
+- Panels: unit hints, unmeasured rows hidden, pin on Overview, Retry and placeholder rows,
+  hide and reorder for Network, Developer and AI sections.
+- Developer: worktree removal with uncommitted changes, process trees, container processes,
+  runtime prune, Kubernetes for local clusters, Disk panel cards.
+- AI: one consent card, provider-incident badge, OpenCode, llama.cpp and vLLM speed.
+- Helper protocol 2; estimates marked on chips other than the M3 Pro.
+- Shortcuts and Spotlight actions, device batteries, drive health, settings sync through a
+  folder, the engine's reasons in the String Catalog.
 
-Nothing is deferred past the first release. The adapter for Apple's `container` runtime is on
-`main`, tested against recorded command output (the runtime is not installed on my
-Mac). The optional privileged helper is on `main` (installed only when you choose to, from Settings or with `sudo`);
-it was not installed or checked by hand for this release.
+## Blocked
 
-Releases are ad-hoc signed and not notarised, because both need a paid Apple Developer
-membership, which I do not have. Building from source avoids the approval a download needs.
+- **Desktop widgets and Control Center controls.** The extension must run in the App Sandbox,
+  so it can only show data the app hands it. Handing it data needs an App Group, which macOS 15
+  and later grant only to a signature with a Team ID; a Team ID needs a paid Apple Developer
+  membership, which I do not have (`docs/capabilities.md`).
+- **Notarised releases.** Also need that membership. Releases are signed ad hoc; building from
+  source avoids the approval a download needs.
+- **On-device phrasing of findings.** Not built: no model server was available to verify it.
+- **A second language.** Needs translation and review by a fluent speaker
+  (`docs/localisation.md`).
+
+## Next
+
+- **CPU panel own cost.** It measured between 1.86% and 3.46% of one core across runs on a busy
+  Mac, against a 2% budget. Re-measure on a quiet Mac with three runs per build
+  (`docs/overhead.md`).
+- **Accuracy.** The quiet 30 + 30 verifier run for the newer checks; fix the GPU utilisation
+  window (G1); confirm the P-cluster frequency reading (G4); re-test the VPN reading (D2)
+  (`docs/accuracy-audit.md`).
+- **Per-process network for other accounts** in the helper, which needs the network statistics
+  source to run inside it as root.
+- **Golden files** for the other subcommands. They cover four today (`vitals`, `top`,
+  `top --worktrees`, `serve --metrics`).
+- **Checks by hand** not done yet: the optional helper installed; Apple's `container` runtime;
+  Kubernetes on a local cluster; the Shortcuts actions in the Shortcuts app and Spotlight;
+  device batteries with a real Bluetooth device; drive health on an external drive; settings
+  sync between two Macs; llama.cpp, vLLM and Ollama servers; Lens, Open at Login, the Claude
+  Code status-line path, the permission prompts, and alert notifications arriving on screen.
