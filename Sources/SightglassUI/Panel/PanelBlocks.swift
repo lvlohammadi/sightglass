@@ -267,10 +267,14 @@ private struct OwnersBlockView: View {
         let top = max(shown.compactMap { measure.ownerValue($0) }.max() ?? 0, .leastNonzeroMagnitude)
         return VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: PanelBlock.Kind.owners(OwnersBlock(measure: owners.measure, processes: processes)).title) {
-                if owners.measure == .cpu { CPUUnitHint(settings: model.settings) }
-                OwnerListSwitch(mode: Binding(get: { processes ? .processes : .apps }, set: { mode = $0 }))
-                Button("All ›") { coordinator.openInWindow(.overview) }
-                    .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                HintedTrailing {
+                    if owners.measure == .cpu { CPUUnitHint(settings: model.settings) }
+                    if owners.measure == .memory { MemoryUnitHint() }
+                } rest: {
+                    OwnerListSwitch(mode: Binding(get: { processes ? .processes : .apps }, set: { mode = $0 }))
+                    Button("All ›") { coordinator.openInWindow(.overview) }
+                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
             }
             if processes {
                 ProcessRows(attribution: s?.attribution, measure: measure, color: color, limit: owners.rows)

@@ -109,10 +109,17 @@ struct NetworkSpeedCard: View {
                     .disabled(running || offline)
                     .help("Loads the connection for about 15 seconds")
             }
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                figure("↓", Self.mbps(last?.downloadBitsPerSecond))
-                figure("↑", Self.mbps(last?.uploadBitsPerSecond))
-                Spacer(minLength: 0)
+            // Side by side where they fit; stacked in wider figure faces, never clipped.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    figure("↓", Self.mbps(last?.downloadBitsPerSecond))
+                    figure("↑", Self.mbps(last?.uploadBitsPerSecond))
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    figure("↓", Self.mbps(last?.downloadBitsPerSecond))
+                    figure("↑", Self.mbps(last?.uploadBitsPerSecond))
+                }
             }
             if history.results.count > 2 {
                 Sparkline(values: history.results.map(\.downloadBitsPerSecond), color: Tokens.Palette.network, ceiling: nil,

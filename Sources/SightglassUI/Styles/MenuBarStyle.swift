@@ -26,6 +26,15 @@ enum ItemMetric: String, CaseIterable, Codable, Sendable {
         }
     }
 
+    /// Whether the cell keeps this metric's label inside a module's own item: true for a
+    /// figure that is not the module's own measure, so "61°" reads TMP and never PWR.
+    var keepsOwnLabel: Bool {
+        switch self {
+        case .temperature, .gpu, .battery: true
+        default: false
+        }
+    }
+
     var title: String {
         switch self {
         case .pressure: String(localized: "Overall")
