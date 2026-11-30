@@ -9,6 +9,7 @@ struct MemoryPanel: View {
     @State private var range: GraphRange = .live
     @State private var recorded = RecordedSeries()
     @State private var recordedOwners = RecordedOwners()
+    @State private var pressureBands = PressureBandsModel()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
     @State private var graphPlayhead = GraphPlayhead()
@@ -30,6 +31,13 @@ struct MemoryPanel: View {
                     }
                     ZStack {
                         let total = Double(max(m?.totalBytes ?? 1, 1))
+                        // Amber and red where pressure was warning or critical in the recorded range.
+                        if range.isRecorded, !pressureBands.levels.isEmpty {
+                            PressureBandsView(levels: pressureBands.levels)
+                                .frame(height: 64 * Look.current.graphScale)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .allowsHitTesting(false)
+                        }
                         let times = range.isRecorded ? recorded.times : model.history.times
                         PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
                                    color: Tokens.Palette.memory, range: range,
@@ -60,6 +68,13 @@ struct MemoryPanel: View {
             }
             let sec_owners = Group {
                 owners
+                // Insights beside the list: a large idle holder, and leak suspects; nothing when none.
+                IdleMemoryCard(model: model)
+                LeakSuspects(model: model)
+            }
+            let sec_relief = Group {
+                FreeMemoryCard(model: model)
+                    .padding(.horizontal, 4)
             }
             // Optional sections in the owner's order (Settings › Menu bar › Module panels).
             ForEach(model.settings.appearance.sections(.memory).visible(.memory), id: \.self) { section in
@@ -67,6 +82,7 @@ struct MemoryPanel: View {
                 case .graph: sec_graph
                 case .facts: sec_facts
                 case .owners: sec_owners
+                case .relief: sec_relief
                 default: EmptyView()
                 }
             }
@@ -104,6 +120,12 @@ struct MemoryPanel: View {
         let end = Date().addingTimeInterval(graphPlayhead.panOffset)
             recorded.load([.memoryUsed, .swapUsed], range: range, store: model.historyStore, now: end)
             recordedOwners.load(.memory, band: .memoryUsed, range: range, store: model.historyStore, now: end)
+        if range.isRecorded {
+            let store = model.historyStore
+            store.open()
+            let interval = DateInterval(start: end.addingTimeInterval(-range.span), end: end)
+            Task { await pressureBands.load(store.reader, range: interval, slots: range.slots) }
+        }
     }
     private func legend(_ title: String, _ color: Color) -> some View {
         HStack(spacing: 5) {

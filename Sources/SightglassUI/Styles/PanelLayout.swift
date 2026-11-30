@@ -339,11 +339,13 @@ enum PanelSection: String, Codable, CaseIterable, Sendable {
     case graph, cores, facts, owners, gpu, volumes, activity, battery, temperatures, devices, health
     // Network, Developer and AI.
     case quality, usage, interfaces, agents, worktrees, containers, ports, tools, models, servers, providers
+    /// Memory: what would free memory.
+    case relief
 
     static func sections(of module: Module) -> [PanelSection] {
         switch module {
         case .cpu: [.graph, .cores, .facts, .owners, .gpu]
-        case .memory: [.graph, .facts, .owners]
+        case .memory: [.graph, .facts, .owners, .relief]
         case .disk: [.volumes, .activity, .owners, .health]
         case .power: [.battery, .graph, .temperatures, .owners, .devices]
         case .network: [.graph, .quality, .owners, .usage, .facts, .interfaces]
@@ -380,6 +382,7 @@ enum PanelSection: String, Codable, CaseIterable, Sendable {
         case .models: String(localized: "Local models")
         case .servers: String(localized: "Model servers")
         case .providers: String(localized: "Provider status")
+        case .relief: String(localized: "What would free memory")
         }
     }
 }
