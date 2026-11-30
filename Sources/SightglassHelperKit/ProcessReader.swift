@@ -40,9 +40,22 @@ public enum HelperProcessReader {
                 footprintBytes: usage.ri_phys_footprint,
                 diskBytesRead: usage.ri_diskio_bytesread, diskBytesWritten: usage.ri_diskio_byteswritten,
                 energyNanojoules: usage.ri_energy_nj, wakeups: usage.ri_pkg_idle_wkups &+ usage.ri_interrupt_wkups,
-                threadCount: threads))
+                threadCount: threads, workingDirectory: workingDirectory(pid)))
         }
         return out
+    }
+
+    static func workingDirectory(_ pid: pid_t) -> String? {
+        var info = proc_vnodepathinfo()
+        let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return nil }
+        let path = withUnsafeBytes(of: &info.pvi_cdir.vip_path) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
+        return path.isEmpty ? nil : path
+    }
+
+    /// Listening sockets of processes not owned by `uid`.
+    public static func otherListeningPorts(excludingUID uid: uid_t, includeUDP: Bool) -> [HelperListeningSocket] {
+        ListeningSocketReader.sockets(includeUDP: includeUDP) { pid in ListeningSocketReader.ownerUID(pid).map { $0 != uid } ?? false }
     }
 
     private static func string<T>(_ tuple: T) -> String {
@@ -54,7 +67,8 @@ public enum HelperProcessReader {
 
     /// The answer to a request that passed validation.
     public static func answer(_ request: HelperRequest, helperVersion: String,
-                              read: (uid_t) -> [HelperProcess] = otherProcesses(excludingUID:)) -> HelperResponse {
+                              read: (uid_t) -> [HelperProcess] = otherProcesses(excludingUID:),
+                              readPorts: (uid_t, Bool) -> [HelperListeningSocket] = otherListeningPorts(excludingUID:includeUDP:)) -> HelperResponse {
         switch request.operation {
         case .hello:
             return HelperResponse(id: request.id, helperVersion: helperVersion)
@@ -64,6 +78,9 @@ public enum HelperProcessReader {
             let taken = UInt64(now.tv_sec) * 1_000_000 + UInt64(now.tv_usec)
             return HelperResponse(id: request.id, helperVersion: helperVersion,
                                   processes: read(request.callerUID ?? 0), takenAtMicroseconds: taken)
+        case .otherListeningPorts:
+            return HelperResponse(id: request.id, helperVersion: helperVersion,
+                                  sockets: Array(readPorts(request.callerUID ?? 0, request.includeUDP ?? false).prefix(HelperProtocol.maxSockets)))
         }
     }
 }

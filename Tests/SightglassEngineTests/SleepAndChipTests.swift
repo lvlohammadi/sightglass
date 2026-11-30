@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 @testable import SightglassEngine
+import SightglassHelperKit
 import Testing
 
 /// A clock whose wall time can jump ahead of monotonic time, as across a sleep.
@@ -58,5 +59,22 @@ final class SleepingClock: EngineClock {
         #expect(ChipVerification.isVerified("Apple M3 Pro") && !ChipVerification.isVerified("Apple M3 Max"))
         // Unavailable stays unavailable: an estimate is never made up.
         #expect(Reading<Double>.unavailable("x").unverified.value == nil)
+    }
+}
+
+@Suite struct HelperPortsTests {
+    /// Other accounts' listening sockets come from the helper; the user's own reads win, and no
+    /// answer leaves exactly the own list.
+    @Test func helperSocketsAddOwnersWithoutDuplicates() {
+        let own = [HelperListeningSocket(port: 3000, proto: "tcp", address: "127.0.0.1", pid: 10, name: "node")]
+        let others = [HelperListeningSocket(port: 5432, proto: "tcp", address: "127.0.0.1", pid: 20, name: "postgres"),
+                      HelperListeningSocket(port: 3000, proto: "tcp", address: "127.0.0.1", pid: 10, name: "node")]
+        let merged = SystemPortSource.ports(own: own, others: others)
+        #expect(Set(merged.map(\.port)) == [3000, 5432] && merged.count == 2)
+        #expect(SystemPortSource.ports(own: own, others: nil).map(\.port) == [3000])
+        let refused = SystemPortSource(fetch: { HelperResponse(id: $0.id, error: "refused") })
+        #expect(refused.helperSockets(includeUDP: false) == nil)
+        let answering = SystemPortSource(fetch: { HelperResponse(id: $0.id, sockets: others) })
+        #expect(answering.helperSockets(includeUDP: false)?.count == 2)
     }
 }
