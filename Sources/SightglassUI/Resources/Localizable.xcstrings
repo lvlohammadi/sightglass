@@ -67,6 +67,9 @@
     "%arg apps excluded" : {
 
     },
+    "%arg context" : {
+
+    },
     "%arg core %arg" : {
       "localizations" : {
         "en" : {
@@ -237,6 +240,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg%2$arg"
+          }
+        }
+      }
+    },
+    "%arg%arg msgs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg%2$arg msgs"
           }
         }
       }
@@ -518,6 +531,9 @@
 
     },
     "As %arg counts them, for the day it last saw use" : {
+
+    },
+    "As %arg itself counts them" : {
 
     },
     "As in Appearance" : {
@@ -1628,6 +1644,9 @@
 
     },
     "No package managers found." : {
+
+    },
+    "No plan limit" : {
 
     },
     "No pods." : {
@@ -3181,6 +3200,9 @@
     "checked %arg" : {
 
     },
+    "context %arg%% used" : {
+
+    },
     "critical pressure" : {
 
     },
@@ -3380,9 +3402,6 @@
 
     },
     "≈ %arg" : {
-
-    },
-    "≈ %arg msgs" : {
 
     },
     "≈ %arg requests that wrote code" : {

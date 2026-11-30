@@ -201,3 +201,20 @@ blockers are these:
 
 Control Center controls (`ControlWidget`) live in the same extension and have the same
 blockers. Shortcuts and Spotlight cover the same questions without an extension (see App Intents above).
+
+## Other coding tools and local model runners (checked 2026-11-30)
+
+| Tool | Non-interactive usage source | Used |
+|---|---|---|
+| OpenCode | `opencode stats --json [--days N]` (documented `stats` command). With `--standalone` no background service is left running; 0.2 s. | Yes: tokens as OpenCode counts them; no plan limit exists. |
+| Gemini CLI | None for the plan: `/stats` is interactive; `--output-format json` reports only the call just made (and spends quota); a telemetry file needs the owner's own `telemetry.outfile` setting. | No |
+| GitHub Copilot CLI | None: AI credits and quota appear only in the interactive footer, `/statusline` (`quota`) and `/usage` (`copilot help billing`). | No |
+| Aider | None persistent: it prints a session's cost in the session; `--analytics-log` is the owner's opt-in. Not installed here. | No |
+| Zed agent | None local: usage is on the account's server. Not installed here. | No |
+| Cursor | None documented for exact limits; only an undocumented endpoint with the stored sign-in, which is not used. | Estimate only |
+| llama.cpp server | `/metrics` (with `--metrics`): `llamacpp:predicted_tokens_seconds`, `llamacpp:kv_cache_usage_ratio`. | Yes |
+| vLLM | `/metrics`: `vllm:kv_cache_usage_perc`, `vllm:generation_tokens_total` (speed from two reads). | Yes |
+| Ollama | `/api/ps`: memory, GPU share, context length; no passive speed (Test speed measures it). Unload: `keep_alive: 0`. | Yes |
+| LM Studio | `/api/v0/models`: loaded state, context length; no passive speed; no documented unload request in this API. | Yes |
+| MLX server | `/v1/models` only. | Listing |
+
