@@ -247,21 +247,13 @@ final class AIPanelModel {
     }
 
     static let shared: AIPanelModel = {
-        let model = AIPanelModel(source: DemoMode.isOn ? DemoMode.aiSource() : LiveAISource())
-        if RenderPrefill.isRendering {
-            let source = model.source
-            // Longer than a usage read may take (the codex command can take 20 s).
-            model.snapshot = RenderPrefill.wait(timeout: 30) { await source.poll() }
-        }
-        return model
+        // A render reads the shared AI store before drawing (as the app does), so this model
+        // never blocks the main thread on a read of its own.
+        AIPanelModel(source: DemoMode.isOn ? DemoMode.aiSource() : LiveAISource())
     }()
 
-    /// What the AI views draw: the shared store's read, or this model's own before the store has
-    /// one. A render prefers this model's read, which it finished before capturing; the store's
-    /// first read in a busy render process can still be running.
-    func displayed(_ store: AISnapshot?) -> AISnapshot? {
-        RenderPrefill.isRendering ? (snapshot ?? store) : (store ?? snapshot)
-    }
+    /// What the AI views draw: the shared store's read, or this model's own before the store has one.
+    func displayed(_ store: AISnapshot?) -> AISnapshot? { store ?? snapshot }
 
     func activate() {
         users += 1

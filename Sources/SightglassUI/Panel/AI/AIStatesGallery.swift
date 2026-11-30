@@ -40,7 +40,7 @@ enum AIGalleryState: String, CaseIterable {
         let suite = "sightglass.gallery.ai.\(rawValue)"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         defaults.removePersistentDomain(forName: suite)
-        let feed = AIPanelModel(source: DemoAISource(), defaults: defaults)
+        let feed = AIPanelModel(source: GalleryAISource(), defaults: defaults)
         let now = Self.now
         switch self {
         case .notAllowed:
@@ -97,7 +97,7 @@ enum AIGalleryState: String, CaseIterable {
 }
 
 /// Fixed answers in place of the AI module, for the gallery.
-final class DemoAISource: AIFeedSource {
+final class GalleryAISource: AIFeedSource {
     func poll() async -> AISnapshot { AISnapshot(takenAt: AIGalleryState.now, models: nil, usage: [], providers: [], agents: []) }
     func setProviders(_ providers: [StatusProvider]) async {}
     func providerStatuses() async -> [ProviderStatus] { [] }

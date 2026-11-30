@@ -21,12 +21,6 @@ final class KindActivity {
         state = .loading
         let interval = DateInterval(start: now.addingTimeInterval(-range.span), end: now)
         let step = range.span / Double(range.slots)
-        if RenderPrefill.isRendering {
-            // A render captures at once: finish the first read before the image is taken.
-            let stacked = RenderPrefill.wait(timeout: 15) { try? await reader.stackedOwners(.cpuTime, in: interval, step: step, top: 12) }
-            apply(stacked ?? nil, kinds: kinds, interval: interval, slots: range.slots)
-            return
-        }
         task = Task { [weak self] in
             let stacked = try? await reader.stackedOwners(.cpuTime, in: interval, step: step, top: 12)
             guard !Task.isCancelled else { return }
