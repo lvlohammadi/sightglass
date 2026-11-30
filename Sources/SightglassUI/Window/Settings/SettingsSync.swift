@@ -65,7 +65,13 @@ final class SettingsSync {
     func turnOn(folder: URL) {
         self.folder = folder
         defaults.set(folder.path, forKey: Self.folderKey)
-        if !readFromFolder() { write() }
+        readFromFolder()
+        // Another Mac's settings were just applied, or the file cannot be used: leave it as it
+        // is. Otherwise (no file, or this Mac's own) write this Mac's settings.
+        switch status {
+        case .appliedFromOtherMac, .failed: break
+        case .off, .synced: write()
+        }
         startWatching()
     }
 
@@ -101,14 +107,32 @@ final class SettingsSync {
         guard let url = fileURL else { return }
         let settings = settingsNow() as? [String: NSObject] ?? [:]
         guard settings != lastWritten else { return }
+        guard FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) else {
+            status = .failed(String(localized: "The sync folder is missing. Choose it again, or another folder."))
+            return
+        }
+        // A newer Sightglass on another Mac wrote this file: overwriting it with this older
+        // format would lose its settings.
+        if let version = Self.formatVersion(at: url), version > SettingsTransfer.formatVersion {
+            status = .failed(SettingsTransfer.Failure.newerFormat(version).localizedDescription)
+            return
+        }
         do {
             let data = try PropertyListSerialization.data(fromPropertyList: fileContents(now: now), format: .xml, options: 0)
             try data.write(to: url, options: .atomic)
             lastWritten = settings
             status = .synced(now)
         } catch {
-            status = .failed(error.localizedDescription)
+            status = .failed(String(localized: "The settings file could not be written: \(error.localizedDescription)"))
         }
+    }
+
+    /// The format version of the file at `url`, when it is a readable settings file.
+    static func formatVersion(at url: URL) -> Int? {
+        guard let data = try? Data(contentsOf: url),
+              let file = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              file["format"] as? String == SettingsTransfer.marker else { return nil }
+        return file["version"] as? Int
     }
 
     /// A settings change: written two seconds later, so a slider drag writes once.
@@ -129,7 +153,12 @@ final class SettingsSync {
     func readFromFolder() -> Bool {
         guard let url = fileURL, let data = try? Data(contentsOf: url) else { return false }
         do {
-            let file = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] ?? [:]
+            // A sync service can leave a half-copied file for a moment; it is read again when
+            // the folder changes, and nothing is applied from it meanwhile.
+            guard let file = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+                status = .failed(String(localized: "The settings file in the sync folder cannot be read. It is read again when it changes."))
+                return true
+            }
             let incoming = try SettingsTransfer.settings(from: file)
             guard Self.shouldApply(fileMachine: file["machine"] as? String, mine: machine,
                                    incoming: incoming, current: settingsNow()) else { return true }
