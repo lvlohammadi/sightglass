@@ -186,11 +186,8 @@ private struct Sidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Spacer()
-                Text("Sightglass").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-            }
-            .frame(height: 28)
+            // Room for the traffic lights; the title bar already names the window.
+            Color.clear.frame(height: 28)
             SidebarSearchField { coordinator.actions?.toggleSearch() }
             group([.overview, .timeline, .apps, .insights], title: nil)
             group([.developer, .packages, .ai, .network], title: String(localized: "Work"))

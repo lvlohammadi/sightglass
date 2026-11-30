@@ -72,7 +72,8 @@ struct NetworkPanel: View {
                     }
                     KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
                     KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
-                    KeyValueRow(key: "Tunnel", value: tunnelShown(feed.tunnel))
+                    // Offline, a tunnel answer beside dashes says nothing: it is a dash too.
+                    KeyValueRow(key: "Tunnel", value: n?.primaryName == nil ? .dash(String(localized: "No network connection")) : tunnelShown(feed.tunnel))
                     if explorer.publicSettings.enabled {
                         KeyValueRow(key: "Public IP", value: Shown.from(explorer.publicAddress) { $0.address.description },
                                     note: explorer.publicAddress.value?.network)
@@ -118,8 +119,10 @@ struct NetworkPanel: View {
     }
 
     private func rate(_ arrow: String, _ reading: Reading<Double>?, color: Color?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(arrow).font(Tokens.Typography.big).foregroundStyle(color ?? Tokens.Palette.text1)
+        // Without a reading the arrow goes grey with its dash, never the live green.
+        let live = reading?.value != nil
+        return HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(arrow).font(Tokens.Typography.big).foregroundStyle(live ? (color ?? Tokens.Palette.text1) : Tokens.Palette.text3)
             ValueText(shown: .rate(reading ?? .unavailable("Starting")), color: color)
         }
         .accessibilityElement(children: .combine)

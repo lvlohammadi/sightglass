@@ -23,9 +23,9 @@ struct IntentPerformTests {
     @Test func withoutTheAppEveryIntentSaysSo() async {
         IntentBridge.host = nil
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await GetVitalsIntent().perform() }
-        var who = WhoIsUsingTheMacIntent(); who.limit = 3
+        let who = WhoIsUsingTheMacIntent(); who.limit = 3
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await who.perform() }
-        var open = OpenPanelIntent(); open.panel = .cpu
+        let open = OpenPanelIntent(); open.panel = .cpu
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await open.perform() }
         var rewind = RewindIntent(); rewind.minutesAgo = 5
         await #expect(throws: IntentBridge.Failure.notRunning) { _ = try await rewind.perform() }
@@ -70,7 +70,7 @@ struct IntentPerformTests {
         let vitals = try await GetVitalsIntent().perform()
         #expect(vitals.value?.hasPrefix("CPU ") == true, "\(vitals.value ?? "nil")")
         #expect(vitals.value?.contains("memory") == true)
-        var who = WhoIsUsingTheMacIntent(); who.limit = 3
+        let who = WhoIsUsingTheMacIntent(); who.limit = 3
         // Owners need two process sweeps; ask again until the model has them.
         var apps: [String] = []
         for _ in 0..<20 where apps.isEmpty {

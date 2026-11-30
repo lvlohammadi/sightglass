@@ -1,9 +1,9 @@
 Link      Wi-Fi (en0)   link rate 866 Mbit/s
 Wi-Fi     signal -52 dBm · noise -94 dBm · channel 149 · 5 GHz · 80 MHz · tx 866 Mbit/s · WPA3 Personal
           network name: — The network name needs Location permission
-Router    192.168.1.1
-DNS       192.168.1.1
-Address   192.168.1.24/24
+Router    192.0.2.1
+DNS       192.0.2.53
+Address   192.0.2.24/24
 Tunnel    — No tunnel interface is up
 
 INTERFACE  KIND  DOWN  UP

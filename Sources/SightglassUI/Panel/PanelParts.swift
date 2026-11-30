@@ -862,7 +862,10 @@ struct SelfCostLine: View {
         let cpu = cost.map { Shown.from($0.cpu, unit: "%") { Format.cpuPercent($0) } } ?? .dash("")
         let memory = cost.map { Shown.bytes($0.footprintBytes) } ?? .dash("")
         // Compared by what it shows, so the line is skipped while its figures stay the same.
-        SelfCostText(cpu: cpu, memory: memory).equatable()
+        // Nothing at all until there is a figure: a line of dashes says nothing.
+        if !(cpu.isUnavailable && memory.isUnavailable) {
+            SelfCostText(cpu: cpu, memory: memory).equatable()
+        }
     }
 }
 
@@ -893,4 +896,9 @@ struct GraphTimeAxis: View {
         .padding(.horizontal, 4)
         .accessibilityHidden(true)
     }
+}
+
+extension Shown {
+    /// True for a dash with its reason.
+    var isUnavailable: Bool { if case .unavailable = state { true } else { false } }
 }

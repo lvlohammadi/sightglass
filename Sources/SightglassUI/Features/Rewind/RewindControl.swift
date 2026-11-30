@@ -151,7 +151,7 @@ struct RewindFigures: View {
             } else {
                 HStack(spacing: 6) {
                     ForEach(frame.owners.prefix(3)) { owner in
-                        Chip(text: "\(owner.name) \(Format.cpuPercent(owner.cores))%")
+                        Chip(text: "\(owner.name) \(Format.percent(owner.cores))%")
                     }
                 }
             }
