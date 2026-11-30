@@ -14,7 +14,7 @@ import SightglassPackages
 // only on the time they are built for (and the time zone, for the day and night rhythm), so
 // the same moment always gives the same figures.
 extension DemoMode {
-    /// Every module store over the fixtures, with a week of history already filled.
+    /// Every module store over the fixtures, with 90 days of history already filled.
     @MainActor static func stores() -> ModuleStores {
         let built = Date()
         return ModuleStores(
@@ -22,7 +22,7 @@ extension DemoMode {
             packages: ModuleStore(interval: .seconds(600)) { DemoFixtures.packages(now: Date()) },
             network: ModuleStore(interval: .seconds(1)) { try DemoFixtures.networkSample(now: Date()) },
             ai: ModuleStore(interval: .seconds(5)) { try DemoFixtures.ai(now: Date()) },
-            history: DemoHistory.week(ending: built))
+            history: DemoHistory.days(90, ending: built))
     }
 
     static func networkSource() -> any NetworkFeedSource { DemoNetworkSource() }
@@ -73,9 +73,9 @@ enum DemoFixtures {
 
     // MARK: Owners (shared by the history, ports and processes)
 
-    static let safari = Owner(id: OwnerID(kind: .app, key: "com.apple.Safari"), name: "Safari", bundlePath: "/Applications/Safari.app")
-    static let xcode = Owner(id: OwnerID(kind: .app, key: "com.apple.dt.Xcode"), name: "Xcode", bundlePath: "/Applications/Xcode.app")
-    static let music = Owner(id: OwnerID(kind: .app, key: "com.apple.Music"), name: "Music", bundlePath: "/System/Applications/Music.app")
+    static let safari = Owner(id: OwnerID(kind: .app, key: "/Applications/Safari.app"), name: "Safari", bundlePath: "/Applications/Safari.app")
+    static let xcode = Owner(id: OwnerID(kind: .app, key: "/Applications/Xcode.app"), name: "Xcode", bundlePath: "/Applications/Xcode.app")
+    static let music = Owner(id: OwnerID(kind: .app, key: "/System/Applications/Music.app"), name: "Music", bundlePath: "/System/Applications/Music.app")
     static let docker = Owner(id: OwnerID(kind: .containerRuntime, key: "docker"), name: "Docker", bundlePath: "/Applications/Docker.app")
     static let claude = Owner(id: OwnerID(kind: .agentSession, key: "claude-code"), name: "Claude Code")
     static let ollama = Owner(id: OwnerID(kind: .modelServer, key: "ollama"), name: "Ollama", bundlePath: "/Applications/Ollama.app")
@@ -326,7 +326,7 @@ enum DemoFixtures {
 
     static let safariApp = AppRef(safari)
     static let musicApp = AppRef(music)
-    static let mailApp = AppRef(key: "app:com.apple.mail", name: "Mail", kind: .app)
+    static let mailApp = AppRef(key: "app:/System/Applications/Mail.app", name: "Mail", kind: .app)
     static let xcodeApp = AppRef(xcode)
     static let dockerApp = AppRef(docker)
     static let claudeApp = AppRef(claude)
@@ -715,14 +715,19 @@ final class DemoDeveloperFeed: DeveloperFeed {
 
 // MARK: - History
 
-/// A week of recorded history ending when it was built, in an in-memory store written through
-/// the same write path the recorder uses. Every query waits for the fill.
+/// Recorded history ending when it was built (a week, or up to 90 days for the long timeline
+/// ranges), in an in-memory store written through the same write path the recorder uses.
+/// Every query waits for the fill.
 struct DemoHistory: HistoryQuerying {
     let ready: Task<InMemoryHistory, Never>
+    /// The newest recorded moment; nothing is recorded after it.
+    let end: Date
 
-    static func week(ending end: Date, calendar: Calendar = .current) -> DemoHistory {
+    static func week(ending end: Date, calendar: Calendar = .current) -> DemoHistory { days(7, ending: end, calendar: calendar) }
+
+    static func days(_ days: Int, ending end: Date, calendar: Calendar = .current) -> DemoHistory {
         // Detached and at utility priority: the fill takes a few seconds and must never hold the main actor.
-        DemoHistory(ready: Task.detached(priority: .utility) { await fill(end: end, calendar: calendar) })
+        DemoHistory(ready: Task.detached(priority: .utility) { await fill(end: end, days: days, calendar: calendar) }, end: end)
     }
 
     /// A deterministic value in 0..<1 for `x`.
@@ -898,15 +903,16 @@ struct DemoHistory: HistoryQuerying {
         return UsageSample(time: time, durationNanoseconds: Int64(ns), owners: owners, worktrees: worktrees, processes: processes)
     }
 
-    static func fill(end: Date, calendar: Calendar) async -> InMemoryHistory {
+    static func fill(end: Date, days: Int = 7, calendar: Calendar) async -> InMemoryHistory {
         let history = InMemoryHistory()
-        let start = end.addingTimeInterval(-7 * 86_400)
+        let start = end.addingTimeInterval(-Double(max(1, days)) * 86_400)
         let sleep = sleep(before: end, calendar: calendar)
         var t = start
         while t < end {
             let age = end.timeIntervalSince(t)
-            // Coarser steps for older data: 5 min beyond a day, 1 min within it, 10 s in the last hour.
-            let step: TimeInterval = age > 86_400 ? 300 : age > 3_600 ? 60 : 10
+            // Coarser steps for older data: 30 min beyond a week, 5 min beyond a day, 1 min within
+            // it, 10 s in the last hour.
+            let step: TimeInterval = age > 7 * 86_400 ? 1_800 : age > 86_400 ? 300 : age > 3_600 ? 60 : 10
             let next = min(t.addingTimeInterval(step), end)
             defer { t = next }
             if t >= sleep.start && t < sleep.end { continue }

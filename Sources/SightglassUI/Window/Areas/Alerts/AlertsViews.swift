@@ -85,7 +85,7 @@ struct AlertEditor: View {
                             }
                             .labelsHidden().frame(width: 90)
                             TextField("", value: $vm.draftThreshold, format: .number).textFieldStyle(.roundedBorder).frame(width: 80)
-                            Text(target.unit).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                            Text(target.unit).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).fixedSize()
                         }
                     }
                     GridRow {
@@ -98,18 +98,20 @@ struct AlertEditor: View {
                     }
                     GridRow {
                         word(String(localized: "But not"))
-                        HStack {
+                        // The two time fields always show; dimmed and inactive until the box is ticked.
+                        let quiet = draft.quietHours ?? QuietHours(from: (22, 0), to: (7, 0))
+                        HStack(spacing: 8) {
                             Toggle("between", isOn: Binding(get: { draft.quietHours != nil }, set: {
-                                vm.draft?.quietHours = $0 ? QuietHours(from: (22, 0), to: (7, 0)) : nil
+                                vm.draft?.quietHours = $0 ? quiet : nil
                             }))
                             .toggleStyle(.checkbox)
-                            if let q = draft.quietHours {
-                                Text("\(AlertText.clock(q.startMinute))–\(AlertText.clock(q.endMinute))").font(Tokens.Typography.mono)
-                                Stepper("", value: Binding(get: { q.startMinute / 60 }, set: { vm.draft?.quietHours?.startMinute = (($0 % 24) + 24) % 24 * 60 }))
-                                    .labelsHidden()
-                                Stepper("", value: Binding(get: { q.endMinute / 60 }, set: { vm.draft?.quietHours?.endMinute = (($0 % 24) + 24) % 24 * 60 }))
-                                    .labelsHidden()
+                            Group {
+                                QuietTimeField(label: String(localized: "Quiet from"), minute: quiet.startMinute) { vm.draft?.quietHours?.startMinute = $0 }
+                                Text("and").font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2)
+                                QuietTimeField(label: String(localized: "Quiet until"), minute: quiet.endMinute) { vm.draft?.quietHours?.endMinute = $0 }
                             }
+                            .disabled(draft.quietHours == nil)
+                            .opacity(draft.quietHours == nil ? 0.5 : 1)
                         }
                     }
                     GridRow {
@@ -156,5 +158,32 @@ struct NotificationPreview: View {
             .padding(10)
             .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.md))
         }
+    }
+}
+
+/// An hour-and-minute field for one end of the quiet hours, as a minute of the local day.
+struct QuietTimeField: View {
+    var label: String
+    var minute: Int
+    var set: (Int) -> Void
+
+    var body: some View {
+        DatePicker(label, selection: Binding(get: { QuietTimeField.date(minute) }, set: { set(QuietTimeField.minute($0)) }),
+                   displayedComponents: .hourAndMinute)
+            .labelsHidden()
+            .datePickerStyle(.field)
+            .fixedSize()
+            .accessibilityLabel(label)
+    }
+
+    /// Today at `minute` past midnight, in the current calendar.
+    static func date(_ minute: Int, calendar: Calendar = .current, now: Date = Date()) -> Date {
+        calendar.date(bySettingHour: minute / 60 % 24, minute: minute % 60, second: 0, of: now) ?? now
+    }
+
+    /// The minute of the day `date` shows.
+    static func minute(_ date: Date, calendar: Calendar = .current) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 }

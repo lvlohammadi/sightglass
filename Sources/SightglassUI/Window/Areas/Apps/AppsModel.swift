@@ -80,13 +80,20 @@ enum AppsTable {
     static func totals(_ s: Snapshot?) -> AppRow? {
         guard let s else { return nil }
         let busy = s.attribution?.busyCores ?? .unavailable("Not measured")
-        return AppRow(id: "total", owner: nil, name: "Total", kind: "\(s.attribution?.totalProcessCount ?? 0) processes",
+        return AppRow(id: "total", owner: nil, name: "Total", kind: totalKind(processes: s.attribution?.totalProcessCount ?? 0, gpu: s.gpu.utilization),
                       cpu: .from(busy, unit: "%") { Format.cpuPercent($0) }, memory: .bytes(s.memory.usedBytes),
                       energy: .watts(s.battery.systemPowerWatts),
                       disk: .rate(s.disk.readBytesPerSecond.combined(with: s.disk.writeBytesPerSecond, +)),
                       network: .rate(s.network.downBytesPerSecond.combined(with: s.network.upBytesPerSecond, +)),
                       gpu: .percent(s.gpu.utilization), cpuValue: busy.value, memoryValue: s.memory.usedBytes.value.map { Double($0) },
                       energyValue: s.battery.systemPowerWatts.value, diskValue: nil)
+    }
+
+    /// The Total row's second line: the process count, and the GPU's own busy figure when read
+    /// (the only GPU figure there is; macOS gives none per app).
+    static func totalKind(processes: Int, gpu: Reading<Double>) -> String {
+        guard let busy = gpu.value else { return "\(processes) processes" }
+        return "\(processes) processes · GPU \(Shown.percent(.measured(busy)).inline)"
     }
 
     /// Worktrees whose processes include this owner.
@@ -283,8 +290,9 @@ final class AppsViewModel {
     }
 
     /// The running app behind an owner, if it is one macOS can ask to quit.
+    /// None in `--demo`: the demo's apps are not this Mac's running apps.
     static func runningApp(_ owner: Owner) -> NSRunningApplication? {
-        guard owner.id.kind == .app, let path = owner.bundlePath else { return nil }
+        guard !DemoMode.isOn, owner.id.kind == .app, let path = owner.bundlePath else { return nil }
         return NSWorkspace.shared.runningApplications.first { $0.bundleURL?.path == path }
     }
 
