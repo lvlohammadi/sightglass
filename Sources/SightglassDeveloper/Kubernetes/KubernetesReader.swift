@@ -66,14 +66,23 @@ public struct KubernetesReader: Sendable {
                                NSHomeDirectory() + "/.orbstack/bin/kubectl", "/Applications/Docker.app/Contents/Resources/bin/kubectl"]
 
     /// A reader over the installed `kubectl`, or nil when there is none (the runtime then does not appear).
-    public static func installed(exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> KubernetesReader? {
+    public static func installed(exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
+                                 environment: [String: String] = ProcessInfo.processInfo.environment) -> KubernetesReader? {
         guard let kubectl = paths.first(where: exists) else { return nil }
         let runner = SystemCommandRunner()
+        let env = commandEnvironment(environment)
         return KubernetesReader { arguments in
-            let r = try runner.run(kubectl, arguments, environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
-                                   directory: nil, timeout: .seconds(10))
+            let r = try runner.run(kubectl, arguments, environment: env, directory: nil, timeout: .seconds(10))
             return (r.status, r.stdout)
         }
+    }
+
+    /// What `kubectl` runs with: a fixed PATH and HOME, and `KUBECONFIG` when it is set, so the
+    /// user's choice of config file is honoured exactly as `kubectl` itself would honour it.
+    public static func commandEnvironment(_ environment: [String: String]) -> [String: String] {
+        var env = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()]
+        if let config = environment["KUBECONFIG"], !config.isEmpty { env["KUBECONFIG"] = config }
+        return env
     }
 
     /// True for an API server on this Mac.
@@ -115,17 +124,23 @@ public struct KubernetesReader: Sendable {
     }
 
     struct List<Item: Decodable>: Decodable { var items: [Item] }
-    struct Meta: Decodable { var name: String; var namespace: String? }
+    struct Meta: Decodable { var name: String; var namespace: String?; var deletionTimestamp: String? }
     struct NamespaceItem: Decodable { var metadata: Meta }
     struct PodItem: Decodable {
         struct Status: Decodable {
             struct ContainerStatus: Decodable {
-                struct State: Decodable { struct Waiting: Decodable { var reason: String? }; var waiting: Waiting? }
+                struct State: Decodable {
+                    struct Waiting: Decodable { var reason: String? }
+                    struct Terminated: Decodable { var reason: String?; var exitCode: Int?; var signal: Int? }
+                    var waiting: Waiting?
+                    var terminated: Terminated?
+                }
                 var ready: Bool?
                 var restartCount: Int?
                 var state: State?
             }
             var phase: String?
+            var reason: String?
             var containerStatuses: [ContainerStatus]?
         }
         struct Spec: Decodable { struct Container: Decodable { var name: String }; var containers: [Container]? }
@@ -164,6 +179,23 @@ public struct KubernetesReader: Sendable {
         return UInt64(s)
     }
 
+    /// The STATUS `kubectl get pods` prints: the pod's reason or phase, then the last container's
+    /// waiting or terminated reason (`CrashLoopBackOff`, `Error`, `Completed`, `ExitCode:2`), and
+    /// `Terminating` while the pod is being deleted.
+    static func status(_ p: PodItem) -> String {
+        var reason = p.status?.reason ?? p.status?.phase ?? "Unknown"
+        for c in (p.status?.containerStatuses ?? []).reversed() {
+            if let w = c.state?.waiting?.reason, !w.isEmpty { reason = w }
+            else if let t = c.state?.terminated {
+                if let r = t.reason, !r.isEmpty { reason = r }
+                else if let signal = t.signal, signal != 0 { reason = "Signal:\(signal)" }
+                else { reason = "ExitCode:\(t.exitCode ?? 0)" }
+            }
+        }
+        if p.metadata.deletionTimestamp != nil, p.status?.reason != "NodeLost" { reason = "Terminating" }
+        return reason
+    }
+
     static func parsePods(_ data: Data, metrics: [String: (cpu: Double, memory: UInt64)]?) -> [KubernetesPod] {
         let items = (try? JSONDecoder().decode(List<PodItem>.self, from: data))?.items ?? []
         let noMetrics = "The metrics API did not answer"
@@ -171,10 +203,9 @@ public struct KubernetesReader: Sendable {
             let ns = p.metadata.namespace ?? "default"
             let statuses = p.status?.containerStatuses ?? []
             let total = max(p.spec?.containers?.count ?? statuses.count, statuses.count)
-            let waiting = statuses.compactMap { $0.state?.waiting?.reason }.first
             let key = ns + "/" + p.metadata.name
             let m = metrics?[key]
-            return KubernetesPod(namespace: ns, name: p.metadata.name, state: waiting ?? p.status?.phase ?? "Unknown",
+            return KubernetesPod(namespace: ns, name: p.metadata.name, state: status(p),
                                  ready: "\(statuses.filter { $0.ready == true }.count)/\(total)",
                                  restarts: statuses.reduce(0) { $0 + ($1.restartCount ?? 0) },
                                  cpu: m.map { .measured($0.cpu) } ?? .unavailable(noMetrics),
