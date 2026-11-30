@@ -136,7 +136,7 @@ public struct AgentSessionDetector: Sendable {
             }
         }
         guard let share = cpu.value else {
-            return (.unavailable("Needs two samples to see whether it is busy"), "CPU over a window, which needs two samples")
+            return (.unavailable(String(localized: "Needs two samples to see whether it is busy", bundle: .sightglass)), "CPU over a window, which needs two samples")
         }
         let percent = String(format: "%.1f%%", share * 100)
         let threshold = String(format: "%.0f%%", workingCPUThreshold * 100)

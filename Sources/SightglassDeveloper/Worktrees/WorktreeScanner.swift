@@ -156,11 +156,11 @@ public struct WorktreeScanner: Sendable {
             var w = Worktree(path: entry.path, repository: name, repositoryRoot: root, isMain: index == 0,
                              branch: entry.branch, head: entry.head, isDetached: entry.isDetached,
                              isLocked: entry.isLocked, isPrunable: entry.isPrunable,
-                             changedFiles: .unavailable("Not read"), changes: nil, upstream: nil,
-                             ahead: .unavailable("Not read"), behind: .unavailable("Not read"),
-                             lastCommit: .unavailable("Not read"), defaultBranch: localDefault ?? remoteDefault,
-                             isDefaultBranch: false, merged: .unavailable("Not read"), mergedInto: [],
-                             size: .unavailable("Not measured"), sizeMeasuredAt: nil, activity: .none)
+                             changedFiles: .unavailable(String(localized: "Not read", bundle: .sightglass)), changes: nil, upstream: nil,
+                             ahead: .unavailable(String(localized: "Not read", bundle: .sightglass)), behind: .unavailable(String(localized: "Not read", bundle: .sightglass)),
+                             lastCommit: .unavailable(String(localized: "Not read", bundle: .sightglass)), defaultBranch: localDefault ?? remoteDefault,
+                             isDefaultBranch: false, merged: .unavailable(String(localized: "Not read", bundle: .sightglass)), mergedInto: [],
+                             size: .unavailable(String(localized: "Not measured", bundle: .sightglass)), sizeMeasuredAt: nil, activity: .none)
             if entry.isPrunable {
                 let gone = "The worktree's folder is missing; git would prune it"
                 w.changedFiles = .unavailable(gone); w.ahead = .unavailable(gone); w.behind = .unavailable(gone)
@@ -177,14 +177,14 @@ public struct WorktreeScanner: Sendable {
                 w.head = status.headOID ?? entry.head
                 w.upstream = status.upstream
                 if w.branch == nil {
-                    w.ahead = .unavailable("Detached HEAD has no upstream"); w.behind = w.ahead
+                    w.ahead = .unavailable(String(localized: "Detached HEAD has no upstream", bundle: .sightglass)); w.behind = w.ahead
                 } else if let ahead = status.ahead, let behind = status.behind {
                     w.ahead = stale.contains(entry.path) ? .estimated(ahead) : .measured(ahead)
                     w.behind = stale.contains(entry.path) ? .estimated(behind) : .measured(behind)
                 } else if status.upstream != nil {
-                    w.ahead = .unavailable("The upstream branch is gone"); w.behind = w.ahead
+                    w.ahead = .unavailable(String(localized: "The upstream branch is gone", bundle: .sightglass)); w.behind = w.ahead
                 } else {
-                    w.ahead = .unavailable("No upstream branch"); w.behind = w.ahead
+                    w.ahead = .unavailable(String(localized: "No upstream branch", bundle: .sightglass)); w.behind = w.ahead
                 }
             case .failure(let error):
                 w.changedFiles = .unavailable(error.message); w.ahead = .unavailable(error.message); w.behind = w.ahead
@@ -196,25 +196,25 @@ public struct WorktreeScanner: Sendable {
             if let branch = w.branch, let tip = tipByName[branch] {
                 w.lastCommit = .measured(tip.committedAt)
             } else if w.head == nil {
-                w.lastCommit = .unavailable("No commits yet")
+                w.lastCommit = .unavailable(String(localized: "No commits yet", bundle: .sightglass))
             } else if let time = try? git.headCommitTime(at: entry.path) {
                 w.lastCommit = .measured(time)
             } else {
-                w.lastCommit = .unavailable("Could not read the last commit")
+                w.lastCommit = .unavailable(String(localized: "Could not read the last commit", bundle: .sightglass))
             }
 
             if let branch = w.branch {
                 if branch == localDefault || (localDefault == nil && branch == remoteName) {
                     w.isDefaultBranch = true
-                    w.merged = .unavailable("This is the default branch")
+                    w.merged = .unavailable(String(localized: "This is the default branch", bundle: .sightglass))
                 } else if mergedSets.isEmpty {
-                    w.merged = .unavailable("No default branch found (no origin/HEAD, main, master or trunk)")
+                    w.merged = .unavailable(String(localized: "No default branch found (no origin/HEAD, main, master or trunk)", bundle: .sightglass))
                 } else {
                     w.mergedInto = mergedSets.filter { $0.branches.contains(branch) }.map(\.ref)
                     w.merged = .measured(!w.mergedInto.isEmpty)
                 }
             } else {
-                w.merged = .unavailable("Detached HEAD is not a branch")
+                w.merged = .unavailable(String(localized: "Detached HEAD is not a branch", bundle: .sightglass))
             }
 
             if measureSizes {

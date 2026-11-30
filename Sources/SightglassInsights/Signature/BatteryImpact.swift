@@ -50,10 +50,10 @@ public enum BatteryImpact {
                                remainingMinutes: Double?, remainingSource: String,
                                owners: [(owner: Owner, watts: Double)]) -> BatteryImpactResult {
         guard let system = systemWatts, system.isFinite, system > 0 else {
-            return .unavailable("System power is unavailable, so no owner's share of it can be computed.")
+            return .unavailable(String(localized: "System power is unavailable, so no owner's share of it can be computed.", bundle: .sightglass))
         }
         guard let remaining = remainingMinutes, remaining.isFinite, remaining > 0 else {
-            return .unavailable("The Mac is not running down its battery, so there is no battery time to share out.")
+            return .unavailable(String(localized: "The Mac is not running down its battery, so there is no battery time to share out.", bundle: .sightglass))
         }
         let rows = owners.filter { $0.watts > 0 }
             .sorted { $0.watts != $1.watts ? $0.watts > $1.watts : $0.owner.id.key < $1.owner.id.key }

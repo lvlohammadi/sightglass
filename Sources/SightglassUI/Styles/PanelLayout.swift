@@ -336,13 +336,13 @@ struct PanelSections: Codable, Equatable, Sendable {
 }
 
 enum PanelSection: String, Codable, CaseIterable, Sendable {
-    case graph, cores, facts, owners, gpu, volumes, activity, battery, temperatures, devices
+    case graph, cores, facts, owners, gpu, volumes, activity, battery, temperatures, devices, health
 
     static func sections(of module: Module) -> [PanelSection] {
         switch module {
         case .cpu: [.graph, .cores, .facts, .owners, .gpu]
         case .memory: [.graph, .facts, .owners]
-        case .disk: [.volumes, .activity, .owners]
+        case .disk: [.volumes, .activity, .owners, .health]
         case .power: [.battery, .graph, .temperatures, .owners, .devices]
         case .overview, .network, .developer, .ai: []
         }
@@ -363,6 +363,7 @@ enum PanelSection: String, Codable, CaseIterable, Sendable {
         case .battery: String(localized: "Battery")
         case .temperatures: String(localized: "Temperatures")
         case .devices: String(localized: "Device batteries")
+        case .health: String(localized: "Drive health")
         }
     }
 }

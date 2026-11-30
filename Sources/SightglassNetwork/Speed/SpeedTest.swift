@@ -43,7 +43,7 @@ public struct SpeedTestRunner: Sendable {
     /// Runs the test and parses its machine-readable output. Blocking.
     public func run(timeout: TimeInterval = 60) -> Reading<SpeedTestResult> {
         guard FileManager.default.isExecutableFile(atPath: Self.toolPath) else {
-            return .unavailable("networkQuality is not on this Mac")
+            return .unavailable(String(localized: "networkQuality is not on this Mac", bundle: .sightglass))
         }
         // -M caps the tool's own run time, so reading its output cannot hang.
         var arguments = ["-c", "-M", String(Int(max(10, timeout)))]
@@ -55,7 +55,7 @@ public struct SpeedTestRunner: Sendable {
         let err = Pipe()
         process.standardOutput = out
         process.standardError = err
-        do { try process.run() } catch { return .unavailable("networkQuality could not start: \(error.localizedDescription)") }
+        do { try process.run() } catch { return .unavailable(String(localized: "networkQuality could not start: \(error.localizedDescription)", bundle: .sightglass)) }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
@@ -63,7 +63,7 @@ public struct SpeedTestRunner: Sendable {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return .unavailable("networkQuality failed (exit \(process.terminationStatus))\(message.isEmpty ? "" : ": \(message)")")
         }
-        guard let result = Self.parse(data) else { return .unavailable("networkQuality's output could not be read") }
+        guard let result = Self.parse(data) else { return .unavailable(String(localized: "networkQuality's output could not be read", bundle: .sightglass)) }
         return .measured(result)
     }
 

@@ -21,6 +21,17 @@ version being released into the release notes.
   right and case), as a panel block and an optional Power panel section (off by default). Read
   without any permission, once a minute and only while shown; a device that reports no level
   shows a dash with the reason.
+- **Drive health** in the Disk panel: the internal SSD's own NVMe health log (wear, spare,
+  temperature, hours powered on, data written, unsafe shutdowns, media errors and any critical
+  warning), read without administrator rights every ten minutes while shown.
+- **Settings sync through a folder** (Settings › General › Sync, off by default): settings are
+  written to `Sightglass Settings.plist` in a folder you choose, such as one a sync service
+  shares between your Macs, and read back when another Mac changes it. No iCloud entitlement
+  and nothing sent by Sightglass; settings from another Mac take effect after a restart.
+- **Localisation groundwork**: the engine's and modules' "unavailable" reasons (195) are now in
+  the String Catalog, looked up in the app bundle from the app and from the command-line tool.
+  What is not localisable yet, and why there is no second language, is in
+  `docs/localisation.md`.
 - **App updates** in Packages › Updates: installed apps and packages with a newer version, from
   Homebrew (`brew outdated`), the App Store (looked up by bundle identifier), each app's own
   update feed (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and

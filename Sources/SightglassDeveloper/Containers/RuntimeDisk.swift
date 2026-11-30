@@ -70,8 +70,8 @@ public struct RuntimeDisk: Sendable, Codable, Equatable {
         let layers = df.layersSize.map { UInt64(max(0, $0)) }
         images = RuntimeDiskCategory(
             name: "Images", count: imgs.count, active: imgs.filter { ($0.containers ?? 0) > 0 }.count,
-            size: layers.map { .measured($0) } ?? .unavailable("The runtime did not report its layer size"),
-            reclaimable: layers.map { .measured(UInt64(max(0, Int64($0) - used))) } ?? .unavailable("The runtime did not report its layer size"))
+            size: layers.map { .measured($0) } ?? .unavailable(String(localized: "The runtime did not report its layer size", bundle: .sightglass)),
+            reclaimable: layers.map { .measured(UInt64(max(0, Int64($0) - used))) } ?? .unavailable(String(localized: "The runtime did not report its layer size", bundle: .sightglass)))
 
         let ctrs = df.containers ?? []
         let rw = ctrs.reduce(Int64(0)) { $0 + max(0, $1.sizeRw ?? 0) }
@@ -89,9 +89,9 @@ public struct RuntimeDisk: Sendable, Codable, Equatable {
         let complete = known.count == vols.count
         volumes = RuntimeDiskCategory(
             name: "Local volumes", count: vols.count, active: vols.filter { ($0.usageData?.refCount ?? 0) > 0 }.count,
-            size: vols.isEmpty ? .measured(0) : known.isEmpty ? .unavailable("The runtime did not compute volume sizes")
+            size: vols.isEmpty ? .measured(0) : known.isEmpty ? .unavailable(String(localized: "The runtime did not compute volume sizes", bundle: .sightglass))
                 : complete ? .measured(UInt64(vSize)) : .estimated(UInt64(vSize)),
-            reclaimable: vols.isEmpty ? .measured(0) : known.isEmpty ? .unavailable("The runtime did not compute volume sizes")
+            reclaimable: vols.isEmpty ? .measured(0) : known.isEmpty ? .unavailable(String(localized: "The runtime did not compute volume sizes", bundle: .sightglass))
                 : complete ? .measured(UInt64(vFree)) : .estimated(UInt64(vFree)))
 
         let cache = df.buildCache ?? []

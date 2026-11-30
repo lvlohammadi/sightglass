@@ -305,7 +305,7 @@ public final class ContainerSampler: Sendable {
             createdAt: s.created.map { Date(timeIntervalSince1970: TimeInterval($0)) },
             compose: Self.compose(labels), ports: Self.ports(s.ports),
             bindSources: (s.mounts ?? []).compactMap { $0.type == "bind" ? $0.source.map(Self.hostPath) : nil },
-            health: nil, restartCount: .unavailable("Not inspected"), oomKilled: nil, exitCode: nil,
+            health: nil, restartCount: .unavailable(String(localized: "Not inspected", bundle: .sightglass)), oomKilled: nil, exitCode: nil,
             limits: nil, figures: nil, figuresUnavailableReason: nil, worktree: nil)
 
         // Inspect: limits, health, restart count. Re-read when the summary changes or it is old.
@@ -325,7 +325,7 @@ public final class ContainerSampler: Sendable {
             if inspect.state?.running == true {
                 info.health = inspect.state?.health?.status.flatMap { $0 == "none" || $0.isEmpty ? nil : $0 }
             }
-            info.restartCount = inspect.restartCount.map { .measured($0) } ?? .unavailable("The runtime did not report restarts")
+            info.restartCount = inspect.restartCount.map { .measured($0) } ?? .unavailable(String(localized: "The runtime did not report restarts", bundle: .sightglass))
             info.oomKilled = inspect.state?.oomKilled
             info.exitCode = inspect.state?.exitCode
             if let host = inspect.hostConfig {
@@ -389,7 +389,7 @@ public final class ContainerSampler: Sendable {
             memoryPercent: ContainerStatsCalculator.memoryPercent(stats.memoryStats),
             networkReceivedBytes: network.received, networkSentBytes: network.sent,
             blockReadBytes: block.read, blockWrittenBytes: block.written,
-            pids: stats.pidsStats?.current.map { .measured($0) } ?? .unavailable("The runtime did not report a process count"),
+            pids: stats.pidsStats?.current.map { .measured($0) } ?? .unavailable(String(localized: "The runtime did not report a process count", bundle: .sightglass)),
             readAt: stats.read, windowSeconds: window)
     }
 

@@ -26,7 +26,7 @@ public enum BatteryHealth {
 
     /// The estimate from the gauge: nominal full-charge capacity over design capacity.
     public static func estimate(nominal: Double?, design: Double?) -> Reading<Double> {
-        guard let nominal, let design, design > 0, nominal > 0 else { return .unavailable("The battery did not report its capacity") }
+        guard let nominal, let design, design > 0, nominal > 0 else { return .unavailable(String(localized: "The battery did not report its capacity", bundle: .sightglass)) }
         return .estimated(min(nominal / design, 1))
     }
 
@@ -59,7 +59,7 @@ public final class SystemBatterySource: BatterySource, @unchecked Sendable {
     }
 
     public func readBattery() -> BatteryVitals {
-        var vitals = BatteryVitals.unavailable("This Mac has no battery")
+        var vitals = BatteryVitals.unavailable(String(localized: "This Mac has no battery", bundle: .sightglass))
 
         // Public API: charge, charging state, time estimates.
         if let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
@@ -71,26 +71,26 @@ public final class SystemBatterySource: BatterySource, @unchecked Sendable {
                 if let current = info[kIOPSCurrentCapacityKey] as? Double, let max = info[kIOPSMaxCapacityKey] as? Double, max > 0 {
                     vitals.chargeFraction = .measured(min(current / max, 1))
                 } else {
-                    vitals.chargeFraction = .unavailable("The battery did not report its charge")
+                    vitals.chargeFraction = .unavailable(String(localized: "The battery did not report its charge", bundle: .sightglass))
                 }
                 let onAC = (info[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue
                 vitals.isOnACPower = .measured(onAC)
                 vitals.isCharging = (info[kIOPSIsChargingKey] as? Bool).map { .measured($0) }
-                    ?? .unavailable("The battery did not report whether it is charging")
+                    ?? .unavailable(String(localized: "The battery did not report whether it is charging", bundle: .sightglass))
                 // Minutes; -1 while macOS is still working the estimate out.
                 if onAC {
-                    vitals.timeRemainingSeconds = .unavailable("On AC power")
+                    vitals.timeRemainingSeconds = .unavailable(String(localized: "On AC power", bundle: .sightglass))
                     if let minutes = info[kIOPSTimeToFullChargeKey] as? Double, minutes > 0, vitals.isCharging.value == true {
                         vitals.timeToFullSeconds = .estimated(minutes * 60)
                     } else {
                         vitals.timeToFullSeconds = .unavailable(vitals.isCharging.value == true ? "macOS is still estimating" : "Not charging")
                     }
                 } else {
-                    vitals.timeToFullSeconds = .unavailable("On battery")
+                    vitals.timeToFullSeconds = .unavailable(String(localized: "On battery", bundle: .sightglass))
                     if let minutes = info[kIOPSTimeToEmptyKey] as? Double, minutes > 0 {
                         vitals.timeRemainingSeconds = .estimated(minutes * 60)
                     } else {
-                        vitals.timeRemainingSeconds = .unavailable("macOS is still estimating")
+                        vitals.timeRemainingSeconds = .unavailable(String(localized: "macOS is still estimating", bundle: .sightglass))
                     }
                 }
             }
@@ -110,7 +110,7 @@ public final class SystemBatterySource: BatterySource, @unchecked Sendable {
         func number(_ value: Any?) -> Double? { (value as? NSNumber)?.doubleValue }
 
         vitals.cycleCount = number(IOKitSupport.property(battery.handle, "CycleCount"))
-            .map { .measured(Int($0)) } ?? .unavailable("The battery did not report its cycle count")
+            .map { .measured(Int($0)) } ?? .unavailable(String(localized: "The battery did not report its cycle count", bundle: .sightglass))
 
         vitals.healthFraction = health {
             let data = IOKitSupport.property(battery.handle, "BatteryData") as? [String: Any]
@@ -122,7 +122,7 @@ public final class SystemBatterySource: BatterySource, @unchecked Sendable {
             vitals.adapterWatts = .measured(watts)
             vitals.adapterName = (adapter["Name"] as? String)?.trimmingCharacters(in: .whitespaces)
         } else {
-            vitals.adapterWatts = .unavailable("No power adapter is connected")
+            vitals.adapterWatts = .unavailable(String(localized: "No power adapter is connected", bundle: .sightglass))
         }
 
         vitals.systemPowerWatts = Self.systemPower(telemetry: IOKitSupport.property(battery.handle, "PowerTelemetryData") as? [String: Any])
@@ -150,6 +150,6 @@ public final class SystemBatterySource: BatterySource, @unchecked Sendable {
         if let load = (telemetry?["SystemLoad"] as? NSNumber)?.doubleValue, load > 0 {
             return .estimated(load / 1000)
         }
-        return .unavailable("This Mac did not report its total power draw")
+        return .unavailable(String(localized: "This Mac did not report its total power draw", bundle: .sightglass))
     }
 }

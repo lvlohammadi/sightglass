@@ -476,8 +476,8 @@ struct DemoBatterySource: BatterySource {
         let charge = 0.78
         return BatteryVitals(isPresent: true, chargeFraction: .measured(charge), isCharging: .measured(false),
                              isOnACPower: .measured(false), timeRemainingSeconds: .estimated(charge * 72.4 * 3_600 / watts),
-                             timeToFullSeconds: .unavailable("Not charging"), cycleCount: .measured(187),
-                             healthFraction: .measured(0.93), adapterWatts: .unavailable("Not connected to power"),
+                             timeToFullSeconds: .unavailable(String(localized: "Not charging", bundle: .sightglass)), cycleCount: .measured(187),
+                             healthFraction: .measured(0.93), adapterWatts: .unavailable(String(localized: "Not connected to power", bundle: .sightglass)),
                              adapterName: nil, systemPowerWatts: .measured(watts))
     }
 }

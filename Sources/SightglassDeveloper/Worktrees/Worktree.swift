@@ -51,7 +51,7 @@ public struct Worktree: Sendable, Codable, Equatable, Identifiable {
     /// Xcode DerivedData folders whose workspace is in this worktree.
     public var derivedData: [String] = []
     /// Their total size, kept apart from `size` (which is the worktree folder alone, as `du` sees it).
-    public var derivedDataSize: Reading<UInt64> = .unavailable("Not looked for")
+    public var derivedDataSize: Reading<UInt64> = .unavailable(String(localized: "Not looked for", bundle: .sightglass))
 
     /// The path.
     public var id: String { path }
@@ -63,7 +63,7 @@ public struct Worktree: Sendable, Codable, Equatable, Identifiable {
     }
 
     /// A value with every field given.
-    public init(path: String, repository: String, repositoryRoot: String, isMain: Bool, branch: String? = nil, head: String? = nil, isDetached: Bool, isLocked: Bool, isPrunable: Bool, changedFiles: Reading<Int>, changes: GitStatus? = nil, upstream: String? = nil, ahead: Reading<Int>, behind: Reading<Int>, lastCommit: Reading<Date>, defaultBranch: String? = nil, isDefaultBranch: Bool, merged: Reading<Bool>, mergedInto: [String], size: Reading<UInt64>, sizeMeasuredAt: Date? = nil, activity: WorktreeActivity, derivedData: [String] = [], derivedDataSize: Reading<UInt64> = .unavailable("Not looked for")) {
+    public init(path: String, repository: String, repositoryRoot: String, isMain: Bool, branch: String? = nil, head: String? = nil, isDetached: Bool, isLocked: Bool, isPrunable: Bool, changedFiles: Reading<Int>, changes: GitStatus? = nil, upstream: String? = nil, ahead: Reading<Int>, behind: Reading<Int>, lastCommit: Reading<Date>, defaultBranch: String? = nil, isDefaultBranch: Bool, merged: Reading<Bool>, mergedInto: [String], size: Reading<UInt64>, sizeMeasuredAt: Date? = nil, activity: WorktreeActivity, derivedData: [String] = [], derivedDataSize: Reading<UInt64> = .unavailable(String(localized: "Not looked for", bundle: .sightglass))) {
         self.path = path
         self.repository = repository
         self.repositoryRoot = repositoryRoot

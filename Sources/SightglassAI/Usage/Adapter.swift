@@ -133,7 +133,7 @@ public actor CodingToolUsageReader {
         }
         usage.estimates = usage.estimates.map { e in
             var e = e
-            e.totals = .unavailable("Stale since \(AITime.clock(usage.readAt)): \(reason.lowercasedFirst)")
+            e.totals = .unavailable(String(localized: "Stale since \(AITime.clock(usage.readAt)): \(reason.lowercasedFirst)", bundle: .sightglass))
             return e
         }
         usage.notes.append(reason)

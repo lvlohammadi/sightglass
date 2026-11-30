@@ -78,7 +78,7 @@ public struct CursorAdapter: CodingToolAdapter {
                     }
                     estimates.append(UsageEstimate(
                         window: kind, start: interval.start, end: now,
-                        totals: .unavailable("Cursor keeps token counts on its server"), byModel: [:],
+                        totals: .unavailable(String(localized: "Cursor keeps token counts on its server", bundle: .sightglass)), byModel: [:],
                         newestEntry: newest > 0 ? Date(timeIntervalSince1970: Double(newest) / 1000) : nil,
                         codeRequests: .estimated(Int(distinctTotal)), codeRequestsByModel: byModel))
                 case .failure(let error):

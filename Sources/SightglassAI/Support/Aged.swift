@@ -69,7 +69,7 @@ public struct Aged<Value: Sendable & Codable & Equatable>: Sendable, Codable, Eq
         }
         if let age, age > maxAge {
             let reason = "Last written locally \(AITime.duration(age)) ago"
-            return Aged(current: .unavailable("Stale since \(AITime.clock(asOf)): \(reason.lowercasedFirst)"), asOf: asOf,
+            return Aged(current: .unavailable(String(localized: "Stale since \(AITime.clock(asOf)): \(reason.lowercasedFirst)", bundle: .sightglass)), asOf: asOf,
                         ageSeconds: age, staleSince: asOf, staleReason: reason, lastKnown: reading)
         }
         return Aged(current: reading, asOf: asOf, ageSeconds: age, staleSince: nil, staleReason: nil, lastKnown: nil)
@@ -79,7 +79,7 @@ public struct Aged<Value: Sendable & Codable & Equatable>: Sendable, Codable, Eq
     public func failed(_ reason: String, now: Date) -> Aged {
         let known = current.isAvailable ? current : lastKnown
         let since = staleSince ?? asOf ?? now
-        return Aged(current: .unavailable("Stale since \(AITime.clock(since)): \(reason.lowercasedFirst)"), asOf: asOf,
+        return Aged(current: .unavailable(String(localized: "Stale since \(AITime.clock(since)): \(reason.lowercasedFirst)", bundle: .sightglass)), asOf: asOf,
                     ageSeconds: asOf.map { max(0, now.timeIntervalSince($0)) }, staleSince: since, staleReason: reason,
                     lastKnown: known)
     }
