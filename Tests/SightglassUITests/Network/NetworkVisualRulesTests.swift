@@ -54,7 +54,7 @@ import Testing
     @Test func demoStatesAreFixtureOnly() {
         let normal = NetworkPanelModel.demo(.normal)
         #expect(normal.rows(.apps).count == 5)
-        #expect(normal.link?.routerIPv4 == IPAddress("192.168.1.1"))
+        #expect(normal.link?.routerIPv4 == IPAddress("192.0.2.1"))
         #expect(normal.quality?.routerStats?.rating == .good)
         let offline = NetworkPanelModel.demo(.noConnection)
         #expect(offline.listState(.apps) == "No network connection")

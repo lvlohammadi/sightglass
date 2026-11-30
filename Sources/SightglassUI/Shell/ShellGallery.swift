@@ -85,10 +85,14 @@ final class ShellGallery: GalleryEntries {
 
     @MainActor private static let updateSample: UpdateChecker = {
         let checker = UpdateChecker(defaults: scratch, isEnabled: { false })
+        // The next minor release after this build, so the sheet never offers an older version
+        // than the one About shows.
+        let parts = SightglassVersion.current.split(separator: "-")[0].split(separator: ".").compactMap { Int($0) }
+        let next = parts.count >= 2 ? "\(parts[0]).\(parts[1] + 1).0" : "1.1.0"
         checker.showForGallery(PublishedRelease(
-            tagName: "v0.2.0", name: "Sightglass 0.2.0",
+            tagName: "v\(next)", name: "Sightglass \(next)",
             body: "- **Lens**: a card for the app in front\n- Search with ⌃⌥⌘K\n- Start at login",
-            htmlURL: URL(string: "https://github.com/lvlohammadi/sightglass/releases/tag/v0.2.0")!,
+            htmlURL: URL(string: "https://github.com/lvlohammadi/sightglass/releases/tag/v\(next)") ?? URL(fileURLWithPath: "/"),
             draft: false, prerelease: false, publishedAt: nil))
         return checker
     }()

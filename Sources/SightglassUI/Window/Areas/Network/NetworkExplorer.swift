@@ -74,7 +74,11 @@ final class NetworkExplorer {
     static let shared: NetworkExplorer = {
         let explorer = NetworkExplorer(source: NetworkPanelModel.sharedSource)
         // A render run draws views offscreen, where the range read in `.task` never starts.
-        if RenderPrefill.isRendering { explorer.report = NetworkDemoData.report(range: TrafficRange.today()) }
+        // Under --demo it is the app's demo traffic, the one the panel and its Usage totals read.
+        if RenderPrefill.isRendering {
+            explorer.report = DemoMode.isOn ? DemoFixtures.report(range: TrafficRange.today(), now: Date(), scope: .external)
+                                            : NetworkDemoData.report(range: TrafficRange.today())
+        }
         return explorer
     }()
 

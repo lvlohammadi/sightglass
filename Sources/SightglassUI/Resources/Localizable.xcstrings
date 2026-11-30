@@ -265,6 +265,16 @@
         }
       }
     },
+    "%arg, %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg, %2$arg"
+          }
+        }
+      }
+    },
     "%arg, %arg today, %arg percent" : {
       "localizations" : {
         "en" : {
@@ -867,6 +877,9 @@
 
     },
     "Could not read the last commit" : {
+
+    },
+    "Counted by %arg" : {
 
     },
     "Counted from this Mac's logs; the plan also counts other devices" : {
@@ -3315,6 +3328,9 @@
 
     },
     "Written %arg" : {
+
+    },
+    "Yesterday" : {
 
     },
     "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {

@@ -67,8 +67,8 @@ extension NetworkPanelModel {
         v.upBytesPerSecond = .measured(180_000)
         v.primaryName = "en0"
         v.primaryDisplayName = "Wi-Fi"
-        v.router = "192.168.1.1"
-        v.dnsServers = ["192.168.1.1"]
+        v.router = "192.0.2.1"
+        v.dnsServers = ["192.0.2.53"]
         let down = (0..<120).map { i -> Double? in 1_600_000 + 900_000 * sin(Double(i) / 9) + Double((i * 37) % 11) * 40_000 }
         let up = (0..<120).map { i -> Double? in 140_000 + 50_000 * cos(Double(i) / 7) }
         return (v, down, up)

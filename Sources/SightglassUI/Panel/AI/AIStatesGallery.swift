@@ -64,14 +64,16 @@ enum AIGalleryState: String, CaseIterable {
                     resetsAt: now.addingTimeInterval(resetsIn), countdownSeconds: .measured(resetsIn))
     }
 
-    static func estimates() -> [UsageEstimate] {
-        [UsageEstimate(window: .today, start: now.addingTimeInterval(-8 * 3600), end: now,
-                       totals: .estimated(TokenTotals(messages: 214, inputTokens: 38_410, outputTokens: 92_870,
-                                                      cacheReadTokens: 4_812_300, cacheWriteTokens: 311_400)))]
+    /// Each tool's own day: Codex never repeats Claude Code's figures.
+    static func estimates(_ tool: CodingTool) -> [UsageEstimate] {
+        let totals = tool == .codex
+            ? TokenTotals(messages: 74, inputTokens: 1_820_000, outputTokens: 96_000, cacheReadTokens: 1_310_000, cacheWriteTokens: 0)
+            : TokenTotals(messages: 214, inputTokens: 38_410, outputTokens: 92_870, cacheReadTokens: 4_812_300, cacheWriteTokens: 311_400)
+        return [UsageEstimate(window: .today, start: now.addingTimeInterval(-8 * 3600), end: now, totals: .estimated(totals))]
     }
 
     static func usage(_ tool: CodingTool, source: UsageSource, limits: [LimitWindow], reason: String?, plan: String?) -> ToolUsage {
-        ToolUsage(tool: tool, installed: true, source: source, limits: limits, limitsUnavailableReason: reason, estimates: estimates(),
+        ToolUsage(tool: tool, installed: true, source: source, limits: limits, limitsUnavailableReason: reason, estimates: estimates(tool),
                   estimatesUnavailableReason: nil, plan: plan, agentSessionIDs: [], readAt: now, files: [], notes: [])
     }
 
