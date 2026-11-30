@@ -8,6 +8,8 @@ import SwiftUI
 public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
     public override init() { super.init() }
     private var model: AppModel!
+    /// Answers `sightglass vitals` and `top` with the sample this app shows (`LiveSnapshotExchange`).
+    private var liveResponder: LiveSnapshotResponder?
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
     private var performance: PerformanceController!
@@ -26,6 +28,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
+        let shown = model!
+        liveResponder = LiveSnapshotResponder(
+            exchange: LiveSnapshotExchange(bundleIdentifier: Bundle.main.bundleIdentifier ?? LiveSnapshotExchange.appBundleIdentifier),
+            version: SightglassVersion.current) { MainActor.assumeIsolated { shown.snapshot } }
+        liveResponder?.start()
         // First launch: what Sightglass reads, the menu bar choice, permissions.
         if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
         // Asks once a day whether a newer release exists, when the user left that on.
