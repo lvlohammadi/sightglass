@@ -20,6 +20,9 @@ public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
 
     private let source: any ProcessSource
     private let cache = Mutex(Cache())
+    /// Kept across sweeps: its caches of bundles, signatures and responsible apps are what
+    /// make a sweep cheap. A fresh classifier per sweep (1.0.1) cost about 75 ms each time.
+    private let classifier = Mutex(OwnerClassifier())
     /// A sweep plus classification is 10–20 ms with a few hundred processes, and short-lived
     /// processes bring a new pid almost every sample: at most one every 5 s. A flow of a pid
     /// first seen in between is charged to its process name until the next sweep.
@@ -29,6 +32,9 @@ public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
     public init(source: any ProcessSource = SystemProcessSource()) {
         self.source = source
     }
+
+    /// Bundle-owner entries the kept classifier holds (tests: caches survive between sweeps).
+    var classifierBundleCacheCount: Int { classifier.withLock { $0.cacheSizes.bundles + $0.cacheSizes.apps + $0.cacheSizes.direct } }
 
     public func owner(of pid: Int32, processName: String) -> Owner? {
         if let hit = cache.withLock({ $0.owners[pid] }), Self.sameProcess(hit.name, processName) {
@@ -44,8 +50,7 @@ public final class EngineOwnerLookup: OwnerLookup, @unchecked Sendable {
         }
         guard shouldSweep else { return nil }
         let sweep = source.sweep()
-        var classifier = OwnerClassifier()
-        let owners = classifier.classify(sweep.processes).owners
+        let owners = classifier.withLock { $0.classify(sweep.processes).owners }
         let names = Dictionary(sweep.processes.map { ($0.pid, $0.name) }, uniquingKeysWith: { a, _ in a })
         return cache.withLock { c in
             for (p, owner) in owners { c.owners[p] = (names[p] ?? "", owner) }
