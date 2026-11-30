@@ -50,6 +50,16 @@ public struct HistoryWindow: Sendable, Equatable {
         public var peak: Double
         public var peakBucket: Int?
         public var id: OwnerID { owner.id }
+
+        public init(owner: Owner, values: [Double?], average: Double, peak: Double, peakBucket: Int?) {
+            self.owner = owner; self.values = values; self.average = average; self.peak = peak; self.peakBucket = peakBucket
+        }
+    }
+
+    public init(start: Date, step: TimeInterval, buckets: Int, total: [Double?], minimum: [Double?], maximum: [Double?],
+                layers: [Layer], other: [Double?]) {
+        self.start = start; self.step = step; self.buckets = buckets; self.total = total
+        self.minimum = minimum; self.maximum = maximum; self.layers = layers; self.other = other
     }
 
     public var start: Date

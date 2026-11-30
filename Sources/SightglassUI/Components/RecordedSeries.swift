@@ -51,6 +51,9 @@ final class RecordedSeries {
         }
     }
 
+    /// Waits for the load in flight, for renders that must draw the loaded graph.
+    func wait() async { await task?.value }
+
     func clear() {
         task?.cancel()
         range = nil

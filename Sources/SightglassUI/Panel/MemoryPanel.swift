@@ -8,6 +8,7 @@ struct MemoryPanel: View {
     var coordinator: PanelCoordinator
     @State private var range: GraphRange = .live
     @State private var recorded = RecordedSeries()
+    @State private var recordedOwners = RecordedOwners()
     @State private var listMode: OwnerListMode = .apps
     @State private var expanded: Set<OwnerID> = []
     @State private var graphPlayhead = GraphPlayhead()
@@ -33,7 +34,8 @@ struct MemoryPanel: View {
                         PanelGraph(values: range.isRecorded ? recorded.values(.memoryUsed).map { $0.map { $0 / total } } : model.history.memoryUsedFraction,
                                    color: Tokens.Palette.memory, range: range,
                                    label: String(localized: "Memory in use over \(range.spokenSpan)"), times: times, playhead: graphPlayhead,
-                                   band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total))
+                                   band: baseline.steps(times: range.sliceTimes(times), ceiling: 1, scale: 1 / total),
+                                   stack: range.isRecorded ? recordedOwners.window.map { OwnerStack(window: $0, scale: 1 / total) } : nil)
                         SeriesLine(values: range.slice(range.isRecorded ? recorded.values(.swapUsed).map { $0.map { $0 / total } } : swapFractions(m)),
                                    slots: range.slots, ceiling: 1)
                             .stroke(Tokens.Palette.warn, style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round, dash: [3, 2.5]))
@@ -41,7 +43,7 @@ struct MemoryPanel: View {
                             .allowsHitTesting(false)
                         RecordedNote(series: recorded, range: range)
                     }
-                    if range == .hour, let window = model.ownerWindow {
+                    if let window = range == .hour ? model.ownerWindow : (range.isRecorded ? recordedOwners.window : nil) {
                         ActivityStrips(window: window, color: Tokens.Palette.memory, playhead: graphPlayhead.time.map { window.bucket(at: $0) })
                             .padding(.horizontal, 6)
                     }
@@ -78,6 +80,7 @@ struct MemoryPanel: View {
         .onChange(of: range, initial: true) { _, new in
             graphPlayhead.reset()
             recorded.load([.memoryUsed, .swapUsed], range: new, store: model.historyStore)
+            recordedOwners.load(.memory, band: .memoryUsed, range: new, store: model.historyStore)
             model.requestOwnerWindow(new == .hour ? .memory : nil)
             baseline.load(.series(.memoryUsed), span: new.span, store: model.historyStore)
         }
@@ -87,7 +90,7 @@ struct MemoryPanel: View {
         .onChange(of: listMode) { _, mode in
             pastProcesses.load(.memory, in: mode == .processes ? pastInterval : nil, store: model.historyStore, limit: Look.current.ownerRows)
         }
-        .onDisappear { recorded.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
+        .onDisappear { recorded.clear(); recordedOwners.clear(); model.requestOwnerWindow(nil); graphPlayhead.reset() }
     }
 
     private var pastInterval: DateInterval? { RecordedProcesses.interval(playhead: graphPlayhead, range: range) }

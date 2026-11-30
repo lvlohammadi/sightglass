@@ -239,13 +239,21 @@ struct PanelGraph: View {
     /// "Normal for this Mac" behind the line (DESIGN.md 15.4), placed on this graph's ceiling.
     var band: [BandStep] = []
     var style: Look.GraphStyle? = nil
+    /// The recorded range stacked by owner under the line (6 h, 24 h, 7 d), in this graph's units.
+    var stack: OwnerStack? = nil
 
     var body: some View {
         let shown = range.slice(values)
+        // The stack shares the line's ceiling; with none set, the line scales to its data.
+        let top = ceiling ?? max((shown.compactMap { $0 }.max() ?? 1) * 1.15, 1e-9)
         ZStack {
             // Static layers, compared and skipped while the line moves every second.
             GraphBackdrop(band: band, color: color).equatable()
-            Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots, fillOpacity: 0.3, style: style)
+            if let stack, stack.window.buckets == shown.count {
+                OwnerStackLayers(stack: stack, ceiling: top, color: color).equatable()
+            }
+            Sparkline(values: shown, color: color, ceiling: ceiling, slots: range.slots,
+                      fillOpacity: stack == nil ? 0.3 : 0, style: style)
             GraphScrubber(values: shown, times: range.sliceTimes(times), slots: range.slots, ceiling: ceiling, color: color,
                           format: format, playhead: playhead)
         }
@@ -255,6 +263,40 @@ struct PanelGraph: View {
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// A recorded window's owners for a panel graph, with the factor that puts its values in the
+/// graph's units (1 / cores for CPU shares).
+struct OwnerStack: Equatable {
+    var window: HistoryWindow
+    var scale: Double = 1
+}
+
+/// The owner layers of a stack: "other" at the bottom, the busiest owner on top, in stepped
+/// opacities of the graph's hue (as the 1 h graph draws them). Gaps stay empty.
+struct OwnerStackLayers: View, Equatable {
+    var stack: OwnerStack
+    var ceiling: Double
+    var color: Color
+
+    var body: some View {
+        let scale = stack.scale
+        var running = stack.window.other.map { $0.map { $0 * scale } }
+        var layers: [[Double?]] = []
+        for layer in stack.window.layers {
+            running = zip(running, layer.values).map { base, v in base.map { $0 + (v ?? 0) * scale } }
+            layers.append(running)
+        }
+        let other = stack.window.other.map { $0.map { $0 * scale } }
+        return ZStack {
+            BandShape(lower: other.map { $0.map { _ in 0 } }, upper: other, ceiling: ceiling).fill(color.opacity(0.12))
+            ForEach(Array(layers.enumerated()), id: \.offset) { i, upper in
+                BandShape(lower: i == 0 ? other : layers[i - 1], upper: upper, ceiling: ceiling)
+                    .fill(color.opacity(HistoryGraph.opacities[min(i, HistoryGraph.opacities.count - 1)]))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
