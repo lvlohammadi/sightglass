@@ -32,6 +32,16 @@
         }
       }
     },
+    "%arg %arg CPU, %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg %2$arg CPU, %3$arg %4$arg"
+          }
+        }
+      }
+    },
     "%arg %arg degrees" : {
       "localizations" : {
         "en" : {
@@ -535,6 +545,9 @@
     "CPU" : {
 
     },
+    "CPU %arg%%" : {
+
+    },
     "CPU and GPU" : {
 
     },
@@ -601,6 +614,9 @@
     },
     "Cannot be undone" : {
 
+    },
+    "Case" : {
+      "comment" : "Earbuds' charging case"
     },
     "Changes apply at the next launch." : {
 
@@ -767,6 +783,9 @@
     "Developer" : {
 
     },
+    "Device batteries" : {
+
+    },
     "Disk" : {
 
     },
@@ -897,6 +916,9 @@
 
     },
     "GPU" : {
+
+    },
+    "GPU %arg%%" : {
 
     },
     "GPU use" : {
@@ -1057,7 +1079,7 @@
 
     },
     "L" : {
-      "comment" : "Large block size"
+      "comment" : "Large block size\nLeft earbud"
     },
     "Label" : {
 
@@ -1304,6 +1326,9 @@
     "New rule" : {
 
     },
+    "No Bluetooth device with a battery is connected" : {
+
+    },
     "No builds, tests or installs since this view opened." : {
 
     },
@@ -1317,6 +1342,9 @@
 
     },
     "No dependency folders under the scanned folders." : {
+
+    },
+    "No figure could be read." : {
 
     },
     "No findings in the last hour." : {
@@ -1757,6 +1785,9 @@
     "Quit Sightglass" : {
 
     },
+    "R" : {
+      "comment" : "Right earbud"
+    },
     "Range" : {
 
     },
@@ -1794,6 +1825,9 @@
 
     },
     "Reading worktrees, agents and containers…" : {
+
+    },
+    "Reading…" : {
 
     },
     "Reads the processes of macOS and other accounts, such as WindowServer, so they are measured instead of counted as one remainder. It runs as an administrator, only answers this app, and only reads." : {
@@ -2021,7 +2055,13 @@
     "Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click." : {
 
     },
+    "Sightglass has not measured anything yet. Try again in a few seconds." : {
+
+    },
     "Sightglass is hidden from the menu bar" : {
+
+    },
+    "Sightglass is not running." : {
 
     },
     "Sightglass itself" : {
@@ -2222,6 +2262,9 @@
 
     },
     "Then" : {
+
+    },
+    "There is no %arg panel." : {
 
     },
     "Thermal pressure" : {
@@ -2482,6 +2525,9 @@
     "checked %arg" : {
 
     },
+    "critical pressure" : {
+
+    },
     "each app's own update feed host, one request per app" : {
 
     },
@@ -2489,6 +2535,9 @@
 
     },
     "free of %arg" : {
+
+    },
+    "high pressure" : {
 
     },
     "https://… (answers JSON)" : {
@@ -2530,7 +2579,30 @@
     "macOS shows the network name only to apps with Location access. Your location is not read." : {
 
     },
+    "memory %arg %arg of %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "memory %1$arg %2$arg of %3$arg %4$arg"
+          }
+        }
+      }
+    },
+    "network ↓ %arg %arg ↑ %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "network ↓ %1$arg %2$arg ↑ %3$arg %4$arg"
+          }
+        }
+      }
+    },
     "no reset time" : {
+
+    },
+    "normal pressure" : {
 
     },
     "not attributed %arg" : {

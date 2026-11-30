@@ -64,7 +64,7 @@ struct PanelLayout: Codable, Equatable, Sendable {
 
 /// A store or feed a block reads while its panel is open.
 enum PanelDemand: String, Hashable, Sendable {
-    case processList, historyStore, networkProbe, developerStore, aiStore, insights
+    case processList, historyStore, networkProbe, developerStore, aiStore, insights, deviceBatteries
 }
 
 /// The modules a block can summarise.
@@ -195,6 +195,7 @@ struct PanelBlock: Codable, Equatable, Hashable, Identifiable, Sendable {
         case facts(BlockModule)
         case finding
         case internet
+        case devices
         case essentials
         case selfCost
     }
@@ -245,7 +246,7 @@ extension PanelBlock.Kind {
         switch self {
         case .module: [.compact, .regular, .large]
         case .graph: [.compact, .regular, .large]
-        case .owners, .facts, .finding, .internet, .essentials, .selfCost: [.regular]
+        case .owners, .facts, .finding, .internet, .devices, .essentials, .selfCost: [.regular]
         }
     }
 
@@ -257,6 +258,7 @@ extension PanelBlock.Kind {
         case .facts(let m): String(localized: "\(m.title) facts")
         case .finding: String(localized: "Current finding")
         case .internet: String(localized: "Internet quality")
+        case .devices: String(localized: "Device batteries")
         case .essentials: String(localized: "Temperature, power, battery, disk")
         case .selfCost: String(localized: "Sightglass itself")
         }
@@ -270,6 +272,7 @@ extension PanelBlock.Kind {
         case .facts(.ai): [.aiStore]
         case .facts(.network): [.networkProbe]
         case .internet: [.networkProbe]
+        case .devices: [.deviceBatteries]
         case .finding: [.insights]
         case .module, .facts, .essentials, .selfCost: []
         }
@@ -277,7 +280,7 @@ extension PanelBlock.Kind {
 
     /// The add picker's groups: each module's blocks, then the general ones.
     static func choices(for module: BlockModule?) -> [PanelBlock.Kind] {
-        guard let module else { return [.essentials, .finding, .internet, .selfCost] }
+        guard let module else { return [.essentials, .finding, .internet, .devices, .selfCost] }
         var out: [PanelBlock.Kind] = [.module(module)]
         out += module.series.map { .graph(GraphBlock(series: $0)) }
         switch module {
@@ -305,7 +308,7 @@ struct PanelSections: Codable, Equatable, Sendable {
     var entries: [Entry]
 
     static func standard(_ module: Module) -> PanelSections {
-        PanelSections(entries: PanelSection.sections(of: module).map { Entry(section: $0) })
+        PanelSections(entries: PanelSection.sections(of: module).map { Entry(section: $0, shown: !$0.isOptIn) })
     }
 
     /// The shown sections in order; sections the app gained since the layout was saved are added.
@@ -316,7 +319,7 @@ struct PanelSections: Codable, Equatable, Sendable {
     func merged(_ module: Module) -> PanelSections {
         let known = PanelSection.sections(of: module)
         var out = entries.filter { known.contains($0.section) }
-        for section in known where !out.contains(where: { $0.section == section }) { out.append(Entry(section: section)) }
+        for section in known where !out.contains(where: { $0.section == section }) { out.append(Entry(section: section, shown: !section.isOptIn)) }
         return PanelSections(entries: out)
     }
 
@@ -333,17 +336,20 @@ struct PanelSections: Codable, Equatable, Sendable {
 }
 
 enum PanelSection: String, Codable, CaseIterable, Sendable {
-    case graph, cores, facts, owners, gpu, volumes, activity, battery, temperatures
+    case graph, cores, facts, owners, gpu, volumes, activity, battery, temperatures, devices
 
     static func sections(of module: Module) -> [PanelSection] {
         switch module {
         case .cpu: [.graph, .cores, .facts, .owners, .gpu]
         case .memory: [.graph, .facts, .owners]
         case .disk: [.volumes, .activity, .owners]
-        case .power: [.battery, .graph, .temperatures, .owners]
+        case .power: [.battery, .graph, .temperatures, .owners, .devices]
         case .overview, .network, .developer, .ai: []
         }
     }
+
+    /// Off until turned on in Settings › Menu bar › Module panels.
+    var isOptIn: Bool { self == .devices }
 
     var title: String {
         switch self {
@@ -356,6 +362,7 @@ enum PanelSection: String, Codable, CaseIterable, Sendable {
         case .activity: String(localized: "Activity")
         case .battery: String(localized: "Battery")
         case .temperatures: String(localized: "Temperatures")
+        case .devices: String(localized: "Device batteries")
         }
     }
 }

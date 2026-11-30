@@ -169,6 +169,7 @@ Version comparison (`AppVersion`): numbers by value, pre-release words (dev, alp
 
 | Feature | Works with SwiftPM, `make-app.sh` and an ad-hoc signature? | How |
 |---|---|---|
+| Bluetooth device batteries | **Yes, without a permission.** Apple keyboards, mice and trackpads publish `BatteryPercent` on their `AppleDeviceManagementHIDEventService` (IOKit). `system_profiler SPBluetoothDataType -json` lists connected devices with `device_batteryLevelMain`, or `…Left`, `…Right` and `…Case` for earbuds, in about 0.1 s. IOBluetooth was not used: it needs the Bluetooth permission. Devices that do not send the battery service show a dash. | `DeviceBatteryReader` |
 | App Intents (Shortcuts, Spotlight, Siri) | **Yes.** The actions are compiled into the app; Shortcuts finds them through `Contents/Resources/Metadata.appintents`, which Xcode writes with `appintentsmetadataprocessor`. SwiftPM's build already emits the constant values that tool reads (`SightglassApp-primary.swiftconstvalues`, with the App Intents protocol list), so `make-app.sh` runs the tool itself and copies the result into the bundle. No entitlement is needed. | `Sources/SightglassApp/Intents.swift`, `IntentBridge` |
 
 Not checked by hand: the actions appearing in the Shortcuts app and in Spotlight. That needs

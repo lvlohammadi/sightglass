@@ -70,6 +70,7 @@ struct PanelBlockView: View {
         case .facts(let m): FactsBlockView(module: m, model: model)
         case .finding: FindingBlockView(model: model)
         case .internet: InternetBlockView()
+        case .devices: DeviceBatteriesView()
         case .essentials: EssentialsLine(snapshot: model.snapshot)
         case .selfCost: SelfCostBlock(model: model)
         }
