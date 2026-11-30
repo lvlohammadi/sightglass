@@ -212,6 +212,7 @@ struct MemoryPanel: View {
     private var owners: some View {
         VStack(alignment: .leading, spacing: 2) {
             SectionTitle(title: String(localized: "Holding memory")) {
+                MemoryUnitHint()
                 OwnerListSwitch(mode: $listMode)
                 Button("All ›") { coordinator.openInWindow(.memory) }
                     .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -247,7 +248,17 @@ struct MemoryPanel: View {
     }
 
     @ViewBuilder private func remainderRow(top: Double) -> some View {
-        if let s = model.snapshot, let r = s.attribution?.remainder {
+        if let s = model.snapshot, let r = s.attribution?.remainder, let used = s.memory.usedBytes.value,
+           r.memoryBytes.value == nil, let owners = s.attribution?.owners {
+            // Footprints count shared memory in every app that maps it, so the rows can pass
+            // memory in use; the row says by how much instead of leaving the sum unexplained.
+            let rows = owners.reduce(UInt64(0)) { $0 + $1.memoryBytes }
+            if rows > used {
+                RemainderRow(title: String(localized: "Counted in more than one app"),
+                             value: Shown(text: "−\(Format.bytes(rows - used).text)"), share: 0, color: Tokens.Palette.memory,
+                             help: String(localized: "The rows add up to more than memory in use because memory two apps share, and the compressed pages each app owns, count in every footprint that includes them. Rows minus this overlap equal memory in use."))
+            }
+        } else if let s = model.snapshot, let r = s.attribution?.remainder {
             RemainderRow(value: .bytes(r.memoryBytes),
                          share: Double(r.memoryBytes.value ?? 0) / Double(max(s.memory.usedBytes.value ?? 1, 1)),
                          color: Tokens.Palette.memory,

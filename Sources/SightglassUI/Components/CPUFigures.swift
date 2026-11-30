@@ -52,16 +52,34 @@ struct CPUUnitHint: View {
         Button {
             settings.cpuScale = settings.cpuScale == .oneCore ? .wholeMachine : .oneCore
         } label: {
-            Text(settings.cpuScale == .oneCore ? String(localized: "% of 1 core") : String(localized: "% of the Mac"))
-                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-                .padding(.horizontal, 6).padding(.vertical, 1)
-                .overlay(Capsule().strokeBorder(Tokens.Palette.line, lineWidth: 1))
-                .lineLimit(1).fixedSize()
+            UnitCapsule(text: settings.cpuScale == .oneCore ? String(localized: "% of 1 core") : String(localized: "% of the Mac"))
         }
         .buttonStyle(.plain)
         .help(settings.cpuScale == .oneCore
               ? String(localized: "Each row is a share of one core, as Activity Monitor shows it, so rows can add up past 100%. The headline is a share of the whole Mac. Click for shares of the Mac.")
               : String(localized: "Each row is a share of the whole Mac, like the headline. Click for shares of one core."))
         .accessibilityLabel(settings.cpuScale == .oneCore ? String(localized: "Unit: percent of one core") : String(localized: "Unit: percent of the Mac"))
+    }
+}
+
+/// The unit an owner list's figures are in, as a small outlined capsule in its section header.
+struct UnitCapsule: View {
+    var text: String
+
+    var body: some View {
+        Text(text)
+            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .overlay(Capsule().strokeBorder(Tokens.Palette.line, lineWidth: 1))
+            .lineLimit(1).fixedSize()
+    }
+}
+
+/// The memory owner lists' unit: each row is the app's physical footprint.
+struct MemoryUnitHint: View {
+    var body: some View {
+        UnitCapsule(text: String(localized: "footprint"))
+            .help(String(localized: "Each row is the app's physical footprint, as Activity Monitor's Memory column: its own memory plus its compressed pages. Memory two apps share is counted in both, so the rows can add up past memory in use."))
+            .accessibilityLabel(String(localized: "Unit: physical footprint"))
     }
 }
