@@ -6,7 +6,8 @@
 #   scripts/make-app.sh [--no-launch] [--output <dir>] [--disable-sandbox]
 #
 #   --no-launch        skip the launch check (for builds without a logged-in desktop session)
-#   --output           where to put Sightglass.app and its dSYMs (default: build)
+#   --output           where to put Sightglass.app and its dSYMs (default: build; the dSYMs
+#                      hold build-machine paths and are for local crash reports only)
 #   --disable-sandbox  passed to swift build, for builds that already run in a sandbox (Homebrew)
 #
 # Needs the Swift toolchain (Command Line Tools or Xcode). With Xcode, the icon is
@@ -19,7 +20,14 @@ cd "$(dirname "$0")/.."
 
 LAUNCH=1
 OUT=build
-SWIFT_FLAGS=(-c release --arch arm64)
+# No absolute path of the build machine may land in a shipped binary: source paths (in
+# #filePath, C's __FILE__ and debug info) are written as "Sources/…". Only the sources are
+# mapped, so dsymutil still finds the module caches under .build; the dSYMs keep those
+# paths and are not published. scripts/check-paths.sh checks the result.
+ROOT="$(pwd -P)"
+SWIFT_FLAGS=(-c release --arch arm64
+    -Xswiftc -file-prefix-map -Xswiftc "$ROOT/Sources=Sources"
+    -Xcc "-ffile-prefix-map=$ROOT/Sources=Sources")
 while [ $# -gt 0 ]; do
     case "$1" in
         --no-launch) LAUNCH=0 ;;
@@ -63,6 +71,31 @@ dsymutil "$APP/Contents/Helpers/sightglass-helper" -o "$OUT/dSYMs/sightglass-hel
 strip -S -x "$APP/Contents/MacOS/Sightglass" "$APP/Contents/Helpers/sightglass" "$APP/Contents/Helpers/sightglass-helper"
 cp LICENSE "$APP/Contents/Resources/LICENSE"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+
+step "App Intents metadata"
+# Shortcuts and Spotlight find the app's actions (Sources/SightglassApp/Intents.swift) through
+# Contents/Resources/Metadata.appintents, which Xcode writes with appintentsmetadataprocessor.
+# SwiftPM's build already emits the constant values it reads; this runs the same tool on them.
+INTERMEDIATES="$(cd "$BIN/../.." && pwd)/Intermediates.noindex/Sightglass.build/Release/SightglassApp-p.build/Objects-normal/arm64"
+if PROCESSOR="$(xcrun --find appintentsmetadataprocessor 2>/dev/null)" && [ -f "$INTERMEDIATES/SightglassApp-primary.swiftconstvalues" ]; then
+    echo "$INTERMEDIATES/SightglassApp-primary.swiftconstvalues" > "$WORK/constvalues.txt"
+    ls "$ROOT"/Sources/SightglassApp/*.swift > "$WORK/sources.txt"
+    "$PROCESSOR" --output "$WORK/intents" \
+        --toolchain-dir "$(dirname "$(dirname "$(dirname "$(xcrun --find swiftc)")")")" \
+        --module-name SightglassApp --sdk-root "$(xcrun --show-sdk-path)" \
+        --xcode-version "$(xcodebuild -version 2>/dev/null | awk '/Build version/ {print $3}')" \
+        --platform-family macOS --deployment-target 27.0 --target-triple arm64-apple-macos27.0 \
+        --source-file-list "$WORK/sources.txt" --swift-const-vals-list "$WORK/constvalues.txt" --force --quiet-warnings 2>&1 \
+        | grep -v "Starting App Intents\|Writing Metadata\|Metadata root" || true
+    if [ -d "$WORK/intents/Metadata.appintents" ]; then
+        cp -R "$WORK/intents/Metadata.appintents" "$APP/Contents/Resources/"
+        echo "Metadata.appintents: $(python3 -c 'import json,sys; print(", ".join(sorted(json.load(open(sys.argv[1]))["actions"])))' "$APP/Contents/Resources/Metadata.appintents/extract.actionsdata")"
+    else
+        echo "make-app.sh: App Intents metadata was not produced; Shortcuts will not list the app's actions" >&2
+    fi
+else
+    echo "No App Intents metadata: needs Xcode (appintentsmetadataprocessor) and SwiftPM's build system output"
+fi
 
 step "Info.plist"
 sed -e "s|@VERSION@|$VERSION|g" \

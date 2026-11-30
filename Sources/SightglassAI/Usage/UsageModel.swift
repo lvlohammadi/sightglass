@@ -6,6 +6,7 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
     case claudeCode = "claude-code"
     case codex
     case cursor
+    case openCode = "opencode"
 
     /// The name shown to people.
     public var displayName: String {
@@ -13,6 +14,7 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
         case .cursor: "Cursor"
+        case .openCode: "OpenCode"
         }
     }
 
@@ -22,6 +24,7 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
         case .claudeCode: ["claude-code"]
         case .codex: ["codex"]
         case .cursor: ["cursor-agent"]
+        case .openCode: ["opencode"]
         }
     }
 
@@ -133,6 +136,13 @@ public struct UsageEstimate: Sendable, Codable, Equatable {
     public var codeRequests: Reading<Int>? = nil
     /// Cursor only: `codeRequests` per model.
     public var codeRequestsByModel: [String: Int]? = nil
+
+    /// An estimate.
+    public init(window: UsageWindowKind, start: Date, end: Date, totals: Reading<TokenTotals>, byModel: [String: TokenTotals] = [:],
+                newestEntry: Date? = nil, codeRequests: Reading<Int>? = nil, codeRequestsByModel: [String: Int]? = nil) {
+        self.window = window; self.start = start; self.end = end; self.totals = totals; self.byModel = byModel
+        self.newestEntry = newestEntry; self.codeRequests = codeRequests; self.codeRequestsByModel = codeRequestsByModel
+    }
 }
 
 /// Everything known about one coding tool's usage at one read.
@@ -168,6 +178,18 @@ public struct ToolUsage: Sendable, Codable, Equatable, Identifiable {
     /// When `vendorDailyTokens` was read.
     public var vendorDailyTokensReadAt: Date? = nil
 
+    /// A usage record.
+    public init(tool: CodingTool, installed: Bool, source: UsageSource, limits: [LimitWindow], limitsUnavailableReason: String?,
+                estimates: [UsageEstimate], estimatesUnavailableReason: String?, plan: String?, agentSessionIDs: [String],
+                readAt: Date, files: [String], notes: [String], vendorDailyTokens: [CodexCLIReport.Day] = [],
+                vendorDailyTokensReadAt: Date? = nil) {
+        self.tool = tool; self.installed = installed; self.source = source; self.limits = limits
+        self.limitsUnavailableReason = limitsUnavailableReason; self.estimates = estimates
+        self.estimatesUnavailableReason = estimatesUnavailableReason; self.plan = plan; self.agentSessionIDs = agentSessionIDs
+        self.readAt = readAt; self.files = files; self.notes = notes
+        self.vendorDailyTokens = vendorDailyTokens; self.vendorDailyTokensReadAt = vendorDailyTokensReadAt
+    }
+
     /// A tool with nothing installed: every figure unavailable, never zero.
     public static func notInstalled(_ tool: CodingTool, looked: [String], at date: Date) -> ToolUsage {
         let reason = "\(tool.displayName) is not installed (looked in \(looked.joined(separator: ", ")))"
@@ -196,9 +218,9 @@ public struct ToolUsage: Sendable, Codable, Equatable, Identifiable {
 public enum LimitArithmetic {
     /// Seconds from `now` to `resetsAt`: measured while ahead, unavailable once passed or unknown.
     public static func countdown(to resetsAt: Date?, now: Date) -> Reading<Double> {
-        guard let resetsAt else { return .unavailable("The tool did not write a reset time") }
+        guard let resetsAt else { return .unavailable(String(localized: "The tool did not write a reset time", bundle: .sightglass)) }
         let remaining = resetsAt.timeIntervalSince(now)
-        guard remaining > 0 else { return .unavailable("Reset at \(AITime.clock(resetsAt)); no reading since") }
+        guard remaining > 0 else { return .unavailable(String(localized: "Reset at \(AITime.clock(resetsAt)); no reading since", bundle: .sightglass)) }
         return .measured(remaining)
     }
 

@@ -19,6 +19,11 @@ struct DiskPanel: View {
             let sec_volumes = Group {
                 ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
                 if d?.volumes.isEmpty ?? true { QuietNote(text: String(localized: "Reading volume space…")) }
+                DiskTimeLeft(model: model)
+                DiskDeveloperSpace(model: model) {
+                    if !coordinator.isPinned(.disk) { coordinator.close(.disk) }
+                    coordinator.actions?.openWindow(.packages)
+                }
                 PanelFindings(model: model, rules: PanelFindings.disk)
             }
             let sec_activity = Group {
@@ -74,6 +79,7 @@ struct DiskPanel: View {
                 case .volumes: sec_volumes
                 case .activity: sec_activity
                 case .owners: sec_owners
+                case .health: DiskHealthSection()
                 default: EmptyView()
                 }
             }
@@ -125,7 +131,8 @@ struct VolumeCard: View, Equatable {
                 Text(volume.name).font(Tokens.Typography.h3).lineLimit(1)
                 if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
                 Spacer()
-                Text(Format.diskBytes(volume.availableBytes).text).font(Tokens.Typography.h3).monospacedDigit()
+                // Free now, as `df` reports it; the purgeable estimate is its own legend entry below.
+                Text(Format.diskBytes(volume.freeNowBytes ?? volume.availableBytes).text).font(Tokens.Typography.h3).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
                 Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
@@ -145,8 +152,7 @@ struct VolumeCard: View, Equatable {
         .padding(.vertical, 10).padding(.horizontal, 12)
         .card(radius: 12)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(volume.name): \(Format.diskBytes(volume.availableBytes).text) free of \(Format.diskBytes(volume.totalBytes).text)"
-                            + (volume.purgeableBytes.isAvailable ? ", including \(Format.diskBytes(UInt64(purgeable)).text) the system can purge" : ""))
+        .accessibilityLabel("\(volume.name): \(Format.volumeFree(volume)), of \(Format.diskBytes(volume.totalBytes).text)")
     }
 
     private func legend(_ text: String, _ color: Color) -> some View {

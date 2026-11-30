@@ -63,7 +63,7 @@ public struct OwnerAggregator: Sendable {
         let classification = classifier.classify(sweep.processes)
         var perOwner: [OwnerID: Sums] = [:]
         var ownerInfo: [OwnerID: Owner] = [:]
-        var perWorktree: [String: (ref: WorktreeRef?, sums: Sums, owners: [String: Double])] = [:]
+        var perWorktree: [String: (ref: WorktreeRef?, sums: Sums, owners: [String: Double], ids: Set<OwnerID>)] = [:]
         var totalThreads = 0
         let listing = processLimit > 0
         var listed: [(p: ProcessCounters, owner: OwnerID, delta: Delta?)] = []
@@ -115,9 +115,10 @@ public struct OwnerAggregator: Sendable {
 
             let ref = p.workingDirectory.flatMap { worktrees.worktree(for: $0) }
             let slot = ref?.path ?? ""
-            var entry = perWorktree[slot] ?? (ref, Sums(), [:])
+            var entry = perWorktree[slot] ?? (ref, Sums(), [:], [])
             add(to: &entry.sums)
             entry.owners[owner.name, default: 0] += delta.map { Double($0.cpuNanoseconds) } ?? 0
+            entry.ids.insert(owner.id)
             perWorktree[slot] = entry
         }
 
@@ -149,7 +150,7 @@ public struct OwnerAggregator: Sendable {
             return WorktreeUsage(path: slot.isEmpty ? nil : slot, repository: entry.ref?.repository, branch: entry.ref?.branch,
                                  processCount: entry.sums.processes, cpu: rate(entry.sums, entry.sums.cpuNs, scale: 1e9),
                                  memoryBytes: entry.sums.memory, energyWatts: energy(entry.sums),
-                                 ownerNames: names)
+                                 ownerNames: names, ownerIDs: entry.ids.sorted { ($0.kind.rawValue, $0.key) < ($1.kind.rawValue, $1.key) })
         }
         // Worktrees busiest first; the remainder always last.
         slices.sort {

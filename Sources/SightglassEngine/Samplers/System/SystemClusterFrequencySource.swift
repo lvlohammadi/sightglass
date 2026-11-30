@@ -72,14 +72,14 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
     public func readFrequencies() -> (performance: Reading<Double>, efficiency: Reading<Double>) {
         if let failure { return (.unavailable(failure), .unavailable(failure)) }
         guard let subscription, let subscribed, let current = IOReportCreateSamples(subscription, subscribed, nil) else {
-            return (.unavailable("IOReport did not return a sample"), .unavailable("IOReport did not return a sample"))
+            return (.unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)), .unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)))
         }
         let before: CFDictionary? = lock.withLock {
             defer { previous = current }
             return previous
         }
         guard let before, let delta = IOReportCreateSamplesDelta(before, current, nil) else {
-            return (.unavailable("Waiting for a second sample"), .unavailable("Waiting for a second sample"))
+            return (.unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)), .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)))
         }
         var efficiency: [Int64] = [], performance: [Int64] = []
         IOReportIterate(delta) { channel in
@@ -97,9 +97,9 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
             return 0
         }
         func reading(_ residency: [Int64], _ table: [UInt32]) -> Reading<Double> {
-            guard !residency.isEmpty else { return .unavailable("No residency for this cluster") }
+            guard !residency.isEmpty else { return .unavailable(String(localized: "No residency for this cluster", bundle: .sightglass)) }
             guard let hz = ClusterFrequencyCalculator.averageActiveHz(residency: residency, table: table) else {
-                return .unavailable("The cluster was idle")
+                return .unavailable(String(localized: "The cluster was idle", bundle: .sightglass))
             }
             return .measured(hz)
         }

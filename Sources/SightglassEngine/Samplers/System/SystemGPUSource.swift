@@ -22,16 +22,16 @@ public final class SystemGPUSource: GPUSource {
     }
 
     public func readGPU() -> GPUVitals {
-        guard let accelerator else { return .unavailable("No GPU accelerator was found") }
+        guard let accelerator else { return .unavailable(String(localized: "No GPU accelerator was found", bundle: .sightglass)) }
         guard let stats = IOKitSupport.property(accelerator.handle, "PerformanceStatistics") as? [String: Any] else {
-            return .unavailable("The GPU did not report performance statistics")
+            return .unavailable(String(localized: "The GPU did not report performance statistics", bundle: .sightglass))
         }
         let utilization: Reading<Double> = (stats["Device Utilization %"] as? NSNumber)
             .map { .measured(min(max($0.doubleValue / 100, 0), 1)) }
-            ?? .unavailable("The GPU did not report its utilisation")
+            ?? .unavailable(String(localized: "The GPU did not report its utilisation", bundle: .sightglass))
         let memory: Reading<UInt64> = (stats["In use system memory"] as? NSNumber)
             .map { .measured($0.uint64Value) }
-            ?? .unavailable("The GPU did not report its memory use")
+            ?? .unavailable(String(localized: "The GPU did not report its memory use", bundle: .sightglass))
         return GPUVitals(utilization: utilization, memoryInUseBytes: memory, name: name)
     }
 }

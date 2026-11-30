@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-import SightglassDeveloper
-import SightglassEngine
+@testable import SightglassDeveloper
+@testable import SightglassEngine
 @testable import SightglassInsights
-import SightglassPackages
+@testable import SightglassPackages
 @testable import SightglassCLI
 
 @Suite struct ArgumentsTests {
@@ -105,7 +105,7 @@ import SightglassPackages
     @Test func everyCommandIsListed() {
         let listed = Set(Arguments.commandTable.map(\.name))
         let routed = DeveloperCLI.commands.union(PackagesCLI.commands).union(InsightsCLI.commands).union(HistoryCLI.commands)
-            .union(["vitals", "top", "ports", "net", "ai", "serve"])
+            .union(["vitals", "top", "ports", "net", "ai", "serve", "capture"])
         #expect(listed == routed)
         for name in routed { #expect(Arguments.usage.contains("\n  \(name) ")) }
     }
@@ -124,8 +124,8 @@ import SightglassPackages
 
 @Suite struct InsightsDiskHoldingsTests {
     @Test func folderOptionIsRepeatable() throws {
-        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/code/a", "--folder", "~/b"])
-        #expect(o.folders == ["/code/a", NSHomeDirectory() + "/b"])
+        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/tmp", "--folder", "~"])
+        #expect(o.folders == ["/tmp", NSHomeDirectory()])
         #expect(try InsightsCLI.Options.parse(["insights"]).folders.isEmpty)
     }
 
@@ -143,3 +143,71 @@ import SightglassPackages
     }
 }
 
+
+@Suite struct CLIFaultTests {
+    /// A bad invocation prints one line and where the help is, not the whole usage text.
+    @Test func usageErrorsAreOneLineAndPointToHelp() {
+        #expect(CLIUsage.error("Unknown option --bogus", command: "top") == "sightglass top: Unknown option --bogus\nSee `sightglass top --help`.\n")
+        #expect(CLIUsage.error("Unknown command \"x\"", command: nil).hasPrefix("sightglass: "))
+    }
+
+    /// `top` has one schema whatever the source: owners, other, remainder and busy cores.
+    @Test func topJSONHasOneSchemaWithItsSource() throws {
+        let out = Commands.TopOutput(source: "app-live", windowSeconds: 2, owners: [], worktrees: nil, other: nil, remainder: nil,
+                                     totalProcessCount: 1, unreadableProcessCount: 0, attributedCPUFraction: .measured(1),
+                                     busyCores: .measured(0.5), windowStart: nil, windowEnd: nil, coreCount: 11)
+        let text = try Commands.jsonText(out, source: "app-live")
+        for key in ["\"source\"", "\"owners\"", "\"busyCores\"", "\"coreCount\"", "\"cpuConvention\""] { #expect(text.contains(key)) }
+    }
+
+    /// A worktree that is not a folder is an error, never a receipt of zero.
+    @Test func receiptForAMissingFolderFails() async {
+        let db = FileManager.default.temporaryDirectory.appendingPathComponent("receipt-\(UUID().uuidString).sqlite").path
+        #expect(await HistoryCLI.run(["receipt", "--worktree", "/nonexistent-\(UUID().uuidString)", "--db", db]) != 0)
+    }
+}
+
+/// Values that cannot be right fail with one line and exit 64, never a silent default.
+@Suite struct BadValueTests {
+    @Test func missingFoldersAreRejectedEverywhere() throws {
+        #expect(CLIUsage.folderProblem("--folder", "/nonexistent-\(UUID().uuidString)")?.contains("no folder") == true)
+        #expect(CLIUsage.folderProblem("--folder", "/etc/hosts")?.contains("is a file") == true)
+        #expect(CLIUsage.folderProblem("--folder", "~") == nil)
+        #expect(throws: (any Error).self) { try DeveloperCLI.Options.parse(["worktrees", "--folder", "/nonexistent"]) }
+        #expect(throws: (any Error).self) { try InsightsCLI.Options.parse(["insights", "--folder", "/nonexistent"]) }
+        #expect(throws: (any Error).self) { try PackagesCLI.parse(["deps", "--root", "/nonexistent"]) }
+    }
+
+    @Test func rulesFileProblemsAreOneLine() {
+        let corrupted = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "x"))
+        #expect(InsightsCLI.jsonProblem(corrupted) == "not valid JSON")
+    }
+}
+
+@Suite struct SmallFaultTests {
+    @Test func freeSpaceIsSaidOneWay() {
+        var v = VolumeSpace(name: "Macintosh HD", mountPoint: "/", totalBytes: 494_000_000_000, availableBytes: 34_900_000_000,
+                            purgeableBytes: .measured(6_900_000_000), isBoot: true)
+        #expect(Format.volumeFree(v) == "free 28 GB · ≈ 6.9 GB more can be purged" || Format.volumeFree(v) == "free 28.0 GB · ≈ 6.9 GB more can be purged")
+        #expect(v.freeNowBytes == 28_000_000_000)
+        v.purgeableBytes = .unavailable("x")
+        #expect(Format.volumeFree(v).hasPrefix("free 34.9 GB") && !Format.volumeFree(v).contains("purged"))
+    }
+
+    @Test func rootIsNotAWorktreeAndTinyEnergyIsNotZero() {
+        #expect(DeveloperCLI.worktreeCell("/") == "—" && DeveloperCLI.worktreeCell(nil) == "—")
+        #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
+        #expect(Format.power(0.0002).text == "<1 mW")
+    }
+}
+
+@Suite struct CaptureCommandTests {
+    @Test func captureNeedsOneFileAndASaneInterval() throws {
+        #expect(try CaptureCLI.parse(["out.json"]) == .init(file: "out.json", interval: 2))
+        #expect(try CaptureCLI.parse(["out.json", "--interval", "5"])?.interval == 5)
+        #expect(throws: UsageError.self) { try CaptureCLI.parse([]) }
+        #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "b.json"]) }
+        #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "--interval", "0.1"]) }
+        #expect(try CaptureCLI.parse(["--help"]) == nil)
+    }
+}

@@ -7,8 +7,31 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+- **OpenCode** joins the coding tools: token use as OpenCode counts it, from its documented `opencode stats --json` (run with `--standalone`, so no background service is left running), after the same per-tool consent. OpenCode has no plan limit of its own, so the limit is a dash with that reason.
+- **Local models**: generation speed and context in use for llama.cpp's server (with `--metrics`) and vLLM, from their documented `/metrics` page, and each model's loaded context length. Unload stays Ollama-only, the one server with a documented unload request; it is now tested.
+
+- **AI provider incidents are badged outside the AI panel**: the AI menu bar item adds "!" in the warning tone, and the Overview panel's AI row shows an Incident chip, while provider status (off by default) reports an incident or degraded service.
+
 ### Added
 
+- **Shortcuts and Spotlight actions**: Get Mac Vitals, Who Is Using the Mac, Open Sightglass
+  Panel, Rewind the Mac (a moment of the last hour, in the Timeline) and Show App Updates, with
+  Spotlight phrases. They answer from what the running app already measures.
+- **Device batteries**: connected Bluetooth keyboards, mice, trackpads and headphones (left,
+  right and case), as a panel block and an optional Power panel section (off by default). Read
+  without any permission, once a minute and only while shown; a device that reports no level
+  shows a dash with the reason.
+- **Drive health** in the Disk panel: the internal SSD's own NVMe health log (wear, spare,
+  temperature, hours powered on, data written, unsafe shutdowns, media errors and any critical
+  warning), read without administrator rights every ten minutes while shown.
+- **Settings sync through a folder** (Settings › General › Sync, off by default): settings are
+  written to `Sightglass Settings.plist` in a folder you choose, such as one a sync service
+  shares between your Macs, and read back when another Mac changes it. No iCloud entitlement
+  and nothing sent by Sightglass; settings from another Mac take effect after a restart.
+- **Localisation groundwork**: the engine's and modules' "unavailable" reasons (195) are now in
+  the String Catalog, looked up in the app bundle from the app and from the command-line tool.
+  What is not localisable yet, and why there is no second language, is in
+  `docs/localisation.md`.
 - **App updates** in Packages › Updates: installed apps and packages with a newer version, from
   Homebrew (`brew outdated`), the App Store (looked up by bundle identifier), each app's own
   update feed (Sparkle) and macOS (`softwareupdate --list`). Each row shows the installed and
@@ -30,8 +53,17 @@ version being released into the release notes.
 - A log of errors and state changes (subsystem `io.github.lvlohammadi.sightglass`), and
   **Copy diagnostics** in Settings › About for bug reports.
 
+- `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), a beta-status section and an uninstall
+  line in the README.
+
 ### Fixed
 
+- Releases no longer include a `-dSYMs.zip`: the debug symbols carried the build machine's
+  home-folder path. The two pre-releases had theirs removed. Source paths are now written as
+  `Sources/…` in the binaries, and `scripts/release.sh` and CI fail if `strings` finds a
+  home-folder path in the app (`scripts/check-paths.sh`).
+- The Homebrew formula has one source, `Packaging/sightglass.rb`; `scripts/update-tap.sh`
+  copies it unchanged to the tap and `--check` reports any difference.
 - Settings › Performance showed own-cost figures from before 0.1.0-beta.2; it now shows the
   beta.2 figures with the release they were measured at, from one table that
   `docs/overhead.md` names.
@@ -46,11 +78,11 @@ version being released into the release notes.
 
 Second pre-release. Signed ad hoc, not by Apple (no Apple Developer membership): the first
 launch needs one approval in System Settings, as described under Install. Built locally on
-the owner's Mac.
+my Mac.
 
 ### Measured
 
-- **Own cost**, five minutes each on the owner's M3 Pro at 0b35681 (`docs/overhead.md`): menu bar only 0.21% CPU and 21 MB in Efficient (the default), 0.75% and 21 MB in Balanced; CPU panel 3.45% and 44 MB (**over its 2% budget**); main window 4.79% and 62 MB (within 5%).
+- **Own cost**, five minutes each on my M3 Pro at 0b35681 (`docs/overhead.md`): menu bar only 0.21% CPU and 21 MB in Efficient (the default), 0.75% and 21 MB in Balanced; CPU panel 3.45% and 44 MB (**over its 2% budget**); main window 4.79% and 62 MB (within 5%).
 - **Accuracy**: `sightglass-verify` with default rounds at 6ab6552 (the commits after it change how coding-tool usage is read and the Insights model, not the engine or the verifier): 240 of 243 checks pass. The three failures are under load, each 25 of 30 rounds inside tolerance (27 needed): loopback download and upload rate at about 48 MB/s, and GPU utilisation under the new check that reads the counter alone before and after (`docs/accuracy-audit.md`). The verifier now asks `vitals` and `top` for a live sample.
 
 ### Added
@@ -68,10 +100,10 @@ the owner's Mac.
   can be chosen or given as a URL (off by default).
 - Settings in sections that fit the window; accessibility labels; every user-visible string
   localised through the String Catalog; right-to-left layouts checked.
-- An optional privileged helper, installed only by the owner from Settings › Privacy (with
+- An optional privileged helper, installed only when you choose to, from Settings › Privacy (with
   macOS's administrator prompt) or with `sudo`: a read-only root daemon that measures the
   processes of root and other accounts instead of leaving them in the unreadable remainder.
-- Panel layout: the combined panel is made of blocks the owner arranges; module panels'
+- Panel layout: the combined panel is made of blocks you arrange; module panels'
   sections can be hidden and reordered.
 - The adapter for Apple's `container` runtime, beside the Docker-compatible ones, read
   through its command line (`container list` and `container stats`).
@@ -93,18 +125,18 @@ the owner's Mac.
 ### Not checked by hand
 
 - The adapter for Apple's `container` runtime is tested against recorded output only; the
-  runtime is not installed on the owner's Mac.
+  runtime is not installed on my Mac.
 - The optional privileged helper was not installed for this release.
 
 ## [0.1.0-beta.1] - 2026-11-29
 
 The first pre-release, for testing on Apple silicon Macs with macOS 27. It is signed ad hoc,
 not by Apple: Sightglass has no Apple Developer membership, so the first launch needs one
-approval in System Settings (see Install below). It was built locally on the owner's Mac.
+approval in System Settings (see Install below). It was built locally on my Mac.
 
 ### Known gaps
 
-- **Own cost, measured over five minutes each on the owner's M3 Pro** (`docs/overhead.md`):
+- **Own cost, measured over five minutes each on my M3 Pro** (`docs/overhead.md`):
   menu bar only in Efficient mode (the default) 0.50% of one core and 21 MB, at its 0.5%
   budget; main window 3.38% and 59 MB, within 5%; one CPU panel pinned 4.37% and 94 MB,
   **over its 2% budget**. Balanced mode with only the menu bar costs 2.18%.

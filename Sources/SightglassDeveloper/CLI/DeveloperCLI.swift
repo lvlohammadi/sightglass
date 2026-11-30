@@ -30,7 +30,7 @@ public enum DeveloperCLI {
             }
             return 0
         } catch let error as Options.Problem {
-            FileHandle.standardError.write(Data("sightglass: \(error.message)\n\n\(Options.help)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(error.message, command: arguments.first).utf8))
             return 64
         } catch {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))
@@ -75,7 +75,10 @@ public enum DeveloperCLI {
                 switch a {
                 case "--json": o.json = true
                 case "--size": o.size = true
-                case "--folder": o.folders.append(try value(a))
+                case "--folder":
+                    let path = try value(a)
+                    if let problem = CLIUsage.folderProblem(a, path) { throw Problem(message: problem) }
+                    o.folders.append(path)
                 case "--exclude": o.excluded.append(Paths.real(try value(a)))
                 case "--duration":
                     let text = try value(a)
@@ -111,6 +114,13 @@ public enum DeveloperCLI {
         var note = "behind is as of the last fetch: Sightglass never fetches. size is allocated bytes, hard links counted once."
     }
 
+    /// The WORKTREE column: the worktree, or a dash when the process is not in one (a working
+    /// directory such as `/` is not a worktree).
+    static func worktreeCell(_ worktree: String?) -> String {
+        guard let worktree, worktree != "/", !worktree.isEmpty else { return "—" }
+        return shortenHome(worktree)
+    }
+
     static func worktrees(_ o: Options) async throws {
         guard let git = GitReader.system() else {
             let reason = "git is not installed (looked in \(GitLocator.candidates.joined(separator: ", ")))"
@@ -137,7 +147,7 @@ public enum DeveloperCLI {
             list += await scanner.read(repository: entries, measureSizes: o.size, excluded: o.excluded)
         }
         if !o.size {
-            for i in list.indices { list[i].size = .unavailable("Not measured; pass --size") }
+            for i in list.indices { list[i].size = .unavailable(String(localized: "Not measured; pass --size", bundle: .sightglass)) }
         }
         let derived = DerivedData.folders()
         if o.size { for f in derived where list.contains(where: { Paths.contains($0.path, f.workspacePath) }) { _ = try? sizes.measureNow(f.path) } }
@@ -203,8 +213,8 @@ public enum DeveloperCLI {
         for s in sessions {
             let state = s.activity.value.map { "≈" + $0.rawValue } ?? "—"
             t.add([s.tool, String(s.pid), state, text(s.cpu) { Format.cpuPercent($0) + "%" }, Format.bytes(s.memoryBytes).text,
-                   text(s.energyWatts) { String(format: "%.2f W", $0) }, String(s.processCount),
-                   Format.duration(seconds: s.elapsedSeconds), s.worktree.map(shortenHome) ?? s.workingDirectory.map(shortenHome) ?? "—"])
+                   text(s.energyWatts) { Format.power($0).text }, String(s.processCount),
+                   Format.duration(seconds: s.elapsedSeconds), worktreeCell(s.worktree)])
         }
         print(t.render())
         print(String(format: "\nWindow %.2f s. CPU is a share of one core. State (≈) is an estimate; --json gives its basis.", elapsed))
@@ -251,7 +261,7 @@ public enum DeveloperCLI {
             if let error = r.error { print("  \(error)\n"); continue }
             if let cost = r.hostCost {
                 print("  On the Mac: \(text(cost.cpu) { Format.cpuPercent($0) + "%" }) of a core, \(Format.bytes(cost.memoryBytes).text), "
-                      + "\(text(cost.energyWatts) { String(format: "%.2f W", $0) }), \(cost.processCount) processes")
+                      + "\(text(cost.energyWatts) { Format.power($0).text }), \(cost.processCount) processes")
             }
             var t = Table(["NAME", "STATE", "CPU %", "MEM USAGE / LIMIT", "MEM %", "NET I/O", "BLOCK I/O", "PIDS", "RESTARTS", "HEALTH", "PORTS", "PROJECT"],
                           right: [2, 3, 4, 5, 6, 7, 8])
@@ -312,7 +322,7 @@ public enum DeveloperCLI {
         func add(_ u: WorkUnit, _ state: String) {
             let mark = u.certain ? "" : "≈"
             t.add([u.kind.rawValue, mark + u.label, state, Format.duration(seconds: u.duration()) + (u.endedAt != nil && !u.endExact ? " ≤" : ""),
-                   String(u.processes.count), u.worktree.map(shortenHome) ?? u.workingDirectory.map(shortenHome) ?? "—",
+                   String(u.processes.count), worktreeCell(u.worktree),
                    String(u.commandShape.prefix(48))])
         }
         for u in finished { add(u, "ended") }

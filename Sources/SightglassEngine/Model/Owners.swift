@@ -140,6 +140,9 @@ public struct WorktreeUsage: Sendable, Codable, Equatable, Identifiable {
     public var energyWatts: Reading<Double>
     /// Names of the owners with processes here, busiest first.
     public var ownerNames: [String]
+    /// The same owners by id, so per-owner figures measured elsewhere (network traffic) can be
+    /// charged to the worktree; nil in data recorded before it existed.
+    public var ownerIDs: [OwnerID]? = nil
 
     public var id: String { path ?? "" }
 
@@ -166,7 +169,7 @@ public struct Attribution: Sendable, Codable, Equatable {
     /// Nil until the totals for the same window are known.
     /// Busy cores over the same window, from the CPU tick counters (1.0 = one core busy):
     /// the total the rows plus the remainder add up to.
-    public var busyCores: Reading<Double> = .unavailable("Not measured")
+    public var busyCores: Reading<Double> = .unavailable(String(localized: "Not measured", bundle: .sightglass))
     /// Wall-clock times of the two CPU tick reads that bound `busyCores`, so the window can be
     /// placed exactly from the output.
     public var windowStart: Date?
@@ -220,7 +223,7 @@ public struct Remainder: Sendable, Codable, Equatable {
         case .measured(let used), .estimated(let used):
             memory = used >= memoryRows
                 ? .estimated(used - memoryRows)
-                : .unavailable("Shared memory is counted in more than one row, so the rows exceed memory in use")
+                : .unavailable(String(localized: "Shared memory is counted in more than one row, so the rows exceed memory in use", bundle: .sightglass))
         case .unavailable(let reason):
             memory = .unavailable(reason)
         }

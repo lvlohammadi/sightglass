@@ -66,18 +66,18 @@ public struct MemoryVitals: Sendable, Codable, Equatable {
     public var freeBytes: Reading<UInt64>
     /// Physical memory in none of the figures above: total − used − cached − free. macOS reports
     /// no page queue for it, so it is an estimate, shown as its own segment so the bar adds up.
-    public var otherBytes: Reading<UInt64> = .unavailable("Not read yet")
+    public var otherBytes: Reading<UInt64> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
     public var usedFraction: Reading<Double>
     public var pressure: Reading<MemoryPressure>
     public var swapUsedBytes: Reading<UInt64>
     public var swapTotalBytes: Reading<UInt64>
     public var swapGrowthBytesPerSecond: Reading<Double>
     /// What the compressed pages would take uncompressed, and the ratio.
-    public var compressedOriginalBytes: Reading<UInt64> = .unavailable("Not read yet")
-    public var pageinsPerSecond: Reading<Double> = .unavailable("Not read yet")
-    public var pageoutsPerSecond: Reading<Double> = .unavailable("Not read yet")
-    public var swapinsPerSecond: Reading<Double> = .unavailable("Not read yet")
-    public var swapoutsPerSecond: Reading<Double> = .unavailable("Not read yet")
+    public var compressedOriginalBytes: Reading<UInt64> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var pageinsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var pageoutsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var swapinsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    public var swapoutsPerSecond: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
 
     public var compressionRatio: Reading<Double> {
         compressedOriginalBytes.combined(with: compressedBytes) { original, packed in
@@ -126,7 +126,7 @@ public struct NetworkVitals: Sendable, Codable, Equatable {
     /// `tunnel` says which.
     public var tunnelActive: Bool = false
     /// The tunnel decision with its state: estimated when decided, unavailable when not read.
-    public var tunnel: Reading<TunnelStatus> = .unavailable("Not read")
+    public var tunnel: Reading<TunnelStatus> = .unavailable(String(localized: "Not read", bundle: .sightglass))
 
     public static func unavailable(_ reason: String) -> NetworkVitals {
         NetworkVitals(interfaces: [], downBytesPerSecond: .unavailable(reason),
@@ -179,7 +179,26 @@ public struct VolumeSpace: Sendable, Codable, Equatable, Identifiable {
     /// Part of `availableBytes` that is purgeable, not free right now.
     public var purgeableBytes: Reading<UInt64>
     public var isBoot: Bool
+    /// Free right now, without the purgeable part: what `df` reports. Nil when purgeable is unknown.
+    public var freeBytes: UInt64? = nil
     public var id: String { mountPoint }
+
+    /// Free right now, computed when the source did not store it.
+    public var freeNowBytes: UInt64? {
+        freeBytes ?? purgeableBytes.value.map { availableBytes > $0 ? availableBytes - $0 : 0 }
+    }
+}
+
+extension Format {
+    /// Free space said one way everywhere (CLI, Disk panel, insights): what is free now, and the
+    /// estimate the system can purge on top, so the figure matches `df` and Finder alike.
+    /// "free 28.0 GB · ≈ 6.9 GB more can be purged".
+    public static func volumeFree(_ v: VolumeSpace) -> String {
+        guard let free = v.freeNowBytes, let purgeable = v.purgeableBytes.value, purgeable > 0 else {
+            return "free \(diskBytes(v.availableBytes).text)"
+        }
+        return "free \(diskBytes(free).text) · ≈ \(diskBytes(purgeable).text) more can be purged"
+    }
 }
 
 public struct DiskVitals: Sendable, Codable, Equatable {
@@ -287,7 +306,7 @@ public struct SelfCost: Sendable, Codable, Equatable {
     public var footprintBytes: Reading<UInt64>
     public var energyWatts: Reading<Double>
 
-    public static let unknown = SelfCost(cpu: .unavailable("Waiting for a second sample"),
-                                         footprintBytes: .unavailable("Not read yet"),
-                                         energyWatts: .unavailable("Waiting for a second sample"))
+    public static let unknown = SelfCost(cpu: .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)),
+                                         footprintBytes: .unavailable(String(localized: "Not read yet", bundle: .sightglass)),
+                                         energyWatts: .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)))
 }

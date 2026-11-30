@@ -111,9 +111,10 @@ struct NetworkExplorerRow: View {
                 Text((row.isEstimated ? "≈ " : "") + row.name).foregroundStyle(excluded ? Tokens.Palette.text3 : Tokens.Palette.text1)
                     .lineLimit(1).truncationMode(.middle).frame(width: 260, alignment: .leading)
                 ShareBar(fraction: row.share, color: Tokens.Palette.network, height: 4)
-                Text(row.rate.map { "↓ " + Format.rate(bytesPerSecond: $0.rxBytesPerSecond).text } ?? "—")
-                    .monospacedDigit().foregroundStyle(Tokens.Palette.text2).frame(width: 90, alignment: .trailing)
+                // The bar's own measure beside it; the rate now after.
                 Text(NetworkRows.bytes(row.total)).monospacedDigit().frame(width: 80, alignment: .trailing)
+                Text(NetworkRows.rateText(row.rate))
+                    .monospacedDigit().foregroundStyle(Tokens.Palette.text3).frame(width: 90, alignment: .trailing)
                 if isApp {
                     Button(excluded ? "Include" : "Exclude", action: toggleExclusion).controlSize(.mini)
                         .help("Excluded apps keep their totals but no sites")

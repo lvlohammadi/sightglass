@@ -83,6 +83,40 @@ public enum Native {
                           storedInCompressor: Double(stats.total_uncompressed_pages_in_compressor))
     }
 
+    /// Cycles and CPU time of one of this tool's own processes, split by core type: the kernel's
+    /// performance-counter view of the frequency the process ran at, independent of IOReport.
+    public struct CoreCounters: Sendable, Equatable {
+        public var seconds: Double, pSeconds: Double, cycles: Double, pCycles: Double
+        public init(seconds: Double, pSeconds: Double, cycles: Double, pCycles: Double) {
+            self.seconds = seconds; self.pSeconds = pSeconds; self.cycles = cycles; self.pCycles = pCycles
+        }
+    }
+
+    public static func coreCounters(_ pid: Int32) -> CoreCounters? {
+        var info = rusage_info_v6()
+        let r = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V6, $0) }
+        }
+        guard r == 0 else { return nil }
+        var tb = mach_timebase_info_data_t()
+        mach_timebase_info(&tb)
+        let scale = Double(tb.numer) / Double(tb.denom) / 1e9
+        return CoreCounters(seconds: Double(info.ri_user_time + info.ri_system_time) * scale,
+                            pSeconds: Double(info.ri_user_ptime + info.ri_system_ptime) * scale,
+                            cycles: Double(info.ri_cycles), pCycles: Double(info.ri_pcycles))
+    }
+
+    /// Average frequency of each core type between two readings of the same processes.
+    /// P: Δ P-core cycles ÷ Δ P-core time. E: the rest. Nil where a type ran less than 50 ms.
+    public static func frequencies(before: [CoreCounters], after: [CoreCounters]) -> (p: Double?, e: Double?) {
+        var pc = 0.0, pt = 0.0, ec = 0.0, et = 0.0
+        for (a, b) in zip(before, after) {
+            pc += b.pCycles - a.pCycles; pt += b.pSeconds - a.pSeconds
+            ec += (b.cycles - b.pCycles) - (a.cycles - a.pCycles); et += (b.seconds - b.pSeconds) - (a.seconds - a.pSeconds)
+        }
+        return (pt > 0.05 ? pc / pt : nil, et > 0.05 ? ec / et : nil)
+    }
+
     /// CPU time and energy of one of this tool's own processes.
     public static func rusage(_ pid: Int32) -> (cpuSeconds: Double, energyJoules: Double)? {
         var info = rusage_info_v6()
@@ -220,6 +254,50 @@ public final class TickRecorder: @unchecked Sendable {
         let rx = Self.lerp(x1.rx, y1.rx, f1) - Self.lerp(x0.rx, y0.rx, f0)
         let tx = Self.lerp(x1.tx, y1.tx, f1) - Self.lerp(x0.tx, y0.tx, f0)
         return (rx / (end - start), tx / (end - start))
+    }
+
+    /// The samples just before and just after `time`.
+    private func bounds(_ time: Double) -> (CounterSample, CounterSample)? {
+        guard let (a, b, _) = around(time) else { return nil }
+        return (a, b)
+    }
+
+    /// The exact range a rate can take for a counter that only grows: the fewest units are those
+    /// between the read after the start and the read before the end, the most those between the
+    /// read before the start and the read after the end. No interpolation, so a burst between two
+    /// reads at an edge cannot be misplaced, whatever the spacing of the reads.
+    public static func counterRange(start: Double, end: Double, before s: (Double, Double)?, after e: (Double, Double)?) -> ClosedRange<Double>? {
+        // s = (value at the read before the start, value at the read after the start); e likewise for the end.
+        guard let s, let e, end > start else { return nil }
+        let low = max(0, e.0 - s.1) / (end - start), high = max(0, e.1 - s.0) / (end - start)
+        return min(low, high)...max(low, high)
+    }
+
+    public func interfaceRateRange(_ name: String, from start: Double, to end: Double, received: Bool) -> ClosedRange<Double>? {
+        guard let (a0, b0) = bounds(start), let (a1, b1) = bounds(end) else { return nil }
+        func v(_ x: CounterSample) -> Double? { x.interfaces[name].map { received ? $0.rx : $0.tx } }
+        guard let s0 = v(a0), let s1 = v(b0), let e0 = v(a1), let e1 = v(b1) else { return nil }
+        return Self.counterRange(start: start, end: end, before: (s0, s1), after: (e0, e1))
+    }
+
+    public func diskRateRange(from start: Double, to end: Double, read: Bool) -> ClosedRange<Double>? {
+        guard let (a0, b0) = bounds(start), let (a1, b1) = bounds(end) else { return nil }
+        func v(_ x: CounterSample) -> Double? { x.disk.map { read ? $0.read : $0.written } }
+        guard let s0 = v(a0), let s1 = v(b0), let e0 = v(a1), let e1 = v(b1) else { return nil }
+        return Self.counterRange(start: start, end: end, before: (s0, s1), after: (e0, e1))
+    }
+
+    /// GPU utilisation readings (each the driver's ~10 ms figure) taken inside a window, for its average.
+    public func gpuReadings(from start: Double, to end: Double) -> [Double] {
+        lock.lock(); defer { lock.unlock() }
+        return samples.filter { $0.time >= start && $0.time <= end }.compactMap(\.gpu.utilization)
+    }
+
+    /// The longest gap between two consecutive reads in a window: how well the reference resolves it.
+    public func longestGap(from start: Double, to end: Double) -> Double {
+        lock.lock(); defer { lock.unlock() }
+        let t = samples.map(\.time).filter { $0 >= start - 0.5 && $0 <= end + 0.5 }
+        return zip(t, t.dropFirst()).map { $1 - $0 }.max() ?? 0
     }
 
     public func interfaceNames(at time: Double) -> [String] { around(time).map { Array($0.0.interfaces.keys) } ?? [] }

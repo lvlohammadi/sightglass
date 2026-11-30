@@ -5,6 +5,7 @@ import SightglassEngine
 /// Asks one endpoint what it serves.
 public struct ModelServerProbe: Sendable {
     private let http: any HTTPClient
+    private let rates = CounterRates()
     /// Seconds before a server counts as not answering.
     public var timeout: Double
 
@@ -26,7 +27,16 @@ public struct ModelServerProbe: Sendable {
                 return .success(("LM Studio", nil, models))
             case .openAICompatible:
                 let listing = try ModelServerParsers.openAIModels(try await get(endpoint, "/v1/models"))
-                return .success((listing.serverName ?? ModelServerKind.openAICompatible.displayName, nil, listing.models))
+                var models = listing.models
+                // llama.cpp and vLLM serve one model and describe it on /metrics, when that page is on.
+                if models.count == 1, let page = try? await get(endpoint, "/metrics"),
+                   let metrics = ServerMetrics.parse(String(decoding: page, as: UTF8.self)) {
+                    if let speed = metrics.tokensPerSecond ?? metrics.generatedTokens.flatMap({ rates.rate(endpoint.id, value: $0, at: now) }) {
+                        models[0].tokensPerSecond = .measured(speed)
+                    }
+                    if let used = metrics.contextInUse { models[0].contextInUse = .measured(used) }
+                }
+                return .success((listing.serverName ?? ModelServerKind.openAICompatible.displayName, nil, models))
             }
         } catch let error as SourceError {
             return .failure(error)
@@ -188,7 +198,7 @@ public actor ModelServerMonitor {
         }
         servers.sort { ($0.endpoint.port, $0.endpoint.kind.rawValue) < ($1.endpoint.port, $1.endpoint.kind.rawValue) }
 
-        let gpuReading = gpu?.readGPU().utilization ?? .unavailable("No GPU source")
+        let gpuReading = gpu?.readGPU().utilization ?? .unavailable(String(localized: "No GPU source", bundle: .sightglass))
         let none: String? = servers.isEmpty
             ? "No model server is running: no Ollama, LM Studio, MLX or llama.cpp process, and nothing answered on ports "
                 + ModelServerEndpoint.defaults.map { String($0.port) }.joined(separator: ", ")
@@ -238,10 +248,10 @@ public actor ModelServerMonitor {
     private func cost(_ pids: [Int32], window: ProcessWindow, basis: String) -> ServerProcessCost {
         let readable = pids.filter { window.byPid[$0] != nil }
         let footprint: Reading<UInt64> = readable.isEmpty
-            ? .unavailable("Its processes belong to another user and cannot be read without the helper")
+            ? .unavailable(String(localized: "Its processes belong to another user and cannot be read without the helper", bundle: .sightglass))
             : .measured(window.memory(readable))
         return ServerProcessCost(pids: pids, footprintBytes: footprint,
-                                 cpu: readable.isEmpty ? .unavailable("Not readable") : window.cpu(readable),
-                                 energyWatts: readable.isEmpty ? .unavailable("Not readable") : window.energy(readable), basis: basis)
+                                 cpu: readable.isEmpty ? .unavailable(String(localized: "Not readable", bundle: .sightglass)) : window.cpu(readable),
+                                 energyWatts: readable.isEmpty ? .unavailable(String(localized: "Not readable", bundle: .sightglass)) : window.energy(readable), basis: basis)
     }
 }

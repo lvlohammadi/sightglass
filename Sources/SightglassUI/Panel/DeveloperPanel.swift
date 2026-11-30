@@ -67,8 +67,8 @@ struct DeveloperPanelContent: View {
         VStack(alignment: .leading, spacing: Look.current.sectionGap) {
             header(rows)
             SearchField(text: $vm.query)
-            if let pending = vm.pending {
-                ConfirmationCard(confirmation: .of(pending), onCancel: { vm.pending = nil }, onConfirm: { Task { await vm.confirm() } })
+            if let confirmation = vm.pendingConfirmation {
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
             }
             if let error = vm.lastError { Chip(text: error, style: .crit) }
             switch vm.phase {
@@ -234,20 +234,16 @@ struct AgentLine: View {
         HStack(spacing: 8) {
             Tile(mark: String(agent.tool.prefix(2)), size: 22)
             VStack(alignment: .leading, spacing: 0) {
-                Text(agent.tool).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
-                    .lineLimit(1).fixedSize()
+                Text(agent.tool).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
                 Text(agent.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.head)
             }
+            // The name keeps its width; the place line gives way first.
+            .layoutPriority(1)
             Spacer(minLength: 6)
             if agent.stateKnown {
-                // The state is always an estimate (≈).
-                // The full state where it fits; in wider figure faces, the short one, so the
-                // tool's name never wraps.
-                ViewThatFits(in: .horizontal) {
-                    Chip(text: agent.waiting ? "≈ waiting for you" : "≈ working", style: agent.waiting ? .warn : .plain)
-                    Chip(text: agent.waiting ? "≈ waiting" : "≈ working", style: agent.waiting ? .warn : .plain)
-                        .help("Waiting for you")
-                }
+                // A status, not a figure: no ≈. The help says it is inferred.
+                Chip(text: agent.waiting ? "waiting" : "working", style: agent.waiting ? .warn : .plain).fixedSize()
+                    .help(agent.waiting ? "Waiting for you (inferred from the session and its CPU)" : "Working (inferred from the session and its CPU)")
             }
             InlineValue(shown: agent.cpu).frame(width: 52, alignment: .trailing)
             InlineValue(shown: agent.memory).frame(width: 60, alignment: .trailing)
@@ -264,7 +260,7 @@ struct WorktreeLine: View {
     var body: some View {
         HStack(spacing: 8) {
             StateDot(state: row.state)
-            Text(row.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+            WorktreeTitle(title: row.title)
             Spacer(minLength: 6)
             // The status is short and must stay whole; the title gives way.
             Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
@@ -281,6 +277,25 @@ struct WorktreeLine: View {
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// "repository / branch": only the repository gives way when space is short; the branch,
+/// which tells worktrees apart, stays whole.
+struct WorktreeTitle: View {
+    var title: String
+    var body: some View {
+        let parts = title.components(separatedBy: " / ")
+        let branch = parts.count > 1 ? parts.dropFirst().joined(separator: " / ") : title
+        HStack(spacing: 0) {
+            if parts.count > 1 {
+                Text(parts[0]).foregroundStyle(Tokens.Palette.text2).lineLimit(1).truncationMode(.tail)
+                Text(" / ").foregroundStyle(Tokens.Palette.text3).fixedSize()
+            }
+            Text(branch).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.head).layoutPriority(1)
+        }
+        .font(Tokens.Typography.bodyMedium)
+        .help(title)
     }
 }
 
@@ -311,19 +326,20 @@ struct ContainerLine: View {
             Text(row.name).font(Tokens.Typography.bodyMedium).foregroundStyle(row.running ? Tokens.Palette.text1 : Tokens.Palette.text2).lineLimit(1)
             Spacer(minLength: 6)
             if row.running {
-                VStack(alignment: .trailing, spacing: 2) {
-                    HStack(spacing: 3) {
-                        InlineValue(shown: row.memory)
-                        Text("/").foregroundStyle(Tokens.Palette.text3)
-                        InlineValue(shown: row.limit, color: Tokens.Palette.text2)
-                    }
-                    .lineLimit(1).fixedSize()
-                    UsageBar(fraction: row.fraction ?? 0, color: Tokens.Palette.memory, height: 3).frame(width: 90)
+                // One line, like every other row: the bar sits beside the figures, not under them.
+                UsageBar(fraction: row.fraction ?? 0, color: Tokens.Palette.memory, height: 3).frame(width: 36)
+                HStack(spacing: 3) {
+                    InlineValue(shown: row.memory)
+                    Text("/").foregroundStyle(Tokens.Palette.text3)
+                    InlineValue(shown: row.limit, color: Tokens.Palette.text2)
                 }
+                .lineLimit(1).fixedSize()
                 InlineValue(shown: row.cpu).frame(width: 46, alignment: .trailing)
                 IconButton(symbol: "arrow.clockwise", label: String(localized: "Restart \(row.name)…"), action: onRestart)
             } else {
                 Text("stopped").foregroundStyle(Tokens.Palette.text3)
+                // The restart button's slot, so every row has the same height.
+                Color.clear.frame(width: 28, height: 28)
             }
         }
         .font(Tokens.Typography.small)

@@ -1,13 +1,11 @@
 # macOS system monitor: product requirements and feature set
 
-Date: 2026-11-28. Status: accepted by the owner; design phase and implementation under way.
-Name: **Sightglass** (chosen 2026-11-28 at the owner's request for a name; a sight glass is the window on a machine that shows the level inside).
+Date: 2026-11-28. Status: accepted; implementation under way.
+Name: **Sightglass** (chosen 2026-11-28; a sight glass is the window on a machine that shows the level inside).
 
-How to read this document:
+## Decisions
 
-- **(owner)** marks something the owner said or chose.
-- **(call)** marks a decision made while writing; the owner can overturn any of them.
-- **(verify in M0)** marks a claim that rests on undocumented system behaviour and must be confirmed on real hardware before it is promised.
+Every decision here is the author's, made either before writing or while writing; any of them can be revisited in an issue. Section 18 lists the decisions taken after this document was accepted, with their dates. A claim marked **(verify in M0)** rests on undocumented system behaviour and had to be confirmed on real hardware before it was promised; `docs/capabilities.md` records the results.
 
 ---
 
@@ -15,7 +13,7 @@ How to read this document:
 
 Build an open-source system monitor for the current macOS that answers a question existing monitors do not: **what is using my Mac, and why**. It covers the classic vitals (CPU, GPU, memory, disk, network, battery, temperatures) and joins them with things developers run all day: containers, listening ports, git worktrees, coding agents, local AI models, coding-tool quotas, and internet quality.
 
-The owner's bar **(owner)**: significantly better than every existing open-source monitor, judged on aesthetics, productivity, precision, speed, and developer and AI tooling. It is a native macOS application, released publicly from the owner's personal GitHub.
+The author's bar: significantly better than every existing open-source monitor, judged on aesthetics, productivity, precision, speed, and developer and AI tooling. It is a native macOS application, released publicly from the author's personal GitHub.
 
 ### Why this shape
 
@@ -28,7 +26,7 @@ A benchmark of 14 open-source monitors and the main paid ones (appendix A) found
 - No project publishes independent numbers for its own overhead.
 - Stats does not accept outside pull requests.
 
-The owner chose **attribution-first** for the first release (section 5).
+The author chose **attribution-first** for the first release (section 5).
 
 ## 2. Who it is for
 
@@ -52,7 +50,7 @@ The owner chose **attribution-first** for the first release (section 5).
 
 ### Non-goals for the first release
 
-- Fan control. This is permanent, not only for the first release **(owner)**: temperatures are enough. Fan speed is shown read-only beside them **(call)** because it comes from the same source at no extra cost.
+- Fan control. This is permanent, not only for the first release: temperatures are enough. Fan speed is shown read-only beside them because it comes from the same source at no extra cost.
 - Bluetooth device batteries.
 - Desktop widgets and Control Center controls.
 - Disk health (S.M.A.R.T.).
@@ -81,7 +79,7 @@ From research on the current platform (appendix B). Items marked verified were c
 
 1. **Platform.** macOS 27.0 or later, Apple silicon only, Swift 6.4, Xcode 27.2 (verified: macOS 27 does not run on Intel).
 2. **No sandbox, no App Store.** Sensors, container sockets and per-app network data are unreachable from a sandboxed app (verified for container sockets; verify in M0 for the rest). The standard way to ship such an app is a Developer ID signed, notarised build.
-3. **No Apple Developer Program membership, ever (owner, 2026-11-29).** Sightglass is signed ad hoc and built from source; there is no Developer ID signature and no notarisation.
+3. **No Apple Developer Program membership, ever (2026-11-29).** Sightglass is signed ad hoc and built from source; there is no Developer ID signature and no notarisation.
 4. **Private interfaces.** Frequencies, temperatures, fan speeds, component power, GPU statistics and per-app network rest on undocumented interfaces that change per chip and per macOS release. Each such metric needs capability detection at start-up, an unavailable state, and a fast patch-release path.
 5. **Component power is degraded on macOS 27.** Community reports say CPU, Neural Engine and memory power counters no longer advance for ordinary apps; GPU power still does. Treat component power as best-effort (verify in M0).
 6. **No exact per-app GPU figure exists.** Show system GPU load beside an app's energy and memory, labelled as correlation.
@@ -101,7 +99,7 @@ From research on the current platform (appendix B). Items marked verified were c
 | Strength | Wins where no one competes | Familiar checklist | Smallest build |
 | Cost | Does not tick every iStat box on day one | Nothing distinctive at launch; most effort goes into per-chip sensor upkeep | The user still needs Stats beside it |
 
-**Chosen: attribution-first (owner).** The developer-only shape was dropped because it is not a replacement for the monitor the owner uses today.
+**Chosen: attribution-first.** The developer-only shape was dropped because it is not a replacement for the monitor the author uses today.
 
 ### How it is built
 
@@ -109,9 +107,9 @@ From research on the current platform (appendix B). Items marked verified were c
 |---|---|---|---|
 | Idea | A single menu bar app holds the engine; the same engine package backs the command-line tool and the optional helper | A launch agent samples and stores; the app is only a viewer over XPC | Rust or C core for sampling, Swift for UI |
 | Strength | Lowest overhead and least to go wrong; the lightest app in the benchmark is single-process | Recording survives a UI crash | Reuses existing open-source samplers |
-| Cost | Recording stops if the app is quit | Two processes, an IPC protocol, harder updates | Works against the owner's wish to use the newest Swift |
+| Cost | Recording stops if the app is quit | Two processes, an IPC protocol, harder updates | Works against the author's wish to use the newest Swift |
 
-**Chosen: one process (call).** A menu bar app runs from login anyway, so it is the recorder. The engine has no UI imports, so moving it into a separate agent later is a packaging change, not a rewrite.
+**Chosen: one process.** A menu bar app runs from login anyway, so it is the recorder. The engine has no UI imports, so moving it into a separate agent later is a packaging change, not a rewrite.
 
 ## 6. Product shape
 
@@ -182,8 +180,8 @@ Each feature is tagged **R1** (first public release, 1.0) or **Later**.
   - Agent session: a running coding agent such as Claude Code or Codex, with its child processes.
   - Model server: Ollama, LM Studio, or an MLX server.
   - Worktree: every process whose working directory is inside it.
-- **One owner per process (call).** Every process has exactly one owner, so the main list sums to the total and nothing is counted twice. Precedence: container runtime, then model server, then agent session, then app. An agent started in a terminal therefore appears as its own row, not inside the terminal app's row.
-- **Worktree is an overlay (call).** It is a second way to slice the same processes, shown as its own list with a "not in a worktree" remainder. It never adds rows to the main list.
+- **One owner per process.** Every process has exactly one owner, so the main list sums to the total and nothing is counted twice. Precedence: container runtime, then model server, then agent session, then app. An agent started in a terminal therefore appears as its own row, not inside the terminal app's row.
+- **Worktree is an overlay.** It is a second way to slice the same processes, shown as its own list with a "not in a worktree" remainder. It never adds rows to the main list.
 - **Containers** are a breakdown inside their runtime's row, using the runtime's own figures.
 - **Per-entity measures.** CPU time, memory footprint, disk bytes read and written, network bytes in and out, energy. All are computed as deltas over measured elapsed time.
 - **Stable presentation.** Lists do not reorder on every sample; an entity keeps its row until its rank changes for several samples.
@@ -192,10 +190,10 @@ Each feature is tagged **R1** (first public release, 1.0) or **Later**.
 ### 7.3 History and Timeline (R1)
 
 - Continuous recording to a local database while the app runs.
-- System vitals thin with age **(call)**: 1 second for the last hour, 10 seconds for 24 hours, 1 minute for 7 days, 15 minutes for 90 days.
-- Per-entity history is coarser **(call)**: 5 seconds for the last hour, 1 minute for 24 hours, 5 minutes for 7 days, 1 hour for 90 days.
+- System vitals thin with age: 1 second for the last hour, 10 seconds for 24 hours, 1 minute for 7 days, 15 minutes for 90 days.
+- Per-entity history is coarser: 5 seconds for the last hour, 1 minute for 24 hours, 5 minutes for 7 days, 1 hour for 90 days.
 - Per-entity history keeps the top consumers per interval by owner and sums the rest as "other". Worktree totals are stored as their own series.
-- A storage cap, 200 MB by default **(call)**, user-adjustable; the oldest fine-grained data is dropped first.
+- A storage cap, 200 MB by default, user-adjustable; the oldest fine-grained data is dropped first.
 - Timeline view with scrubbing, zoom, and jump-to-finding.
 - Export of a selected time range as JSON or CSV.
 
@@ -255,7 +253,7 @@ Phrasing by an on-device language model is **Later**. Findings must stay reprodu
 - Shows usage against the current limit window and a countdown to reset.
 - Data comes from local files first. Where a tool writes its limit window and reset time locally, that is used as is (verify in M0 for each of the three tools).
 - Where local files hold only usage logs, the default view shows an estimate from those logs, marked as estimated, with no limit or countdown.
-- **Open owner decision.** Exact limits and reset times may only be available by asking the vendor with the tool's stored sign-in. That means a keychain prompt, an undocumented endpoint, and possible exposure under the vendor's terms. Recommended **(call)**: allow it as a per-provider opt-in with a plain explanation of what is read and where it is sent; never on by default. If the owner declines, the feature stays at the estimate.
+- **Open decision.** Exact limits and reset times may only be available by asking the vendor with the tool's stored sign-in. That means a keychain prompt, an undocumented endpoint, and possible exposure under the vendor's terms. Recommended: allow it as a per-provider opt-in with a plain explanation of what is read and where it is sent; never on by default. If the author declines, the feature stays at the estimate.
 - Every figure shows its age; a failed refresh shows "stale since", not the old number as if current.
 
 **Provider status**
@@ -265,7 +263,7 @@ Phrasing by an on-device language model is **Later**. Findings must stay reprodu
 
 ### 7.7 Network and internet quality (R1)
 
-- Continuous light probe of latency, jitter and packet loss to the router and to one public target **(call)**, roughly one probe every five seconds, paused on battery saver.
+- Continuous light probe of latency, jitter and packet loss to the router and to one public target, roughly one probe every five seconds, paused on battery saver.
 - A plain quality rating derived from those numbers, with the numbers always visible.
 - DNS lookup time.
 - On-demand speed and responsiveness test using the system's own tool. It is never run automatically because it loads the connection.
@@ -302,17 +300,17 @@ Phrasing by an on-device language model is **Later**. Findings must stay reprodu
 - **Evidence one step away.** Every finding and every total opens what it is made of.
 - **Keyboard-complete** main window, including search across apps, containers, ports and worktrees.
 - **Accessible.** VoiceOver descriptions for graphs, Reduce Motion and Increase Contrast respected.
-- **English at launch**, with all text localisable and layouts that work right-to-left **(call)**.
+- **English at launch**, with all text localisable and layouts that work right-to-left.
 
 ### Screens for the design phase
 
-The design is produced with Claude Code **(owner)**. Its form **(call)**: a design system (colour, type, spacing, materials, motion) plus high-fidelity screens the owner reviews in a browser, then carried into SwiftUI. Engine work in M1 runs in parallel with it; M1 interface work starts once the menu bar item and panel designs are approved.
+The design is produced with Claude Code. Its form: a design system (colour, type, spacing, materials, motion) plus high-fidelity screens the author reviews in a browser, then carried into SwiftUI. Engine work in M1 runs in parallel with it; M1 interface work starts once the menu bar item and panel designs are approved.
 
 The design phase must cover: the menu bar item in its combined and separate forms and all three value states; the panel; each main-window area (Overview, Timeline, Apps, Developer with its four parts, AI with its three parts, Network, Insights); an entity detail view; alert rule editing; settings including the privacy page; first-run and permission prompts; the helper install flow; empty, loading, stale and unavailable states for every module.
 
 ## 9. Performance and precision budgets
 
-All figures are **(call)** and are targets to confirm or adjust after M0. There is no independent baseline in the field; the only published comparison is one vendor's test (appendix A).
+All figures are and are targets to confirm or adjust after M0. There is no independent baseline in the field; the only published comparison is one vendor's test (appendix A).
 
 | Situation | CPU, share of one core, 5-minute average | Memory |
 |---|---|---|
@@ -325,12 +323,12 @@ Further requirements:
 - **Sampling tiers.** Fast vitals every 1 second (0.5 to 5 seconds selectable). Per-process attribution every 2 seconds while a view shows it and every 5 seconds otherwise. Slow items such as disk space, battery health and worktree state every 10 to 60 seconds. Worktree disk size and speed tests only on demand or at low priority.
 - **Always recorded.** The recorder needs system vitals, per-owner attribution, worktree totals and the internet-quality probe. These run whenever the app runs.
 - **Readers stop when unused.** Everything else is read only while a visible view or an alert rule needs it: Wi-Fi detail, container statistics when no runtime is up, model servers when none is found, worktree git state, coding-tool usage.
-- **The budget wins (call).** If M0 shows that recording does not fit the budget, history resolution and the number of entities kept per interval give way first. The budget is raised only by an owner decision.
+- **The budget wins.** If M0 shows that recording does not fit the budget, history resolution and the number of entities kept per interval give way first. The budget is raised only by a deliberate decision.
 - **Adaptive.** Rates drop on battery saver and under thermal pressure.
 - **Self-measurement.** The app measures its own CPU, memory and energy and shows them. Each release publishes these figures with the method used.
 - **Timing.** Rates use measured elapsed time from a monotonic clock, never the nominal interval.
 - **Accuracy checks.** Per-app CPU and memory agree with a reference tool sampled over the same window to within 2 percentage points and 5% respectively. The test suite replays recorded fixtures per chip family.
-- **Chip support claim (call).** The only hardware on hand is a MacBook Pro with an M3 Pro (Mac15,6, 18 GB, macOS 27.2.1). A chip family counts as verified once fixtures captured on it pass the accuracy checks. On any other chip, private-source readings carry a "detected, not verified" mark. The command-line tool includes a fixture-capture command so owners of other chips can contribute; 1.0 claims verification only for families with fixtures.
+- **Chip support claim.** The only hardware on hand is a MacBook Pro with an M3 Pro (Mac15,6, 18 GB, macOS 27.2.1). A chip family counts as verified once fixtures captured on it pass the accuracy checks. On any other chip, private-source readings carry a "detected, not verified" mark. The command-line tool includes a fixture-capture command so owners of other chips can contribute; 1.0 claims verification only for families with fixtures.
 - **Start-up.** The menu bar item shows live values within 1 second of launch.
 
 ## 10. Privacy and security
@@ -346,7 +344,7 @@ Further requirements:
 
 ## 11. Technical decisions
 
-All are **(call)**.
+All are.
 
 - **Language and UI.** Swift 6.4 with strict concurrency. SwiftUI for views; AppKit status items for the menu bar, for control over fixed-width custom drawing.
 - **Structure.** One Xcode project with Swift packages:
@@ -359,20 +357,20 @@ All are **(call)**.
 - **Storage.** Fixed ring buffers in memory for live data; SQLite for history. Not SwiftData, which is a poor fit for time series.
 - **Graphs.** Canvas or Core Graphics for the menu bar and live graphs; Swift Charts for history views.
 - **Dependencies.** As few as possible. Sparkle for updates is expected.
-- **Distribution (owner, 2026-11-29).** Ad-hoc signing and building from source only; no Developer ID, no notarisation, ever. Releases are an ad-hoc signed build attached to GitHub releases plus a Homebrew formula in the owner's own tap that builds from source. Costs, to verify before the first pre-release: each user approves a downloaded copy once in System Settings under Privacy and Security; system permissions such as Location may be asked again after each update; the privileged helper may not be installable at all.
+- **Distribution (2026-11-29).** Ad-hoc signing and building from source only; no Developer ID signature and no notarisation, because both need a paid Apple Developer membership. Releases are an ad-hoc signed build attached to GitHub releases plus a Homebrew formula in the author's own tap that builds from source. Costs, to verify before the first pre-release: each user approves a downloaded copy once in System Settings under Privacy and Security; system permissions such as Location may be asked again after each update; the privileged helper may not be installable at all.
 - **Helper.** Registered through the system's service-management API and reached over XPC. Without a Developer ID it may not be installable; the app works without it and says so in Settings.
 - **Licence.** MIT.
-- **Repository.** Public on the owner's personal GitHub, with contribution guide, issue templates, and a documented way to add a metric or an integration.
+- **Repository.** Public on the author's personal GitHub, with contribution guide, issue templates, and a documented way to add a metric or an integration.
 
 ## 12. Milestones
 
 Each milestone gets its own implementation plan. Public pre-releases start at M1 so the signing and update path is proven early.
 
-Capacity is the owner working with Claude Code. No date is fixed **(call)**: milestones ship when their "done when" holds. If R1 must shrink, cut in this order **(call)**: the Apple `container` adapter, the Cursor usage adapter, alert rules beyond simple thresholds, Wi-Fi and IP detail. Attribution, history and the Timeline are never cut.
+Capacity is the author working with Claude Code. No date is fixed: milestones ship when their "done when" holds. If R1 must shrink, cut in this order: the Apple `container` adapter, the Cursor usage adapter, alert rules beyond simple thresholds, Wi-Fi and IP detail. Attribution, history and the Timeline are never cut.
 
 | | Scope | Done when |
 |---|---|---|
-| **M0. Hardware spike** (throwaway code) | On the owner's M3 Pro MacBook Pro under macOS 27.2.1, test every source marked "verify in M0": performance counters, temperature and fan readers, per-app network, helper folding, working-directory lookup, unprivileged ping, container sockets, Apple `container` output, what Claude Code, Codex and Cursor write locally about limits and resets, the new menu bar API, and sampling cost | A capability table exists; this document's feature set and budgets are confirmed or amended |
+| **M0. Hardware spike** (throwaway code) | On my M3 Pro MacBook Pro under macOS 27.2.1, test every source marked "verify in M0": performance counters, temperature and fan readers, per-app network, helper folding, working-directory lookup, unprivileged ping, container sockets, Apple `container` output, what Claude Code, Codex and Cursor write locally about limits and resets, the new menu bar API, and sampling cost | A capability table exists; this document's feature set and budgets are confirmed or amended |
 | **Design phase** | Design system and every screen in section 8 | Owner approves the designs |
 | **M1. Engine and vitals** | Engine package, core vitals, menu bar item, panel, settings basics, release build on the chosen route, updater | 0.1 pre-release installs and updates cleanly by the chosen route; budgets met for menu-bar-only |
 | **M2. Attribution and history** | Entities, per-app measures, recording, Timeline, Apps area, Insights, optional helper | 0.2: "what used the machine at time T" is answerable |
@@ -404,15 +402,17 @@ In rough priority order: desktop widgets and Control Center controls; Bluetooth 
 | Per-app network turns out unreliable | M0 decides; fallback is per-interface totals plus the helper |
 | Scope is large for one release | Milestones ship as pre-releases; each is useful alone |
 | Recording cost exceeds budget | M0 measures; tiers and top-N limits are adjustable |
-| Releasing without notarisation puts off non-developer users and blocks the helper | Accepted by the owner: building from source and approving once in System Settings are documented in the README |
+| Releasing without notarisation puts off non-developer users and blocks the helper | Accepted by the author: building from source and approving once in System Settings are documented in the README |
 | Menu bar behaviour in macOS 27 keeps changing | Avoid the known-broken calls; keep the status item code small and isolated |
 
-## 16. Open items for the owner
+## 16. Open items
 
-1. The product name.
-2. ~~Release route~~: decided 2026-11-29, ad-hoc signing and building from source only.
-3. Whether the app may use coding tools' stored sign-ins to read exact quota limits (section 7.6).
-4. Where the project lives on disk and the repository name. This file sits in the current workspace only until the repository exists.
+No item is open. Decided:
+
+1. ~~The product name~~: Sightglass.
+2. ~~Release route~~: decided 2026-11-29, ad-hoc signing and building from source only; pre-releases on GitHub through `scripts/release.sh`.
+3. ~~Coding tools' stored sign-ins~~: never read. Exact limits come from each tool itself, per tool and off by default ("Live limits"): Claude Code passes them to Sightglass as its status line, and the installed `codex` command reports Codex's.
+4. ~~Location and repository~~: `~/Developer/sightglass`, github.com/lvlohammadi/sightglass.
 
 ## 17. Left to the builder
 
@@ -428,41 +428,41 @@ In rough priority order: desktop widgets and Control Center controls; Bluetooth 
 
 ## 18. Addendum, 2026-11-28: decisions after acceptance
 
-The owner asked for the work to continue without further confirmation. These decisions were taken on that basis; all are **(call)** unless marked.
+Decisions taken after this document was accepted, in the order they were made.
 
 1. **Name.** Sightglass. The glyph is a ring with a liquid line. A search found no Mac monitor of that name; a trademark check has not been done.
-2. **Fan control is permanently out (owner).** Temperatures and fan speed are read-only.
-3. **Detail views added to R1 (owner asked for more detail).** CPU, Memory and Network each get a full detail view opened from Overview:
+2. **Fan control is permanently out.** Temperatures and fan speed are read-only.
+3. **Detail views added to R1 (asked for more detail).** CPU, Memory and Network each get a full detail view opened from Overview:
    - CPU: user and system split, load, per-core use and frequency, clusters, top owners with threads, CPU time and wakeups, power and heat.
    - Memory: composition (app, wired, compressed, cached, free), pressure and swap history, top owners with growth, leak suspects, what would free memory.
    - Network: interfaces, connections per owner with remote host, port and protocol, and per-interface throughput.
-4. **Developer scope widened (owner asked for more).** Added to R1:
+4. **Developer scope widened (widened on request).** Added to R1:
    - Worktree detail: process tree, ports, containers, disk breakdown, guarded removal.
    - Container detail: live statistics, limits, ports, mounts, log tail, processes inside.
    - Developer disk: reclaimable space in container images, volumes and build caches, and in per-project build folders.
    - Search across everything (⌘K) with actions.
    - A quick developer section in the menu bar panel.
    - Command-line tool output designed alongside the app.
-5. **Design.** Produced as a Claude Design canvas, "Sightglass Design", with sources kept in the repository under `design/`. The owner accepts that the implementation may differ in detail from the canvas as long as it is executed to the same standard.
-6. **Build tooling.** This Mac has the Swift 6.4.2 command-line toolchain but not Xcode. Until Xcode is installed, the app is built with Swift Package Manager alone and wrapped into an app bundle by a script. Anything that needs Xcode (asset catalogs, the full test runner, Instruments) waits for it.
-7. **Repository.** `sightglass` under the owner's GitHub account, created private. It becomes public at the first tagged pre-release that builds and runs, because a public repository cannot be fully withdrawn once indexed. Commits use the account's GitHub no-reply address, not a work address.
+5. **Design.** Produced as a Claude Design canvas, "Sightglass Design". The specification in the repository is `docs/DESIGN.md`; the canvas's HTML sources are kept outside the repository (owner, 2026-11-28: the repository holds only product code, tests and documentation). The author accepts that the implementation may differ in detail from the canvas as long as it is executed to the same standard.
+6. **Build tooling.** The app is built with Swift Package Manager and wrapped into an app bundle by `scripts/make-app.sh`; there is no Xcode project. Xcode 27.2 is installed since 2026-11-29 and adds the layered app icon, the String Catalog tool and Instruments; the Command Line Tools alone still build and test everything else.
+7. **Repository.** `sightglass` under the author's GitHub account, created private and public since 2026-11-29 at the owner's request, with 0.1.0-beta.2 as its first public pre-release. Commits use the account's GitHub no-reply address, not a work address, and nothing in the repository names the owner's employer or work projects.
 8. **Project location.** `~/Developer/sightglass`.
-9. **Coding-tool exact limits.** Not answered by the owner, so the recommended default stands: per-tool opt-in, off by default.
-10. **Menu bar first (owner, 2026-11-28).** The owner asked for everything to be usable from the menu bar ("I want all of it to be usable in menu bar form too"). So:
+9. **Coding-tool exact limits.** The recommended default stands: per-tool opt-in, off by default.
+10. **Menu bar first (2026-11-28).** Everything must be usable from the menu bar. So:
    - Each module can be its own menu bar item with its own full panel: CPU (with GPU), Memory, Network, Disk, Power and heat (battery, temperatures, fan speed read-only), Developer, AI. The combined item with the overview panel stays the default; the user picks which items show and in what order.
    - Every module panel has the same frame: a header with the title, a pin button that keeps the panel open as a small floating window, and a button that opens the same view in the main window; then the main figure, a live graph, the breakdown, "who is using it" (top owners), actions, and a range control.
    - The main window is secondary: nothing may require it.
-   - Design sources: `design/Panel*.dc.html`, with the `.mstrip`, `.mi`, `.pn`, `.pn-row` and `.pn-kv` classes in `design/meridian.css`.
+   - Design: the panels of the "Sightglass Design" canvas, specified in `docs/DESIGN.md` sections 7 and 16 (the canvas's HTML sources are outside the repository).
    - Build order for the interface: per-module items and panels first (CPU and Memory first), then the combined overview panel, then the main window.
-11. **M0 corrections (call, from `docs/capabilities.md`).** This Mac has 11 cores (6 efficiency, 5 performance), not 12. Interface byte counters come from the interface MIB because `getifaddrs` returns 32-bit, rounded values on macOS 27. System power and temperatures come from the SMC (read only); the battery gauge's power figure is a minute old and its temperature key is gone. CPU, Neural Engine and memory power stay unavailable, as section 4 expected.
-12. **The menu-bar-only CPU budget cannot be met at a one-second refresh on macOS 27.2 (call; needs an owner decision).** A bare AppKit app that changes one status item once a second uses 1.17% of one core on the owner's M3 Pro (measured 2026-11-29, `docs/overhead.md`): AppKit re-renders each status item into the menu bar's replicas on every change, about 12 ms of main-thread time. That alone is more than the 0.5% budget in section 9, before any sampling. Sightglass therefore keeps the one-second default (goal G5 and the design), adds a "Menu bar refresh" setting (1, 2 or 5 s) and the glyph-only form, and publishes the measured cost of each. The owner should choose between raising the menu-bar-only budget (to about 2%) or changing the default refresh.
-13. **Testing and benchmark standards (owner).** Every pure calculation has unit tests with edge cases (rates over elapsed time, counter wrap and reset, zero and negative deltas, a process that exits between samples, clock jumps, sleep gaps). Every system source has a fixture test and a live test that can be skipped off this hardware. Attribution has randomised invariant tests with a fixed seed (owners plus the remainder add up to the total). A test fails if any unavailable reading is rendered as 0. The CLI has golden-output tests for text and JSON. View models, formatters and the menu bar item's fixed widths are tested without UI. Coverage is reported in `docs/coverage.md` (target 85% of engine lines); benchmarks in `docs/benchmarks.md`; the app's own cost in `docs/overhead.md`. A budget test fails when a tick or a source regresses past its threshold.
-14. **Packages and toolchains (owner).** A Developer area that finds every package manager, shared cache, project dependency folder and toolchain version installed, sizes them exactly (each file counted once across hard links and clones), and suggests clean-ups. Built by its own module (`SightglassPackages`); design in `docs/DESIGN.md` section 8.2. Requirements for clean-up:
+11. **M0 corrections (from `docs/capabilities.md`).** This Mac has 11 cores (6 efficiency, 5 performance), not 12. Interface byte counters come from the interface MIB because `getifaddrs` returns 32-bit, rounded values on macOS 27. System power and temperatures come from the SMC (read only); the battery gauge's power figure is a minute old and its temperature key is gone. CPU, Neural Engine and memory power stay unavailable, as section 4 expected.
+12. **The menu-bar-only CPU budget cannot be met at a one-second refresh on macOS 27.2 (open).** A bare AppKit app that changes one status item once a second uses 1.17% of one core on my M3 Pro (measured 2026-11-29, `docs/overhead.md`): AppKit re-renders each status item into the menu bar's replicas on every change, about 12 ms of main-thread time. That alone is more than the 0.5% budget in section 9, before any sampling. Sightglass therefore keeps the one-second default (goal G5 and the design), adds a "Menu bar refresh" setting (1, 2 or 5 s) and the glyph-only form, and publishes the measured cost of each. The author should choose between raising the menu-bar-only budget (to about 2%) or changing the default refresh.
+13. **Testing and benchmark standards.** Every pure calculation has unit tests with edge cases (rates over elapsed time, counter wrap and reset, zero and negative deltas, a process that exits between samples, clock jumps, sleep gaps). Every system source has a fixture test and a live test that can be skipped off this hardware. Attribution has randomised invariant tests with a fixed seed (owners plus the remainder add up to the total). A test fails if any unavailable reading is rendered as 0. The CLI has golden-output tests for text and JSON. View models, formatters and the menu bar item's fixed widths are tested without UI. Coverage is reported in `docs/coverage.md` (target 85% of engine lines); benchmarks in `docs/benchmarks.md`; the app's own cost in `docs/overhead.md`. A budget test fails when a tick or a source regresses past its threshold.
+14. **Packages and toolchains.** A Developer area that finds every package manager, shared cache, project dependency folder and toolchain version installed, sizes them exactly (each file counted once across hard links and clones), and suggests clean-ups. Built by its own module (`SightglassPackages`); design in `docs/DESIGN.md` section 8.2. Requirements for clean-up:
    - Shared caches are cleaned only through the tool's own command (for example `pnpm store prune`, `npm cache clean --force`, `go clean -cache`, `brew cleanup`); the exact command is shown before it runs. A tool with no safe built-in prune is offered nothing.
    - A project folder is offered for removal only when a lockfile or manifest can rebuild it, never while a process is using it, and never source, lockfiles or anything outside the listed folder. Removal goes through a confirmation that lists the paths and total size; symlinks are resolved and anything leaving the selected root is refused.
    - Sightglass suggests and never deletes by itself. No clean-up runs in tests against the real home folder.
-15. **Signature features (owner).** The features in `docs/DESIGN.md` section 15 are part of R1: the living glyph, Rewind, Why, Normal for this Mac, Receipts, Lens, Battery impact and Share a moment. Every figure in them traces to a measurement; forecasts and inferences carry the estimate mark.
-16. **Menu bar refresh in Efficient mode (owner, 2026-11-29).** In Efficient mode the menu bar items redraw at most every 3 seconds (a slower setting, 5 s, still applies). Balanced and Detailed keep the "Menu bar refresh" setting (2 s by default). An item is redrawn only when its built content differs from what it shows. Panels and the window still update every second.
+15. **Signature features.** The features in `docs/DESIGN.md` section 15 are part of R1: the living glyph, Rewind, Why, Normal for this Mac, Receipts, Lens, Battery impact and Share a moment. Every figure in them traces to a measurement; forecasts and inferences carry the estimate mark.
+16. **Menu bar refresh in Efficient mode (2026-11-29).** In Efficient mode the menu bar items redraw at most every 3 seconds (a slower setting, 5 s, still applies). Balanced and Detailed keep the "Menu bar refresh" setting (2 s by default). An item is redrawn only when its built content differs from what it shows. Panels and the window still update every second.
 
 ## Appendix A. Benchmark summary
 

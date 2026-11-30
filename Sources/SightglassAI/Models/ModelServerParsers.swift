@@ -29,16 +29,16 @@ public enum ModelServerParsers {
         return models.compactMap { m in
             guard let name = m.name ?? m.model else { return nil }
             let held: Reading<UInt64> = m.size.flatMap { $0 >= 0 ? .measured(UInt64($0)) : nil }
-                ?? .unavailable("Ollama did not report the model's size in memory")
+                ?? .unavailable(String(localized: "Ollama did not report the model's size in memory", bundle: .sightglass))
             let expires = m.expires_at.flatMap(AITime.parseISO8601)
             let (until, kept) = untilUnload(expires, now: now, server: "Ollama")
-            let disk: Reading<UInt64> = onDisk[name].map { .measured($0) } ?? .unavailable("Not in Ollama's /api/tags listing")
+            let disk: Reading<UInt64> = onDisk[name].map { .measured($0) } ?? .unavailable(String(localized: "Not in Ollama's /api/tags listing", bundle: .sightglass))
             return LocalModel(name: name, loaded: .measured(true), sizeBytes: disk, memoryHeldBytes: held,
                               unloadsAt: kept ? nil : expires, untilUnloadSeconds: until, keptLoaded: kept,
                               contextLength: m.context_length, quantization: m.details?.quantization_level,
                               parameterSize: m.details?.parameter_size, type: nil,
                               gpuBytes: m.size_vram.flatMap { $0 >= 0 ? .measured(UInt64($0)) : nil }
-                                ?? .unavailable("Ollama did not report the GPU share"))
+                                ?? .unavailable(String(localized: "Ollama did not report the GPU share", bundle: .sightglass)))
         }
     }
 
@@ -85,16 +85,16 @@ public enum ModelServerParsers {
             let loaded: Reading<Bool> = switch m.state {
             case "loaded": .measured(true)
             case "not-loaded": .measured(false)
-            default: .unavailable("LM Studio did not say whether it is loaded")
+            default: .unavailable(String(localized: "LM Studio did not say whether it is loaded", bundle: .sightglass))
             }
             let size: Reading<UInt64> = m.size_bytes.flatMap { $0 >= 0 ? .measured(UInt64($0)) : nil }
-                ?? .unavailable("LM Studio does not report model sizes")
+                ?? .unavailable(String(localized: "LM Studio does not report model sizes", bundle: .sightglass))
             return LocalModel(name: id, loaded: loaded, sizeBytes: size,
-                              memoryHeldBytes: .unavailable("LM Studio does not report memory per model; see the server's footprint"),
-                              unloadsAt: nil, untilUnloadSeconds: .unavailable("LM Studio does not report its unload timer"),
+                              memoryHeldBytes: .unavailable(String(localized: "LM Studio does not report memory per model; see the server's footprint", bundle: .sightglass)),
+                              unloadsAt: nil, untilUnloadSeconds: .unavailable(String(localized: "LM Studio does not report its unload timer", bundle: .sightglass)),
                               keptLoaded: false, contextLength: m.loaded_context_length ?? m.max_context_length,
                               quantization: m.quantization, parameterSize: nil, type: m.type,
-                              gpuBytes: .unavailable("LM Studio does not report the GPU share"))
+                              gpuBytes: .unavailable(String(localized: "LM Studio does not report the GPU share", bundle: .sightglass)))
         }
     }
 
@@ -122,25 +122,25 @@ public enum ModelServerParsers {
         let models = list.compactMap { m -> LocalModel? in
             guard let id = m.id else { return nil }
             let size: Reading<UInt64> = m.meta?.size.flatMap { $0 >= 0 ? .measured(UInt64($0)) : nil }
-                ?? .unavailable("This server does not report model sizes")
+                ?? .unavailable(String(localized: "This server does not report model sizes", bundle: .sightglass))
             let params = m.meta?.n_params.map { String(format: "%.1fB", Double($0) / 1e9) }
             return LocalModel(name: id,
-                              loaded: isLlamaCpp ? .measured(true) : .unavailable("This server lists models it can serve, not which are in memory"),
+                              loaded: isLlamaCpp ? .measured(true) : .unavailable(String(localized: "This server lists models it can serve, not which are in memory", bundle: .sightglass)),
                               sizeBytes: size,
-                              memoryHeldBytes: .unavailable("This server does not report memory per model; see the server's footprint"),
-                              unloadsAt: nil, untilUnloadSeconds: .unavailable("This server does not report an unload timer"),
+                              memoryHeldBytes: .unavailable(String(localized: "This server does not report memory per model; see the server's footprint", bundle: .sightglass)),
+                              unloadsAt: nil, untilUnloadSeconds: .unavailable(String(localized: "This server does not report an unload timer", bundle: .sightglass)),
                               keptLoaded: false, contextLength: m.meta?.n_ctx_train, quantization: nil, parameterSize: params,
-                              type: nil, gpuBytes: .unavailable("This server does not report the GPU share"))
+                              type: nil, gpuBytes: .unavailable(String(localized: "This server does not report the GPU share", bundle: .sightglass)))
         }
         return OpenAIListing(models: models, serverName: isLlamaCpp ? "llama.cpp" : nil)
     }
 
     /// Seconds until `expires` and whether the model is kept loaded indefinitely.
     static func untilUnload(_ expires: Date?, now: Date, server: String) -> (Reading<Double>, Bool) {
-        guard let expires else { return (.unavailable("\(server) did not report when it unloads"), false) }
+        guard let expires else { return (.unavailable(String(localized: "\(server) did not report when it unloads", bundle: .sightglass)), false) }
         let remaining = expires.timeIntervalSince(now)
-        if remaining > foreverSeconds { return (.unavailable("Kept loaded until \(server) stops"), true) }
-        if remaining <= 0 { return (.unavailable("Unloading now"), false) }
+        if remaining > foreverSeconds { return (.unavailable(String(localized: "Kept loaded until \(server) stops", bundle: .sightglass)), true) }
+        if remaining <= 0 { return (.unavailable(String(localized: "Unloading now", bundle: .sightglass)), false) }
         return (.measured(remaining), false)
     }
 }

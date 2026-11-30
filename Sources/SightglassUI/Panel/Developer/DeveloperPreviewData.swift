@@ -5,6 +5,8 @@ import SightglassEngine
 /// Made-up data for previews, renders and tests. Names and paths are invented.
 enum DeveloperPreviewData {
     static let now = Date(timeIntervalSince1970: 1_795_900_000)
+    /// The home folder every fixture path sits in.
+    static let home = "/Users/dev"
     static let runtime = ContainerRuntimeEndpoint(kind: .dockerDesktop, socketPath: "/Users/dev/.docker/run/docker.sock",
                                                   resolvedPath: "/Users/dev/.docker/run/docker.sock")
 
@@ -28,11 +30,13 @@ enum DeveloperPreviewData {
                      activity: .estimated(waiting ? .waiting : .working), activityBasis: "preview")
     }
 
-    static func container(_ name: String, running: Bool, memory: UInt64, limit: UInt64, cpu: Double, project: String) -> ContainerInfo {
+    static func container(_ name: String, running: Bool, memory: UInt64, limit: UInt64, cpu: Double, project: String,
+                          ports: [UInt16] = [], health: String? = nil) -> ContainerInfo {
         ContainerInfo(id: name + String(repeating: "0", count: 52), name: name, image: "\(name):latest", state: running ? "running" : "exited",
                       statusText: running ? "Up 2 hours" : "Exited (0)", createdAt: now,
                       compose: ComposeInfo(project: project, service: name, workingDirectory: "/Users/dev/shop", configFiles: []),
-                      ports: [], bindSources: [], health: running ? "healthy" : nil, restartCount: .measured(0), oomKilled: false,
+                      ports: ports.map { PublishedPort(hostIP: "127.0.0.1", hostPort: $0, containerPort: $0, proto: "tcp") },
+                      bindSources: [], health: health ?? (running ? "healthy" : nil), restartCount: .measured(0), oomKilled: false,
                       exitCode: 0, limits: ContainerLimits(memoryBytes: nil, cpus: nil, cpuset: nil, pids: nil, restartPolicy: nil),
                       figures: running ? ContainerFigures(cpuPercent: .measured(cpu), memoryUsedBytes: .measured(memory),
                                                           memoryLimitBytes: .measured(limit), memoryPercent: .measured(Double(memory) / Double(limit) * 100),
@@ -71,6 +75,16 @@ enum DeveloperPreviewData {
         return (try? DockerClient.decodeDiskUsage(Data(json.utf8))) ?? DockerClient.emptyDisk
     }
 
+    /// A local cluster with two namespaces; the metrics API answers for one pod only.
+    static var kubernetes: KubernetesState {
+        KubernetesState(context: "kind-shop", server: "https://127.0.0.1:6443", namespaces: ["default", "shop"], pods: [
+            KubernetesPod(namespace: "shop", name: "api-7d9f8b6c5d-x2k4p", state: "Running", ready: "1/1", restarts: 0,
+                          cpu: .measured(0.012), memoryBytes: .measured(96 << 20)),
+            KubernetesPod(namespace: "shop", name: "worker-5c6b7d8e9f-q8r7s", state: "CrashLoopBackOff", ready: "0/1", restarts: 7,
+                          cpu: .unavailable("The metrics API did not answer"), memoryBytes: .unavailable("The metrics API did not answer")),
+        ])
+    }
+
     static var update: DeveloperUpdate {
         let snapshot = DeveloperSnapshot(
             takenAt: now, windowSeconds: 2,
@@ -87,9 +101,11 @@ enum DeveloperPreviewData {
             ],
             runtimes: [RuntimeState(endpoint: runtime, name: "Docker Desktop", version: "29.7.2", apiVersion: "1.55", machineCPUs: 4,
                                     machineMemoryBytes: 4_107_407_360, error: nil,
-                                    containers: [container("shop-db", running: true, memory: 420 << 20, limit: 4_107_407_360, cpu: 2.4, project: "shop"),
-                                                 container("shop-cache", running: true, memory: 14 << 20, limit: 4_107_407_360, cpu: 0.4, project: "shop"),
-                                                 container("shop-worker", running: false, memory: 0, limit: 1, cpu: 0, project: "shop")],
+                                    containers: [container("shop-db", running: true, memory: 420 << 20, limit: 4_107_407_360, cpu: 2.4, project: "shop", ports: [5432]),
+                                                 container("shop-cache", running: true, memory: 14 << 20, limit: 4_107_407_360, cpu: 0.4, project: "shop",
+                                                           ports: [6379, 6380, 6381, 16379]),
+                                                 // Stopped, with its last health check still on record: it must not read as unhealthy.
+                                                 container("shop-worker", running: false, memory: 0, limit: 1, cpu: 0, project: "shop", health: "unhealthy")],
                                     hostCost: RuntimeHostCost(cpu: .measured(0.12), memoryBytes: 4_500 << 20, energyWatts: .measured(0.3),
                                                               processCount: 11, owner: "Docker"))],
             gitUnavailableReason: nil, finishedWorkUnits: finished)

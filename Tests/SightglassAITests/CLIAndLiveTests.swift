@@ -17,8 +17,11 @@ struct AICLITests {
         #expect(throws: AICLI.Options.Problem.self) { try AICLI.Options.parse(["usage", "--speed-test", "m"]) }
         #expect(throws: AICLI.Options.Problem.self) { try AICLI.Options.parse(["status", "--provider", "nope"]) }
         #expect(throws: AICLI.Options.Problem.self) { try AICLI.Options.parse(["wat"]) }
-        let status = try AICLI.Options.parse(["status", "--provider", "anthropic"])
-        #expect(status.providers.map(\.id) == ["anthropic"])
+        // Provider status is an off-by-default connection: naming a provider is not enough.
+        #expect(throws: AICLI.Options.Problem.self) { try AICLI.Options.parse(["status", "--provider", "anthropic"]) }
+        let status = try AICLI.Options.parse(["status", "--provider", "anthropic", "--online"])
+        #expect(status.providers.map(\.id) == ["anthropic"] && status.online)
+        #expect(AICLI.help.contains("[models|usage|status|statusline]"))
         let bare = try AICLI.Options.parse([])
         #expect(bare.providers.isEmpty)
     }

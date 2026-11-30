@@ -39,6 +39,7 @@ public struct Arguments: Equatable, Sendable {
         ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
     ] + HistoryCLI.commandTable + InsightsCLI.commandTable + [
         ("serve", "Prometheus metrics on 127.0.0.1, only when started with --metrics --port <n>"),
+        ("capture", "A shareable, anonymized fixture of this Mac's readings for the replay tests"),
     ]
 
     /// Options shared by the core commands, as (flag, summary).
@@ -49,7 +50,7 @@ public struct Arguments: Equatable, Sendable {
         ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
         ("--worktrees", "top: slice by git worktree instead of by owner"),
         ("--processes", "top: one row per process (with its owner) instead of per owner"),
-        ("--sample", "vitals, top: sample here instead of reading the running app's sample or its history"),
+        ("--sample", "vitals, top: sample here instead of reading the running app's sample"),
         ("-h, --help", "Show this help"),
         ("--version", "Show the version"),
     ]

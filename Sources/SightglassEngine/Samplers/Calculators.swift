@@ -23,7 +23,7 @@ public enum CPUCalculator {
         for i in current.indices {
             let a = previous[i], b = current[i]
             guard b.user >= a.user, b.system >= a.system, b.idle >= a.idle, b.nice >= a.nice else {
-                cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable("The counter was reset during this interval")))
+                cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable(String(localized: "The counter was reset during this interval", bundle: .sightglass))))
                 skipped.insert(kind(i))
                 continue
             }
@@ -32,7 +32,7 @@ public enum CPUCalculator {
             let idle = Double(b.idle - a.idle)
             let all = user + system + idle
             guard all > 0 else {
-                cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable("No time passed between samples")))
+                cores.append(CoreUsage(index: i, kind: kind(i), usage: .unavailable(String(localized: "No time passed between samples", bundle: .sightglass))))
                 skipped.insert(kind(i))
                 continue
             }
@@ -44,7 +44,7 @@ public enum CPUCalculator {
         }
 
         func average(_ k: CoreKind) -> Reading<Double> {
-            guard let s = sums[k], s.count > 0 else { return .unavailable("No readable cores in this cluster") }
+            guard let s = sums[k], s.count > 0 else { return .unavailable(String(localized: "No readable cores in this cluster", bundle: .sightglass)) }
             let value = s.busy / Double(s.count)
             return skipped.contains(k) ? .estimated(value) : .measured(value)
         }
@@ -62,8 +62,8 @@ public enum CPUCalculator {
             performanceAverage: average(.performance),
             efficiencyAverage: average(.efficiency),
             loadAverage: load,
-            performanceFrequencyHz: .unavailable("Not read yet"),
-            efficiencyFrequencyHz: .unavailable("Not read yet"))
+            performanceFrequencyHz: .unavailable(String(localized: "Not read yet", bundle: .sightglass)),
+            efficiencyFrequencyHz: .unavailable(String(localized: "Not read yet", bundle: .sightglass)))
     }
 }
 
@@ -99,8 +99,8 @@ public enum MemoryCalculator {
         case 1: .measured(.normal)
         case 2: .measured(.warning)
         case 4: .measured(.critical)
-        case nil: .unavailable("macOS did not report a memory pressure level")
-        default: .unavailable("Unknown memory pressure level")
+        case nil: .unavailable(String(localized: "macOS did not report a memory pressure level", bundle: .sightglass))
+        default: .unavailable(String(localized: "Unknown memory pressure level", bundle: .sightglass))
         }
 
         let growth: Reading<Double>
@@ -108,7 +108,7 @@ public enum MemoryCalculator {
             if elapsedSeconds.isFinite, elapsedSeconds > 0 {
                 growth = .measured((Double(swapNow) - Double(previousSwapUsed)) / elapsedSeconds)
             } else {
-                growth = .unavailable("No time passed between samples")
+                growth = .unavailable(String(localized: "No time passed between samples", bundle: .sightglass))
             }
         } else {
             growth = .unavailable(CPUCalculator.waiting)
@@ -118,12 +118,12 @@ public enum MemoryCalculator {
             totalBytes: c.totalBytes,
             usedBytes: .measured(used), appBytes: .measured(app), wiredBytes: .measured(wired),
             compressedBytes: .measured(compressed), cachedBytes: .measured(cached), freeBytes: .measured(free),
-            usedFraction: c.totalBytes > 0 ? .measured(Double(used) / Double(c.totalBytes)) : .unavailable("Total memory is unknown"),
+            usedFraction: c.totalBytes > 0 ? .measured(Double(used) / Double(c.totalBytes)) : .unavailable(String(localized: "Total memory is unknown", bundle: .sightglass)),
             pressure: pressure,
-            swapUsedBytes: c.swapUsedBytes.map { .measured($0) } ?? .unavailable("macOS did not report swap use"),
-            swapTotalBytes: c.swapTotalBytes.map { .measured($0) } ?? .unavailable("macOS did not report swap size"),
+            swapUsedBytes: c.swapUsedBytes.map { .measured($0) } ?? .unavailable(String(localized: "macOS did not report swap use", bundle: .sightglass)),
+            swapTotalBytes: c.swapTotalBytes.map { .measured($0) } ?? .unavailable(String(localized: "macOS did not report swap size", bundle: .sightglass)),
             swapGrowthBytesPerSecond: growth)
-        vitals.otherBytes = c.totalBytes > 0 ? .estimated(other) : .unavailable("Total memory is unknown")
+        vitals.otherBytes = c.totalBytes > 0 ? .estimated(other) : .unavailable(String(localized: "Total memory is unknown", bundle: .sightglass))
         return vitals
     }
 }

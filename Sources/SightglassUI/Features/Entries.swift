@@ -9,7 +9,15 @@ import SwiftUI
 struct RewindEntry: View {
     @State private var rewind: RewindModel
     init(model: AppModel) { _rewind = State(initialValue: RewindModel.recorded(model)) }
-    var body: some View { RewindControl(model: rewind) }
+    var body: some View {
+        RewindControl(model: rewind)
+            // A Shortcut asked for a moment of the last hour: go there, paused.
+            .task(id: RewindRequest.shared.pending?.id) {
+                guard let fraction = RewindRequest.shared.take() else { return }
+                await rewind.prepare()
+                await rewind.seek(to: fraction)
+            }
+    }
 }
 
 /// Battery impact (DESIGN 15.7): draws nothing on mains power.

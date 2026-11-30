@@ -1,6 +1,6 @@
 # Capabilities on this Mac
 
-What each data source does for an unprivileged, unsandboxed process, checked by running code on the owner's Mac. Anything marked "No" is shown as unavailable (a dash with a reason) in the product, never as zero and never as a guess.
+What each data source does for an unprivileged, unsandboxed process, checked by running code on my Mac. Anything marked "No" is shown as unavailable (a dash with a reason) in the product, never as zero and never as a guess.
 
 - **Machine:** MacBook Pro `Mac15,6`, Apple M3 Pro, 11 cores (6 efficiency `cpu0` to `cpu5`, 5 performance `cpu6` to `cpu10`), 18 GB, macOS 27.2.1 (26B131).
 - **Date:** 2026-11-28.
@@ -76,7 +76,7 @@ Measured with the engine on this Mac (`sightglass top`): a two-sweep window over
 - **Cluster frequency** is not shown yet; the IOReport route works but costs about nine times the rest of the fast sample. It will be added to the CPU panel only while that panel is open.
 - **Coverage.** About 30% of processes (root and other users) cannot be read without the helper; the UI states the attributed share.
 - **Per-app network** is possible for the user's own processes through a private framework; until it is wired in, the column is a dash with a reason, never zero.
-- **Coding-tool files** are opened only after the owner allows it for that tool (asked once in the AI view, changeable in Settings › Privacy); before that the card shows a dash with the reason.
+- **Coding-tool files** are opened only after you allow it for that tool (asked once in the AI view, changeable in Settings › Privacy); before that the card shows a dash with the reason.
 - **Coding-tool quotas** come from each tool's own source where one exists (see "Coding-tool plan usage" below): Codex's app server, Claude Code's status-line payload. Cursor has none, so it shows a dash with the reason and a labelled estimate.
 
 ## Not tested yet
@@ -130,7 +130,7 @@ The two tools cannot sample at exactly the same instants, so a process whose loa
 
 - **Per-app (owner) figures** are sums of these per-process figures, so they inherit the same accuracy; `top` has no per-app view to compare with.
 - **Processes of root and other users** cannot be read by Sightglass without the optional helper, so they are not in the comparison. `sightglass top` states how many there are.
-- **Other chips.** Only this M3 Pro was checked. PRD §9 asks for recorded fixtures per chip family; the fixture-capture command does not exist yet.
+- **Other chips.** Only this M3 Pro was checked. On any other chip, private-source readings are shown as estimates (`ChipVerification`). `sightglass capture <file>` records an anonymized fixture of a Mac's readings; files under `Tests/SightglassEngineTests/Fixtures/replay/` are replayed by `FixtureReplayTests`. One fixture exists, from this M3 Pro.
 
 ## Per-process energy against top
 
@@ -164,3 +164,57 @@ Which existing sources can tell that an installed Mac app is outdated, from the 
 | Aggregators | Latest (GPL, App Store and Sparkle, last release 2025-06), MacUpdater (discontinued; data no longer kept current after 2026-01-01), Cork (a Homebrew front end), topgrade (runs updaters). | — | None offers data another app can use. | **Left out.** |
 
 Version comparison (`AppVersion`): numbers by value, pre-release words (dev, alpha, beta, rc…) below the release, missing parts as zero, builds after a comma or in parentheses compared only when the versions are equal, Homebrew revisions (`_1`) as a further number. "latest" and empty strings compare as unknown, and an unknown, equal or older version is never shown as an update.
+
+## System integration (checked 2026-11-30)
+
+| Feature | Works with SwiftPM, `make-app.sh` and an ad-hoc signature? | How |
+|---|---|---|
+| Bluetooth device batteries | **Yes, without a permission.** Apple keyboards, mice and trackpads publish `BatteryPercent` on their `AppleDeviceManagementHIDEventService` (IOKit). `system_profiler SPBluetoothDataType -json` lists connected devices with `device_batteryLevelMain`, or `…Left`, `…Right` and `…Case` for earbuds, in about 0.1 s. IOBluetooth was not used: it needs the Bluetooth permission. Devices that do not send the battery service show a dash. | `DeviceBatteryReader` |
+| Disk health (NVMe SMART) | **Yes, without elevated rights**, for the internal SSD. The SDK's NVMe SMART plug-in (`IOKit/storage/nvme/NVMeSMARTLibExternal.h`, user client on the block device with "NVMe SMART Capable") returns the NVMe health log. On an M3 Pro (APPLE SSD AP0512Z) it gave wear 3%, spare 100%, 45 °C and 2,174 hours. `system_profiler SPNVMeDataType` only says "Verified". External USB or Thunderbolt drives behind a bridge do not offer this interface. | `DiskHealthReader`, `sg_nvme_smart_read` |
+| App Intents (Shortcuts, Spotlight, Siri) | **Yes.** The actions are compiled into the app; Shortcuts finds them through `Contents/Resources/Metadata.appintents`, which Xcode writes with `appintentsmetadataprocessor`. SwiftPM's build already emits the constant values that tool reads (`SightglassApp-primary.swiftconstvalues`, with the App Intents protocol list), so `make-app.sh` runs the tool itself and copies the result into the bundle. No entitlement is needed. | `Sources/SightglassApp/Intents.swift`, `IntentBridge` |
+
+Not checked by hand: the actions appearing in the Shortcuts app and in Spotlight. That needs
+the built app registered with Launch Services (run from Applications), which was not done on
+this Mac. The metadata in the bundle lists all five actions and their phrases.
+
+### Desktop widgets and Control Center controls: blocked
+
+Not built. Packaging is not the obstacle: an extension can be built with SwiftPM (an executable
+linked with `-e _NSExtensionMain`, an `NSExtension` Info.plist with
+`com.apple.widgetkit-extension`, placed in `Contents/PlugIns` and signed before the app). The
+blockers are these:
+
+1. **The extension must be sandboxed.** Every macOS app extension runs in the App Sandbox, and
+   Xcode 27's macOS Widget Extension template turns it on (`ENABLE_APP_SANDBOX = YES`). In the
+   sandbox the widget cannot read the process table, the SMC or Sightglass's history file, so
+   it can only show what the app hands it.
+2. **Handing it data needs an App Group, and an App Group needs a Team ID.** The app and the
+   widget would share a group container. Since macOS 15, a group container is granted only
+   when the group identifier carries the signer's Team ID and the signature or provisioning
+   profile authorises it; otherwise macOS asks the user whether the app may access data from
+   other apps. An ad-hoc signature has no Team ID, and getting one needs a paid Apple Developer
+   membership (see `docs/PRD.md`, decision 3). This point is Apple's documented behaviour; it
+   was not tried here.
+3. **Not verified on this Mac.** Trying it means registering an extension with the system
+   (Launch Services and `pluginkit`), a system-wide change this project does not make on the
+   author's Mac without asking.
+
+Control Center controls (`ControlWidget`) live in the same extension and have the same
+blockers. Shortcuts and Spotlight cover the same questions without an extension (see App Intents above).
+
+## Other coding tools and local model runners (checked 2026-11-30)
+
+| Tool | Non-interactive usage source | Used |
+|---|---|---|
+| OpenCode | `opencode stats --json [--days N]` (documented `stats` command). With `--standalone` no background service is left running; 0.2 s. | Yes: tokens as OpenCode counts them; no plan limit exists. |
+| Gemini CLI | None for the plan: `/stats` is interactive; `--output-format json` reports only the call just made (and spends quota); a telemetry file needs the owner's own `telemetry.outfile` setting. | No |
+| GitHub Copilot CLI | None: AI credits and quota appear only in the interactive footer, `/statusline` (`quota`) and `/usage` (`copilot help billing`). | No |
+| Aider | None persistent: it prints a session's cost in the session; `--analytics-log` is the owner's opt-in. Not installed here. | No |
+| Zed agent | None local: usage is on the account's server. Not installed here. | No |
+| Cursor | None documented for exact limits; only an undocumented endpoint with the stored sign-in, which is not used. | Estimate only |
+| llama.cpp server | `/metrics` (with `--metrics`): `llamacpp:predicted_tokens_seconds`, `llamacpp:kv_cache_usage_ratio`. | Yes |
+| vLLM | `/metrics`: `vllm:kv_cache_usage_perc`, `vllm:generation_tokens_total` (speed from two reads). | Yes |
+| Ollama | `/api/ps`: memory, GPU share, context length; no passive speed (Test speed measures it). Unload: `keep_alive: 0`. | Yes |
+| LM Studio | `/api/v0/models`: loaded state, context length; no passive speed; no documented unload request in this API. | Yes |
+| MLX server | `/v1/models` only. | Listing |
+

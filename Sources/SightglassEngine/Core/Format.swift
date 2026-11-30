@@ -119,3 +119,22 @@ public enum Format {
         return (value < 0 ? "-" : "") + digits + out
     }
 }
+
+/// How every `sightglass` command reports a bad invocation: the problem in one line and where
+/// the help is, never the whole usage text (exit status 64).
+public enum CLIUsage {
+    public static func error(_ message: String, command: String?) -> String {
+        let name = command.map { "sightglass \($0)" } ?? "sightglass"
+        return "\(name): \(message)\nSee `\(name) --help`.\n"
+    }
+}
+
+extension CLIUsage {
+    /// Nil when `path` (with `~` expanded) is an existing folder; otherwise the one-line problem.
+    public static func folderProblem(_ flag: String, _ path: String) -> String? {
+        var isDirectory: ObjCBool = false
+        let expanded = (path as NSString).expandingTildeInPath
+        guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory) else { return "\(flag): no folder at \(path)" }
+        return isDirectory.boolValue ? nil : "\(flag): \(path) is a file, not a folder"
+    }
+}

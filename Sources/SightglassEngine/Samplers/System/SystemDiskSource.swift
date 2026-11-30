@@ -17,7 +17,7 @@ public enum PurgeableEstimate {
     ///   most likely space macOS purged, so it is subtracted; the result is an estimate until
     ///   the next real reading.
     public static func current(reading: (purgeable: Int, freeAtRead: Int)?, freeNow: Int, fresh: Bool) -> Reading<UInt64> {
-        guard let reading else { return .unavailable("macOS did not report purgeable space for this volume") }
+        guard let reading else { return .unavailable(String(localized: "macOS did not report purgeable space for this volume", bundle: .sightglass)) }
         if fresh { return .measured(UInt64(max(0, reading.purgeable))) }
         let purged = max(0, freeNow - reading.freeAtRead)
         return .estimated(UInt64(max(0, reading.purgeable - purged)))
@@ -56,7 +56,7 @@ public final class SystemDiskSpaceSource: DiskSpaceSource {
             let available = free + Int(purgeable.value ?? 0)
             return VolumeSpace(name: values.volumeName ?? mounted.lastPathComponent, mountPoint: mounted.path,
                                totalBytes: UInt64(total), availableBytes: UInt64(available),
-                               purgeableBytes: purgeable, isBoot: mounted.path == "/")
+                               purgeableBytes: purgeable, isBoot: mounted.path == "/", freeBytes: UInt64(max(0, free)))
         }
     }
 }

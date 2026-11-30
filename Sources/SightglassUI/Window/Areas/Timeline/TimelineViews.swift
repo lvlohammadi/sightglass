@@ -63,6 +63,12 @@ struct TimelineLanes: View {
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
+        .overlay {
+            RoundedRectangle(cornerRadius: Tokens.Radius.md, style: .continuous)
+                .strokeBorder(Tokens.Palette.accent, lineWidth: FocusRing.width)
+                .opacity(focused ? 1 : 0)
+                .allowsHitTesting(false)
+        }
         .onKeyPress(.leftArrow) { vm.step(-1); return .handled }
         .onKeyPress(.rightArrow) { vm.step(1); return .handled }
         .onKeyPress(.escape) { vm.releasePlayhead(); vm.clearSelection(); return .handled }

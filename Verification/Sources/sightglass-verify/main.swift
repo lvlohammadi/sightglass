@@ -34,6 +34,7 @@ let me = URL(fileURLWithPath: argv[0]).resolvingSymlinksInPath().path
 if argv.count >= 2 {
     switch argv[1] {
     case "_burn": LoadChild.burn(maxSeconds: Double(argv[safe: 2] ?? "") ?? 900)
+    case "_burn-background": LoadChild.burnInBackground(maxSeconds: Double(argv[safe: 2] ?? "") ?? 900)
     case "_hold-memory": LoadChild.holdMemory(mib: Int(argv[safe: 2] ?? "") ?? 512, maxSeconds: Double(argv[safe: 3] ?? "") ?? 900)
     case "_write-disk": LoadChild.writeDisk(folder: argv[safe: 2] ?? NSTemporaryDirectory(), mibPerSecond: Int(argv[safe: 3] ?? "") ?? 20,
                                             maxSeconds: Double(argv[safe: 4] ?? "") ?? 900)
@@ -79,7 +80,7 @@ while i < argv.count {
     func int() -> Int { let v = value(); guard let n = Int(v), n >= 0 else { fail("\(a) needs a whole number, got \(v)") }; return n }
     switch a {
     case "-h", "--help": print(usage); exit(0)
-    case "--sightglass": options.sightglass = value()
+    case "--sightglass": options.sightglass = URL(fileURLWithPath: value()).absoluteURL.standardized.path
     case "--idle": options.idleRounds = int()
     case "--load": options.loadRounds = int()
     case "--cpu-workers": options.load.cpuWorkers = int()

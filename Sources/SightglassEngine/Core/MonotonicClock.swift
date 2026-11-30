@@ -1,3 +1,4 @@
+import Foundation
 import Darwin
 
 /// A point on a monotonic clock, in nanoseconds. Only differences are meaningful.
@@ -25,6 +26,12 @@ public struct MonotonicTime: Sendable, Comparable, Hashable, Codable {
 /// The clock every rate is computed against. Injected so tests control time.
 public protocol EngineClock: Sendable {
     func now() -> MonotonicTime
+    /// Wall-clock time. It keeps running while the Mac sleeps, so its gap against `now()` shows a sleep.
+    func wallNow() -> Date
+}
+
+extension EngineClock {
+    public func wallNow() -> Date { Date() }
 }
 
 /// Monotonic time that does not advance while the Mac sleeps, so a sleep is

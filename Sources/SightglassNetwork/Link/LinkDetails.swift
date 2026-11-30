@@ -88,8 +88,8 @@ public enum LinkReader {
         if let primary, primary == wifiName, let wifi {
             primaryRate = wifi.transmitRateMbps.map { UInt64(($0 * 1e6).rounded()) }
         } else {
-            primaryRate = primary.flatMap { rates[$0] }.map { $0 > 0 ? .measured($0) : .unavailable("The driver reports no link rate") }
-                ?? .unavailable("No primary interface")
+            primaryRate = primary.flatMap { rates[$0] }.map { $0 > 0 ? .measured($0) : .unavailable(String(localized: "The driver reports no link rate", bundle: .sightglass)) }
+                ?? .unavailable(String(localized: "No primary interface", bundle: .sightglass))
         }
         return LinkDetails(
             primaryInterface: primary, primaryDisplayName: primary.flatMap { names[$0] }, wifi: wifi,
@@ -149,7 +149,7 @@ public enum LinkReader {
         } else if let name = interface.ssid() {
             ssid = .measured(name)
         } else if associated {
-            ssid = .unavailable("The network name needs Location permission")
+            ssid = .unavailable(String(localized: "The network name needs Location permission", bundle: .sightglass))
         } else {
             ssid = .unavailable(notJoined)
         }

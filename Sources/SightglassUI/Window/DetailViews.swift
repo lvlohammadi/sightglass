@@ -130,15 +130,51 @@ struct MemoryDetailView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            MemoryPanel(model: model, coordinator: coordinator)
-                .frame(width: 420)
+            VStack(spacing: 16) {
+                MemoryPanel(model: model, coordinator: coordinator)
+                MemoryPressureHour(model: model)
+            }
+            .frame(width: 420)
             VStack(alignment: .leading, spacing: 0) {
                 PanelFindings(model: model, rules: PanelFindings.memory).padding(.horizontal, 16).padding(.top, 14)
                 Text("Holding memory").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
                 OwnersTable(owners: Array(model.memoryOwners.prefix(14)), columns: [.memory, .cpu, .energy], barColor: Tokens.Palette.memory,
                             cores: model.snapshot?.machine.coreCount ?? 1, scale: model.settings.cpuScale)
+                FreeMemoryCard(model: model).padding(16).overlay(alignment: .top) { Hairline() }
             }
             .card()
+        }
+    }
+}
+
+/// The last hour of memory in use with pressure bands behind it (DESIGN 7.4).
+private struct MemoryPressureHour: View {
+    var model: AppModel
+    @State private var bands = PressureBandsModel()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Pressure, last hour").font(Tokens.Typography.h3)
+                Spacer()
+                Text("amber warning · red critical").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            }
+            ZStack {
+                PressureBandsView(levels: bands.levels)
+                Sparkline(values: Array(model.history.memoryUsedFraction.suffix(3_600)), color: Tokens.Palette.memory, ceiling: 1,
+                          slots: 3_600, lineWidth: 1.4, showsNewest: false)
+            }
+            .frame(height: 80)
+            .accessibilityElement()
+            .accessibilityLabel(String(localized: "Memory used over the last hour, with the stretches under pressure marked"))
+        }
+        .padding(16)
+        .card()
+        .task {
+            let store = model.historyStore
+            store.open()
+            let end = Date()
+            await bands.load(store.reader, range: DateInterval(start: end.addingTimeInterval(-3_600), end: end), slots: 120)
         }
     }
 }

@@ -83,7 +83,7 @@ public struct AppUpdatesChecker: Sendable {
             let installedText = e.installed.last
             let latest = "Homebrew lists this cask's version as latest; it is outdated because its download changed"
             let installed: Reading<String> = installedText.map { $0 == "latest" ? .unavailable(latest) : .measured($0) }
-                ?? .unavailable("Homebrew lists no installed version")
+                ?? .unavailable(String(localized: "Homebrew lists no installed version", bundle: .sightglass))
             let available: Reading<String> = e.current == "latest" ? .unavailable(latest) : .measured(e.current)
             // Homebrew decided it is outdated; still never show a downgrade or an equal version as an update.
             if let i = installed.value, let a = available.value, !AppVersion.isNewer(a, than: i), AppVersion.compare(a, i) != nil { continue }
@@ -190,10 +190,10 @@ public struct AppUpdatesChecker: Sendable {
             newer = false
         }
         guard newer else { return nil }
-        let installed: Reading<String> = app.shortVersion.map { .measured($0) } ?? .unavailable("The app's Info.plist has no version")
+        let installed: Reading<String> = app.shortVersion.map { .measured($0) } ?? .unavailable(String(localized: "The app's Info.plist has no version", bundle: .sightglass))
         let shown = item.shortVersion ?? item.version
         return AppUpdate(id: "feed:\(app.bundleID ?? app.path)", name: app.name, appPath: app.path, bundleID: app.bundleID, installed: installed,
-                         available: shown.map { .measured($0) } ?? .unavailable("The feed names no version"), source: .appFeed,
+                         available: shown.map { .measured($0) } ?? .unavailable(String(localized: "The feed names no version", bundle: .sightglass)), source: .appFeed,
                          sizeBytes: item.length, checkedAt: at, action: .openApp(path: app.path))
     }
 
@@ -220,9 +220,9 @@ public struct AppUpdatesChecker: Sendable {
         let isSystem = e.title.hasPrefix("macOS")
         if isSystem, let v = e.version, !AppVersion.isNewer(v, than: systemVersion) { return nil }
         let installed: Reading<String> = isSystem ? .measured(systemVersion)
-            : .unavailable("softwareupdate does not report the installed version of this item")
+            : .unavailable(String(localized: "softwareupdate does not report the installed version of this item", bundle: .sightglass))
         return AppUpdate(id: "macos:\(e.label)", name: e.title, appPath: nil, bundleID: nil, installed: installed,
-                         available: e.version.map { .measured($0) } ?? .unavailable("softwareupdate names no version"), source: .macOS,
+                         available: e.version.map { .measured($0) } ?? .unavailable(String(localized: "softwareupdate names no version", bundle: .sightglass)), source: .macOS,
                          sizeBytes: e.sizeBytes, checkedAt: at, action: .openSoftwareUpdate)
     }
 }

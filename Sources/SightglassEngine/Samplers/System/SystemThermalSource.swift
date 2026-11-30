@@ -33,7 +33,7 @@ public final class SystemThermalSource: ThermalSource {
     private let verified: Bool
 
     /// Chip families whose sensor keys were checked on real hardware.
-    static let verifiedChips = ["M3 Pro"]
+    static let verifiedChips = ChipVerification.verifiedChips
 
     public init(chip: String) {
         verified = Self.verifiedChips.contains { chip.hasSuffix($0) }
@@ -44,18 +44,18 @@ public final class SystemThermalSource: ThermalSource {
     }
 
     public func readThermal() -> ThermalVitals {
-        var vitals = ThermalVitals.unavailable("The temperature sensors could not be read")
+        var vitals = ThermalVitals.unavailable(String(localized: "The temperature sensors could not be read", bundle: .sightglass))
         vitals.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         vitals.pressure = switch ProcessInfo.processInfo.thermalState {
         case .nominal: .measured(.nominal)
         case .fair: .measured(.fair)
         case .serious: .measured(.serious)
         case .critical: .measured(.critical)
-        @unknown default: .unavailable("Unknown thermal state")
+        @unknown default: .unavailable(String(localized: "Unknown thermal state", bundle: .sightglass))
         }
 
         guard let g = prepareGroups() else {
-            vitals.fans = .unavailable("The fan controller could not be opened")
+            vitals.fans = .unavailable(String(localized: "The fan controller could not be opened", bundle: .sightglass))
             return vitals
         }
         let fanKeys = (0..<(g.fanCount ?? 0)).map { "F\($0)Ac" }
@@ -72,7 +72,7 @@ public final class SystemThermalSource: ThermalSource {
         if !cores.isEmpty {
             vitals.cpuTemperatureCelsius = reading(cores.reduce(0, +) / Double(cores.count))
         } else {
-            vitals.cpuTemperatureCelsius = .unavailable("This chip's CPU temperature sensors are not known yet")
+            vitals.cpuTemperatureCelsius = .unavailable(String(localized: "This chip's CPU temperature sensors are not known yet", bundle: .sightglass))
         }
         if !p.isEmpty { sensors.append(TemperatureSensor(name: "Performance cores", celsius: p.reduce(0, +) / Double(p.count))) }
         if !e.isEmpty { sensors.append(TemperatureSensor(name: "Efficiency cores", celsius: e.reduce(0, +) / Double(e.count))) }
@@ -82,14 +82,14 @@ public final class SystemThermalSource: ThermalSource {
             vitals.gpuTemperatureCelsius = reading(average)
             sensors.append(TemperatureSensor(name: "GPU", celsius: average))
         } else {
-            vitals.gpuTemperatureCelsius = .unavailable("This chip's GPU temperature sensors are not known yet")
+            vitals.gpuTemperatureCelsius = .unavailable(String(localized: "This chip's GPU temperature sensors are not known yet", bundle: .sightglass))
         }
         if let ssd = ssdTemperature() { sensors.append(TemperatureSensor(name: "SSD", celsius: ssd)) }
         if let hottest = battery.max() { sensors.append(TemperatureSensor(name: "Battery", celsius: hottest)) }
         vitals.sensors = sensors
 
         if g.fanCount == nil {
-            vitals.fans = .unavailable("The fan controller did not report how many fans this Mac has")
+            vitals.fans = .unavailable(String(localized: "The fan controller did not report how many fans this Mac has", bundle: .sightglass))
         } else if g.fanCount == 0 {
             vitals.fans = reading([])     // a fanless Mac: known, and empty
         } else {
@@ -98,7 +98,7 @@ public final class SystemThermalSource: ThermalSource {
                 let limits = index < g.fanLimits.count ? g.fanLimits[index] : (nil, nil)
                 return Fan(index: index, rpm: rpm, minimumRPM: limits.0, maximumRPM: limits.1)
             }
-            vitals.fans = fans.isEmpty ? .unavailable("The fans did not report their speed") : reading(fans)
+            vitals.fans = fans.isEmpty ? .unavailable(String(localized: "The fans did not report their speed", bundle: .sightglass)) : reading(fans)
         }
         return vitals
     }

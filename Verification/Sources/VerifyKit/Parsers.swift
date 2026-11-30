@@ -366,6 +366,10 @@ public struct PmsetBattery: Sendable, Equatable {
     public var state: String          // "charged", "charging", "discharging", "finishing charge", "AC attached"
     public var onAC: Bool
 
+    /// macOS counts "finishing charge" (the slow top-up near full) as charging; "charged",
+    /// "AC attached; not charging" (held back, e.g. by optimised charging) and "discharging" are not.
+    public var isCharging: Bool { state == "charging" || state == "finishing charge" }
+
     /// `pmset -g batt`.
     public static func parse(_ text: String) -> PmsetBattery? {
         let onAC = text.contains("'AC Power'")

@@ -19,6 +19,9 @@ public struct EngineSources: Sendable {
     public var clusterFrequency: (any ClusterFrequencySource)?
     /// GPU power, read only while a view asks for it (`setGPUPowerActive`).
     public var gpuPower: (any GPUPowerSource)?
+    /// Where worktrees are looked up from processes' working directories (the disk; nothing
+    /// in fixture replays, so a replay does not depend on the Mac it runs on).
+    public var files: any FileProbing = SystemFileProbe()
     /// The process whose cost is reported as the monitor's own.
     public var selfPid: Int32
 
@@ -46,6 +49,8 @@ public actor Sampler: HistoryReading {
     /// Views listing single processes; the per-process list is built only while one is open.
     private var processListViewers = 0
     private var frequencyViewers = 0
+    /// Wall-clock time of each feed's last read, to tell a sleep from a pause (`elapsed`).
+    private var lastWall: [Feed: Date] = [:]
     private var gpuPowerViewers = 0
     private var historyActive = true
     /// How many times each feed was read: for tests and the cost of a tick.
@@ -68,15 +73,15 @@ public actor Sampler: HistoryReading {
     private var aggregator = OwnerAggregator()
 
     // Latest value of every feed.
-    private var cpu = CPUVitals.unavailable("Not read yet")
+    private var cpu = CPUVitals.unavailable(String(localized: "Not read yet", bundle: .sightglass))
     private var memory: MemoryVitals
-    private var network = NetworkVitals.unavailable("Not read yet")
-    private var gpu = GPUVitals.unavailable("Not read yet")
+    private var network = NetworkVitals.unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    private var gpu = GPUVitals.unavailable(String(localized: "Not read yet", bundle: .sightglass))
     private var volumes: [VolumeSpace] = []
-    private var diskRead: Reading<Double> = .unavailable("Not read yet")
-    private var diskWrite: Reading<Double> = .unavailable("Not read yet")
-    private var battery = BatteryVitals.unavailable("Not read yet")
-    private var thermal = ThermalVitals.unavailable("Not read yet")
+    private var diskRead: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    private var diskWrite: Reading<Double> = .unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    private var battery = BatteryVitals.unavailable(String(localized: "Not read yet", bundle: .sightglass))
+    private var thermal = ThermalVitals.unavailable(String(localized: "Not read yet", bundle: .sightglass))
     private var attribution: Attribution?
     private var attributionSequence: UInt64 = 0
     private var processSweeps: UInt64 = 0
@@ -94,6 +99,7 @@ public actor Sampler: HistoryReading {
         self.clock = clock
         self.plan = plan
         self.memory = .unavailable("Not read yet", totalBytes: sources.machine.memoryBytes)
+        self.aggregator = OwnerAggregator(worktrees: WorktreeResolver(files: sources.files))
     }
 
     // MARK: Control
@@ -222,13 +228,21 @@ public actor Sampler: HistoryReading {
         guard let last = lastRead[feed] else { return (0, false) }
         let seconds = now.seconds(since: last)
         let interval = max(readInterval[feed] ?? 1, plan.interval(feed) ?? 1)
+        // The monotonic clock stops while the Mac sleeps, but some counters move during a sleep
+        // (network in Power Nap): wall time far ahead of monotonic time means the window spans a
+        // sleep, so it starts again instead of dividing a sleep's bytes by a second (a spike).
+        if let wall = lastWall[feed], clock.wallNow().timeIntervalSince(wall) - seconds > max(2, interval) {
+            return (seconds, true)
+        }
         return (seconds, seconds > interval * 5)
     }
 
     private func markRead(_ feed: Feed, now: MonotonicTime) {
         // Taken just before the source is read: the read's own duration is microseconds.
-        windows[feed] = FeedWindow(start: lastRead[feed] == nil ? nil : windows[feed]?.end, end: Date())
+        let wall = clock.wallNow()
+        windows[feed] = FeedWindow(start: lastRead[feed] == nil ? nil : windows[feed]?.end, end: wall)
         lastRead[feed] = now
+        lastWall[feed] = wall
         readInterval[feed] = plan.interval(feed) ?? 1
         readCounts[feed, default: 0] += 1
     }
@@ -244,7 +258,7 @@ public actor Sampler: HistoryReading {
         if feeds.contains(.diskIO) { sampleDiskIO(now: clock.now()) }
         if feeds.contains(.gpu) {
             markRead(.gpu, now: clock.now())
-            gpu = sources.gpu?.readGPU() ?? .unavailable("No GPU source")
+            gpu = sources.gpu?.readGPU() ?? .unavailable(String(localized: "No GPU source", bundle: .sightglass))
             if gpuPowerViewers > 0, let power = sources.gpuPower {
                 gpu.powerWatts = power.readGPUPower()
             } else {
@@ -253,7 +267,7 @@ public actor Sampler: HistoryReading {
         }
         if feeds.contains(.processes) { sampleProcesses(now: clock.now()) }
         if feeds.contains(.sensors) { sampleSensors(now: clock.now()) }
-        if feeds.contains(.battery) { markRead(.battery, now: clock.now()); battery = sources.battery?.readBattery() ?? .unavailable("No battery source") }
+        if feeds.contains(.battery) { markRead(.battery, now: clock.now()); battery = sources.battery?.readBattery() ?? .unavailable(String(localized: "No battery source", bundle: .sightglass)) }
         if feeds.contains(.diskSpace) { sampleSlow(now: clock.now()) }
         if !feeds.isDisjoint(with: Feed.vitals) {
             var resolution: [Feed: Double] = [:]
@@ -265,12 +279,13 @@ public actor Sampler: HistoryReading {
                          diskRead: diskRead, diskWrite: diskWrite, battery: battery, thermal: thermal)
         }
         sequence += 1
-        let snapshot = Snapshot(
+        // On a chip not verified yet, private-source readings are marked as estimates (PRD 9).
+        let snapshot = ChipVerification.mark(Snapshot(
             sequence: sequence, timestamp: Date(), machine: sources.machine,
             cpu: cpu, memory: memory, network: network, gpu: gpu,
             disk: DiskVitals(volumes: volumes, readBytesPerSecond: diskRead, writeBytesPerSecond: diskWrite),
             battery: battery, thermal: thermal, attribution: attribution, attributionSequence: attributionSequence,
-            selfCost: selfCost, windows: windows)
+            selfCost: selfCost, windows: windows))
         latest = snapshot
         return snapshot
     }
@@ -278,7 +293,7 @@ public actor Sampler: HistoryReading {
     private func sampleCPU(now: MonotonicTime) {
         if elapsed(.cpu, now: now).stale { previousTicks = nil }
         markRead(.cpu, now: now)
-        guard let source = sources.cpu else { cpu = .unavailable("No CPU source"); return }
+        guard let source = sources.cpu else { cpu = .unavailable(String(localized: "No CPU source", bundle: .sightglass)); return }
         do {
             let ticks = try source.readCoreTicks()
             var vitals = CPUCalculator.vitals(previous: previousTicks, current: ticks, kinds: source.coreKinds, load: source.loadAverage())
@@ -318,7 +333,7 @@ public actor Sampler: HistoryReading {
         let (seconds, stale) = elapsed(.network, now: now)
         if stale { previousInterfaces = nil }
         markRead(.network, now: now)
-        guard let source = sources.network else { network = .unavailable("No network source"); return }
+        guard let source = sources.network else { network = .unavailable(String(localized: "No network source", bundle: .sightglass)); return }
         do {
             let interfaces = try source.readInterfaces()
             network = NetworkCalculator.vitals(previous: previousInterfaces, current: interfaces, elapsedSeconds: seconds)
@@ -341,7 +356,7 @@ public actor Sampler: HistoryReading {
         if stale { previousDiskIO = nil }
         markRead(.diskIO, now: now)
         guard let source = sources.diskIO else {
-            diskRead = .unavailable("No disk activity source"); diskWrite = diskRead; return
+            diskRead = .unavailable(String(localized: "No disk activity source", bundle: .sightglass)); diskWrite = diskRead; return
         }
         do {
             let io = try source.readDiskIO()
@@ -365,7 +380,7 @@ public actor Sampler: HistoryReading {
         }
 
         // Busy cores over the same window as the sweep, for the coverage figure.
-        var busyCores: Reading<Double> = .unavailable("No CPU source")
+        var busyCores: Reading<Double> = .unavailable(String(localized: "No CPU source", bundle: .sightglass))
         var window: (start: Date, end: Date)?
         if let cpuSource = sources.cpu, let ticks = try? cpuSource.readCoreTicks() {
             let readAt = Date()
@@ -402,12 +417,12 @@ public actor Sampler: HistoryReading {
     private func sampleSensors(now: MonotonicTime) {
         let stale = elapsed(.sensors, now: now).stale
         markRead(.sensors, now: now)
-        thermal = sources.thermal?.readThermal() ?? .unavailable("No thermal source")
+        thermal = sources.thermal?.readThermal() ?? .unavailable(String(localized: "No thermal source", bundle: .sightglass))
 
         guard let source = sources.processes, let me = source.counters(for: sources.selfPid) else {
-            selfCost = SelfCost(cpu: .unavailable("The monitor could not read its own process"),
-                                footprintBytes: .unavailable("The monitor could not read its own process"),
-                                energyWatts: .unavailable("The monitor could not read its own process"))
+            selfCost = SelfCost(cpu: .unavailable(String(localized: "The monitor could not read its own process", bundle: .sightglass)),
+                                footprintBytes: .unavailable(String(localized: "The monitor could not read its own process", bundle: .sightglass)),
+                                energyWatts: .unavailable(String(localized: "The monitor could not read its own process", bundle: .sightglass)))
             previousSelf = nil
             return
         }

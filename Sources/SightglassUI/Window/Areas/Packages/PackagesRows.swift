@@ -13,8 +13,19 @@ enum PackagesRows {
             .filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
     }
 
-    static func color(_ index: Int) -> Color {
-        [Tokens.Palette.cpu, Tokens.Palette.memory, Tokens.Palette.network, Tokens.Palette.disk, Tokens.Palette.power, Tokens.Palette.gpu][index % 6]
+    /// One hue per category, spread evenly around the wheel, so no two categories share a colour
+    /// however many there are.
+    static func color(_ index: Int, of count: Int) -> Color {
+        Color(hue: hue(index, of: count), saturation: 0.58, brightness: 0.86)
+    }
+
+    static func hue(_ index: Int, of count: Int) -> Double {
+        (0.58 + Double(index) / Double(max(count, 1))).truncatingRemainder(dividingBy: 1)
+    }
+
+    /// A command or path with the home folder written as `~`, as every other path in the area.
+    static func tilde(_ text: String, home: String = DeveloperRows.displayHome) -> String {
+        text.replacingOccurrences(of: home + "/", with: "~/")
     }
 
     static let notMeasured = "Not measured"

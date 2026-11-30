@@ -29,8 +29,9 @@ public struct UsagePolicy: Sendable, Equatable {
     /// An adapter that takes longer is abandoned for this read and its last result marked stale.
     public var adapterTimeout: Duration
 
-    /// 15 minutes and 10 seconds.
-    public init(maxAge: TimeInterval = 15 * 60, adapterTimeout: Duration = .seconds(10)) {
+    /// 15 minutes and 25 seconds: longer than the Codex command's own 20-second timeout, so a
+    /// slow first answer from `codex app-server` is waited for instead of cut off as "unknown".
+    public init(maxAge: TimeInterval = 15 * 60, adapterTimeout: Duration = .seconds(25)) {
         self.maxAge = maxAge; self.adapterTimeout = adapterTimeout
     }
 }
@@ -62,7 +63,8 @@ public actor CodingToolUsageReader {
     public static func defaultAdapters(home: String = NSHomeDirectory(), policy: UsagePolicy = UsagePolicy()) -> [any CodingToolAdapter] {
         [ClaudeCodeAdapter(home: home, maxAge: policy.maxAge),
          CodexAdapter(home: home, maxAge: policy.maxAge, cli: CodexCLISource()),
-         CursorAdapter(home: home)]
+         CursorAdapter(home: home),
+         OpenCodeAdapter(home: home)]
     }
 
     /// One read of every tool. `agents` come from `SightglassDeveloper` and are linked by tool.
@@ -131,7 +133,7 @@ public actor CodingToolUsageReader {
         }
         usage.estimates = usage.estimates.map { e in
             var e = e
-            e.totals = .unavailable("Stale since \(AITime.clock(usage.readAt)): \(reason.lowercasedFirst)")
+            e.totals = .unavailable(String(localized: "Stale since \(AITime.clock(usage.readAt)): \(reason.lowercasedFirst)", bundle: .sightglass))
             return e
         }
         usage.notes.append(reason)

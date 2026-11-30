@@ -23,8 +23,9 @@ import Testing
     }
 
     @Test func publicAddressIsOffByDefaultAndMakesNoCall() async throws {
-        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.public"))
-        defaults.removePersistentDomain(forName: "sightglass.test.public")
+        // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
+        let suite = "sightglass.test.public.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
         let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults)
         #expect(!explorer.publicSettings.enabled)
         await explorer.lookUpPublicAddress()
@@ -39,7 +40,7 @@ import Testing
         #expect(explorer.publicAddress.reason == "Not looked up yet")
         let again = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults)
         #expect(again.publicSettings == PublicAddressSettings(enabled: true, url: NetworkExplorer.services[0].url))
-        defaults.removePersistentDomain(forName: "sightglass.test.public")
+        defaults.removePersistentDomain(forName: suite)
     }
 
     @Test func privacyControls() {
@@ -56,9 +57,8 @@ import Testing
 
 @MainActor @Suite struct NetworkPrivacyPersistenceTests {
     @Test func privacyChoicesSurviveARelaunchAndTravelInExport() throws {
-        let name = "sightglass.test.privacy"
+        let name = "sightglass.test.privacy.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
-        defaults.removePersistentDomain(forName: name)
         let model = NetworkPanelModel(source: FakeNetworkSource(), defaults: defaults)
         #expect(model.privacy.siteHistory == .hours(24))
         model.privacy.siteHistory = .off
@@ -76,9 +76,8 @@ import Testing
 
 @MainActor @Suite struct PublicAddressSwitchTests {
     @Test func oneStoredValueTwoPlacesToChangeIt() throws {
-        let name = "sightglass.test.publicswitch"
+        let name = "sightglass.test.publicswitch.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
-        defaults.removePersistentDomain(forName: name)
         let outbound = OutboundConnections(defaults: defaults)
         let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults, outbound: outbound)
         #expect(!explorer.publicSettings.enabled)
@@ -91,9 +90,8 @@ import Testing
     }
 
     @Test func anEarlierSwitchIsAdoptedOnce() throws {
-        let name = "sightglass.test.publiclegacy"
+        let name = "sightglass.test.publiclegacy.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
-        defaults.removePersistentDomain(forName: name)
         defaults.set(true, forKey: NetworkExplorer.legacyEnabledKey)
         let outbound = OutboundConnections(defaults: defaults)
         let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults, outbound: outbound)

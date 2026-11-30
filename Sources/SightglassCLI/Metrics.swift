@@ -202,7 +202,7 @@ public enum MetricsCLI {
             guard let parsed = try parse(argv) else { print(usage); return 0 }
             options = parsed
         } catch {
-            FileHandle.standardError.write(Data("sightglass: \(error)\n\n\(usage)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error("\(error)", command: command).utf8))
             return 64
         }
         let latest = LatestSnapshot()

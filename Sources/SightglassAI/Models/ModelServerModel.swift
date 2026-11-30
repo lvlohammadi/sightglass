@@ -84,6 +84,11 @@ public struct LocalModel: Sendable, Codable, Equatable, Identifiable {
     public var type: String?
     /// Part of `memoryHeldBytes` on the GPU, as reported (Ollama: `size_vram`).
     public var gpuBytes: Reading<UInt64>
+    /// Generation speed the server reports while serving (llama.cpp `/metrics`; vLLM's token
+    /// counter over the last two reads). Unavailable for servers that report none.
+    public var tokensPerSecond: Reading<Double> = .unavailable("This server reports no generation speed")
+    /// Share of the context (KV cache) in use, 0…1, as the server reports it (llama.cpp, vLLM `/metrics`).
+    public var contextInUse: Reading<Double> = .unavailable("This server reports no context use")
 }
 
 /// The server's own processes on this Mac, from the engine's process data.
@@ -134,4 +139,31 @@ public struct ModelServersReport: Sendable, Codable, Equatable {
     public var noneFoundReason: String?
     /// When this report was made.
     public var takenAt: Date
+
+    /// A report.
+    public init(servers: [ModelServer], systemGPU: Reading<Double>, systemGPUNote: String, noneFoundReason: String?, takenAt: Date) {
+        self.servers = servers; self.systemGPU = systemGPU; self.systemGPUNote = systemGPUNote
+        self.noneFoundReason = noneFoundReason; self.takenAt = takenAt
+    }
+}
+
+extension LocalModel {
+    /// Decodes records written before `tokensPerSecond` and `contextInUse` existed.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        loaded = try c.decode(Reading<Bool>.self, forKey: .loaded)
+        sizeBytes = try c.decode(Reading<UInt64>.self, forKey: .sizeBytes)
+        memoryHeldBytes = try c.decode(Reading<UInt64>.self, forKey: .memoryHeldBytes)
+        unloadsAt = try c.decodeIfPresent(Date.self, forKey: .unloadsAt)
+        untilUnloadSeconds = try c.decode(Reading<Double>.self, forKey: .untilUnloadSeconds)
+        keptLoaded = try c.decode(Bool.self, forKey: .keptLoaded)
+        contextLength = try c.decodeIfPresent(Int.self, forKey: .contextLength)
+        quantization = try c.decodeIfPresent(String.self, forKey: .quantization)
+        parameterSize = try c.decodeIfPresent(String.self, forKey: .parameterSize)
+        type = try c.decodeIfPresent(String.self, forKey: .type)
+        gpuBytes = try c.decode(Reading<UInt64>.self, forKey: .gpuBytes)
+        tokensPerSecond = try c.decodeIfPresent(Reading<Double>.self, forKey: .tokensPerSecond) ?? tokensPerSecond
+        contextInUse = try c.decodeIfPresent(Reading<Double>.self, forKey: .contextInUse) ?? contextInUse
+    }
 }

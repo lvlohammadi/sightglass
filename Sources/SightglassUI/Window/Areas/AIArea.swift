@@ -8,7 +8,7 @@ struct AIArea: View {
     var feed: AIPanelModel = .shared
 
     var body: some View {
-        let snapshot = model.ai.value ?? feed.snapshot
+        let snapshot = feed.displayed(model.ai.value)
         let now = snapshot?.takenAt ?? Date()
         let tools = (snapshot?.usage ?? []).filter(\.installed)
         VStack(alignment: .leading, spacing: 16) {
@@ -23,7 +23,9 @@ struct AIArea: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            AIEstimatesSection(tools: tools, now: now)
+            // Tokens only for tools whose files may be read; nothing is drawn for the others.
+            let allowed = tools.filter { feed.consent.isAllowed($0.tool) }
+            if !allowed.isEmpty { AIEstimatesSection(tools: allowed, now: now) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .onAppear { model.ai.activate(); feed.activate() }
@@ -60,7 +62,7 @@ struct AIEstimatesSection: View {
                         HStack(spacing: 10) {
                             Text(Self.label(e)).foregroundStyle(Tokens.Palette.text2).frame(width: 120, alignment: .leading)
                             if let t = e.totals.value {
-                                Text("≈ \(Format.grouped(t.messages)) msgs").monospacedDigit()
+                                Text("\(e.totals.isEstimated ? "≈ " : "")\(Format.grouped(t.messages)) msgs").monospacedDigit()
                                 Text("in \(Format.grouped(t.inputTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
                                 Text("out \(Format.grouped(t.outputTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
                                 Text("cache write \(Format.grouped(t.cacheWriteTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text3)
@@ -74,7 +76,8 @@ struct AIEstimatesSection: View {
                         }
                         .font(.system(size: 12))
                         .lineLimit(1)
-                        .help("Counted from this Mac's logs; the plan also counts other devices")
+                        .help(e.totals.isEstimated ? String(localized: "Counted from this Mac's logs; the plan also counts other devices")
+                              : String(localized: "As \(tool.tool.displayName) itself counts them"))
                     }
                 }
                 .padding(10)

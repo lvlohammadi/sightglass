@@ -5,7 +5,7 @@ import SightglassHistory
 import SwiftUI
 
 @MainActor
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions, IntentBridge.Host {
     public override init() { super.init() }
     private var model: AppModel!
     /// Answers `sightglass vitals` and `top` with the sample this app shows (`LiveSnapshotExchange`).
@@ -25,6 +25,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         model = AppModel(settings: settings, sampler: DemoMode.isOn ? DemoMode.sampler() : Sampler(sources: .withNetwork()))
         panels = PanelCoordinator(model: model)
         panels.actions = self
+        // Shortcuts, Spotlight and Siri ask this running copy (App Intents in the app target).
+        IntentBridge.host = self
         statusBar = StatusBarController(model: model, panels: panels, actions: self)
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
@@ -36,6 +38,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         liveResponder?.start()
         // First launch: what Sightglass reads, the menu bar choice, permissions.
         if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
+        // Settings sync through a folder, when the user turned it on (Settings › General › Sync).
+        if !DemoMode.isOn, !arguments(contains: "--render") { SettingsSync.shared.start() }
         // Asks once a day whether a newer release exists, when the user left that on.
         UpdateChecker.shared.start()
         // App updates (Packages › Updates): looks hourly whether a check is due; nothing while every source is off.
@@ -56,7 +60,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             model.historyStore.startRecording(from: model.sampler, configuration: configuration)
             // Per-app network traffic goes into the same history; per-site traffic is saved beside it.
             if let store = model.historyStore.usageWriter {
-                NetworkHistoryRecorder.shared.start { await store.record($0) }
+                NetworkHistoryRecorder.shared.start(attribution: { [weak model] in model?.snapshot?.attribution }) { await store.record($0) }
                 // Internet quality, continuously at a low rate that follows the performance mode.
                 let quality = QualityRecorder(write: { sample, marker in
                     if let sample { await store.record(sample) }
@@ -69,7 +73,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             alerts = AlertNotifier(history: model.historyStore)
             alerts?.start()
             // Provider status, when the owner turned it on, keeps reading and notifies on incidents.
-            if UserDefaults.standard.bool(forKey: AIPanelModel.providerStatusKey) { AIPanelModel.shared.resume() }
+            if OutboundConnections.shared.isOn(.providerStatus) { AIPanelModel.shared.resume() }
         }
 
         let arguments = ProcessInfo.processInfo.arguments
@@ -104,6 +108,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     private func arguments(contains flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
+
+    // MARK: App Intents
+
+    var intentModel: AppModel? { model }
+    func intentOpenPanel(_ module: Module) { panels.show(module, anchor: statusBar.anchor(for: module)) }
+    func intentOpenWindow(_ area: WindowArea) { openWindow(area) }
 
     public func applicationWillTerminate(_ notification: Notification) {
         // Flush what the recorder holds; the main thread waits, so the flush must not need it.

@@ -70,6 +70,7 @@ struct PanelBlockView: View {
         case .facts(let m): FactsBlockView(module: m, model: model)
         case .finding: FindingBlockView(model: model)
         case .internet: InternetBlockView()
+        case .devices: DeviceBatteriesView()
         case .essentials: EssentialsLine(snapshot: model.snapshot)
         case .selfCost: SelfCostBlock(model: model)
         }
@@ -134,7 +135,11 @@ private struct ModuleSummaryBlock: View {
             let note = module == .developer
                 ? String(localized: "\(count) agents") + (containers ? String(localized: " · containers") : "")
                 : String(localized: "\(count) model servers")
+            // An AI provider incident (provider status is off by default) badges the AI row.
+            let incident = module == .ai && AIPanelModel.shared.providers.contains(where: \.needsAttention)
             VitalCard(module: module.module, title: module.title, note: note,
+                      chip: incident ? Chip(text: String(localized: "Incident"), style: .warn) : nil,
+                      chipHelp: String(localized: "An AI provider's status page reports an incident"),
                       shown: CPUFigures.owner(cpu, cores: s?.machine.coreCount ?? 1, scale: model.settings.cpuScale), level: nil,
                       sub: String(localized: "CPU now"), values: [], color: module == .developer ? Tokens.Palette.cpu : Tokens.Palette.gpu,
                       coordinator: coordinator, graphHeight: 0)

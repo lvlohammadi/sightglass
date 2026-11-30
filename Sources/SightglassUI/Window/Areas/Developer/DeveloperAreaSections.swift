@@ -30,12 +30,16 @@ struct WorktreesTable: View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Worktrees")
             if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
-                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 56, .trailing),
-                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing), ("DERIVED", 70, .trailing), ("PROCS", 44, .trailing)])
+                // DerivedData is a column only when some worktree has it; an empty column says nothing.
+                let derived = worktrees.contains { !$0.derivedData.isEmpty }
+                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 64, .trailing),
+                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing)]
+                            + (derived ? [("DERIVED", 70, .trailing)] : []) + [("PROCS", 44, .trailing)])
                 VStack(spacing: 0) {
                     ForEach(worktrees) { w in
                         let selected = selection == .worktree(w.path)
-                        Button { selection = .worktree(w.path) } label: {
+                        // A second click on the selected row closes the detail.
+                        Button { selection = selected ? nil : .worktree(w.path) } label: {
                             HStack(spacing: 10) {
                                 VStack(alignment: .leading, spacing: 0) {
                                     Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
@@ -43,11 +47,13 @@ struct WorktreesTable: View {
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 InlineValue(shown: Shown.from(w.changedFiles) { String($0) }).frame(width: 64, alignment: .trailing)
-                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 56, alignment: .trailing)
+                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 64, alignment: .trailing)
                                 InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
                                     .frame(width: 84, alignment: .trailing)
                                 InlineValue(shown: .bytes(w.size)).frame(width: 70, alignment: .trailing)
-                                InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                if derived {
+                                    InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                }
                                 Text(String(w.activity.processes.count)).foregroundStyle(Tokens.Palette.text2).frame(width: 44, alignment: .trailing)
                             }
                             .font(Tokens.Typography.small).monospacedDigit()
@@ -65,10 +71,12 @@ struct WorktreesTable: View {
         }
     }
 
-    private func aheadBehind(_ w: Worktree) -> String {
+    static func aheadBehind(_ w: Worktree) -> String {
         guard let a = w.ahead.value, let b = w.behind.value else { return "—" }
-        return "\(a) \(b)"
+        return "↑\(a) ↓\(b)"
     }
+
+    private func aheadBehind(_ w: Worktree) -> String { Self.aheadBehind(w) }
 }
 
 struct AgentCards: View {
@@ -84,8 +92,8 @@ struct AgentCards: View {
                                 Text(a.tool).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                                 Spacer()
                                 if let state = a.activity.value {
-                                    Chip(text: state == .waiting ? "≈ waiting for you" : "≈ working", style: state == .waiting ? .warn : .plain)
-                                        .help(a.activityBasis)
+                                    Chip(text: state == .waiting ? "waiting" : "working", style: state == .waiting ? .warn : .plain)
+                                        .help("Inferred: \(a.activityBasis)")
                                 }
                             }
                             Text(DeveloperRows.shortPath(a.worktree ?? a.workingDirectory)).font(Tokens.Typography.small)
@@ -152,8 +160,10 @@ struct ContainersTable: View {
                             InlineValue(shown: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? ""), unit: "%") { Format.fixed($0, decimals: 1) })
                                 .frame(width: 54, alignment: .trailing)
                             InlineValue(shown: .bytes(c.figures?.memoryUsedBytes ?? .unavailable(c.figuresUnavailableReason ?? ""))).frame(width: 70, alignment: .trailing)
-                            Text(c.ports.map { String($0.hostPort) }.joined(separator: ",")).foregroundStyle(Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
-                            Text(c.health ?? "").foregroundStyle(c.health == "unhealthy" ? Tokens.Palette.crit : Tokens.Palette.text3).frame(width: 64, alignment: .trailing)
+                            Text(ContainersTable.portsText(c)).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize().frame(minWidth: 110, alignment: .trailing)
+                                .help(c.ports.map(\.dockerText).joined(separator: "\n"))
+                            let health = ContainersTable.health(c)
+                            Text(health ?? "").foregroundStyle(health == "unhealthy" ? Tokens.Palette.crit : Tokens.Palette.text3).frame(width: 64, alignment: .trailing)
                             if c.state == "running", let runtime {
                                 IconButton(symbol: "arrow.clockwise", label: String(localized: "Restart \(c.name)…")) { onRestart(c, runtime.endpoint) }
                             } else { Color.clear.frame(width: 28, height: 28) }
@@ -162,10 +172,60 @@ struct ContainersTable: View {
                         .padding(.horizontal, 10).padding(.vertical, 3)
                         .background(selection == .container(c.id) ? Tokens.Palette.accent.opacity(0.14) : .clear)
                         .contentShape(Rectangle())
-                        .onTapGesture { selection = .container(c.id) }
+                        .onTapGesture { selection = selection == .container(c.id) ? nil : .container(c.id) }
                         .contextMenu {
                             if let runtime { ContainerActionButtons(id: c.id, name: c.name, running: c.state == "running", runtime: runtime.endpoint, request: request) }
                         }
+                        Hairline()
+                    }
+                }
+                .card(radius: 12)
+            }
+        }
+    }
+}
+
+extension ContainersTable {
+    /// Health is a running container's: a stopped one keeps its last health check, which no longer applies.
+    static func health(_ c: ContainerInfo) -> String? { c.state == "running" ? c.health : nil }
+
+    /// The host ports, at most two and a count; the full list is in the cell's help.
+    static func portsText(_ c: ContainerInfo) -> String {
+        let ports = c.ports.map { String($0.hostPort) }
+        return ports.count <= 2 ? ports.joined(separator: ", ") : ports.prefix(2).joined(separator: ", ") + " +\(ports.count - 2)"
+    }
+}
+
+/// The current Kubernetes context through `kubectl`: namespaces and pods with state, and CPU and
+/// memory when the metrics API answers. Absent when `kubectl` is not installed.
+struct KubernetesSection: View {
+    var state: KubernetesState
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SectionTitle(title: String(localized: "Kubernetes")) {
+                Text("\(state.context) · \(state.namespaces.count) namespaces").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+            }
+            if let reason = state.unreadReason {
+                EmptyLine(text: reason)
+            } else if state.pods.isEmpty {
+                EmptyLine(text: String(localized: "No pods."))
+            } else {
+                TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
+                                      ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
+                VStack(spacing: 0) {
+                    ForEach(state.pods) { p in
+                        HStack(spacing: 10) {
+                            Text(p.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.namespace).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 100, alignment: .leading)
+                            Text(p.state).foregroundStyle(p.state == "Running" || p.state == "Succeeded" ? Tokens.Palette.text2 : Tokens.Palette.crit)
+                                .lineLimit(1).frame(width: 130, alignment: .leading)
+                            Text(p.ready).frame(width: 50, alignment: .trailing)
+                            Text(String(p.restarts)).foregroundStyle(p.restarts > 0 ? Tokens.Palette.warn : Tokens.Palette.text2).frame(width: 70, alignment: .trailing)
+                            InlineValue(shown: Shown.from(p.cpu, unit: "%") { Format.cpuPercent($0) }).frame(width: 60, alignment: .trailing)
+                            InlineValue(shown: .bytes(p.memoryBytes)).frame(width: 70, alignment: .trailing)
+                        }
+                        .font(Tokens.Typography.small).monospacedDigit()
+                        .padding(.horizontal, 10).padding(.vertical, 5)
                         Hairline()
                     }
                 }
@@ -294,15 +354,28 @@ struct ReceiptCard: View {
 struct RuntimeDiskSection: View {
     var rows: [RuntimeDiskRow]
     var loaded: Bool
+    /// The last prune's command and output.
+    var output: [String] = []
+    var running = false
+    /// Asks for a prune (it is confirmed first); nil offers none.
+    var prune: ((PruneKind, ContainerRuntimeEndpoint, String?) -> Void)? = nil
+
+    /// The docker command line, when installed; prunes run through it.
+    static func docker(exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
+        DeveloperOpener.dockerPaths.first(where: exists)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle("Runtime disk")
-            if !loaded { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
+            if !loaded && rows.isEmpty { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
             else if rows.isEmpty { EmptyLine(text: String(localized: "No container runtime found.")) }
             ForEach(rows) { row in
                 Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
                 if let disk = row.disk.value {
-                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)])
+                    let offered = prune != nil && row.runtime.kind != .appleContainer
+                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)]
+                                + (offered ? [("", 64, .trailing)] : []))
                     VStack(spacing: 0) {
                         ForEach(disk.categories, id: \.name) { c in
                             HStack(spacing: 10) {
@@ -311,6 +384,16 @@ struct RuntimeDiskSection: View {
                                 Text(String(c.active)).foregroundStyle(Tokens.Palette.text2).frame(width: 60, alignment: .trailing)
                                 InlineValue(shown: Shown.from(c.size) { Format.diskBytes($0).text }).frame(width: 90, alignment: .trailing)
                                 InlineValue(shown: Shown.from(c.reclaimable) { Format.diskBytes($0).text }).frame(width: 100, alignment: .trailing)
+                                if offered {
+                                    let kind = PruneKind.allCases.first { $0.title == c.name }
+                                    let free = c.reclaimable.value ?? 0
+                                    Button("Clean…") { if let kind { prune?(kind, row.runtime, Format.diskBytes(free).text) } }
+                                        .buttonStyle(.plain).foregroundStyle(Tokens.Palette.accentText)
+                                        .disabled(kind == nil || free == 0 || running || Self.docker() == nil)
+                                        .opacity(kind == nil || free == 0 ? 0.35 : 1)
+                                        .help(Self.docker() == nil ? "The docker command line is not installed" : "Shows the exact prune command first")
+                                        .frame(width: 64, alignment: .trailing)
+                                }
                             }
                             .font(Tokens.Typography.small).monospacedDigit().padding(.horizontal, 10).padding(.vertical, 4)
                             Hairline()
@@ -326,6 +409,13 @@ struct RuntimeDiskSection: View {
                 } else {
                     InlineValue(shown: .dash(row.disk.reason ?? "")).padding(.horizontal, 4)
                 }
+            }
+            if !output.isEmpty {
+                // The prune's own output, line by line as it runs: nothing happens out of sight.
+                Text(output.suffix(60).joined(separator: "\n"))
+                    .font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8).background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
             }
         }
     }

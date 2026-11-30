@@ -63,6 +63,8 @@ public actor CodexAdapter: CodingToolAdapter {
         guard fm.fileExists(atPath: sessions) || fm.fileExists(atPath: archived) else {
             return .notInstalled(tool, looked: [sessions, archived], at: now)
         }
+        // Codex's own command answers while the logs are read, not after them.
+        async let cliRead = cli?.report(now: now)
         // The newest limits may sit in an old session that was resumed, so limits look at every
         // file; usage only needs files touched within the last 7 days.
         let horizon = now.addingTimeInterval(-7 * 86_400)
@@ -89,7 +91,7 @@ public actor CodexAdapter: CodingToolAdapter {
         var notes: [String] = []
         var days: [CodexCLIReport.Day] = []
         var daysAt: Date?
-        if let cli, let read = await cli.report(now: now) {
+        if let cli, let read = await cliRead {
             switch read.result {
             case .success(let report):
                 plan = report.plan
@@ -136,7 +138,7 @@ public actor CodexAdapter: CodingToolAdapter {
         case let m?: (slot, m.truncatingRemainder(dividingBy: 1440) == 0 ? "\(Int(m / 1440))-day" : "\(Int(m))-minute")
         case nil: (slot, slot == "primary" ? "Primary" : "Secondary")
         }
-        let reading: Reading<Double> = w.usedPercent.map { .measured($0 / 100) } ?? .unavailable("Codex wrote no percentage")
+        let reading: Reading<Double> = w.usedPercent.map { .measured($0 / 100) } ?? .unavailable(String(localized: "Codex wrote no percentage", bundle: .sightglass))
         return LimitWindow(id: id, label: label, lengthSeconds: minutes.map { $0 * 60 },
                            used: .judge(reading, asOf: asOf, now: now, maxAge: maxAge, validUntil: w.resetsAt),
                            resetsAt: w.resetsAt, countdownSeconds: LimitArithmetic.countdown(to: w.resetsAt, now: now))

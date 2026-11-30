@@ -75,8 +75,9 @@ final class FakeAISource: AIFeedSource {
 
 @MainActor @Suite struct AIEndpointTests {
     @Test func addRemoveRefuseRememberAndMerge() async throws {
-        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.endpoints"))
-        defaults.removePersistentDomain(forName: "sightglass.test.endpoints")
+        // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
+        let suite = "sightglass.test.endpoints.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
         let model = AIPanelModel(source: FakeAISource(), defaults: defaults)
         #expect(model.endpoints.isEmpty)
         #expect(model.addEndpoint(kind: .ollama, host: "127.0.0.1", port: "11500") == nil)
@@ -93,6 +94,6 @@ final class FakeAISource: AIFeedSource {
         #expect(restored.endpoints.map(\.id) == ["ollama@127.0.0.1:11500"])
         restored.removeEndpoint("ollama@127.0.0.1:11500")
         #expect(AIPanelModel(source: FakeAISource(), defaults: defaults).endpoints.isEmpty)
-        defaults.removePersistentDomain(forName: "sightglass.test.endpoints")
+        defaults.removePersistentDomain(forName: suite)
     }
 }

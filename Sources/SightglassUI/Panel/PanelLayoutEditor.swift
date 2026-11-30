@@ -231,7 +231,7 @@ extension PanelBlock.Kind {
             case .network: .network
             case .energy: .power
             }
-        case .finding, .internet, .essentials, .selfCost: nil
+        case .finding, .internet, .devices, .essentials, .selfCost: nil
         }
     }
 
@@ -243,6 +243,7 @@ extension PanelBlock.Kind {
         case .facts: "list.dash"
         case .finding: "exclamationmark.bubble"
         case .internet: "wifi"
+        case .devices: "headphones"
         case .essentials: "thermometer.medium"
         case .selfCost: "gauge.with.dots.needle.33percent"
         }

@@ -7,10 +7,12 @@ import SwiftUI
 final class ShellGallery: GalleryEntries {
     override class var entries: [GalleryEntry] {
         [
-            GalleryEntry("shell-first-run", size: CGSize(width: 460, height: 640), frame: .window) { context in
+            GalleryEntry("shell-first-run", size: CGSize(width: 460, height: 640), frame: .window, fit: true,
+                         configure: FirstRunFlow.style) { context in
                 FirstRunView(settings: context.model.settings, connections: OutboundConnections(defaults: Self.scratch), done: {})
             },
-            GalleryEntry("shell-first-run-rtl", size: CGSize(width: 460, height: 640), frame: .window) { context in
+            GalleryEntry("shell-first-run-rtl", size: CGSize(width: 460, height: 640), frame: .window, fit: true,
+                         configure: FirstRunFlow.style) { context in
                 FirstRunView(settings: context.model.settings, connections: OutboundConnections(defaults: Self.scratch), done: {})
                     .environment(\.layoutDirection, .rightToLeft)
             },
@@ -31,7 +33,7 @@ final class ShellGallery: GalleryEntries {
                 let summary = Self.lensSample(context.model)
                 LensCard(summary: summary, icon: summary.usage?.owner.bundlePath.map { NSWorkspace.shared.icon(forFile: $0) })
             },
-            GalleryEntry("shell-update", size: CGSize(width: 420, height: 250), frame: .window) { _ in
+            GalleryEntry("shell-update", size: CGSize(width: 420, height: 250), frame: .window, fit: true) { _ in
                 VStack(alignment: .leading, spacing: 16) {
                     UpdateBanner(checker: Self.updateSample)
                     UpdateSettingsRow(checker: Self.updateSample, connections: OutboundConnections(defaults: Self.scratch))

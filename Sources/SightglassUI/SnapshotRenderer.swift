@@ -8,6 +8,25 @@ import SwiftUI
 /// its wallpaper gradient instead; the content is the real view.
 @MainActor
 public enum SnapshotRenderer {
+    /// Images that could not be drawn, by file name; a non-empty list makes the render exit 1.
+    private static var failures: [String] = []
+    /// `--only a,b`: draw only images whose file name starts with one of these.
+    private static let only: [String]? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let i = arguments.firstIndex(of: "--only"), i + 1 < arguments.count else { return nil }
+        return arguments[i + 1].split(separator: ",").map(String.init)
+    }()
+
+    /// `--allow-drawn`: accept AppKit's drawing where the screen capture is refused.
+    private static let allowDrawn = ProcessInfo.processInfo.arguments.contains("--allow-drawn")
+
+    static func wanted(_ name: String) -> Bool { only.map { $0.contains { name.hasPrefix($0) } } ?? true }
+
+    private static func failed(_ url: URL, _ reason: String) {
+        failures.append(url.lastPathComponent)
+        FileHandle.standardError.write(Data("render: \(url.lastPathComponent): \(reason)\n".utf8))
+    }
+
     public static func run(directory: URL) {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let defaults = UserDefaults(suiteName: "sightglass.render") ?? .standard
@@ -26,6 +45,14 @@ public enum SnapshotRenderer {
         // The demo network model runs its canned speed test when first made; make it now, so the
         // result is in before the first image.
         if DemoMode.isOn { _ = NetworkPanelModel.shared; _ = AIPanelModel.shared }
+        // Developer views draw fixture data: no folder, branch or container of this Mac appears
+        // in an image, and every capture (the look variants too) shows the data, not "Reading…".
+        // (Demo mode has its own developer data.)
+        if !DemoMode.isOn {
+            model.developer.seed(DeveloperPreviewData.update.snapshot)
+            DeveloperPortCache.latest = DeveloperPreviewData.update.ports
+            DeveloperRows.displayHome = DeveloperPreviewData.home
+        }
         // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
         Task { @MainActor in
             while true {
@@ -41,6 +68,12 @@ public enum SnapshotRenderer {
             // waits a minute so the menu bar graphs and owner trends are full.
             let gallery = ProcessInfo.processInfo.arguments.contains("--gallery")
             try? await Task.sleep(for: .seconds(gallery ? 64 : 14))
+            // The AI store is read once before drawing, exactly as the app reads it, so the AI
+            // panel and area show its figures rather than a first read still running.
+            if !DemoMode.isOn {
+                model.ai.activate()
+                await model.ai.refresh()
+            }
             // The demo stores are read once before drawing, so no view shows a loading state.
             if DemoMode.isOn {
                 // Active, so their state is current rather than stale since the last read.
@@ -83,6 +116,10 @@ public enum SnapshotRenderer {
             }
             if let i = args.firstIndex(of: "--readme"), i + 1 < args.count {
                 ReadmeComposer.run(model: model, coordinator: coordinator, captures: directory, to: URL(fileURLWithPath: args[i + 1]))
+            }
+            if !failures.isEmpty {
+                FileHandle.standardError.write(Data("render: \(failures.count) image(s) failed: \(failures.joined(separator: ", "))\n".utf8))
+                exit(1)
             }
             print("Rendered panels to \(directory.path)")
             exit(0)
@@ -128,13 +165,15 @@ public enum SnapshotRenderer {
                 case .window, .mainWindow:
                     let size = entry.size ?? CGSize(width: 900, height: 640)
                     writeWindow(entry.build(context), size: NSSize(width: size.width, height: size.height), dark: dark,
-                                title: String(localized: "Sightglass"), mainWindow: entry.frame == .mainWindow, to: url)
+                                title: entry.title ?? String(localized: "Sightglass"), mainWindow: entry.frame == .mainWindow,
+                                fit: entry.fit, configure: entry.configure, to: url)
                 }
             }
         }
     }
 
     private static func write<V: View>(_ view: V, scheme: ColorScheme, appearance: NSAppearance.Name, to url: URL) {
+        guard wanted(url.lastPathComponent) else { return }
         let solid = Look.current.effectiveTheme == .solid
         let framed = view
             .background {
@@ -159,12 +198,13 @@ public enum SnapshotRenderer {
                   let srgb = CGColorSpace(name: CGColorSpace.sRGB),
                   let context = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
                                           space: srgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-            else { return }
+            else { failed(url, "the image renderer drew nothing"); return }
             // Draw into a plain 8-bit sRGB bitmap so every viewer shows the same colours.
             context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-            guard let flat = context.makeImage() else { return }
-            let rep = NSBitmapImageRep(cgImage: flat)
-            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+            guard let flat = context.makeImage(),
+                  let png = NSBitmapImageRep(cgImage: flat).representation(using: .png, properties: [:]),
+                  (try? png.write(to: url)) != nil
+            else { failed(url, "the PNG could not be written"); return }
         }
     }
 
@@ -173,6 +213,7 @@ public enum SnapshotRenderer {
     /// default item; every module grouped (tight, then icon labels, then regular gap and fixed
     /// widths); every module as separate items with the system's gap between them.
     private static func writeStatusItems(model: AppModel, to directory: URL) {
+        guard wanted("menubar") else { return }
         let snapshot = model.snapshot
         let styles = model.settings.appearance
         let all: [Module] = [.overview, .cpu, .memory, .network, .disk, .power]
@@ -242,39 +283,86 @@ public enum SnapshotRenderer {
     }
 
     /// A view hosted in a real window and drawn by AppKit, for views (forms, lists) that the
-    /// SwiftUI image renderer cannot draw.
+    /// SwiftUI image renderer cannot draw. The window is built as the app builds its own
+    /// (full-size content under a transparent title bar, unless `configure` styles it like a
+    /// particular window), and the whole frame is drawn, title bar included, so the image
+    /// shows the window's top and bottom edges as they are. `fit` sizes the window's height to
+    /// its content at the given width.
     private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, title: String = "Sightglass Settings",
-                                             mainWindow: Bool = false, to url: URL) {
+                                             mainWindow: Bool = false, fit: Bool = false,
+                                             configure: (@MainActor (NSWindow) -> Void)? = nil, to url: URL) {
+        guard wanted(url.lastPathComponent) else { return }
         NSApp.setActivationPolicy(.accessory)
-        let window = OffscreenWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = OffscreenWindow(contentRect: NSRect(origin: .zero, size: size),
+                                     styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = title
+        window.titlebarAppearsTransparent = true
         if mainWindow { MainWindowChrome.apply(to: window) }
+        configure?(window)
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        // AppKit's own drawing (the fallback below) does not paint the window background.
-        let hosting = NSHostingView(rootView: view.frame(height: size.height).background(Color(nsColor: .windowBackgroundColor)))
+        let root = view
+            .frame(width: size.width, height: fit ? nil : size.height)
+            .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
+            // As a person sees the window while using it, not greyed as an inactive window.
+            .environment(\.controlActiveState, .key)
+        let hosting = NSHostingView(rootView: root)
         hosting.sizingOptions = []
         window.contentView = hosting
-        window.setContentSize(size)
-        // Drawn by the window server but never on a display: far beyond every screen, where
+        var content = size
+        if fit {
+            let measured = NSHostingController(rootView: root)
+                .sizeThatFits(in: NSSize(width: size.width, height: CGFloat.greatestFiniteMagnitude)).height
+            if measured.isFinite, measured >= 1 { content.height = ceil(measured) }
+        }
+        window.setContentSize(content)
+        // Laid out by the window server but never on a display: far beyond every screen, where
         // `OffscreenWindow` keeps it (AppKit would otherwise move a titled window on screen).
         window.setFrameOrigin(OffscreenWindow.farAway(size: window.frame.size))
         window.orderFrontRegardless()
         // Demo areas read their week of history when they appear; give them time to draw it.
-        RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.0))
-        // screencapture draws exactly what the window server shows; it needs Screen Recording
-        // permission for the terminal. Without it, AppKit's own cache drawing is the fallback.
+        RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.5))
+        // screencapture draws exactly what the window server shows, glass included; it needs
+        // Screen Recording permission for the terminal.
         let capture = Process()
+        let errors = Pipe()
         capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
         capture.arguments = ["-x", "-o", "-l", String(window.windowNumber), url.path]
+        capture.standardError = errors
         try? capture.run()
         capture.waitUntilExit()
-        if capture.terminationStatus != 0 || !FileManager.default.fileExists(atPath: url.path),
-           let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) {
-            hosting.cacheDisplay(in: hosting.bounds, to: rep)
-            try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if capture.terminationStatus != 0 || !FileManager.default.fileExists(atPath: url.path) {
+            // Without the capture, AppKit draws the whole frame (title bar and content) itself.
+            // That drawing has no glass: a glass sidebar comes out empty. It is written so the
+            // layout can still be checked, and counted as a failure unless `--allow-drawn`.
+            let frameView = hosting.superview ?? hosting
+            let drawn = layerImage(frameView, scale: window.backingScaleFactor)
+            if let drawn, (try? drawn.write(to: url)) != nil {
+                if !allowDrawn {
+                    failed(url, "screen capture failed (\(message.isEmpty ? "status \(capture.terminationStatus)" : message)); drawn by AppKit instead, without glass. Allow Screen Recording for the terminal, or pass --allow-drawn")
+                }
+            } else {
+                failed(url, "screen capture failed (\(message)) and AppKit could not draw the window")
+            }
         }
         window.orderOut(nil)
         NSApp.setActivationPolicy(.prohibited)
+    }
+
+    /// The view's layer tree drawn by Core Animation: unlike AppKit's view drawing it includes
+    /// layer-backed content such as the glass sidebar's rows.
+    private static func layerImage(_ view: NSView, scale: CGFloat) -> Data? {
+        guard let layer = view.layer else { return nil }
+        let width = Int(view.bounds.width * scale), height = Int(view.bounds.height * scale)
+        guard width > 0, height > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        layer.render(in: context)
+        guard let image = context.makeImage() else { return nil }
+        return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
     }
 
     /// The design's `--wall` gradient.
@@ -295,6 +383,12 @@ public enum SnapshotRenderer {
 /// A window that stays wherever it is put, so a capture can happen off every display.
 final class OffscreenWindow: NSWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+    /// Drawn as the active window, as a person sees Settings while using it: an inactive window
+    /// greys its prominent buttons and pales its checkboxes. The app is never activated, so
+    /// nothing is taken from the window the person is working in.
+    override var isKeyWindow: Bool { true }
+    override var isMainWindow: Bool { true }
+    override var canBecomeKey: Bool { true }
 
     /// A point to the left of and below every screen.
     @MainActor

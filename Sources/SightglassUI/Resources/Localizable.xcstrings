@@ -4,6 +4,9 @@
     "" : {
 
     },
+    " / " : {
+
+    },
     " · %arg" : {
 
     },
@@ -25,6 +28,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg %2$arg"
+          }
+        }
+      }
+    },
+    "%arg %arg CPU, %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg %2$arg CPU, %3$arg %4$arg"
           }
         }
       }
@@ -54,6 +67,9 @@
     "%arg apps excluded" : {
 
     },
+    "%arg context" : {
+
+    },
     "%arg core %arg" : {
       "localizations" : {
         "en" : {
@@ -77,11 +93,24 @@
     "%arg days" : {
 
     },
+    "%arg did not report when it unloads" : {
+
+    },
     "%arg facts" : {
 
     },
     "%arg free" : {
 
+    },
+    "%arg free of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg free of %2$arg"
+          }
+        }
+      }
     },
     "%arg has no uninstall command Sightglass can run" : {
 
@@ -167,11 +196,24 @@
         }
       }
     },
+    "%arg starts" : {
+
+    },
     "%arg tokens" : {
 
     },
     "%arg while on battery, in Low Power Mode or under heat" : {
 
+    },
+    "%arg · %arg namespaces" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · %2$arg namespaces"
+          }
+        }
+      }
     },
     "%arg · first token %arg" : {
       "localizations" : {
@@ -198,6 +240,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg%2$arg"
+          }
+        }
+      }
+    },
+    "%arg%arg msgs" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg%2$arg msgs"
           }
         }
       }
@@ -231,6 +283,9 @@
           }
         }
       }
+    },
+    "%arg, as the drive reports it" : {
+
     },
     "%arg, peak %arg percent of a core" : {
       "localizations" : {
@@ -278,6 +333,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$arg: %2$arg · %3$arg"
+          }
+        }
+      }
+    },
+    "%arg: %arg, of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg: %2$arg, of %3$arg"
           }
         }
       }
@@ -354,6 +419,9 @@
     "About" : {
 
     },
+    "About performance modes" : {
+
+    },
     "Accent" : {
 
     },
@@ -361,6 +429,9 @@
 
     },
     "Activity" : {
+
+    },
+    "Adapter" : {
 
     },
     "Add" : {
@@ -402,7 +473,16 @@
     "Allow in Login Items…" : {
 
     },
+    "Allow notifications so your alert rules and critical findings can tell you when something needs attention." : {
+
+    },
     "Allowed" : {
+
+    },
+    "Allow…" : {
+
+    },
+    "An AI provider's status page reports an incident" : {
 
     },
     "App" : {
@@ -429,6 +509,9 @@
     "Appearance" : {
 
     },
+    "Apple container does not report restarts" : {
+
+    },
     "Apple's software update servers, through softwareupdate" : {
 
     },
@@ -448,6 +531,9 @@
 
     },
     "As %arg counts them, for the day it last saw use" : {
+
+    },
+    "As %arg itself counts them" : {
 
     },
     "As in Appearance" : {
@@ -478,6 +564,12 @@
 
     },
     "BAT" : {
+
+    },
+    "Back" : {
+
+    },
+    "Back to %arg" : {
 
     },
     "Balanced" : {
@@ -511,6 +603,9 @@
 
     },
     "CPU" : {
+
+    },
+    "CPU %arg%%" : {
 
     },
     "CPU and GPU" : {
@@ -574,13 +669,35 @@
     "Cached" : {
 
     },
+    "Cached files, freed by macOS when needed" : {
+
+    },
+    "Caches with a clean command %arg · rebuildable dependency folders %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Caches with a clean command %1$arg · rebuildable dependency folders %2$arg"
+          }
+        }
+      }
+    },
     "Cancel" : {
 
     },
     "Cannot be undone" : {
 
     },
+    "Case" : {
+      "comment" : "Earbuds' charging case"
+    },
     "Changes apply at the next launch." : {
+
+    },
+    "Change…" : {
+
+    },
+    "Charge" : {
 
     },
     "Check Now" : {
@@ -595,10 +712,16 @@
     "Check now" : {
 
     },
+    "Check the drive" : {
+
+    },
     "Checked %arg" : {
 
     },
     "Checking…" : {
+
+    },
+    "Choose a folder your Macs share, for example one a sync service keeps up to date." : {
 
     },
     "Choose a service" : {
@@ -607,7 +730,23 @@
     "Claude Code live limits" : {
 
     },
+    "Claude Code wrote no percentage" : {
+
+    },
+    "Clean %arg in %arg?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Clean %1$arg in %2$arg?"
+          }
+        }
+      }
+    },
     "Clean selected (%arg)…" : {
+
+    },
+    "Clean…" : {
 
     },
     "Clear sites" : {
@@ -616,10 +755,16 @@
     "Clear the selection" : {
 
     },
+    "Clone sharing was not measured for this walk" : {
+
+    },
     "Cluster frequency" : {
 
     },
     "Codex live limits" : {
+
+    },
+    "Codex wrote no percentage" : {
 
     },
     "Codex's server, through the codex command" : {
@@ -691,6 +836,9 @@
     "Cores" : {
 
     },
+    "Could not read the last commit" : {
+
+    },
     "Counted from this Mac's logs; the plan also counts other devices" : {
 
     },
@@ -706,10 +854,16 @@
     "Current finding" : {
 
     },
+    "Cursor keeps token counts on its server" : {
+
+    },
     "Custom" : {
 
     },
     "Custom URL" : {
+
+    },
+    "Cycles" : {
 
     },
     "DEV" : {
@@ -733,6 +887,12 @@
     "Delete" : {
 
     },
+    "Delete %arg for good?" : {
+
+    },
+    "Deletes the changes with the worktree; asks twice first" : {
+
+    },
     "Density" : {
 
     },
@@ -742,10 +902,22 @@
     "Dependency folders unused for 90 days" : {
 
     },
+    "Detached HEAD has no upstream" : {
+
+    },
+    "Detached HEAD is not a branch" : {
+
+    },
     "Detailed" : {
 
     },
     "Developer" : {
+
+    },
+    "Developer space you can get back" : {
+
+    },
+    "Device batteries" : {
 
     },
     "Disk" : {
@@ -790,6 +962,9 @@
     "Drag to reorder" : {
 
     },
+    "Drive health" : {
+
+    },
     "Duration" : {
 
     },
@@ -800,6 +975,9 @@
 
     },
     "Each row is the app's physical footprint, as Activity Monitor's Memory column: its own memory plus its compressed pages. Memory two apps share is counted in both, so the rows can add up past memory in use." : {
+
+    },
+    "Each tool's own files show its limits and token counts. Nothing is sent anywhere." : {
 
     },
     "Edit this panel" : {
@@ -818,6 +996,9 @@
 
     },
     "Estimate" : {
+
+    },
+    "Estimates: memory shared between apps is counted in each, and macOS decides what it reclaims." : {
 
     },
     "Events in range" : {
@@ -877,10 +1058,19 @@
     "Fit value" : {
 
     },
+    "Folder" : {
+
+    },
+    "Forward" : {
+
+    },
     "Free disk" : {
 
     },
     "GPU" : {
+
+    },
+    "GPU %arg%%" : {
 
     },
     "GPU use" : {
@@ -928,6 +1118,15 @@
     "Group by domain" : {
 
     },
+    "Health" : {
+
+    },
+    "Healthy" : {
+
+    },
+    "Heat" : {
+
+    },
     "Hide app names" : {
 
     },
@@ -949,16 +1148,25 @@
     "Homebrew" : {
 
     },
+    "Homebrew lists no installed version" : {
+
+    },
     "Host" : {
 
     },
     "Hottest" : {
 
     },
+    "IOReport did not return a sample" : {
+
+    },
     "Icon" : {
 
     },
     "Idle" : {
+
+    },
+    "Idle draw was not sampled" : {
 
     },
     "If the menu bar is full, hold ⌘ and drag other items aside." : {
@@ -979,7 +1187,13 @@
     "In use by another app: kept %arg" : {
 
     },
+    "Incident" : {
+
+    },
     "Include ⌘, ⌥ or ⌃" : {
+
+    },
+    "Inferred: %arg" : {
 
     },
     "Insights" : {
@@ -1025,6 +1239,9 @@
     "Items" : {
 
     },
+    "Its processes belong to another user and cannot be read without the helper" : {
+
+    },
     "JSON…" : {
 
     },
@@ -1037,8 +1254,32 @@
     "Keep every second" : {
 
     },
+    "Keeps your settings in a folder that a sync service copies between your Macs. Nothing is sent by Sightglass itself." : {
+
+    },
+    "Kept loaded until %arg stops" : {
+
+    },
+    "Kubernetes" : {
+
+    },
     "L" : {
-      "comment" : "Large block size"
+      "comment" : "Large block size\nLeft earbud"
+    },
+    "LM Studio did not say whether it is loaded" : {
+
+    },
+    "LM Studio does not report its unload timer" : {
+
+    },
+    "LM Studio does not report memory per model; see the server's footprint" : {
+
+    },
+    "LM Studio does not report model sizes" : {
+
+    },
+    "LM Studio does not report the GPU share" : {
+
     },
     "Label" : {
 
@@ -1185,6 +1426,9 @@
     "Measuring…" : {
 
     },
+    "Media errors" : {
+
+    },
     "Memory" : {
 
     },
@@ -1204,6 +1448,9 @@
 
     },
     "Memory used" : {
+
+    },
+    "Memory used over the last hour, with the stretches under pressure marked" : {
 
     },
     "Memory: %arg used. %arg" : {
@@ -1246,6 +1493,9 @@
     "Mono: always tinted by macOS. Tint: the graphic in its resource hue. Alerts: colour only when something needs a look." : {
 
     },
+    "Month" : {
+
+    },
     "Move %arg down" : {
 
     },
@@ -1273,7 +1523,10 @@
     "Name" : {
 
     },
-    "Needs the app bundle" : {
+    "Needs a second sample" : {
+
+    },
+    "Needs two samples to see whether it is busy" : {
 
     },
     "Network" : {
@@ -1285,10 +1538,31 @@
     "New rule" : {
 
     },
+    "No Bluetooth device with a battery is connected" : {
+
+    },
+    "No CPU source" : {
+
+    },
+    "No GPU accelerator was found" : {
+
+    },
+    "No GPU source" : {
+
+    },
+    "No battery source" : {
+
+    },
     "No builds, tests or installs since this view opened." : {
 
     },
     "No coding agents running." : {
+
+    },
+    "No command" : {
+
+    },
+    "No commits yet" : {
 
     },
     "No container runtime found." : {
@@ -1297,7 +1571,22 @@
     "No data to judge" : {
 
     },
+    "No default branch found (no origin/HEAD, main, master or trunk)" : {
+
+    },
     "No dependency folders under the scanned folders." : {
+
+    },
+    "No disk activity source" : {
+
+    },
+    "No elapsed time" : {
+
+    },
+    "No evidence of use could be read" : {
+
+    },
+    "No figure could be read." : {
 
     },
     "No findings in the last hour." : {
@@ -1318,6 +1607,18 @@
     "No listening ports visible. Other users' ports need elevated access." : {
 
     },
+    "No message in the last five hours, so no window is open" : {
+
+    },
+    "No model server running" : {
+
+    },
+    "No network connection" : {
+
+    },
+    "No network source" : {
+
+    },
     "No output." : {
 
     },
@@ -1333,13 +1634,37 @@
     "No package managers found." : {
 
     },
+    "No plan limit" : {
+
+    },
+    "No pods." : {
+
+    },
+    "No power adapter is connected" : {
+
+    },
+    "No power reading before the test" : {
+
+    },
+    "No power reading during the test" : {
+
+    },
     "No previous run" : {
+
+    },
+    "No primary interface" : {
 
     },
     "No processes recorded then" : {
 
     },
+    "No public address lookup is set" : {
+
+    },
     "No public releases yet" : {
+
+    },
+    "No readable cores in this cluster" : {
 
     },
     "No readable processes" : {
@@ -1351,6 +1676,9 @@
     "No reply yet" : {
 
     },
+    "No residency for this cluster" : {
+
+    },
     "No rules." : {
 
     },
@@ -1360,6 +1688,21 @@
     "No test yet" : {
 
     },
+    "No thermal source" : {
+
+    },
+    "No time passed between samples" : {
+
+    },
+    "No time passed between the two samples" : {
+
+    },
+    "No upstream branch" : {
+
+    },
+    "No usage in the answer" : {
+
+    },
     "No version-managed toolchains found." : {
 
     },
@@ -1367,6 +1710,9 @@
 
     },
     "None" : {
+
+    },
+    "None listed." : {
 
     },
     "None recorded in this range" : {
@@ -1381,22 +1727,58 @@
     "Not among this hour's busiest" : {
 
     },
+    "Not asked yet" : {
+
+    },
+    "Not charging" : {
+
+    },
     "Not checked yet." : {
 
     },
     "Not connected" : {
 
     },
+    "Not connected to power" : {
+
+    },
     "Not current%arg" : {
+
+    },
+    "Not in Ollama's /api/tags listing" : {
+
+    },
+    "Not inspected" : {
 
     },
     "Not installed" : {
 
     },
+    "Not looked for" : {
+
+    },
+    "Not measured" : {
+
+    },
+    "Not measured yet: open Packages to measure" : {
+
+    },
+    "Not measured; pass --size" : {
+
+    },
     "Not now" : {
 
     },
+    "Not read" : {
+
+    },
     "Not read yet" : {
+
+    },
+    "Not readable" : {
+
+    },
+    "Not reported" : {
 
     },
     "Nothing needs a look" : {
@@ -1423,6 +1805,9 @@
     "Notifications" : {
 
     },
+    "Notifications are turned off for Sightglass in System Settings, so alerts cannot notify you." : {
+
+    },
     "Notify for critical findings" : {
 
     },
@@ -1444,7 +1829,31 @@
     "Off" : {
 
     },
+    "Off in System Settings" : {
+
+    },
+    "Ollama did not report eval_duration" : {
+
+    },
+    "Ollama did not report prompt timing" : {
+
+    },
+    "Ollama did not report the GPU share" : {
+
+    },
+    "Ollama did not report the model's size in memory" : {
+
+    },
+    "On AC power" : {
+
+    },
+    "On battery" : {
+
+    },
     "On disk" : {
+
+    },
+    "On this Mac only" : {
 
     },
     "On this Mac only; nothing is sent" : {
@@ -1522,6 +1931,9 @@
     "Open this stretch in the Timeline" : {
 
     },
+    "Opens search for apps, areas and actions" : {
+
+    },
     "Options" : {
 
     },
@@ -1532,9 +1944,6 @@
 
     },
     "Overview" : {
-
-    },
-    "Overview ›" : {
 
     },
     "Own cost %arg CPU · %arg" : {
@@ -1621,6 +2030,9 @@
         }
       }
     },
+    "Performance mode" : {
+
+    },
     "Permission" : {
 
     },
@@ -1642,13 +2054,28 @@
     "Power" : {
 
     },
+    "Power adapter" : {
+
+    },
     "Power and heat" : {
+
+    },
+    "Power did not rise above idle" : {
+
+    },
+    "Power source" : {
+
+    },
+    "Powered on" : {
 
     },
     "Pressure" : {
 
     },
     "Pressure —" : {
+
+    },
+    "Pressure, last hour" : {
 
     },
     "Previous" : {
@@ -1663,10 +2090,16 @@
     "Privileged helper" : {
 
     },
+    "Probe runs while open" : {
+
+    },
     "Probes go out of this Mac every few seconds while Sightglass is open" : {
 
     },
     "Probes go to the router %arg" : {
+
+    },
+    "Probing" : {
 
     },
     "Process" : {
@@ -1693,6 +2126,9 @@
     "Public address lookup" : {
 
     },
+    "Public address lookup is off" : {
+
+    },
     "Public target" : {
 
     },
@@ -1708,6 +2144,9 @@
     "Quit" : {
 
     },
+    "Quit %arg" : {
+
+    },
     "Quit %arg?" : {
 
     },
@@ -1716,6 +2155,9 @@
     },
     "Quit Sightglass" : {
 
+    },
+    "R" : {
+      "comment" : "Right earbud"
     },
     "Range" : {
 
@@ -1729,7 +2171,7 @@
     "Read %arg's usage files" : {
 
     },
-    "Read %arg's usage files on this Mac to show its limits and token counts? Nothing is sent anywhere." : {
+    "Read usage files" : {
 
     },
     "Reading" : {
@@ -1744,16 +2186,22 @@
     "Reading images, volumes and build cache…" : {
 
     },
-    "Reading its files is off · Settings › Privacy" : {
+    "Reading recorded history…" : {
 
     },
-    "Reading recorded history…" : {
+    "Reading the drive's health log…" : {
+
+    },
+    "Reading the free-space trend…" : {
 
     },
     "Reading volume space…" : {
 
     },
     "Reading worktrees, agents and containers…" : {
+
+    },
+    "Reading…" : {
 
     },
     "Reads the processes of macOS and other accounts, such as WindowServer, so they are measured instead of counted as one remainder. It runs as an administrator, only answers this app, and only reads." : {
@@ -1771,7 +2219,13 @@
     "Reclaimable" : {
 
     },
+    "Recorded since %arg" : {
+
+    },
     "Recorded top processes · %arg" : {
+
+    },
+    "Recording paused" : {
 
     },
     "Refresh" : {
@@ -1784,6 +2238,12 @@
 
     },
     "Remove %arg" : {
+
+    },
+    "Remove with uncommitted changes…" : {
+
+    },
+    "Remove worktree with uncommitted changes?" : {
 
     },
     "Remove worktree?" : {
@@ -1802,6 +2262,9 @@
 
     },
     "Reset" : {
+
+    },
+    "Reset at %arg; no reading since" : {
 
     },
     "Reset panels to default" : {
@@ -1850,6 +2313,9 @@
 
     },
     "Run" : {
+
+    },
+    "Run test" : {
 
     },
     "Running" : {
@@ -1903,9 +2369,6 @@
     "Select a rule or add one." : {
 
     },
-    "Select a worktree or a container." : {
-
-    },
     "Select an owner." : {
 
     },
@@ -1924,6 +2387,9 @@
     "Settings file" : {
 
     },
+    "Settings from another Mac were applied. Restart to use them." : {
+
+    },
     "Settings imported" : {
 
     },
@@ -1937,6 +2403,9 @@
 
     },
     "Share this moment" : {
+
+    },
+    "Shared memory is counted in more than one row, so the rows exceed memory in use" : {
 
     },
     "Short" : {
@@ -1978,7 +2447,13 @@
     "Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click." : {
 
     },
+    "Sightglass has not measured anything yet. Try again in a few seconds." : {
+
+    },
     "Sightglass is hidden from the menu bar" : {
+
+    },
+    "Sightglass is not running." : {
 
     },
     "Sightglass itself" : {
@@ -2046,6 +2521,9 @@
     "Space on each side of a cell's content." : {
 
     },
+    "Spare" : {
+
+    },
     "Spectrum" : {
 
     },
@@ -2061,6 +2539,16 @@
     "Stale since %arg" : {
 
     },
+    "Stale since %arg: %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Stale since %1$arg: %2$arg"
+          }
+        }
+      }
+    },
     "Standard" : {
 
     },
@@ -2068,6 +2556,9 @@
 
     },
     "Start %arg?" : {
+
+    },
+    "Startup" : {
 
     },
     "Startup disk" : {
@@ -2089,6 +2580,9 @@
 
     },
     "Step forward" : {
+
+    },
+    "Stop %arg, idle" : {
 
     },
     "Stop %arg?" : {
@@ -2118,6 +2612,15 @@
     "Symbols" : {
 
     },
+    "Sync" : {
+
+    },
+    "Sync Here" : {
+
+    },
+    "Sync settings through a folder" : {
+
+    },
     "System" : {
 
     },
@@ -2125,6 +2628,9 @@
 
     },
     "System power" : {
+
+    },
+    "System power is unavailable, so no owner's share of it can be computed." : {
 
     },
     "System power over %arg" : {
@@ -2151,10 +2657,52 @@
     "Terminal" : {
 
     },
+    "Testing…" : {
+
+    },
     "Tests" : {
 
     },
+    "The GPU did not report its memory use" : {
+
+    },
+    "The GPU did not report its utilisation" : {
+
+    },
+    "The GPU did not report performance statistics" : {
+
+    },
+    "The GPU energy counter went backwards" : {
+
+    },
+    "The Mac is not running down its battery, so there is no battery time to share out." : {
+
+    },
+    "The app's Info.plist has no version" : {
+
+    },
+    "The battery did not report its capacity" : {
+
+    },
+    "The battery did not report its charge" : {
+
+    },
+    "The battery did not report its cycle count" : {
+
+    },
+    "The battery did not report whether it is charging" : {
+
+    },
+    "The cluster was idle" : {
+
+    },
     "The combined item shows only the Sightglass glyph, for a crowded menu bar." : {
+
+    },
+    "The counter was reset during this interval" : {
+
+    },
+    "The counters restarted between samples" : {
 
     },
     "The default toolchain is not offered for removal" : {
@@ -2163,10 +2711,76 @@
     "The digits of every value. All three keep fixed widths." : {
 
     },
+    "The drive did not report a temperature" : {
+
+    },
+    "The drive's own estimate of how much of its rated write endurance is used. It can pass 100%; the drive keeps working." : {
+
+    },
+    "The driver reports no link rate" : {
+
+    },
+    "The fan controller could not be opened" : {
+
+    },
+    "The fan controller did not report how many fans this Mac has" : {
+
+    },
+    "The fans did not report their speed" : {
+
+    },
+    "The feed names no version" : {
+
+    },
+    "The folder cannot be read" : {
+
+    },
+    "The lookup URL must be http or https" : {
+
+    },
+    "The lookup answered HTTP %arg" : {
+
+    },
+    "The lookup failed: %arg" : {
+
+    },
+    "The lookup's answer had no IP address" : {
+
+    },
+    "The monitor could not read its own process" : {
+
+    },
+    "The network name needs Location permission" : {
+
+    },
     "The preview shows the running app's figures" : {
 
     },
     "The rows add up to more than memory in use because memory two apps share, and the compressed pages each app owns, count in every footprint that includes them. Rows minus this overlap equal memory in use." : {
+
+    },
+    "The runtime did not compute volume sizes" : {
+
+    },
+    "The runtime did not report CPU counters" : {
+
+    },
+    "The runtime did not report a memory limit" : {
+
+    },
+    "The runtime did not report a process count" : {
+
+    },
+    "The runtime did not report how many CPUs are online" : {
+
+    },
+    "The runtime did not report its layer size" : {
+
+    },
+    "The runtime did not report memory use" : {
+
+    },
+    "The runtime did not report restarts" : {
 
     },
     "The sightglass command was not found" : {
@@ -2175,16 +2789,67 @@
     "The source does not say the download size" : {
 
     },
+    "The system network statistics interface did not answer within %arg s" : {
+
+    },
+    "The system network statistics interface refused a client" : {
+
+    },
+    "The temperature sensors could not be read" : {
+
+    },
+    "The tool did not report CPU use" : {
+
+    },
+    "The tool did not report a memory limit" : {
+
+    },
+    "The tool did not report memory use" : {
+
+    },
+    "The tool did not write a reset time" : {
+
+    },
+    "The upstream branch is gone" : {
+
+    },
+    "The version could not be read from files or `--version`" : {
+
+    },
     "Theme" : {
 
     },
     "Then" : {
 
     },
+    "There is no %arg panel." : {
+
+    },
     "Thermal pressure" : {
 
     },
+    "Thermal state" : {
+
+    },
     "This Mac" : {
+
+    },
+    "This Mac did not report its total power draw" : {
+
+    },
+    "This Mac has no GPU energy channel" : {
+
+    },
+    "This Mac has no battery" : {
+
+    },
+    "This Mac has no battery." : {
+
+    },
+    "This chip's CPU temperature sensors are not known yet" : {
+
+    },
+    "This chip's GPU temperature sensors are not known yet" : {
 
     },
     "This file is not a Sightglass settings export." : {
@@ -2193,13 +2858,40 @@
     "This file was written by a newer Sightglass (format %arg)." : {
 
     },
+    "This is the default branch" : {
+
+    },
     "This run" : {
+
+    },
+    "This server does not report an unload timer" : {
+
+    },
+    "This server does not report it" : {
+
+    },
+    "This server does not report memory per model; see the server's footprint" : {
+
+    },
+    "This server does not report model sizes" : {
+
+    },
+    "This server does not report the GPU share" : {
+
+    },
+    "This server lists models it can serve, not which are in memory" : {
 
     },
     "Threads" : {
 
     },
     "Threads are counted for your own processes; other users' processes need the optional helper." : {
+
+    },
+    "Time remaining" : {
+
+    },
+    "Time to full" : {
 
     },
     "Timeline" : {
@@ -2229,6 +2921,9 @@
     "Total" : {
 
     },
+    "Total memory is unknown" : {
+
+    },
     "Type a shortcut…" : {
 
     },
@@ -2250,13 +2945,28 @@
     "Unit: physical footprint" : {
 
     },
+    "Unknown GPU energy unit %arg" : {
+
+    },
     "Unknown Location state" : {
+
+    },
+    "Unknown memory pressure level" : {
 
     },
     "Unknown notification state" : {
 
     },
+    "Unknown thermal state" : {
+
+    },
     "Unload" : {
+
+    },
+    "Unloading now" : {
+
+    },
+    "Unsafe shutdowns" : {
 
     },
     "Unused images, stopped containers, volumes and build cache" : {
@@ -2340,22 +3050,34 @@
     "Volumes" : {
 
     },
+    "Waiting for a second sample" : {
+
+    },
+    "Waiting for the first change" : {
+
+    },
     "Waiting for the first process sweep…" : {
 
     },
     "Waiting for two process samples." : {
 
     },
-    "Waiting for you" : {
+    "Wakeups / s" : {
 
     },
-    "Wakeups / s" : {
+    "Wear" : {
 
     },
     "Week" : {
 
     },
+    "What each mode reads and what it costs" : {
+
+    },
     "What is using this Mac, and why." : {
+
+    },
+    "What would free memory" : {
 
     },
     "When" : {
@@ -2370,7 +3092,13 @@
     "Who is using the CPU" : {
 
     },
+    "Who reads and writes" : {
+
+    },
     "Who used the CPU" : {
+
+    },
+    "Who uses the energy" : {
 
     },
     "Why" : {
@@ -2380,6 +3108,9 @@
 
     },
     "Why?" : {
+
+    },
+    "Wi-Fi is off" : {
 
     },
     "Wi-Fi network name" : {
@@ -2412,10 +3143,19 @@
     "Written" : {
 
     },
+    "Written %arg" : {
+
+    },
+    "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {
+
+    },
     "about %arg of battery" : {
 
     },
     "above" : {
+
+    },
+    "amber warning · red critical" : {
 
     },
     "band: usual here" : {
@@ -2436,6 +3176,12 @@
     "checked %arg" : {
 
     },
+    "context %arg%% used" : {
+
+    },
+    "critical pressure" : {
+
+    },
     "each app's own update feed host, one request per app" : {
 
     },
@@ -2446,6 +3192,9 @@
 
     },
     "free of %arg" : {
+
+    },
+    "high pressure" : {
 
     },
     "https://… (answers JSON)" : {
@@ -2478,13 +3227,66 @@
     "macOS asks for an administrator's password. Nothing is installed without it." : {
 
     },
+    "macOS did not list the internal drive" : {
+
+    },
+    "macOS did not report a memory pressure level" : {
+
+    },
+    "macOS did not report purgeable space for this volume" : {
+
+    },
+    "macOS did not report swap size" : {
+
+    },
+    "macOS did not report swap use" : {
+
+    },
+    "macOS does not let Sightglass ask for notifications on this Mac." : {
+
+    },
+    "macOS is still estimating" : {
+
+    },
     "macOS reports GPU use for the whole machine, not per app." : {
 
     },
     "macOS shows the network name only to apps with Location access. Your location is not read." : {
 
     },
+    "memory %arg %arg of %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "memory %1$arg %2$arg of %3$arg %4$arg"
+          }
+        }
+      }
+    },
+    "network ↓ %arg %arg ↑ %arg %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "network ↓ %1$arg %2$arg ↑ %3$arg %4$arg"
+          }
+        }
+      }
+    },
+    "networkQuality could not start: %arg" : {
+
+    },
+    "networkQuality is not on this Mac" : {
+
+    },
+    "networkQuality's output could not be read" : {
+
+    },
     "no reset time" : {
+
+    },
+    "normal pressure" : {
 
     },
     "not attributed %arg" : {
@@ -2499,10 +3301,16 @@
     "of %arg" : {
 
     },
+    "of rated endurance" : {
+
+    },
     "once a day" : {
 
     },
     "out %arg" : {
+
+    },
+    "read %arg" : {
 
     },
     "router answered" : {
@@ -2512,6 +3320,12 @@
 
     },
     "running" : {
+
+    },
+    "softwareupdate does not report the installed version of this item" : {
+
+    },
+    "softwareupdate names no version" : {
 
     },
     "some running" : {
@@ -2529,6 +3343,9 @@
     "to full" : {
 
     },
+    "warns below %arg%%" : {
+
+    },
     "· %arg" : {
 
     },
@@ -2542,6 +3359,9 @@
 
     },
     "…" : {
+
+    },
+    "›" : {
 
     },
     "→" : {
@@ -2563,10 +3383,13 @@
     "≈ %arg" : {
 
     },
-    "≈ %arg msgs" : {
+    "≈ %arg requests that wrote code" : {
 
     },
-    "≈ %arg requests that wrote code" : {
+    "⌘K" : {
+
+    },
+    "└" : {
 
     }
   },

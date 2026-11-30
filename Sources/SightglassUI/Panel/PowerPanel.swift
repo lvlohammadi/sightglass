@@ -117,6 +117,11 @@ struct PowerPanel: View {
                 case .graph: sec_graph
                 case .temperatures: sec_temperatures
                 case .owners: sec_owners
+                case .devices:
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionTitle(String(localized: "Device batteries"))
+                        DeviceBatteriesView().padding(.horizontal, 4)
+                    }
                 default: EmptyView()
                 }
             }
