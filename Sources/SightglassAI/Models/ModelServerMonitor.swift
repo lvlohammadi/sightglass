@@ -5,6 +5,7 @@ import SightglassEngine
 /// Asks one endpoint what it serves.
 public struct ModelServerProbe: Sendable {
     private let http: any HTTPClient
+    private let rates = CounterRates()
     /// Seconds before a server counts as not answering.
     public var timeout: Double
 
@@ -26,7 +27,16 @@ public struct ModelServerProbe: Sendable {
                 return .success(("LM Studio", nil, models))
             case .openAICompatible:
                 let listing = try ModelServerParsers.openAIModels(try await get(endpoint, "/v1/models"))
-                return .success((listing.serverName ?? ModelServerKind.openAICompatible.displayName, nil, listing.models))
+                var models = listing.models
+                // llama.cpp and vLLM serve one model and describe it on /metrics, when that page is on.
+                if models.count == 1, let page = try? await get(endpoint, "/metrics"),
+                   let metrics = ServerMetrics.parse(String(decoding: page, as: UTF8.self)) {
+                    if let speed = metrics.tokensPerSecond ?? metrics.generatedTokens.flatMap({ rates.rate(endpoint.id, value: $0, at: now) }) {
+                        models[0].tokensPerSecond = .measured(speed)
+                    }
+                    if let used = metrics.contextInUse { models[0].contextInUse = .measured(used) }
+                }
+                return .success((listing.serverName ?? ModelServerKind.openAICompatible.displayName, nil, models))
             }
         } catch let error as SourceError {
             return .failure(error)

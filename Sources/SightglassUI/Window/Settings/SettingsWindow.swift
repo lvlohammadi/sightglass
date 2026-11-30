@@ -431,7 +431,7 @@ struct CodingToolPrivacyList: View {
         case .codex:
             Toggle("Codex live limits", isOn: Binding(get: { feed.codexCLIOn }, set: { feed.codexCLIOn = $0 }))
                 .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
-        case .cursor:
+        case .cursor, .openCode:
             EmptyView()
         }
     }

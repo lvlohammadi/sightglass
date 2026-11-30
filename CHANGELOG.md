@@ -7,6 +7,9 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+- **OpenCode** joins the coding tools: token use as OpenCode counts it, from its documented `opencode stats --json` (run with `--standalone`, so no background service is left running), after the same per-tool consent. OpenCode has no plan limit of its own, so the limit is a dash with that reason.
+- **Local models**: generation speed and context in use for llama.cpp's server (with `--metrics`) and vLLM, from their documented `/metrics` page, and each model's loaded context length. Unload stays Ollama-only, the one server with a documented unload request; it is now tested.
+
 - **AI provider incidents are badged outside the AI panel**: the AI menu bar item adds "!" in the warning tone, and the Overview panel's AI row shows an Incident chip, while provider status (off by default) reports an incident or degraded service.
 
 ### Added

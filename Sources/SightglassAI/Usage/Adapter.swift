@@ -63,7 +63,8 @@ public actor CodingToolUsageReader {
     public static func defaultAdapters(home: String = NSHomeDirectory(), policy: UsagePolicy = UsagePolicy()) -> [any CodingToolAdapter] {
         [ClaudeCodeAdapter(home: home, maxAge: policy.maxAge),
          CodexAdapter(home: home, maxAge: policy.maxAge, cli: CodexCLISource()),
-         CursorAdapter(home: home)]
+         CursorAdapter(home: home),
+         OpenCodeAdapter(home: home)]
     }
 
     /// One read of every tool. `agents` come from `SightglassDeveloper` and are linked by tool.

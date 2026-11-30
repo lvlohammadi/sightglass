@@ -6,6 +6,7 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
     case claudeCode = "claude-code"
     case codex
     case cursor
+    case openCode = "opencode"
 
     /// The name shown to people.
     public var displayName: String {
@@ -13,6 +14,7 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
         case .claudeCode: "Claude Code"
         case .codex: "Codex"
         case .cursor: "Cursor"
+        case .openCode: "OpenCode"
         }
     }
 
@@ -22,6 +24,7 @@ public enum CodingTool: String, Sendable, Codable, CaseIterable, Comparable {
         case .claudeCode: ["claude-code"]
         case .codex: ["codex"]
         case .cursor: ["cursor-agent"]
+        case .openCode: ["opencode"]
         }
     }
 

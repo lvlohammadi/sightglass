@@ -62,7 +62,7 @@ struct AIEstimatesSection: View {
                         HStack(spacing: 10) {
                             Text(Self.label(e)).foregroundStyle(Tokens.Palette.text2).frame(width: 120, alignment: .leading)
                             if let t = e.totals.value {
-                                Text("≈ \(Format.grouped(t.messages)) msgs").monospacedDigit()
+                                Text("\(e.totals.isEstimated ? "≈ " : "")\(Format.grouped(t.messages)) msgs").monospacedDigit()
                                 Text("in \(Format.grouped(t.inputTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
                                 Text("out \(Format.grouped(t.outputTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text2)
                                 Text("cache write \(Format.grouped(t.cacheWriteTokens))").monospacedDigit().foregroundStyle(Tokens.Palette.text3)
@@ -76,7 +76,8 @@ struct AIEstimatesSection: View {
                         }
                         .font(.system(size: 12))
                         .lineLimit(1)
-                        .help("Counted from this Mac's logs; the plan also counts other devices")
+                        .help(e.totals.isEstimated ? String(localized: "Counted from this Mac's logs; the plan also counts other devices")
+                              : String(localized: "As \(tool.tool.displayName) itself counts them"))
                     }
                 }
                 .padding(10)
