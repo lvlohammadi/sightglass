@@ -29,7 +29,7 @@ import Testing
 
     @Test func anOperationOutsideTheListIsRefused() {
         #expect(throws: HelperCodec.Refusal.unreadable) {
-            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"run","callerUID":501}"#), peerUID: 501)
+            try HelperCodec.request(from: line(#"{"version":3,"id":1,"operation":"run","callerUID":501}"#), peerUID: 501)
         }
         #expect(throws: HelperCodec.Refusal.unreadable) { try HelperCodec.request(from: line("not json"), peerUID: 501) }
     }
@@ -42,10 +42,10 @@ import Testing
 
     @Test func aCallerCannotAskAsAnotherUser() {
         #expect(throws: HelperCodec.Refusal.wrongCaller) {
-            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"otherProcesses","callerUID":0}"#), peerUID: 501)
+            try HelperCodec.request(from: line(#"{"version":3,"id":1,"operation":"otherProcesses","callerUID":0}"#), peerUID: 501)
         }
         #expect(throws: HelperCodec.Refusal.wrongCaller) {
-            try HelperCodec.request(from: line(#"{"version":2,"id":1,"operation":"otherListeningPorts"}"#), peerUID: 501)
+            try HelperCodec.request(from: line(#"{"version":3,"id":1,"operation":"otherListeningPorts"}"#), peerUID: 501)
         }
     }
 
@@ -244,7 +244,7 @@ import Testing
     func line(_ text: String) -> Data { Data(text.utf8) }
 
     @Test func listeningPortsAreAskedAndAnsweredWithinTheCap() throws {
-        let request = try HelperCodec.request(from: line(#"{"version":2,"id":7,"operation":"otherListeningPorts","callerUID":501,"includeUDP":true}"#),
+        let request = try HelperCodec.request(from: line(#"{"version":3,"id":7,"operation":"otherListeningPorts","callerUID":501,"includeUDP":true}"#),
                                               peerUID: 501)
         #expect(request.operation == .otherListeningPorts && request.includeUDP == true)
         let many = (0..<(HelperProtocol.maxSockets + 10)).map { HelperListeningSocket(port: 80, proto: "tcp", address: "*", pid: Int32($0), name: "d") }

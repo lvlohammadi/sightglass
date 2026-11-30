@@ -34,7 +34,11 @@ final class LiveNetworkSource: NetworkFeedSource {
     init() {
         let link = LinkReader.read()
         let tunnel = TunnelDetector.detect(TunnelDetector.currentInputs())
-        monitor = NetworkMonitor(roles: LinkReader.roles(link: link, tunnel: tunnel.value), history: history,
+        // With the optional helper, other accounts' processes are counted too and named through
+        // the helper's process list; without it both fall back to what this user can read.
+        monitor = NetworkMonitor(otherAccounts: HelperNetworkSource(),
+                                 owners: EngineOwnerLookup(source: HelperProcessSource(base: SystemProcessSource())),
+                                 roles: LinkReader.roles(link: link, tunnel: tunnel.value), history: history,
                                  mediumInterfaces: LinkReader.mediumInterfaces(link))
         quality = QualityMonitor(settings: QualitySettings(probeRouter: true))
     }

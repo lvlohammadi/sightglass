@@ -147,6 +147,11 @@ version being released into the release notes.
 
 - Helper protocol 2: the optional helper also lists other accounts' listening ports and gives
   each process's working directory. An older installed helper is reported as outdated.
+- Helper protocol 3: the helper also counts the network bytes of processes this account cannot
+  read (root's and other accounts'), per process and interface, with the same flow source the
+  app uses. Those bytes are charged to their owners and leave the "Kernel and other accounts"
+  remainder. Counters only: no addresses, ports or traffic. A protocol 2 helper is reported as
+  outdated.
 
 **Project**
 
@@ -212,8 +217,6 @@ version being released into the release notes.
 - **Desktop widgets and Control Center controls are not built.** The extension must run in the
   App Sandbox and needs an App Group to get data from the app; an App Group needs a Team ID,
   which needs a paid Apple Developer membership (`docs/capabilities.md`).
-- **Per-process network for other accounts** is not in the helper: it needs the network
-  statistics source to run inside the helper as root.
 - **Golden files cover seven commands** (14 files): `vitals` text and JSON, `top` and
   `top --worktrees`, `serve --metrics`, `net` (overview, apps, sites, offline), `ai` (usage,
   models, status), `insights` and `why`. The other subcommands have none yet.

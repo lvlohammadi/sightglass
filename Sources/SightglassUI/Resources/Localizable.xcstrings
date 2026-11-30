@@ -220,6 +220,16 @@
     "%arg while on battery, in Low Power Mode or under heat" : {
 
     },
+    "%arg · %arg namespaces" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg · %2$arg namespaces"
+          }
+        }
+      }
+    },
     "%arg · external" : {
 
     },
@@ -824,7 +834,7 @@
     "Contacts each app's own update feed, the address in its Info.plist (for example iterm2.com), once per app; nothing else is sent." : {
 
     },
-    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App) and your region, at most 20 a minute." : {
+    "Contacts itunes.apple.com once per App Store app, sending only its bundle identifier (for example com.example.App), no region, at most 20 a minute. With mas installed, mas outdated decides which apps have an update." : {
 
     },
     "Container" : {
@@ -939,6 +949,9 @@
 
     },
     "Detailed" : {
+
+    },
+    "Details: %arg" : {
 
     },
     "Developer" : {
@@ -1077,6 +1090,9 @@
 
     },
     "Figures" : {
+
+    },
+    "Find newer versions of your apps. Each source is off until you turn it on." : {
 
     },
     "Finder" : {
@@ -1964,9 +1980,6 @@
     "Open Developer in the main window" : {
 
     },
-    "Open Menu Bar Settings" : {
-
-    },
     "Open System Settings" : {
 
     },
@@ -2007,6 +2020,9 @@
 
     },
     "Open logs in Terminal" : {
+
+    },
+    "Open menu bar settings" : {
 
     },
     "Open release page" : {
@@ -2570,9 +2586,6 @@
     "Sightglass Settings" : {
 
     },
-    "Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click." : {
-
-    },
     "Sightglass has not measured anything yet. Try again in a few seconds." : {
 
     },
@@ -2945,6 +2958,12 @@
     "The sync folder is missing. Choose it again, or another folder." : {
 
     },
+    "The system network statistics interface changed in this macOS release" : {
+
+    },
+    "The system network statistics interface could not be loaded on this macOS" : {
+
+    },
     "The system network statistics interface did not answer within %arg s" : {
 
     },
@@ -3258,9 +3277,6 @@
 
     },
     "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
-
-    },
-    "Where %arg connects" : {
 
     },
     "Who is using it" : {

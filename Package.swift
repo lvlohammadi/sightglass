@@ -124,13 +124,13 @@ let package = Package(
         // Network module: per-flow traffic by app and site, quality, speed, link, tunnel, public address.
         .target(
             name: "SightglassNetwork",
-            dependencies: ["SightglassEngine"],
+            dependencies: ["SightglassEngine", "SightglassHelperKit"],
             swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [.linkedFramework("SystemConfiguration"), .linkedFramework("CoreWLAN")]
         ),
         .testTarget(
             name: "SightglassNetworkTests",
-            dependencies: ["SightglassNetwork", "SightglassEngine"],
+            dependencies: ["SightglassNetwork", "SightglassEngine", "SightglassHelperKit"],
             exclude: ["Fixtures", "Golden"],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),

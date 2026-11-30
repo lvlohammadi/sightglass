@@ -45,12 +45,12 @@ final class DeveloperGallery: GalleryEntries {
             GalleryEntry("section-updates-first-use") { _ in
                 AppUpdatesSection(store: AppUpdatesPreviewData.store(on: false)).frame(width: 980).padding(20)
             },
+            // One state per image: the local cluster, then a context that is not on this Mac.
             GalleryEntry("area-kubernetes") { _ in
-                VStack(alignment: .leading, spacing: 18) {
-                    KubernetesSection(state: DemoFixtures.kubernetes)
-                    KubernetesSection(state: DemoFixtures.kubernetesRemote)
-                }
-                .frame(width: 900).padding(20)
+                KubernetesSection(state: DemoFixtures.kubernetes).frame(width: 900).padding(20)
+            },
+            GalleryEntry("area-kubernetes-remote") { _ in
+                KubernetesSection(state: DemoFixtures.kubernetesRemote).frame(width: 900).padding(20)
             },
             GalleryEntry("area-packages") { _ in
                 PackagesAreaContent(vm: packagesModel(), updates: AppUpdatesPreviewData.store()).frame(width: 1100).frame(maxHeight: .infinity, alignment: .top)

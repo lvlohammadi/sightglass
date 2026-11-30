@@ -202,38 +202,66 @@ extension ContainersTable {
 /// The current Kubernetes context through `kubectl`: namespaces and pods with state, and CPU and
 /// memory when the metrics API answers. Absent when `kubectl` is not installed.
 struct KubernetesSection: View {
-    var state: KubernetesState
+    /// What `kubectl` said; nil when it is not installed or has no context.
+    var state: KubernetesState?
+
+    /// Exactly one of these is shown: the local cluster's pods, the one-line reason a context is
+    /// not read, or nothing.
+    enum Display: Equatable {
+        case hidden
+        case notRead(context: String, reason: String)
+        case pods(context: String, namespaces: Int, pods: [KubernetesPod])
+    }
+
+    static func display(_ state: KubernetesState?) -> Display {
+        guard let state else { return .hidden }
+        if let reason = state.unreadReason { return .notRead(context: state.context, reason: reason) }
+        return .pods(context: state.context, namespaces: state.namespaces.count, pods: state.pods)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(title: String(localized: "Kubernetes")) {
-                Text(state.unreadReason == nil ? "\(state.context) · \(state.namespaces.count) namespaces" : state.context).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-            }
-            if let reason = state.unreadReason {
-                EmptyLine(text: reason)
-            } else if state.pods.isEmpty {
-                EmptyLine(text: String(localized: "No pods."))
-            } else {
-                TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
-                                      ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
-                VStack(spacing: 0) {
-                    ForEach(state.pods) { p in
-                        HStack(spacing: 10) {
-                            Text(p.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(p.namespace).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 100, alignment: .leading)
-                            Text(p.state).foregroundStyle(p.state == "Running" || p.state == "Succeeded" ? Tokens.Palette.text2 : Tokens.Palette.crit)
-                                .lineLimit(1).frame(width: 130, alignment: .leading)
-                            Text(p.ready).frame(width: 50, alignment: .trailing)
-                            Text(String(p.restarts)).foregroundStyle(p.restarts > 0 ? Tokens.Palette.warn : Tokens.Palette.text2).frame(width: 70, alignment: .trailing)
-                            InlineValue(shown: Shown.from(p.cpu, unit: "%") { Format.cpuPercent($0) }).frame(width: 60, alignment: .trailing)
-                            InlineValue(shown: .bytes(p.memoryBytes)).frame(width: 70, alignment: .trailing)
-                        }
-                        .font(Tokens.Typography.small).monospacedDigit()
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        Hairline()
-                    }
+        switch Self.display(state) {
+        case .hidden:
+            EmptyView()
+        case .notRead(let context, let reason):
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: String(localized: "Kubernetes")) {
+                    Text(context).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
-                .card(radius: 12)
+                EmptyLine(text: reason)
             }
+        case .pods(let context, let namespaces, let pods):
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: String(localized: "Kubernetes")) {
+                    Text("\(context) · \(namespaces) namespaces").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
+                if pods.isEmpty { EmptyLine(text: String(localized: "No pods.")) } else { table(pods) }
+            }
+        }
+    }
+
+    private func table(_ pods: [KubernetesPod]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
+                                  ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
+            VStack(spacing: 0) {
+                ForEach(pods) { p in
+                    HStack(spacing: 10) {
+                        Text(p.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(p.namespace).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 100, alignment: .leading)
+                        Text(p.state).foregroundStyle(["Running", "Succeeded", "Completed"].contains(p.state) ? Tokens.Palette.text2 : Tokens.Palette.crit)
+                            .lineLimit(1).frame(width: 130, alignment: .leading)
+                        Text(p.ready).frame(width: 50, alignment: .trailing)
+                        Text(String(p.restarts)).foregroundStyle(p.restarts > 0 ? Tokens.Palette.warn : Tokens.Palette.text2).frame(width: 70, alignment: .trailing)
+                        InlineValue(shown: Shown.from(p.cpu, unit: "%") { Format.cpuPercent($0) }).frame(width: 60, alignment: .trailing)
+                        InlineValue(shown: .bytes(p.memoryBytes)).frame(width: 70, alignment: .trailing)
+                    }
+                    .font(Tokens.Typography.small).monospacedDigit()
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    Hairline()
+                }
+            }
+            .card(radius: 12)
         }
     }
 }

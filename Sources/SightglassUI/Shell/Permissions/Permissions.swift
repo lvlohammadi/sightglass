@@ -296,7 +296,7 @@ struct MenuBarHiddenGuide: View {
             }
             HStack {
                 Button("Done", action: done)
-                Button("Open Menu Bar Settings") { NSWorkspace.shared.open(Self.settingsURL); done() }
+                Button("Open menu bar settings") { NSWorkspace.shared.open(Self.settingsURL); done() }
                     .keyboardShortcut(.defaultAction)
             }
         }
