@@ -110,7 +110,7 @@ public enum InsightsCLI {
             }
             return 0
         } catch let problem as Options.Problem {
-            FileHandle.standardError.write(Data("sightglass: \(problem.message)\n\n\(help)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(problem.message, command: arguments.first).utf8))
             return 64
         } catch {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))

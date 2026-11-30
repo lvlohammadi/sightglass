@@ -49,7 +49,7 @@ public struct Arguments: Equatable, Sendable {
         ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
         ("--worktrees", "top: slice by git worktree instead of by owner"),
         ("--processes", "top: one row per process (with its owner) instead of per owner"),
-        ("--sample", "vitals, top: sample here instead of reading the running app's sample or its history"),
+        ("--sample", "vitals, top: sample here instead of reading the running app's sample"),
         ("-h, --help", "Show this help"),
         ("--version", "Show the version"),
     ]

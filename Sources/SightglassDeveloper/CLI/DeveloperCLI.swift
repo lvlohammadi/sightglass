@@ -30,7 +30,7 @@ public enum DeveloperCLI {
             }
             return 0
         } catch let error as Options.Problem {
-            FileHandle.standardError.write(Data("sightglass: \(error.message)\n\n\(Options.help)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(error.message, command: arguments.first).utf8))
             return 64
         } catch {
             FileHandle.standardError.write(Data("sightglass: \(error)\n".utf8))

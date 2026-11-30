@@ -113,7 +113,7 @@ public enum NetworkCLI {
         if argv == ["_receive"] { return LoopbackTransfer.receive() }
         let options: Options
         do { options = try parse(argv) } catch let failure as UsageFailure {
-            FileHandle.standardError.write(Data("sightglass net: \(failure.message)\n\n\(usage)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(failure.message, command: "net").utf8))
             return 64
         } catch { return 64 }
         do {

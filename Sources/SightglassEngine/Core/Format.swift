@@ -119,3 +119,12 @@ public enum Format {
         return (value < 0 ? "-" : "") + digits + out
     }
 }
+
+/// How every `sightglass` command reports a bad invocation: the problem in one line and where
+/// the help is, never the whole usage text (exit status 64).
+public enum CLIUsage {
+    public static func error(_ message: String, command: String?) -> String {
+        let name = command.map { "sightglass \($0)" } ?? "sightglass"
+        return "\(name): \(message)\nSee `\(name) --help`.\n"
+    }
+}

@@ -47,7 +47,7 @@ enum HistoryCLI {
             }
             return 0
         } catch let error as UsageError {
-            FileHandle.standardError.write(Data("sightglass \(command): \(error.message)\n\n\(usage)\n".utf8))
+            FileHandle.standardError.write(Data(CLIUsage.error(error.message, command: command).utf8))
             return 64
         } catch {
             FileHandle.standardError.write(Data("sightglass \(command): \(error)\n".utf8))
@@ -137,6 +137,15 @@ enum HistoryCLI {
         var export: HistoryExport
         var totals: [String: Total]
         var processes: [Process]
+        /// Owner rows by CPU time with the remainder, as shares of the machine's core time: they add up.
+        var ownersByCPUTime: [OwnerShare]
+
+        struct OwnerShare: Encodable, Equatable {
+            var name: String
+            var coreSeconds: Double
+            var share: Double?
+            var isRemainder = false
+        }
 
         struct Total: Encodable {
             var unit: String
@@ -159,6 +168,21 @@ enum HistoryCLI {
     static let historySeries: [SeriesDescriptor] = [.cpuTotal, .memoryUsed, .systemEnergy, .networkIn, .networkOut, .diskRead, .diskWrite,
                                                      .cpuTemperature]
 
+    static let remainderName = "Not attributed (other accounts, the kernel, exited processes)"
+
+    /// Owner rows plus the remainder, as shares of the machine's core time over the range, so the
+    /// rows add up to the header's total. Without a recorded total, shares are of the rows.
+    static func ownerShares(_ owners: [(name: String, coreSeconds: Double)], totalCoreSeconds: Double?) -> [HistoryOutput.OwnerShare] {
+        let listed = owners.reduce(0) { $0 + $1.coreSeconds }
+        guard let total = totalCoreSeconds, total > 0 else {
+            return owners.map { .init(name: $0.name, coreSeconds: $0.coreSeconds, share: listed > 0 ? $0.coreSeconds / listed : nil) }
+        }
+        var rows = owners.map { HistoryOutput.OwnerShare(name: $0.name, coreSeconds: $0.coreSeconds, share: $0.coreSeconds / total) }
+        let rest = max(0, total - listed)
+        rows.append(.init(name: remainderName, coreSeconds: rest, share: rest / total, isRemainder: true))
+        return rows
+    }
+
     static func history(_ reader: HistoryReader, _ o: Options) async throws {
         guard try await reader.hasHistory(in: o.range) else {
             if o.json { try Commands.printJSON(["range": o.range]) } else { print("No history recorded in \(span(o.range)).") }
@@ -173,11 +197,14 @@ enum HistoryCLI {
         }
         let processes = try await reader.processTotals(.cpuTime, in: o.range, limit: o.count)
         let export = try await reader.export(o.range, series: historySeries, step: o.step, owners: o.count)
+        let shares = ownerShares(export.cpuOwners.map { (name: $0.name ?? ($0.kind == "other" ? "Everything else" : "—"), coreSeconds: Double($0.sum) / 1e9) },
+                                 totalCoreSeconds: totals[SeriesDescriptor.cpuTotal.key.rawValue].map { Double($0.sum) / 1e9 })
         if o.json {
             try Commands.printJSON(HistoryOutput(
                 database: o.database.path, range: o.range, export: export, totals: totals,
                 processes: processes.processes.map { .init(pid: $0.process.pid, name: $0.process.name, owner: $0.process.owner?.key,
-                                                           coreSeconds: Double($0.sum) / 1e9, share: $0.share) }))
+                                                           coreSeconds: Double($0.sum) / 1e9, share: $0.share) },
+                ownersByCPUTime: shares))
             return
         }
         let cores = Double(MachineInfo.current().coreCount)
@@ -209,9 +236,8 @@ enum HistoryCLI {
         }
         print("\nOwners by CPU time")
         var owners = TextTable(columns: [.init("OWNER", maxWidth: 32), .init("CORE TIME", align: .right), .init("SHARE", align: .right)])
-        for o in export.cpuOwners {
-            owners.add([o.name ?? (o.kind == "other" ? "Everything else" : "—"), Format.duration(seconds: Double(o.sum) / 1e9),
-                        Format.percent(o.share) + "%"])
+        for o in shares {
+            owners.add([o.name, Format.duration(seconds: o.coreSeconds), o.share.map { Format.percent($0) + "%" } ?? "—"])
         }
         print(owners.render())
         print("\nProcesses by CPU time (the busiest are recorded)")
@@ -253,10 +279,21 @@ enum HistoryCLI {
         var peakMemoryExact: Bool
     }
 
+    /// Whether a receipt holds any recorded use at all.
+    static func recordedAnything(_ r: Receipt) -> Bool {
+        [r.cpuTime, r.energy, r.diskRead, r.diskWrite, r.networkIn, r.networkOut].contains { $0.sum > 0 }
+    }
+
     static func receipt(_ reader: HistoryReader, _ o: Options) async throws {
         let subject: ReceiptSubject
         let title: String
         if let worktree = o.worktree {
+            if let path = worktree {
+                var isDirectory: ObjCBool = false
+                guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                    throw UsageError("No folder at \(path)")
+                }
+            }
             subject = .worktree(worktree)
             title = worktree ?? "Not in a worktree"
         } else if !o.owners.isEmpty {
@@ -275,6 +312,10 @@ enum HistoryCLI {
             throw UsageError("receipt needs --worktree <path> or --owner <name>")
         }
         let comparison = try await reader.receiptComparison(subject, in: o.range)
+        // Nothing recorded for the subject is not a cost of zero.
+        guard Self.recordedAnything(comparison.current) || Self.recordedAnything(comparison.previous) else {
+            throw UsageError("Nothing was recorded for \(title) in \(span(comparison.current.range))")
+        }
         func figures(_ r: Receipt) -> [ReceiptOutput.Figure] {
             [("core time", "core-ns", r.cpuTime), ("energy", "nJ", r.energy), ("disk written", "B", r.diskWrite),
              ("disk read", "B", r.diskRead), ("network in", "B", r.networkIn), ("network out", "B", r.networkOut)].map {
@@ -308,82 +349,5 @@ enum HistoryCLI {
         }
         print(table.render())
         print("\nRecorded \(Format.duration(seconds: comparison.current.coveredSeconds)) of the span. Per-app network is not reported on this macOS.")
-    }
-
-    // MARK: Store-backed vitals and top
-
-    /// The app's store, when it has recorded within the last `freshness` seconds: the app is
-    /// running and recording, so commands read what it recorded instead of sampling again.
-    static func recentStore(_ database: URL = HistoryConfiguration.defaultFileURL, freshness: TimeInterval = 15,
-                            now: Date = Date()) async -> HistoryReader? {
-        guard FileManager.default.fileExists(atPath: database.path),
-              let reader = try? HistoryReader(configuration: HistoryConfiguration(fileURL: database, checkIntegrityOnOpen: false)),
-              (try? await reader.hasHistory(in: DateInterval(start: now.addingTimeInterval(-freshness), end: now))) == true else { return nil }
-        return reader
-    }
-
-    struct StoreVitals: Encodable {
-        var source = "app-history"
-        var database: String
-        var range: DateInterval
-        var values: [String: HistoryOutput.Total]
-    }
-
-    static func vitals(_ reader: HistoryReader, json: Bool, database: URL, seconds: TimeInterval = 10, now: Date = Date()) async throws {
-        let range = DateInterval(start: now.addingTimeInterval(-seconds), end: now)
-        var values: [String: HistoryOutput.Total] = [:]
-        for d in historySeries + [.gpuUtilization, .swapUsed] {
-            let t = try await reader.totals(d, in: range)
-            guard t.sampleCount > 0 else { continue }
-            values[d.key.rawValue] = .init(unit: d.unit.displayName, sum: t.sum, average: t.average, peak: t.peak, peakAt: t.peakAt, estimated: t.estimated)
-        }
-        if json { return try Commands.printJSON(StoreVitals(database: database.path, range: range, values: values)) }
-        let cores = Double(MachineInfo.current().coreCount)
-        func show(_ label: String, _ key: SeriesKey, _ text: (Double) -> String) {
-            let value = values[key.rawValue].flatMap(\.average).map { (values[key.rawValue]?.estimated == true ? "≈ " : "") + text($0) } ?? "—"
-            print(label.padding(toLength: 10, withPad: " ", startingAt: 0) + value)
-        }
-        show("CPU", SeriesDescriptor.cpuTotal.key) { Format.percent($0 / cores) + "%" }
-        show("Memory", SeriesDescriptor.memoryUsed.key) { Format.bytes(UInt64(max(0, $0))).text }
-        show("GPU", SeriesDescriptor.gpuUtilization.key) { Format.percent($0) + "%" }
-        show("Down", SeriesDescriptor.networkIn.key) { Format.rate(bytesPerSecond: $0).text }
-        show("Up", SeriesDescriptor.networkOut.key) { Format.rate(bytesPerSecond: $0).text }
-        show("Disk read", SeriesDescriptor.diskRead.key) { Format.rate(bytesPerSecond: $0).text }
-        show("Disk write", SeriesDescriptor.diskWrite.key) { Format.rate(bytesPerSecond: $0).text }
-        show("Power", SeriesDescriptor.systemEnergy.key) { Format.power($0).text }
-        show("CPU temp", SeriesDescriptor.cpuTemperature.key) { "\(Int($0.rounded())) °C" }
-        print("\nFrom the running app's recorded history: averages over \(span(range)). Use --sample to sample here instead.")
-    }
-
-    static func top(_ reader: HistoryReader, _ arguments: Arguments, seconds: TimeInterval = 60, now: Date = Date()) async throws {
-        let range = DateInterval(start: now.addingTimeInterval(-seconds), end: now)
-        if arguments.processes {
-            let cpu = try await reader.processTotals(.cpuTime, in: range, limit: arguments.count)
-            if arguments.json { return try Commands.printJSON(cpu.processes.map { ["pid": "\($0.process.pid)", "name": $0.process.name,
-                                                                                    "cpu": "\($0.average)"] }) }
-            var table = TextTable(columns: [.init("PID", align: .right), .init("PROCESS", maxWidth: 30), .init("OWNER", maxWidth: 24),
-                                            .init("CPU", align: .right)])
-            for p in cpu.processes {
-                table.add([String(p.process.pid), p.process.name, p.process.owner?.key ?? "—", Format.cpuPercent(p.average) + "%"])
-            }
-            print(table.render())
-        } else {
-            let cpu = try await reader.ownerTotals(arguments.sort == .energy ? .energy : (arguments.sort == .memory ? .memory : .cpuTime),
-                                                   in: range, limit: arguments.count)
-            if arguments.json { return try Commands.printJSON(cpu.owners.map { ["owner": $0.owner?.name ?? "", "average": "\($0.average)"] }) }
-            let unit = arguments.sort
-            var table = TextTable(columns: [.init("OWNER", maxWidth: 32), .init(unit == .memory ? "MEM" : (unit == .energy ? "ENERGY" : "CPU"), align: .right),
-                                            .init("SHARE", align: .right)])
-            for o in cpu.owners {
-                let value: String = switch unit {
-                case .cpu: Format.cpuPercent(o.average) + "%"
-                case .memory: Format.bytes(UInt64(max(0, o.average))).text
-                case .energy: Format.power(o.average).text
-                }
-                table.add([o.owner?.name ?? "—", value, Format.percent(o.share) + "%"])
-            }
-            print(table.render())
-        }
-        print("\nFrom the running app's recorded history: averages over \(span(range)). Use --sample to sample here instead.")
     }
 }
