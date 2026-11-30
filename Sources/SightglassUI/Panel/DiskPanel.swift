@@ -19,6 +19,11 @@ struct DiskPanel: View {
             let sec_volumes = Group {
                 ForEach(d?.volumes ?? []) { volume in VolumeCard(volume: volume).equatable() }
                 if d?.volumes.isEmpty ?? true { QuietNote(text: String(localized: "Reading volume space…")) }
+                DiskTimeLeft(model: model)
+                DiskDeveloperSpace(model: model) {
+                    if !coordinator.isPinned(.disk) { coordinator.close(.disk) }
+                    coordinator.actions?.openWindow(.packages)
+                }
                 PanelFindings(model: model, rules: PanelFindings.disk)
             }
             let sec_activity = Group {
