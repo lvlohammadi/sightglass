@@ -64,13 +64,12 @@ struct DiskDeveloperSpace: View {
         Button(action: open) {
             HStack(spacing: 8) {
                 Image(systemName: "shippingbox").foregroundStyle(Tokens.Palette.text2).accessibilityHidden(true)
+                Text("Developer space you can get back").foregroundStyle(Tokens.Palette.text1).lineLimit(1).layoutPriority(1)
                 if let parts {
-                    Text("Developer space you can get back").foregroundStyle(Tokens.Palette.text1)
                     Text(Format.diskBytes(parts.caches + parts.folders).text).monospacedDigit().foregroundStyle(Tokens.Palette.text1)
                         .help("Caches with a clean command \(Format.diskBytes(parts.caches).text) · rebuildable dependency folders \(Format.diskBytes(parts.folders).text)")
                 } else {
-                    Text("Developer space you can get back").foregroundStyle(Tokens.Palette.text1)
-                    Text("not measured yet").foregroundStyle(Tokens.Palette.text3)
+                    Text("—").foregroundStyle(Tokens.Palette.text3).help("Not measured yet: open Packages to measure")
                 }
                 Spacer(minLength: 4)
                 Text("Packages ›").foregroundStyle(Tokens.Palette.text2)
