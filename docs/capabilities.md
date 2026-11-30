@@ -164,3 +164,13 @@ Which existing sources can tell that an installed Mac app is outdated, from the 
 | Aggregators | Latest (GPL, App Store and Sparkle, last release 2025-06), MacUpdater (discontinued; data no longer kept current after 2026-01-01), Cork (a Homebrew front end), topgrade (runs updaters). | — | None offers data another app can use. | **Left out.** |
 
 Version comparison (`AppVersion`): numbers by value, pre-release words (dev, alpha, beta, rc…) below the release, missing parts as zero, builds after a comma or in parentheses compared only when the versions are equal, Homebrew revisions (`_1`) as a further number. "latest" and empty strings compare as unknown, and an unknown, equal or older version is never shown as an update.
+
+## System integration (checked 2026-11-30)
+
+| Feature | Works with SwiftPM, `make-app.sh` and an ad-hoc signature? | How |
+|---|---|---|
+| App Intents (Shortcuts, Spotlight, Siri) | **Yes.** The actions are compiled into the app; Shortcuts finds them through `Contents/Resources/Metadata.appintents`, which Xcode writes with `appintentsmetadataprocessor`. SwiftPM's build already emits the constant values that tool reads (`SightglassApp-primary.swiftconstvalues`, with the App Intents protocol list), so `make-app.sh` runs the tool itself and copies the result into the bundle. No entitlement is needed. | `Sources/SightglassApp/Intents.swift`, `IntentBridge` |
+
+Not checked by hand: the actions appearing in the Shortcuts app and in Spotlight. That needs
+the built app registered with Launch Services (run from Applications), which was not done on
+this Mac. The metadata in the bundle lists all five actions and their phrases.

@@ -5,7 +5,7 @@ import SightglassHistory
 import SwiftUI
 
 @MainActor
-public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
+public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions, IntentBridge.Host {
     public override init() { super.init() }
     private var model: AppModel!
     /// Answers `sightglass vitals` and `top` with the sample this app shows (`LiveSnapshotExchange`).
@@ -25,6 +25,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         model = AppModel(settings: settings, sampler: DemoMode.isOn ? DemoMode.sampler() : Sampler(sources: .withNetwork()))
         panels = PanelCoordinator(model: model)
         panels.actions = self
+        // Shortcuts, Spotlight and Siri ask this running copy (App Intents in the app target).
+        IntentBridge.host = self
         statusBar = StatusBarController(model: model, panels: panels, actions: self)
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
@@ -104,6 +106,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 
     private func arguments(contains flag: String) -> Bool { ProcessInfo.processInfo.arguments.contains(flag) }
+
+    // MARK: App Intents
+
+    var intentModel: AppModel? { model }
+    func intentOpenPanel(_ module: Module) { panels.show(module, anchor: statusBar.anchor(for: module)) }
+    func intentOpenWindow(_ area: WindowArea) { openWindow(area) }
 
     public func applicationWillTerminate(_ notification: Notification) {
         // Flush what the recorder holds; the main thread waits, so the flush must not need it.
