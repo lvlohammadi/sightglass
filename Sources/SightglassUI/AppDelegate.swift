@@ -8,10 +8,13 @@ import SwiftUI
 public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, AppActions {
     public override init() { super.init() }
     private var model: AppModel!
+    /// Answers `sightglass vitals` and `top` with the sample this app shows (`LiveSnapshotExchange`).
+    private var liveResponder: LiveSnapshotResponder?
     private var panels: PanelCoordinator!
     private var statusBar: StatusBarController!
     private var performance: PerformanceController!
     private var alerts: AlertNotifier?
+    private var quality: QualityRecorder?
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
@@ -19,19 +22,31 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     public func applicationDidFinishLaunching(_ notification: Notification) {
         Log.app.notice("Launched \(SightglassVersion.current, privacy: .public), build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "-", privacy: .public)")
         let settings = AppSettings()
-        model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
+        model = AppModel(settings: settings, sampler: DemoMode.isOn ? DemoMode.sampler() : Sampler(sources: .withNetwork()))
         panels = PanelCoordinator(model: model)
         panels.actions = self
         statusBar = StatusBarController(model: model, panels: panels, actions: self)
         let panels = panels!
         performance = PerformanceController(model: model, openPanels: { panels.openModules })
         model.start()
+        let shown = model!
+        liveResponder = LiveSnapshotResponder(
+            exchange: LiveSnapshotExchange(bundleIdentifier: Bundle.main.bundleIdentifier ?? LiveSnapshotExchange.appBundleIdentifier),
+            version: SightglassVersion.current) { MainActor.assumeIsolated { shown.snapshot } }
+        liveResponder?.start()
         // First launch: what Sightglass reads, the menu bar choice, permissions.
         if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
         // Asks once a day whether a newer release exists, when the user left that on.
         UpdateChecker.shared.start()
+        // App updates (Packages › Updates): looks hourly whether a check is due; nothing while every source is off.
+        let performance = performance!
+        AppUpdatesStore.shared.conditions = { [weak model] in
+            (model?.settings.performanceMode ?? .balanced, performance.power.onBattery)
+        }
+        AppUpdatesStore.shared.start()
         // History on disk: the recorder writes what the sampler publishes, in its own task.
-        if !arguments(contains: "--no-history") {
+        // --demo records nothing: the demo data never reaches the history on disk.
+        if !arguments(contains: "--no-history"), !DemoMode.isOn {
             // --history-file <path>: record somewhere else (measurements, tests).
             let args = ProcessInfo.processInfo.arguments
             var configuration = HistorySettings.shared.configuration()
@@ -42,6 +57,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             // Per-app network traffic goes into the same history; per-site traffic is saved beside it.
             if let store = model.historyStore.usageWriter {
                 NetworkHistoryRecorder.shared.start { await store.record($0) }
+                // Internet quality, continuously at a low rate that follows the performance mode.
+                let quality = QualityRecorder(write: { sample, marker in
+                    if let sample { await store.record(sample) }
+                    if let marker { await store.addMarker(marker) }
+                }, interval: { [weak self] in QualityRecorder.interval(for: self?.performance?.effectiveMode ?? .balanced) })
+                quality.start()
+                self.quality = quality
             }
             // Alert rules saved in the Alerts area are evaluated once a minute and notify.
             alerts = AlertNotifier(history: model.historyStore)
@@ -101,7 +123,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     func toggleSearch() { SearchPaletteController.shared.toggle(model: model, actions: self) }
 
     func openWindow(_ area: WindowArea) {
-        windowState.area = area.isAvailable ? area : .overview
+        windowState.area = area
         if window == nil {
             let view = MainWindowView(model: model, coordinator: panels, state: windowState)
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 900),

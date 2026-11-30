@@ -4,7 +4,7 @@ import SightglassNetwork
 
 /// Fixed data in place of the live network, for `--render` and previews: no image shows what this
 /// Mac is doing.
-final class DemoNetworkSource: NetworkFeedSource {
+final class GalleryNetworkSource: NetworkFeedSource {
     let state: NetworkDemoData.State
     init(_ state: NetworkDemoData.State = .normal) { self.state = state }
 
@@ -26,7 +26,7 @@ final class DemoNetworkSource: NetworkFeedSource {
 extension NetworkPanelModel {
     /// A model filled from the fixture, for one state; reads nothing.
     static func demo(_ state: NetworkDemoData.State = .normal, now: Date = Date(), calendar: Calendar = .current) -> NetworkPanelModel {
-        let model = NetworkPanelModel(source: DemoNetworkSource(state), defaults: UserDefaults(suiteName: "sightglass.render.network") ?? .standard)
+        let model = NetworkPanelModel(source: GalleryNetworkSource(state), defaults: UserDefaults(suiteName: "sightglass.render.network") ?? .standard)
         model.fillDemo(state, now: now, calendar: calendar)
         return model
     }

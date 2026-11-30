@@ -132,6 +132,11 @@ public struct QualityRound: Sendable, Codable, Equatable {
     public var router: ProbeResult?
     public var publicTarget: ProbeResult?
     public var dns: DNSTiming?
+
+    /// Creates a round (the monitor makes them; recorders and tests read or build them).
+    public init(at: Date, router: ProbeResult?, publicTarget: ProbeResult?, dns: DNSTiming?) {
+        self.at = at; self.router = router; self.publicTarget = publicTarget; self.dns = dns
+    }
 }
 
 /// The quality picture over the rounds kept.

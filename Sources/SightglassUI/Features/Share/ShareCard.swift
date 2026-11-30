@@ -52,7 +52,8 @@ struct ShareCard: View {
         }
         .padding(20)
         .frame(width: 520)
-        .background(Tokens.Palette.surface)
+        .background(Tokens.Palette.surface, in: RoundedRectangle(cornerRadius: Tokens.Radius.lg, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.lg, style: .continuous))
     }
 
     static func range(_ moment: ShareMoment) -> String {
@@ -86,12 +87,18 @@ struct ShareGraph: View {
                 segments[segments.count - 1].append(point)
             }
             for segment in segments where !segment.isEmpty {
-                var band = Path()
-                band.move(to: CGPoint(x: x(segment[0].start), y: y(segment[0].maximum)))
-                for p in segment { band.addLine(to: CGPoint(x: x(p.start.addingTimeInterval(p.seconds / 2)), y: y(p.maximum))) }
-                for p in segment.reversed() { band.addLine(to: CGPoint(x: x(p.start.addingTimeInterval(p.seconds / 2)), y: y(p.minimum))) }
-                band.closeSubpath()
-                context.fill(band, with: .color(Tokens.Palette.cpu.opacity(0.18)))
+                // The band spans exactly the line's points (step midpoints), so it never sticks out
+                // past the line as a box; a lone point has no band.
+                if segment.count > 1 {
+                    var band = Path()
+                    for (i, p) in segment.enumerated() {
+                        let point = CGPoint(x: x(p.start.addingTimeInterval(p.seconds / 2)), y: y(p.maximum))
+                        if i == 0 { band.move(to: point) } else { band.addLine(to: point) }
+                    }
+                    for p in segment.reversed() { band.addLine(to: CGPoint(x: x(p.start.addingTimeInterval(p.seconds / 2)), y: y(p.minimum))) }
+                    band.closeSubpath()
+                    context.fill(band, with: .color(Tokens.Palette.cpu.opacity(0.18)))
+                }
                 var line = Path()
                 for (i, p) in segment.enumerated() {
                     let point = CGPoint(x: x(p.start.addingTimeInterval(p.seconds / 2)), y: y(p.average))

@@ -4,16 +4,18 @@ import SightglassEngine
 /// The `sightglass deps`, `caches` and `toolchains` commands. Read-only: they never run a clean-up.
 public enum PackagesCLI {
     /// Command names this entry point handles.
-    public static let commands: Set<String> = ["deps", "caches", "toolchains"]
+    public static let commands: Set<String> = ["deps", "caches", "toolchains", "updates"]
 
     /// Help text.
     public static let usage = """
-    Usage: sightglass deps|caches|toolchains [options]
+    Usage: sightglass deps|caches|toolchains|updates [options]
 
     Commands:
       deps        Dependency and build-output folders in your projects (node_modules, .venv, target, Pods…)
       caches      Shared package caches and stores (pnpm store, npm cache, Go module cache…) with clean-up commands
       toolchains  Installed runtime versions (nvm, rustup, pyenv…) and package managers with their versions
+      updates     Installed apps and packages with a newer version, and the command or page that updates each.
+                  Lists only: nothing is downloaded or installed.
 
     Options:
       --json              Machine-readable output
@@ -22,6 +24,10 @@ public enum PackagesCLI {
       --no-size           Do not measure sizes
       --cache-file <path> Reuse and update measurements saved in this file
       --count <n>         Rows to show in tables (default: all)
+      --source <name>     updates: homebrew, appstore, feed or macos (repeatable; default: all)
+      --online            updates: also check sources that contact other hosts (App Store: itunes.apple.com;
+                          app feeds: each app's own feed host; macOS: Apple's update servers). Without it,
+                          only Homebrew is checked, through `brew outdated` as you would run it yourself.
 
     Sizes are allocated size, each file once. The KiB column is exactly what `du -sk` prints for the
     same folder; the readable column uses decimal units, as Finder does (1 GB = 1,000,000,000 bytes).
@@ -37,6 +43,8 @@ public enum PackagesCLI {
         var measure = true
         var cacheFile: String?
         var count: Int?
+        var sources: Set<UpdateSourceKind> = []
+        var online = false
     }
 
     static func parse(_ argv: [String]) throws(PackagesUsageError) -> Options {
@@ -53,6 +61,13 @@ public enum PackagesCLI {
             case "--json": o.json = true
             case "--with-stores": o.withStores = true
             case "--no-size": o.measure = false
+            case "--online": o.online = true
+            case "--source":
+                let text = try value(a)
+                guard let kind = updateSource(text) else {
+                    throw PackagesUsageError("--source must be homebrew, appstore, feed or macos, got \"\(text)\"")
+                }
+                o.sources.insert(kind)
             case "--root": o.roots.append(try value(a))
             case "--cache-file": o.cacheFile = try value(a)
             case "--count":
@@ -91,6 +106,7 @@ public enum PackagesCLI {
             switch options.command {
             case "deps": try await deps(scanner, options)
             case "caches": try await caches(scanner, options)
+            case "updates": try await updates(options)
             default: try await toolchains(scanner, options)
             }
             if let cacheURL { try await scanner.sizeScanner.cache.save(to: cacheURL) }
@@ -219,6 +235,55 @@ public enum PackagesCLI {
         }
         print(table.render())
         if let metrics { print("\n" + metricsLine(metrics, validation: nil)) }
+    }
+
+    // MARK: updates
+
+    static func updateSource(_ text: String) -> UpdateSourceKind? {
+        switch text.lowercased() {
+        case "homebrew", "brew": .homebrew
+        case "appstore", "app-store", "mas": .appStore
+        case "feed", "feeds", "sparkle": .appFeed
+        case "macos", "softwareupdate": .macOS
+        default: nil
+        }
+    }
+
+    /// The sources a run checks: those asked for (all by default), less the ones that contact other hosts unless `--online`.
+    static func updateSources(_ o: Options) -> (check: Set<UpdateSourceKind>, needOnline: Set<UpdateSourceKind>) {
+        let wanted = o.sources.isEmpty ? Set(UpdateSourceKind.allCases) : o.sources
+        if o.online { return (wanted, []) }
+        return (wanted.intersection([.homebrew]), wanted.subtracting([.homebrew]))
+    }
+
+    static func updates(_ o: Options) async throws {
+        let (check, needOnline) = updateSources(o)
+        var report = await AppUpdatesChecker(environment: .current()).check(sources: check)
+        for i in report.sources.indices {
+            let source = report.sources[i].source
+            if needOnline.contains(source) {
+                report.sources[i].state = .skipped("Contacts other hosts; run with --online")
+            } else if !check.contains(source) {
+                report.sources[i].state = .skipped("Not asked for (--source)")
+            }
+        }
+        if o.json { return try printJSON(report) }
+        var table = Table(["SOURCE", "NAME", "INSTALLED", "AVAILABLE", "SIZE", "RUNNING", "UPDATE WITH"], right: [4])
+        for u in report.updates.prefix(o.count ?? Int.max) {
+            table.add([u.source.displayName, u.name, u.installed.value ?? "—", u.available.value ?? "—",
+                       u.sizeBytes.map { Format.diskBytes($0).text } ?? "—", u.isRunning ? "yes" : "", u.action.preview])
+        }
+        if report.updates.isEmpty { print("No updates found in the sources checked.") } else { print(table.render()) }
+        print("")
+        for s in report.sources {
+            let state: String = switch s.state {
+            case .checked: "checked \(s.itemsChecked) " + (s.source == .homebrew ? "outdated entries" : "items")
+            case .skipped(let why): "not checked: \(why)"
+            case .failed(let why): "failed: \(why)"
+            }
+            print("\(s.source.displayName): \(state)")
+        }
+        print("\nCommands are printed, never run. A dash means the version could not be read, never a guess.")
     }
 
     // MARK: Formatting

@@ -7,7 +7,7 @@ import SystemConfiguration
 /// On macOS 27 the two better-known routes, `getifaddrs` and `NET_RT_IFLIST2`,
 /// return counters truncated to 32 bits and rounded down to a multiple of 1024.
 /// The MIB route returns the exact 64-bit values and is also the cheapest.
-public final class SystemNetworkSource: NetworkSource {
+public final class SystemNetworkSource: NetworkRouteSource {
     private struct Names: Sendable {
         var display: [String: String] = [:]
         var primary: String?
@@ -101,7 +101,7 @@ public final class SystemNetworkSource: NetworkSource {
     }
 
     /// The router and DNS servers the default route uses, from the same cache as the primary interface.
-    public func routeDetails() -> (router: String?, dns: [String]) {
+    public func routeDetails() -> (router: String?, dns: [String]) { // NetworkRouteSource
         names.withLock { ($0.router, $0.dns) }
     }
 

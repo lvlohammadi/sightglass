@@ -337,7 +337,7 @@ Further requirements:
 
 - No telemetry, analytics or crash upload.
 - No project-run server.
-- Outbound connections are limited to: update checks, provider status pages, the user's chosen IP lookup, and coding-tool usage endpoints. Each is switchable; all but update checks start off.
+- Outbound connections are limited to: update checks, provider status pages, the user's chosen IP lookup, coding-tool usage endpoints, and app update checks (one switch per source: Homebrew, the App Store lookup, apps' own feeds, macOS's software update). Each is switchable; all but update checks start off.
 - Probes go to the router and a public target the user can change or turn off.
 - History stays on the machine, in the user's Library folder.
 - Credentials for other tools are read only after per-provider opt-in and are never stored by the app.

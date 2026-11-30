@@ -22,20 +22,17 @@ struct NetworkQualityCard: View {
                 if let stats { Chip(text: Self.label(stats.rating), style: Self.style(stats.rating)) }
             }
             if let stats {
-                // Three figures share the card; DNS sits on its own line below, so no label ever
-                // has to break inside a word.
-                HStack(alignment: .top, spacing: 10) {
-                    figure(String(localized: "Latency"), NetworkRows.milliseconds(stats.median))
-                    figure(String(localized: "Jitter"), NetworkRows.milliseconds(stats.jitter))
-                    figure(String(localized: "Loss"), stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
-                    Spacer(minLength: 0)
+                // Two by two: at the panel's half-card width four figures in a row wrapped "Latency".
+                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                    GridRow {
+                        figure(String(localized: "Latency"), NetworkRows.milliseconds(stats.median))
+                        figure(String(localized: "Jitter"), NetworkRows.milliseconds(stats.jitter))
+                    }
+                    GridRow {
+                        figure(String(localized: "Loss"), stats.loss.map { Shown(text: Format.percent($0), unit: "%") } ?? .dash("Nothing sent"))
+                        figure(String(localized: "DNS"), dns)
+                    }
                 }
-                HStack {
-                    Text("DNS").foregroundStyle(Tokens.Palette.text3).lineLimit(1).fixedSize()
-                    Spacer()
-                    InlineValue(shown: dns)
-                }
-                .font(Tokens.Typography.small)
                 LatencyLine(values: latencies)
                     .frame(height: 22)
                 if let target, target.text != String(localized: "Off") {
@@ -62,9 +59,8 @@ struct NetworkQualityCard: View {
 
     private func figure(_ title: String, _ shown: Shown) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
-                .lineLimit(1).fixedSize()
-            ValueText(shown: shown, font: Tokens.Typography.figure(17), size: 17, tracking: Tokens.Typography.midTracking)
+            Text(title).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1).fixedSize()
+            ValueText.mid(shown)
         }
         .fixedSize()
     }
@@ -101,13 +97,15 @@ struct NetworkSpeedCard: View {
     var body: some View {
         let last = history.results.last
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text("Speed").capStyle().lineLimit(1).fixedSize()
-                Spacer(minLength: 4)
+            HStack {
+                Text("Speed").capStyle()
+                Spacer()
+                // A plain text button: the bordered one was cut at the card's edge at panel width.
                 Button(running ? String(localized: "Testing…") : String(localized: "Run test"), action: run)
-                    .controlSize(.small)
-                    .fixedSize()
-                    .layoutPriority(1)
+                    .buttonStyle(.plain)
+                    .font(Tokens.Typography.smallSemibold)
+                    .foregroundStyle(running || offline ? Tokens.Palette.text3 : Tokens.Palette.accentText)
+                    .lineLimit(1).fixedSize()
                     .disabled(running || offline)
                     .help("Loads the connection for about 15 seconds")
             }

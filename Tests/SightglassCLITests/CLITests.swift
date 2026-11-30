@@ -105,7 +105,7 @@ import SightglassPackages
     @Test func everyCommandIsListed() {
         let listed = Set(Arguments.commandTable.map(\.name))
         let routed = DeveloperCLI.commands.union(PackagesCLI.commands).union(InsightsCLI.commands).union(HistoryCLI.commands)
-            .union(["vitals", "top", "ports", "net", "ai"])
+            .union(["vitals", "top", "ports", "net", "ai", "serve"])
         #expect(listed == routed)
         for name in routed { #expect(Arguments.usage.contains("\n  \(name) ")) }
     }

@@ -25,9 +25,8 @@ struct BatteryImpactColumn: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.horizontal, Tokens.Space.cardPadH)
-            .padding(.vertical, Tokens.Space.cardPad)
-            .card()
+            // No card of its own: it sits in the panel's container, its title on the panel's content edge.
+            .padding(.top, 6)
         }
     }
 }
@@ -37,7 +36,7 @@ struct BatteryImpactLabel: View {
     var minutes: Double
 
     var body: some View {
-        Text("≈ " + BatteryImpact.text(minutes: minutes))
+        Text(BatteryImpact.marked(minutes: minutes))
             .font(Tokens.Typography.smallSemibold).monospacedDigit()
             .foregroundStyle(Tokens.Palette.text2)
             .accessibilityLabel("about \(BatteryImpact.text(minutes: minutes)) of battery")

@@ -33,7 +33,7 @@ final class NetworkAIGallery: GalleryEntries {
 
     /// Open, nothing read yet.
     @MainActor static func loadingModel() -> NetworkPanelModel {
-        let model = NetworkPanelModel(source: DemoNetworkSource(), defaults: UserDefaults(suiteName: "sightglass.render.network") ?? .standard)
+        let model = NetworkPanelModel(source: GalleryNetworkSource(), defaults: UserDefaults(suiteName: "sightglass.render.network") ?? .standard)
         model.markShown()
         return model
     }

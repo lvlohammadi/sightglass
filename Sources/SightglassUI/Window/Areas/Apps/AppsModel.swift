@@ -194,19 +194,31 @@ final class AppsViewModel {
     var pendingQuit: Owner?
     private(set) var lastError: String?
 
-    @ObservationIgnored private let snapshot: @MainActor () -> Snapshot?
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let attributionSource: @MainActor () -> Attribution?
+    @ObservationIgnored private let totalsSource: @MainActor () -> AppRow?
     @ObservationIgnored private let history: @MainActor () -> (any HistoryQuerying)?
     @ObservationIgnored private var processLoop: Task<Void, Never>?
     @ObservationIgnored private var active = false
 
-    init(snapshot: @escaping @MainActor () -> Snapshot?, history: @escaping @MainActor () -> (any HistoryQuerying)?) {
-        self.snapshot = snapshot
+    /// Live: owners and totals from the engine's latest snapshot.
+    convenience init(snapshot: @escaping @MainActor () -> Snapshot?, history: @escaping @MainActor () -> (any HistoryQuerying)?) {
+        self.init(attribution: { snapshot()?.attribution }, totals: { AppsTable.totals(snapshot()) }, history: history)
+    }
+
+    /// From any attribution and totals row (demo data for renders, fixtures for tests).
+    init(attribution: @escaping @MainActor () -> Attribution?, totals: @escaping @MainActor () -> AppRow?,
+         history: @escaping @MainActor () -> (any HistoryQuerying)?, now: @escaping @Sendable () -> Date = { Date() }) {
+        self.now = now
+        self.attributionSource = attribution
+        self.totalsSource = totals
         self.history = history
     }
 
-    var current: Snapshot? { snapshot() }
-    var rows: [AppRow] { AppsTable.rows(current?.attribution, sort: sort, filter: filter) }
-    var phase: AreaPhase { current?.attribution == nil ? .loading : .ready }
+    var attribution: Attribution? { attributionSource() }
+    var totalsRow: AppRow? { totalsSource() }
+    var rows: [AppRow] { AppsTable.rows(attribution, sort: sort, filter: filter) }
+    var phase: AreaPhase { attribution == nil ? .loading : .ready }
 
     var processRows: [ProcessRow] {
         let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
@@ -221,7 +233,7 @@ final class AppsViewModel {
     }
 
     var selectedOwner: OwnerUsage? {
-        current?.attribution?.owners.first { "\($0.owner.id.kind.rawValue):\($0.owner.id.key)" == selection }
+        attribution?.owners.first { "\($0.owner.id.kind.rawValue):\($0.owner.id.key)" == selection }
     }
 
     func activate() {
@@ -250,20 +262,23 @@ final class AppsViewModel {
     }
 
     func loadInspector() {
+        Task { [weak self] in await self?.loadInspectorNow() }
+    }
+
+    /// Reads the selected owner's hour of history and its usual-range marks; awaitable.
+    func loadInspectorNow() async {
         inspector = nil
         guard let owner = selectedOwner?.owner else { return }
         guard let reader = history() else { inspectorPhase = .unavailable("Recorded history could not be opened"); return }
         inspectorPhase = .loading
-        Task { [weak self] in
-            do {
-                let h = try await OwnerHistoryLoader.load(reader, owner: owner, now: Date())
-                guard let self, self.selectedOwner?.owner.id == owner.id else { return }
-                self.inspector = h
-                self.inspectorPhase = h.cpu.allSatisfy({ $0 == nil }) && h.memory.allSatisfy({ $0 == nil })
-                    ? .empty("No recorded history for \(owner.name) in the last hour") : .ready
-            } catch {
-                self?.inspectorPhase = .unavailable(String(describing: error))
-            }
+        do {
+            let h = try await OwnerHistoryLoader.load(reader, owner: owner, now: now())
+            guard selectedOwner?.owner.id == owner.id else { return }
+            inspector = h
+            inspectorPhase = h.cpu.allSatisfy({ $0 == nil }) && h.memory.allSatisfy({ $0 == nil })
+                ? .empty("No recorded history for \(owner.name) in the last hour") : .ready
+        } catch {
+            inspectorPhase = .unavailable(String(describing: error))
         }
     }
 

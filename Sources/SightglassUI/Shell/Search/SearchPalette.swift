@@ -68,7 +68,7 @@ enum SearchItems {
 
     /// Things to do, found by name: every window area, Settings, pause, quit.
     static func commands(model: AppModel, actions: AppActions) -> [SearchItem] {
-        var items = WindowArea.allCases.filter(\.isAvailable).map { area in
+        var items = WindowArea.allCases.map { area in
             SearchItem(id: "area.\(area.rawValue)", kind: .action, title: area.title, detail: String(localized: "Open in window"),
                        actions: [.init(title: String(localized: "Open")) { actions.openWindow(area) }])
         }
@@ -188,7 +188,7 @@ final class SearchPaletteController {
 
     func toggle(model: AppModel, actions: AppActions) {
         if let panel, panel.isVisible { close(); return }
-        let ports = SystemPortSource().listeningPorts()
+        let ports = DemoMode.isOn ? DemoMode.listeningPorts : SystemPortSource().listeningPorts()
         let items = SearchItems.all(model: model, actions: actions, ports: ports)
         self.items = items
         let view = SearchPalette(items: items) { [weak self] in self?.close() }

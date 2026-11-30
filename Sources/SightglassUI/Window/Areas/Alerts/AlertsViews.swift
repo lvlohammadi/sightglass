@@ -36,7 +36,7 @@ struct AlertRuleList: View {
             ForEach(vm.rules) { rule in
                 HStack(alignment: .top, spacing: 10) {
                     Toggle("", isOn: Binding(get: { rule.enabled }, set: { vm.setEnabled(rule.id, $0) }))
-                        .toggleStyle(.switch).controlSize(.mini).labelsHidden()
+                        .systemSwitch().controlSize(.mini).labelsHidden()
                     VStack(alignment: .leading, spacing: 3) {
                         Text(rule.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
                         Text(AlertText.sentence(rule, target: vm.target(of: rule))).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)

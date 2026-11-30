@@ -166,7 +166,9 @@ final class InsightsViewModel {
     func loadGraph(for finding: Finding) async {
         guard graphs[finding.id] == nil, let reader = history() else { return }
         let range = finding.evidence.range.interval
-        let step = max(10, range.duration / 60)
+        // Never finer than a minute: owner history is sampled every few seconds to minutes, and a
+        // finer step leaves empty slots that break the graph into blocks.
+        let step = max(60, range.duration / 60)
         var values: [Double?] = []
         if let key = finding.evidence.series.first,
            let descriptor = Self.descriptor(key), let result = try? await reader.series(descriptor, in: range, step: step) {
