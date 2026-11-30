@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 import SightglassEngine
 import SightglassHistory
 import SwiftUI
@@ -16,6 +17,10 @@ public enum SnapshotRenderer {
         guard let i = arguments.firstIndex(of: "--only"), i + 1 < arguments.count else { return nil }
         return arguments[i + 1].split(separator: ",").map(String.init)
     }()
+
+    /// `--behind-desktop`: capture windows with ScreenCaptureKit, the real glass and chrome
+    /// without Screen Recording permission, by placing each window below the desktop picture.
+    private static let behindDesktop = ProcessInfo.processInfo.arguments.contains("--behind-desktop")
 
     /// `--allow-drawn`: accept AppKit's drawing where the screen capture is refused.
     private static let allowDrawn = ProcessInfo.processInfo.arguments.contains("--allow-drawn")
@@ -333,6 +338,25 @@ public enum SnapshotRenderer {
         window.orderFrontRegardless()
         // Demo areas read their week of history when they appear; give them time to draw it.
         RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.5))
+        // The app's own window through ScreenCaptureKit: the window server's composite, glass
+        // included, and no Screen Recording permission for a process capturing its own windows
+        // (`SCShareableContent.currentProcess`, macOS 14.4).
+        // `--behind-desktop`: the window goes onto the main display below the desktop picture,
+        // where it is never seen, for the moment ScreenCaptureKit takes it. Captured windows
+        // must be on a display; this process may capture its own windows without Screen
+        // Recording permission (`SCShareableContent.currentProcess`, macOS 14.4).
+        if behindDesktop, let screen = NSScreen.main {
+            window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+            window.setFrameOrigin(NSPoint(x: screen.frame.minX + 40, y: screen.frame.minY + 40))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        if behindDesktop, let image = ownWindowImage(window) {
+            if let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]), (try? png.write(to: url)) != nil {
+                window.orderOut(nil)
+                NSApp.setActivationPolicy(.prohibited)
+                return
+            }
+        }
         // screencapture draws exactly what the window server shows, glass included; it needs
         // Screen Recording permission for the terminal.
         let capture = Process()
@@ -352,7 +376,7 @@ public enum SnapshotRenderer {
             let drawn = drawnWindow(root, size: content, dark: dark, title: title)
             if let drawn, (try? drawn.write(to: url)) != nil {
                 if !allowDrawn {
-                    failed(url, "screen capture failed (\(message.isEmpty ? "status \(capture.terminationStatus)" : message)); drawn by AppKit instead, without glass. Allow Screen Recording for the terminal, or pass --allow-drawn")
+                    failed(url, "screen capture failed (\(message.isEmpty ? "status \(capture.terminationStatus)" : message)); drawn by AppKit instead, without glass. Pass --behind-desktop for the real window without any permission, allow Screen Recording for the terminal, or pass --allow-drawn")
                 }
             } else {
                 failed(url, "screen capture failed (\(message)) and AppKit could not draw the window")
@@ -383,6 +407,7 @@ public enum SnapshotRenderer {
         guard let frameView = hosting.superview, let frameLayer = frameView.layer,
               let contentRep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return nil }
         hosting.cacheDisplay(in: hosting.bounds, to: contentRep)
+
         let scale = window.backingScaleFactor
         let width = Int(frameView.bounds.width * scale), height = Int(frameView.bounds.height * scale)
         guard width > 0, height > 0, let srgb = CGColorSpace(name: CGColorSpace.sRGB),
@@ -399,6 +424,48 @@ public enum SnapshotRenderer {
         context.draw(contentImage, in: CGRect(x: contentFrame.minX, y: y, width: contentFrame.width, height: contentFrame.height))
         guard let image = context.makeImage() else { return nil }
         return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+    }
+
+    /// Why the last own-window capture failed, for the report.
+    private static var ownCaptureError: String?
+
+    /// The window as the window server composites it, through ScreenCaptureKit's capture of this
+    /// process's own windows. Waits for the asynchronous answer by running the main run loop.
+    private static func ownWindowImage(_ window: NSWindow) -> CGImage? {
+        let windowID = CGWindowID(window.windowNumber)
+        let scale = window.backingScaleFactor
+        let size = window.frame.size
+        nonisolated(unsafe) var result: CGImage?
+        nonisolated(unsafe) var finished = false
+        nonisolated(unsafe) var failure: String?
+        Task.detached {
+            defer { finished = true }
+            do {
+                let content = try await SCShareableContent.currentProcess
+                guard let scWindow = content.windows.first(where: { $0.windowID == windowID }) else {
+                    failure = "the window is not in this process's shareable content (\(content.windows.count) windows)"
+                    return
+                }
+                let filter = SCContentFilter(desktopIndependentWindow: scWindow)
+                let configuration = SCStreamConfiguration()
+                configuration.width = Int(size.width * scale)
+                configuration.height = Int(size.height * scale)
+                configuration.showsCursor = false
+                configuration.ignoreShadowsSingleWindow = true
+                result = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+            } catch {
+                failure = error.localizedDescription
+            }
+        }
+        let deadline = Date().addingTimeInterval(10)
+        while !finished, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        if !finished { failure = "no answer within 10 s" }
+        if finished, failure == nil, result == nil { failure = "no image" }
+        ownCaptureError = failure
+        if let failure, ProcessInfo.processInfo.environment["SG_RENDER_DEBUG"] != nil {
+            FileHandle.standardError.write(Data("render: own-window capture: \(failure)\n".utf8))
+        }
+        return result
     }
 
     /// The view's layer tree drawn by Core Animation: unlike AppKit's view drawing it includes

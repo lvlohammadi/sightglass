@@ -131,16 +131,34 @@ struct OutboundConnectionsList: View {
 /// Where a connection goes, in a popover.
 struct ConnectionInfoButton: View {
     let connection: OutboundConnections.Connection
+    var body: some View { InfoButton(text: connection.destination, label: connection.title) }
+}
+
+/// An ⓘ that shows `text` in a popover (and as its tooltip): details kept off the screen.
+struct InfoButton: View {
+    let text: String
+    /// What the details are about, for VoiceOver.
+    let label: String
     @State private var shown = false
+    @Environment(\.isSnapshot) private var isSnapshot
 
     var body: some View {
+        if isSnapshot {
+            // The image renderer cannot draw an AppKit button; the symbol alone looks the same.
+            Image(systemName: "info.circle").foregroundStyle(Tokens.Palette.text3)
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Button { shown.toggle() } label: { Image(systemName: "info.circle").foregroundStyle(Tokens.Palette.text3) }
             .buttonStyle(.borderless)
-            .help(connection.destination)
-            .accessibilityLabel(Text("Where \(connection.title) connects"))
+            .help(text)
+            .accessibilityLabel(Text("Details: \(label)"))
             .popover(isPresented: $shown, arrowEdge: .trailing) {
-                Text(connection.destination).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    .padding(12).frame(width: 260, alignment: .leading)
+                Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+                    .padding(12).frame(width: 280, alignment: .leading)
             }
     }
 }

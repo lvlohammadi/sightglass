@@ -61,7 +61,8 @@ struct SettingsRoot: View {
             }
             .navigationTitle(Text(section.title))
             .navigationSplitViewColumnWidth(min: 460, ideal: 560)
-            .background(Tokens.Palette.window)
+            // One background from the toolbar down: under a full-size toolbar too.
+            .background(Tokens.Palette.window.ignoresSafeArea())
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         // Checkboxes with a visible border (macOS 27's unchecked box is borderless in light mode).

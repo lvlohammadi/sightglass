@@ -45,7 +45,7 @@ struct AppUpdatesSection: View {
     /// What each source contacts and sends, with its switch. Nothing is checked until one is on.
     private var firstUse: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click.")
+            Text("Find newer versions of your apps. Each source is off until you turn it on.")
                 .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
             sourceSwitches
         }
@@ -55,14 +55,14 @@ struct AppUpdatesSection: View {
     private var sourceSwitches: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(UpdateSourceKind.allCases, id: \.self) { source in
-                Toggle(isOn: Binding(get: { store.connections.isOn(.of(source)) }, set: { store.connections.set(.of(source), $0) })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(AppUpdatesRows.sourceName(source)).font(Tokens.Typography.bodyMedium)
-                        Text(AppUpdatesRows.hosts(source)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                // One line per source; what it contacts and sends is behind the info button.
+                HStack(spacing: 6) {
+                    Toggle(AppUpdatesRows.sourceName(source),
+                           isOn: Binding(get: { store.connections.isOn(.of(source)) }, set: { store.connections.set(.of(source), $0) }))
+                        .toggleStyle(.visibleCheckbox)
+                    InfoButton(text: AppUpdatesRows.hosts(source), label: AppUpdatesRows.sourceName(source))
+                    Spacer(minLength: 0)
                 }
-                .toggleStyle(.visibleCheckbox)
             }
         }
     }
