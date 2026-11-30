@@ -270,6 +270,13 @@ final class DeveloperViewModel {
         isActive = false
     }
 
+    /// Starts the feed again after it went stale or failed; the panel's Retry button.
+    func retry() {
+        deactivate()
+        phase = .loading
+        activate()
+    }
+
     func receive(_ update: DeveloperUpdate, at now: Date = Date()) {
         self.update = update
         lastUpdate = now

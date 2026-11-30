@@ -13,6 +13,16 @@ struct AIPanel: View {
     var body: some View {
         let snapshot = feed.displayed(model.ai.value)
         PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
+            switch model.ai.state {
+            case .stale(let since):
+                RetryNote(text: String(localized: "Not updated since \(AIRows.stamp(since, now: Date()))"), tone: .warn) {
+                    Task { await model.ai.refresh() }
+                }
+            case .unavailable(let reason):
+                RetryNote(text: reason) { Task { await model.ai.refresh() } }
+            default:
+                EmptyView()
+            }
             AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
             AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
             let models = feed.mergedModels(snapshot?.models)
@@ -71,7 +81,7 @@ struct AIToolsSection: View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Coding tools")
             if tools.isEmpty {
-                QuietNote(text: loading ? "Reading" : "No coding tool found")
+                if loading { SkeletonRows(count: 2) } else { QuietNote(text: "No coding tool found") }
             }
             if !waiting.isEmpty { consentRow(waiting.map(\.tool)) }
             ForEach(tools.filter { feed.consent.isAllowed($0.tool) }) { tool in allowedCard(tool) }

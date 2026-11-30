@@ -73,11 +73,15 @@ struct DeveloperPanelContent: View {
             if let error = vm.lastError { Chip(text: error, style: .crit) }
             switch vm.phase {
             case .loading:
-                QuietNote(text: String(localized: "Reading worktrees, agents and containers…"))
+                SkeletonRows(count: 3)
+                    .help(String(localized: "Reading worktrees, agents and containers…"))
             case .unavailable(let reason):
-                QuietNote(text: reason)
-            case .ready, .stale:
-                sections(rows).opacity(isStale ? 0.55 : 1)
+                RetryNote(text: reason) { vm.retry() }
+            case .stale(let since):
+                RetryNote(text: String(localized: "Not updated since \(since.formatted(date: .omitted, time: .shortened))"), tone: .warn) { vm.retry() }
+                sections(rows).opacity(0.55)
+            case .ready:
+                sections(rows)
             }
             reclaimRow
             updatesRow
@@ -85,8 +89,6 @@ struct DeveloperPanelContent: View {
         .padding(Look.current.panelPadding)
         .frame(width: width, alignment: .topLeading)
     }
-
-    private var isStale: Bool { if case .stale = vm.phase { true } else { false } }
 
     private func header(_ rows: DeveloperRows) -> some View {
         HStack(spacing: 9) {
@@ -104,9 +106,6 @@ struct DeveloperPanelContent: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Spacer()
-            if case .stale(let since) = vm.phase {
-                Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn)
-            }
             if let pin {
                 IconButton(symbol: pin.isPinned ? "pin.fill" : "pin",
                            label: pin.isPinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window",

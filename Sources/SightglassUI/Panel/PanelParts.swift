@@ -570,6 +570,53 @@ struct QuietNote: View {
     }
 }
 
+/// Placeholder rows while a module's first read is under way: the list's shape, without
+/// figures, so the panel does not jump when the rows arrive. Static by design: no shimmer,
+/// nothing that animates while the panel is open.
+struct SkeletonRows: View {
+    var count = 3
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(0..<count, id: \.self) { i in
+                HStack(spacing: 9) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Tokens.Palette.card2).frame(width: 22, height: 22)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Capsule().fill(Tokens.Palette.card2).frame(width: [140, 110, 160][i % 3], height: 8)
+                        Capsule().fill(Tokens.Palette.card2.opacity(0.7)).frame(width: [80, 64, 96][i % 3], height: 6)
+                    }
+                    Spacer()
+                    Capsule().fill(Tokens.Palette.card2).frame(width: 44, height: 8)
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(String(localized: "Loading"))
+    }
+}
+
+/// A Stale or Failed state's note with a Retry button that reads again now.
+struct RetryNote: View {
+    var text: String
+    var tone: Chip.Style = .plain
+    var retry: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(text)
+                .font(Tokens.Typography.small)
+                .foregroundStyle(tone == .warn ? Tokens.Palette.warn : Tokens.Palette.text3)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 6)
+            Button(String(localized: "Retry"), action: retry)
+                .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
+                .help(String(localized: "Read again now"))
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
 /// The footer line with the monitor's own cost.
 struct SelfCostLine: View {
     var cost: SelfCost?
