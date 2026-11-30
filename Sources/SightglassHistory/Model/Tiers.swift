@@ -97,10 +97,20 @@ public struct HistoryConfiguration: Sendable {
     }
 
     /// `~/Library/Application Support/Sightglass/history.sqlite`.
-    public static var defaultFileURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    public static var defaultFileURL: URL { fileURL(bundleIdentifier: Bundle.main.bundleIdentifier) }
+
+    /// The released app's bundle identifier; its copies, and the command-line tool (no bundle),
+    /// share `history.sqlite`.
+    public static let appBundleIdentifier = "io.github.lvlohammadi.sightglass"
+
+    /// The history file for a bundle identifier. A copy with any other identifier (a measurement
+    /// or test copy renamed to `….perf`) gets its own file, `history-<id>.sqlite`, so it can never
+    /// write the owner's history.
+    public static func fileURL(bundleIdentifier: String?, base: URL? = nil) -> URL {
+        let support = base ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Sightglass", isDirectory: true)
-            .appendingPathComponent("history.sqlite")
+        let folder = support.appendingPathComponent("Sightglass", isDirectory: true)
+        guard let id = bundleIdentifier, id != appBundleIdentifier else { return folder.appendingPathComponent("history.sqlite") }
+        return folder.appendingPathComponent("history-\(id).sqlite")
     }
 }

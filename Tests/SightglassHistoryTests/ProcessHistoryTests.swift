@@ -173,3 +173,107 @@ struct ProcessInstanceBoundTests {
         // A process seen again after eviction keeps its slot (looked up in the file).
     }
 }
+
+@Suite("Short-lived children keep their core-seconds")
+struct ShortLivedChildrenTests {
+    /// A burst of four busy children (one core each for 40 s, then gone) among 20 short-lived
+    /// processes per tick, followed by 15 minutes of churn with maintenance every minute: the
+    /// children's instances are evicted from memory, other instances are pruned and the file is
+    /// compacted, and the burst still reads back with every child's full core-seconds.
+    @Test func aBurstSurvivesEvictionPruningAndCompaction() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder, tiers: true, topOwners: 5))
+        func tick(_ t: Int, children: Bool) -> UsageSample {
+            var processes = (0..<20).map { i in
+                ProcessReading(pid: Int32(50_000 + t * 20 + i), name: "noise", owner: OwnerID(kind: .app, key: "noise"),
+                               values: [.cpuTime: OwnerValue(1_000_000), .memory: OwnerValue(1 << 20)])
+            }
+            if children {
+                processes += (0..<4).map { c in
+                    ProcessReading(pid: Int32(9_000 + c), name: "child", owner: OwnerID(kind: .app, key: "verify"),
+                                   values: [.cpuTime: OwnerValue(5_000_000_000), .memory: OwnerValue(64 << 20)])
+                }
+            }
+            return UsageSample(time: epoch.addingTimeInterval(Double(t) * 5 + 4.5), durationNanoseconds: 5_000_000_000,
+                               owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(1)])], processes: processes)
+        }
+        for t in 0..<200 {                                               // 1000 s; children busy for ticks 20..<28 (40 s)
+            await store.record(tick(t, children: (20..<28).contains(t)))
+            if t % 12 == 11 { await store.flush(); await store.maintain() }
+        }
+        await store.flush()
+        await store.maintain()
+        #expect(await store.heldInstanceCount < 20 * 130)                 // the children were let go from memory
+        let reader = try await store.makeReader()
+        let burst = DateInterval(start: epoch, duration: 300)   // one bucket of the tier the burst has rolled into
+        let totals = try await reader.processTotals(.cpuTime, in: burst, limit: 10)
+        let children = totals.processes.filter { $0.process.name == "child" }
+        #expect(children.count == 4, "total \(totals.total) other \(totals.other) rows \(totals.processes.map { "\($0.process.pid) \($0.process.name) \($0.sum)" })")
+        for c in children { #expect(c.sum == 40_000_000_000, "pid \(c.process.pid): \(c.sum)") }
+        #expect(try await store.verify().isEmpty)
+        #expect(try await store.orphanUsageRows() == 0)
+    }
+}
+
+@Suite("A second writer")
+struct SecondWriterTests {
+    /// A copy from before the recorder lock writes the same file: this store stops pruning and
+    /// numbers new owners after the other's, so neither overwrites nor orphans the other's rows.
+    @Test func ownersNumberedElsewhereStopPruningAndAreNotReused() async throws {
+        let folder = try TemporaryFolder()
+        let config = configuration(folder, tiers: true, topOwners: 5)
+        let store = try HistoryStore(configuration: config)
+        await store.record(UsageSample(time: epoch.addingTimeInterval(4.5), durationNanoseconds: 5_000_000_000,
+                                       owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(1)])]))
+        await store.flush()
+        await store.maintain()
+        #expect(await store.otherWriterSeen == false)
+        let other = try Connection(path: config.fileURL.path)
+        try other.execute("INSERT INTO owners(id, kind, key, name, bundle_path, first_seen, last_seen) VALUES (500, 'process-instance', '1 other', 'other', NULL, 1800000005000, 1800000005000)")
+        await store.record(UsageSample(time: epoch.addingTimeInterval(9.5), durationNanoseconds: 5_000_000_000,
+                                       owners: [OwnerReading(owner: owner(2), values: [.cpuTime: OwnerValue(1)])]))
+        await store.flush()
+        await store.maintain()
+        #expect(await store.otherWriterSeen)
+        #expect(try other.integer("SELECT count(*) FROM owners WHERE id = 500") == 1)   // not pruned
+        await store.record(UsageSample(time: epoch.addingTimeInterval(14.5), durationNanoseconds: 5_000_000_000,
+                                       owners: [OwnerReading(owner: owner(3), values: [.cpuTime: OwnerValue(1)])]))
+        await store.flush()
+        #expect(try other.text("SELECT key FROM owners WHERE id = 500") == "1 other")    // not overwritten
+        #expect((try other.integer("SELECT max(id) FROM owners") ?? 0) > 500)
+    }
+}
+
+@Suite("Orphan repair")
+struct OrphanRepairTests {
+    /// Rows a second writer left without an owner cannot be read or restored: the one-time
+    /// repair removes them, records how many, and changes nothing the second time.
+    @Test func orphansAreRemovedOnceAndCounted() async throws {
+        let folder = try TemporaryFolder()
+        let config = configuration(folder, tiers: true, topOwners: 5)
+        let store = try HistoryStore(configuration: config)
+        await store.record(UsageSample(time: epoch.addingTimeInterval(4.5), durationNanoseconds: 5_000_000_000,
+                                       owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(7)])]))
+        await store.flush()
+        let other = try Connection(path: config.fileURL.path)
+        try other.execute("INSERT INTO usage(measure, level, t, owner, sum, dur, n, n_est, hi, hi_t) VALUES (\(UsageKey.processes(.cpuTime).code), 0, 1800000000000, 777, 5, 5, 1, 0, 5, 1800000000000)")
+        #expect(try await store.orphanUsageRows() == 1)
+        #expect(try await store.repairOrphans() == 1)
+        #expect(try await store.orphanUsageRows() == 0)
+        #expect(try await store.repairOrphans() == 1)                          // recorded, not repeated
+        let reader = try await store.makeReader()
+        #expect(try await reader.ownerTotals(.cpuTime, in: DateInterval(start: epoch, duration: 60), limit: 5).total == 7)
+    }
+}
+
+@Suite("History file per copy")
+struct HistoryFilePerCopyTests {
+    @Test func onlyTheReleasedAppAndTheToolShareTheOwnersFile() {
+        let base = URL(fileURLWithPath: "/tmp/support")
+        let owners = HistoryConfiguration.fileURL(bundleIdentifier: "io.github.lvlohammadi.sightglass", base: base)
+        #expect(owners.path == "/tmp/support/Sightglass/history.sqlite")
+        #expect(HistoryConfiguration.fileURL(bundleIdentifier: nil, base: base) == owners)
+        let perf = HistoryConfiguration.fileURL(bundleIdentifier: "io.github.lvlohammadi.sightglass.perf", base: base)
+        #expect(perf.path == "/tmp/support/Sightglass/history-io.github.lvlohammadi.sightglass.perf.sqlite")
+    }
+}

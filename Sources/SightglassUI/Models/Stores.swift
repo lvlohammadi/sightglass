@@ -1,3 +1,4 @@
+import AppKit
 import os
 import Foundation
 import Synchronization
@@ -156,6 +157,13 @@ final class RecordedHistoryStore {
     /// performance mode (`recordedSeries`).
     func startRecording(from sampler: Sampler, configuration: HistoryConfiguration = HistoryConfiguration()) {
         guard recording == nil else { return }
+        // A copy from before the recorder lock (0.1.0 pre-releases) records the same file without
+        // taking the lock; two writers corrupt it, so this copy only reads and says why.
+        if let older = PreLockRecorder.running(RecordingApps.current(), ownPid: getpid()) {
+            Log.history.notice("\(older, privacy: .public) is recording without the recorder lock; this copy only reads the history")
+            state = .unavailable(reason: String(localized: "\(older) is also running and records the same history in an older way. Quit it to record here."))
+            return
+        }
         // One recorder per database: another copy of the app (another bundle identifier, so its own
         // single-instance lock) may already be recording this file. Then this copy only reads.
         guard let lock = RecorderLock.claim(database: configuration.fileURL) else {
@@ -175,6 +183,10 @@ final class RecordedHistoryStore {
         self.recorder = recorder
         self.writer = store
         recording = Task(priority: .utility) {
+            // Once per file: rows a pre-lock copy left without an owner cannot be read or restored.
+            if let removed = try? await store.repairOrphans(), removed > 0 {
+                Log.history.notice("Removed \(removed) history rows that had lost their owner (two copies recorded one file)")
+            }
             await recorder.record(from: sampler)   // also records the busiest single processes
         }
     }
@@ -290,4 +302,35 @@ final class LazyBox<Value: Sendable>: Sendable {
     var value: Value { stored.withLock { v in if let v { return v }; let made = make(); v = made; return made } }
     /// Whether it has been made (tests).
     var isMade: Bool { stored.withLock { $0 != nil } }
+}
+
+/// A running copy of Sightglass, as `PreLockRecorder` needs it.
+struct RecordingApp: Equatable {
+    var bundleIdentifier: String
+    var version: String
+    var pid: Int32
+}
+
+enum RecordingApps {
+    static func current() -> [RecordingApp] {
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard let id = app.bundleIdentifier, id.hasPrefix(HistoryConfiguration.appBundleIdentifier),
+                  let url = app.bundleURL, let version = Bundle(url: url)?.infoDictionary?["CFBundleShortVersionString"] as? String
+            else { return nil }
+            return RecordingApp(bundleIdentifier: id, version: version, pid: app.processIdentifier)
+        }
+    }
+}
+
+/// Copies older than 1.0.0 record the shared history without `RecorderLock`.
+enum PreLockRecorder {
+    /// "Sightglass 0.1.0 (pid 123)" for another running copy that predates the lock, or nil.
+    static func running(_ apps: [RecordingApp], ownPid: Int32) -> String? {
+        apps.first { $0.pid != ownPid && predatesLock($0.version) }.map { "Sightglass \($0.version) (pid \($0.pid))" }
+    }
+
+    static func predatesLock(_ version: String) -> Bool {
+        let major = Int(version.split(separator: ".").first ?? "") ?? 0
+        return major < 1
+    }
 }

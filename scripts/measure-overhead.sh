@@ -32,6 +32,17 @@ fi
 [ "$(echo "$PIDS" | wc -l | tr -d ' ')" -eq 1 ] || { echo "More than one Sightglass is running: $PIDS" >&2; exit 1; }
 PID="$PIDS"
 
+# A measurement copy (any bundle identifier but the released app's) must not write the owner's
+# history: two writers on one file corrupt it and inflate the measured cost.
+OWNER_DB="$HOME/Library/Application Support/Sightglass/history.sqlite"
+EXE_PATH="$(ps -o comm= -p "$PID")"
+PLIST="$(dirname "$(dirname "$EXE_PATH")")/Info.plist"
+BUNDLE_ID="$( [ -f "$PLIST" ] && /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST" 2>/dev/null || echo "")"
+if [ "$BUNDLE_ID" != "io.github.lvlohammadi.sightglass" ] && lsof -p "$PID" -Fn 2>/dev/null | grep -qx "n$OWNER_DB"; then
+    echo "Refusing: $PID ($BUNDLE_ID) has the owner's history file open ($OWNER_DB). Use a copy with its own bundle identifier from 1.0.1 on, or --history-file." >&2
+    exit 3
+fi
+
 cputime() {  # ps TIME as seconds, "M:SS.ss" or "H:MM:SS.ss"
     ps -o time= -p "$PID" | awk -F: '{ if (NF == 3) print $1 * 3600 + $2 * 60 + $3; else print $1 * 60 + $2 }'
 }
