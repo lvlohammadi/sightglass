@@ -6,6 +6,7 @@ import SwiftUI
 struct InsightsContent: View {
     @Bindable var vm: InsightsViewModel
     var openTimeline: (TimeRange) -> Void
+    var phrasing: FindingPhrasing = .shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -23,7 +24,8 @@ struct InsightsContent: View {
                         QuietNote(text: String(localized: "No findings in the last hour."))
                     }
                     ForEach(shown) { f in
-                        FindingCard(finding: f, graph: vm.graphs[f.id], onDismiss: { vm.dismiss(f) }, onOpen: { openTimeline(f.evidence.range) })
+                        FindingCard(finding: f, graph: vm.graphs[f.id], worded: phrasing.generated(for: f),
+                                    onDismiss: { vm.dismiss(f) }, onOpen: { openTimeline(f.evidence.range) })
                             .focusRing(radius: Tokens.Radius.md) { openTimeline(f.evidence.range) }
                             .task { await vm.loadGraph(for: f) }
                     }
@@ -98,10 +100,34 @@ struct FlowChips: View {
     }
 }
 
+/// The finding's sentence: the rule-based one, or the worded one marked as generated, with the
+/// rule-based sentence on hover and to VoiceOver.
+struct FindingSentence: View {
+    var summary: String
+    var worded: (text: String, model: String)?
+
+    var body: some View {
+        if let worded {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(worded.text).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+                Label(String(localized: "Worded by \(worded.model) on this Mac"), systemImage: "sparkles")
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+            }
+            .help(String(localized: "Generated from the rule's sentence: \(summary)"))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Generated. The rule's sentence: \(summary)"))
+        } else {
+            Text(summary).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// One finding: title, rule chip, the sentence, the numbers, when, a small evidence graph, actions.
 struct FindingCard: View {
     var finding: Finding
     var graph: EvidenceGraph?
+    /// The sentence a model on this Mac worded from the rule-based one, when wording is on and it passed the check.
+    var worded: (text: String, model: String)? = nil
     var onDismiss: () -> Void
     var onOpen: () -> Void
 
@@ -115,7 +141,7 @@ struct FindingCard: View {
                     Spacer()
                     Chip(text: statusText, style: finding.status.isOpen ? .accent : .plain)
                 }
-                Text(finding.summary).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+                FindingSentence(summary: finding.summary, worded: worded)
                 HStack(spacing: 18) {
                     ForEach(Array(finding.facts.prefix(4).enumerated()), id: \.offset) { _, fact in
                         FactLabel(label: fact.label, fact: fact)

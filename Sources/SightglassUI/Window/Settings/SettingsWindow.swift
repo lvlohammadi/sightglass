@@ -194,6 +194,9 @@ struct PrivacySettingsView: View {
             SettingsGroup(title: String(localized: "Coding tools")) {
                 CodingToolPrivacyList(consent: feed.consent, feed: feed).padding(12)
             }
+            SettingsGroup(title: String(localized: "Findings")) {
+                FindingPhrasingSettings(connections: connections).padding(12)
+            }
             SettingsGroup(title: String(localized: "Permissions")) {
                 PermissionRow(kind: .location, center: permissions)
             }
@@ -431,6 +434,35 @@ struct CodingToolPrivacyList: View {
                 .help("Runs codex app-server every 5 minutes; Codex asks its server with its own sign-in")
         case .cursor, .openCode:
             EmptyView()
+        }
+    }
+}
+
+/// Wording findings with a model server on this Mac: the switch (the same one as in the
+/// connections list) and, optionally, which model to use.
+struct FindingPhrasingSettings: View {
+    @Bindable var connections: OutboundConnections
+    var phrasing: FindingPhrasing = .shared
+    @AppStorage(FindingPhrasing.modelKey) private var model = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(OutboundConnections.Connection.findingPhrasing.title,
+                   isOn: Binding(get: { connections.isOn(.findingPhrasing) }, set: { connections.set(.findingPhrasing, $0) }))
+                .toggleStyle(.visibleCheckbox)
+            Text("Uses a model server on this Mac (Ollama, LM Studio or similar) to reword each finding's sentence. A worded sentence is shown only when it keeps every number and name, and it is marked as generated. Alerts and notifications always use the rule's own sentence.")
+                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Text("Model").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                TextField(String(localized: "Smallest listed"), text: $model).textFieldStyle(.roundedBorder).controlSize(.small).frame(width: 180)
+                    .onSubmit { phrasing.reset() }
+                if let current = phrasing.current, connections.isOn(.findingPhrasing) {
+                    Text("Using \(current.model)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                } else if let reason = phrasing.unavailableReason, connections.isOn(.findingPhrasing) {
+                    Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                }
+            }
+            .disabled(!connections.isOn(.findingPhrasing))
         }
     }
 }

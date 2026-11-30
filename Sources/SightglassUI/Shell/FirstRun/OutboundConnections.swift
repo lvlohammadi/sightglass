@@ -14,6 +14,8 @@ import SightglassPackages
 final class OutboundConnections {
     enum Connection: String, CaseIterable, Identifiable, Sendable {
         case updateCheck, publicAddress, providerStatus, codexLimits
+        /// Wording findings with a model server on this Mac (loopback only; nothing leaves the Mac).
+        case findingPhrasing
         /// App updates, one switch per source (Packages › Updates).
         case appUpdatesHomebrew, appUpdatesAppStore, appUpdatesFeeds, appUpdatesMacOS
         var id: String { rawValue }
@@ -47,6 +49,7 @@ final class OutboundConnections {
             case .publicAddress: String(localized: "Public address lookup")
             case .providerStatus: String(localized: "AI provider status pages")
             case .codexLimits: String(localized: "Codex live limits")
+            case .findingPhrasing: String(localized: "Word findings with a local model")
             case .appUpdatesHomebrew: String(localized: "App updates: Homebrew")
             case .appUpdatesAppStore: String(localized: "App updates: App Store")
             case .appUpdatesFeeds: String(localized: "App updates: apps' own feeds")
@@ -61,6 +64,7 @@ final class OutboundConnections {
             case .publicAddress: String(localized: "the lookup service you choose")
             case .providerStatus: "status.openai.com, status.claude.com, …"
             case .codexLimits: String(localized: "Codex's server, through the codex command")
+            case .findingPhrasing: String(localized: "a model server on this Mac only (localhost); nothing leaves this Mac")
             case .appUpdatesHomebrew: String(localized: "formulae.brew.sh, by Homebrew itself; nothing about your packages is sent")
             case .appUpdatesAppStore: String(localized: "itunes.apple.com, with your App Store apps' bundle identifiers only")
             case .appUpdatesFeeds: String(localized: "each app's own update feed host, one request per app")
@@ -89,6 +93,7 @@ final class OutboundConnections {
         switch connection {
         case .providerStatus: AIPanelModel.providerStatusKey
         case .codexLimits: AIUsageSettings.codexCLIKey
+        case .findingPhrasing: FindingPhrasing.enabledKey
         case .updateCheck, .publicAddress, .appUpdatesHomebrew, .appUpdatesAppStore, .appUpdatesFeeds, .appUpdatesMacOS:
             "outbound.\(connection.rawValue)"
         }

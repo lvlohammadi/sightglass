@@ -1124,6 +1124,12 @@
     "General" : {
 
     },
+    "Generated from the rule's sentence: %arg" : {
+
+    },
+    "Generated. The rule's sentence: %arg" : {
+
+    },
     "GitHub answered HTTP %arg" : {
 
     },
@@ -1665,6 +1671,9 @@
 
     },
     "No message in the last five hours, so no window is open" : {
+
+    },
+    "No model server on this Mac lists a model" : {
 
     },
     "No model server running" : {
@@ -2617,6 +2626,9 @@
     "Slice" : {
 
     },
+    "Smallest listed" : {
+
+    },
     "Software Update…" : {
 
     },
@@ -2912,6 +2924,9 @@
     "The same span before this one" : {
 
     },
+    "The server reports %arg (1,000,000 bytes per MB); shown here as Activity Monitor counts memory" : {
+
+    },
     "The server reports no memory for this model" : {
 
     },
@@ -3170,6 +3185,12 @@
     "User" : {
 
     },
+    "Uses a model server on this Mac (Ollama, LM Studio or similar) to reword each finding's sentence. A worded sentence is shown only when it keeps every number and name, and it is marked as generated. Alerts and notifications always use the rule's own sentence." : {
+
+    },
+    "Using %arg" : {
+
+    },
     "Using energy" : {
 
     },
@@ -3281,6 +3302,12 @@
     "Window 2 s; processes of other users are not readable without elevated access." : {
 
     },
+    "Word findings with a local model" : {
+
+    },
+    "Worded by %arg on this Mac" : {
+
+    },
     "Work" : {
 
     },
@@ -3303,6 +3330,9 @@
 
     },
     "Your alert rules and critical findings arrive as notifications. Their style and sound are set in System Settings › Notifications." : {
+
+    },
+    "a model server on this Mac only (localhost); nothing leaves this Mac" : {
 
     },
     "about %arg of battery" : {

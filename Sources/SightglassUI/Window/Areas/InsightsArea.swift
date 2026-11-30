@@ -16,8 +16,8 @@ struct InsightsArea: View {
 
     var body: some View {
         InsightsContent(vm: vm, openTimeline: { TimelineFocus.shared.show($0) })
-            .onAppear { model.insights.activate(); vm.sync() }
+            .onAppear { model.insights.activate(); vm.sync(); FindingPhrasing.shared.update(vm.shown) }
             .onDisappear { model.insights.deactivate() }
-            .onChange(of: model.insights.report?.evaluatedAt) { vm.sync() }
+            .onChange(of: model.insights.report?.evaluatedAt) { vm.sync(); FindingPhrasing.shared.update(vm.shown) }
     }
 }
