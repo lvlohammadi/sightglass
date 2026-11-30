@@ -1,3 +1,5 @@
+import Foundation
+import SightglassHistory
 import SwiftUI
 
 /// `--render --gallery`: a CPU graph at 24 h stacked by owner, with its activity strips, from
@@ -5,6 +7,7 @@ import SwiftUI
 final class RecordedStackGallery: GalleryEntries {
     @MainActor static let series = RecordedSeries()
     @MainActor static let owners = RecordedOwners()
+    @MainActor static var summary: StretchSummaryHolder = .init()
 
     override class var entries: [GalleryEntry] {
         [GalleryEntry("panel-cpu-stack-24h", galleryOnly: true, prepare: { context in
@@ -24,6 +27,24 @@ final class RecordedStackGallery: GalleryEntries {
             }
             .padding(16)
             .frame(width: 400)
+        },
+         GalleryEntry("panel-stretch-summary", galleryOnly: true, prepare: { context in
+            let store = context.model.historyStore
+            store.open()
+            let end = Date().addingTimeInterval(-3_600)
+            summary.stretch = DateInterval(start: end.addingTimeInterval(-2 * 3_600), end: end)
+            summary.value = try? await store.reader?.summary(of: summary.stretch, cores: context.model.snapshot?.machine.coreCount ?? 1)
+        }) { context in
+            StretchSummaryCard(stretch: summary.stretch, model: context.model, preset: summary.value)
+                .padding(16)
+                .frame(width: 400)
         }]
     }
+}
+
+/// The stretch the summary entry draws and what the history said about it.
+@MainActor
+final class StretchSummaryHolder {
+    var stretch = DateInterval(start: Date(), duration: 1)
+    var value: SightglassHistory.StretchSummary?
 }
