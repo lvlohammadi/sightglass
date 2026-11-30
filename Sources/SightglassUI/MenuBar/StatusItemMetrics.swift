@@ -20,7 +20,7 @@ public enum StatusItemMetrics {
         case .upload: rateCases("↑")
         case .temperature: [.init(label: "", value: "≈100°")]
         case .power: [.init(label: "", value: "≈999", unit: "W")]
-        case .disk: [.init(label: "", value: "999 G"), .init(label: "", value: "9.9 T")]
+        case .disk: [.init(label: "", value: "999", unit: "GB"), .init(label: "", value: "9.9", unit: "TB")]
         case .agents: [.init(label: "", value: "99!"), .init(label: "", value: "—")]
         case .aiUsage: [.init(label: "", value: "100%!"), .init(label: "", value: "99!"), .init(label: "", value: "—")]
         }

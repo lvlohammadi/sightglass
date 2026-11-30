@@ -177,10 +177,11 @@ enum StatusContentBuilder {
     private static func diskCell(_ s: Snapshot?) -> Cell {
         guard let boot = s?.disk.bootVolume else { return Cell(label: "", value: "—", tone: .unavailable) }
         // Decimal units, as Finder shows free space.
-        let gb = Double(boot.availableBytes) / 1e9
-        let text = gb >= 999.5 ? Format.fixed(gb / 1000, decimals: 1) + " T" : Format.fixed(gb, decimals: 0) + " G"
-        let freeFraction = Double(boot.availableBytes) / Double(max(boot.totalBytes, 1))
-        return Cell(label: "", value: text, tone: freeFraction < 0.05 ? .crit : (freeFraction < 0.10 ? .warn : .normal))
+        let gb = Double(boot.shownFreeBytes) / 1e9
+        let terabytes = gb >= 999.5
+        let text = terabytes ? Format.fixed(gb / 1000, decimals: 1) : Format.fixed(gb, decimals: 0)
+        let freeFraction = Double(boot.shownFreeBytes) / Double(max(boot.totalBytes, 1))
+        return Cell(label: "", value: text, unit: terabytes ? "TB" : "GB", tone: freeFraction < 0.05 ? .crit : (freeFraction < 0.10 ? .warn : .normal))
     }
 
     /// Label, unit and number switched off as the options say. The number's own text never changes.
@@ -312,7 +313,7 @@ enum StatusContentBuilder {
         case .power: return "system power " + (s.battery.systemPowerWatts.value.map { "\(menuWatts($0).replacingOccurrences(of: "<", with: "less than ")) watts" } ?? "unavailable")
         case .disk:
             guard let boot = s.disk.bootVolume else { return "disk unavailable" }
-            return "\(Format.diskBytes(boot.availableBytes).text) free on \(boot.name)"
+            return "\(Format.diskBytes(boot.shownFreeBytes).text) free on \(boot.name)"
         case .battery:
             guard s.battery.isPresent else { return "no battery" }
             return "battery \(pct(s.battery.chargeFraction))" + (s.battery.isCharging.value == true ? ", charging" : "")

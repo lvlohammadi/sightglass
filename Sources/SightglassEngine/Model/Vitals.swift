@@ -187,6 +187,10 @@ public struct VolumeSpace: Sendable, Codable, Equatable, Identifiable {
     public var freeNowBytes: UInt64? {
         freeBytes ?? purgeableBytes.value.map { availableBytes > $0 ? availableBytes - $0 : 0 }
     }
+
+    /// The free figure every screen shows: free now as `df` counts it, the purgeable estimate
+    /// said separately; Finder's figure (with purgeable) only when purgeable is unknown.
+    public var shownFreeBytes: UInt64 { freeNowBytes ?? availableBytes }
 }
 
 extension Format {

@@ -45,7 +45,7 @@ import Testing
         ]
         let rows = VolumeRow.rows(volumes)
         #expect(rows.map(\.name) == ["Macintosh HD", "Backup"])
-        #expect(rows[0].free == "61.8 GB" && rows[0].capacity == "494 GB" && rows[0].used == "432 GB")
+        #expect(rows[0].free == "52.8 GB" && rows[0].capacity == "494 GB" && rows[0].used == "432 GB")
         #expect(rows[1].purgeable.text == "—", "unread purgeable space is a dash, never 0")
         #expect(abs(rows[1].usedFraction - 0.75) < 1e-9)
     }

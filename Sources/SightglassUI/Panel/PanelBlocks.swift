@@ -116,7 +116,7 @@ private struct ModuleSummaryBlock: View {
                 ?? .unavailable("Reading volume space")
             VitalCard(module: .disk, title: module.title, note: boot?.name ?? "",
                       shown: .percent(used), level: used.value,
-                      sub: boot.map { String(localized: "\(Format.diskBytes($0.availableBytes).text) free") },
+                      sub: boot.map { String(localized: "\(Format.diskBytes($0.shownFreeBytes).text) free") },
                       values: model.history.diskWrite, ceiling: nil, color: Tokens.Palette.disk, coordinator: coordinator, graphHeight: height)
         case .power:
             VitalCard(module: .power, title: module.title,
@@ -344,7 +344,7 @@ private struct FactsBlockView: View {
                     KeyValueRow(key: String(localized: "DNS"), value: (s?.network.dnsServers.first).map { Shown(text: $0) } ?? .dash("No DNS servers reported"))
                 case .disk:
                     KeyValueRow(key: String(localized: "Startup disk free"),
-                                value: s?.disk.bootVolume.map { Shown(text: Format.diskBytes($0.availableBytes).text) } ?? .dash("Reading volume space"))
+                                value: s?.disk.bootVolume.map { Shown(text: Format.diskBytes($0.shownFreeBytes).text) } ?? .dash("Reading volume space"))
                     KeyValueRow(key: String(localized: "Read"), value: .rate(s?.disk.readBytesPerSecond ?? .unavailable("")))
                     KeyValueRow(key: String(localized: "Write"), value: .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")))
                 case .power:
@@ -442,7 +442,7 @@ struct EssentialsLine: View {
                      String(localized: "Battery"))
                 Spacer()
             }
-            item("internaldrive", s?.disk.bootVolume.map { String(localized: "\(Format.diskBytes($0.availableBytes).text) free") } ?? "—", String(localized: "Startup disk"))
+            item("internaldrive", s?.disk.bootVolume.map { String(localized: "\(Format.diskBytes($0.shownFreeBytes).text) free") } ?? "—", String(localized: "Startup disk"))
         }
         .font(Tokens.Typography.small)
         .foregroundStyle(Tokens.Palette.text1)

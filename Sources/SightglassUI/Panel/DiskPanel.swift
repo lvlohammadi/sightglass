@@ -133,7 +133,7 @@ struct VolumeCard: View, Equatable {
                 if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
                 Spacer()
                 // Free now, as `df` reports it; the purgeable estimate is its own legend entry below.
-                Text(Format.diskBytes(volume.freeNowBytes ?? volume.availableBytes).text).font(Tokens.Typography.h3).monospacedDigit()
+                Text(Format.diskBytes(volume.shownFreeBytes).text).font(Tokens.Typography.h3).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
                 Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
