@@ -26,6 +26,7 @@ struct PackagesArea: View {
 
 struct PackagesAreaContent: View {
     @Bindable var vm: PackagesViewModel
+    var updates: AppUpdatesStore = .shared
     @AppStorage("packages.suggest.unused") private var suggestUnused = true
     @AppStorage("packages.suggest.oldToolchains") private var suggestToolchains = true
 
@@ -41,6 +42,7 @@ struct PackagesAreaContent: View {
                     .frame(maxWidth: 620)
             }
             ForEach(vm.results, id: \.self) { Text($0).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2) }
+            AppUpdatesSection(store: updates)
             switch vm.phase {
             case .loading: QuietNote(text: String(localized: "Measuring caches, dependency folders and toolchains…"))
             case .unavailable(let reason): QuietNote(text: reason)

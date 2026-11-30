@@ -146,8 +146,10 @@ Other commands: `ports`, `net`, `worktrees`, `agents`, `containers`, `units`, `d
   newer release exists. It downloads and installs nothing; it shows what is new and opens
   the release page. The first-run screen and Settings have its switch.
 - Every other connection happens only for a feature you turn on: the public address lookup
-  (to a service you choose), provider status pages, and coding-tool limits after a
-  per-tool opt-in. The speed test runs only when you start it.
+  (to a service you choose), provider status pages, coding-tool limits after a
+  per-tool opt-in, and app update checks, one switch per source (Homebrew, App Store with
+  bundle identifiers only, each app's own feed, macOS). The speed test runs only when you
+  start it.
 - Local model servers are found on this Mac only. Credentials of other tools are read
   only after opt-in and are never stored.
 - Permissions are asked when a feature first needs them, each with its reason and a "Not

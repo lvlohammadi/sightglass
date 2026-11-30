@@ -35,6 +35,7 @@ public struct Arguments: Equatable, Sendable {
         ("deps", "Dependency and build-output folders in your projects (sightglass deps --help)"),
         ("caches", "Shared package caches and stores, with their clean-up commands (never run)"),
         ("toolchains", "Installed runtime versions and package managers"),
+        ("updates", "Apps and packages with a newer version, and how to update each (lists only)"),
         ("ai", "Local models, coding-tool usage and limits, provider status (sightglass ai --help)"),
     ] + HistoryCLI.commandTable + InsightsCLI.commandTable + [
         ("serve", "Prometheus metrics on 127.0.0.1, only when started with --metrics --port <n>"),

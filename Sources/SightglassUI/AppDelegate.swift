@@ -38,6 +38,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         if !arguments(contains: "--open") { FirstRunFlow.showIfNeeded(model: model) }
         // Asks once a day whether a newer release exists, when the user left that on.
         UpdateChecker.shared.start()
+        // App updates (Packages › Updates): looks hourly whether a check is due; nothing while every source is off.
+        let performance = performance!
+        AppUpdatesStore.shared.conditions = { [weak model] in
+            (model?.settings.performanceMode ?? .balanced, performance.power.onBattery)
+        }
+        AppUpdatesStore.shared.start()
         // History on disk: the recorder writes what the sampler publishes, in its own task.
         if !arguments(contains: "--no-history") {
             // --history-file <path>: record somewhere else (measurements, tests).
