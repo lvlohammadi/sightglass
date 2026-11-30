@@ -43,7 +43,7 @@ struct NetworkArea: View {
                 if explorer.view == .sites {
                     Toggle("Group by domain", isOn: Binding(get: { explorer.grouping == .registrableDomain },
                                                             set: { explorer.grouping = $0 ? .registrableDomain : .fullName }))
-                        .toggleStyle(.checkbox).controlSize(.small)
+                        .toggleStyle(.visibleCheckbox).controlSize(.small)
                 }
                 Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.range, label: String(localized: "Range"))
             }
@@ -81,7 +81,8 @@ struct NetworkArea: View {
                     Text(r.displayName == r.interface ? r.interface : "\(r.displayName) (\(r.interface))").foregroundStyle(Tokens.Palette.text1)
                     Spacer()
                     Text("↓ \(Format.bytes(r.measuredRx).text)  ↑ \(Format.bytes(r.measuredTx).text)").monospacedDigit()
-                    Text("not attributed \(Format.bytes(UInt64(max(0, r.remainderRx + r.remainderTx))).text)")
+                    Text(r.attributionAvailable ? String(localized: "not attributed \(Format.bytes(UInt64(max(0, r.remainderRx + r.remainderTx))).text)")
+                                                : String(localized: "per-app data unavailable"))
                         .foregroundStyle(Tokens.Palette.text3).monospacedDigit()
                 }
                 .font(.system(size: 12)).padding(.horizontal, 4)
@@ -108,6 +109,9 @@ struct NetworkExplorerRow: View {
                     Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold)).frame(width: 10)
                 }
                 .buttonStyle(.plain).foregroundStyle(Tokens.Palette.text3)
+                if let kind = row.kind {
+                    OwnerIcon(owner: Owner(id: OwnerID(kind: kind, key: row.id), name: row.name, bundlePath: row.bundlePath), size: 18)
+                }
                 Text((row.isEstimated ? "≈ " : "") + row.name).foregroundStyle(excluded ? Tokens.Palette.text3 : Tokens.Palette.text1)
                     .lineLimit(1).truncationMode(.middle).frame(width: 260, alignment: .leading)
                 ShareBar(fraction: row.share, color: Tokens.Palette.network, height: 4)

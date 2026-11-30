@@ -31,7 +31,8 @@ enum NetworkRows {
     /// Apps: rate from the live window, totals and sites from the range report.
     static func apps(live: [AppTraffic]?, range: TrafficReport?, limit: Int = 8) -> [TrafficRow] {
         let rates = Dictionary((live ?? []).map { ($0.app.key, $0.rate) }, uniquingKeysWith: { a, _ in a })
-        let source = range?.apps ?? live ?? []
+        // An app that moved nothing in the range has no row: "0 B" would read as a measurement of nothing.
+        let source = (range?.apps ?? live ?? []).filter { $0.amount.totalBytes > 0 }
         let sum = source.reduce(UInt64(0)) { $0 + $1.amount.totalBytes }
         return source.prefix(limit).map { a in
             TrafficRow(id: a.app.key, name: a.app.name, isEstimated: false, kind: a.app.kind, bundlePath: a.app.bundlePath, rate: rates[a.app.key] ?? nil,
@@ -43,7 +44,7 @@ enum NetworkRows {
     /// Sites: the same, the other way round.
     static func sites(live: [SiteTraffic]?, range: TrafficReport?, limit: Int = 8) -> [TrafficRow] {
         let rates = Dictionary((live ?? []).map { ($0.site.key, $0.rate) }, uniquingKeysWith: { a, _ in a })
-        let source = range?.sites ?? live ?? []
+        let source = (range?.sites ?? live ?? []).filter { $0.amount.totalBytes > 0 }
         let sum = source.reduce(UInt64(0)) { $0 + $1.amount.totalBytes }
         return source.prefix(limit).map { s in
             TrafficRow(id: s.site.key, name: s.site.label, isEstimated: s.site.isEstimated, kind: nil, rate: rates[s.site.key] ?? nil,
@@ -76,6 +77,13 @@ enum NetworkRows {
     /// Whether the usage rows need an interface column: only with more than one interface.
     static func showsInterfaces(_ usage: [UsagePeriod]) -> Bool {
         Set(usage.flatMap { $0.byInterface.filter { $0.amount.totalBytes > 0 }.map(\.name) }).count > 1
+    }
+
+    /// A period's total: a dash, with the reason, when nothing was recorded in it.
+    static func periodTotal(_ p: UsagePeriod) -> Shown {
+        guard p.since != nil else { return .dash(String(localized: "Nothing recorded in this period")) }
+        let q = Format.bytes(p.total.totalBytes)
+        return Shown(text: q.value, unit: q.unit)
     }
 
     /// "↓ 2.1 MB/s ↑ 40 KB/s" now, or a dash when nothing moved in the last window.

@@ -27,8 +27,9 @@ enum SearchItems {
                 second.append(copy(owner.name))
             }
             items.append(SearchItem(id: "owner.\(owner.id.kind.rawValue).\(owner.id.key)", kind: kind, title: owner.name,
-                                    detail: "\(usage.processCount) · \(usage.topProcessName)",
-                                    keywords: owner.bundlePath ?? "", actions: [open(.apps)] + second, iconPath: owner.bundlePath))
+                                    detail: ownerCount(usage),
+                                    keywords: owner.bundlePath ?? "", actions: [open(.apps)] + second, iconPath: owner.bundlePath,
+                                    symbolName: OwnerIcon.symbol(for: owner.id.kind)))
         }
 
         for runtime in model.developer.value?.runtimes ?? [] {
@@ -142,7 +143,7 @@ struct SearchPalette: View {
             if let path = item.iconPath, let icon = IconCache.shared.icon(for: path) {
                 Image(nsImage: icon).resizable().interpolation(.high).frame(width: 20, height: 20).accessibilityHidden(true)
             } else {
-                Image(systemName: item.kind.symbol).symbolRenderingMode(.hierarchical).frame(width: 20)
+                Image(systemName: item.symbolName ?? item.kind.symbol).symbolRenderingMode(.hierarchical).frame(width: 20)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).lineLimit(1)

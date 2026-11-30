@@ -134,7 +134,7 @@ final class UpdateChecker {
         schedule = nil
     }
 
-    /// Asks GitHub now (also from "Check Now"). Does nothing while the switch is off.
+    /// Asks GitHub now (also from "Check now"). Does nothing while the switch is off.
     func check() async {
         guard isEnabled() else { state = .idle; return }
         state = .checking
@@ -205,7 +205,7 @@ struct UpdateBanner: View {
                 }
                 HStack {
                     Button("Later") { checker.dismiss() }
-                    Button("Open Release Page") { checker.openReleasePage() }
+                    Button("Open release page") { checker.openReleasePage() }
                         .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                 }
                 .controlSize(.small)
@@ -217,7 +217,7 @@ struct UpdateBanner: View {
     }
 }
 
-/// The switch, when it last asked, and "Check Now".
+/// The switch, when it last asked, and "Check now".
 struct UpdateSettingsRow: View {
     @Bindable var checker: UpdateChecker
     @Bindable var connections: OutboundConnections = .shared
@@ -231,7 +231,7 @@ struct UpdateSettingsRow: View {
             }))
             HStack(spacing: 8) {
                 Text(status).font(.caption).foregroundStyle(.secondary)
-                Button("Check Now") { Task { await checker.check() } }
+                Button("Check now") { Task { await checker.check() } }
                     .buttonStyle(.link).font(.caption)
                     .disabled(!connections.isOn(.updateCheck) || checker.state == .checking)
             }

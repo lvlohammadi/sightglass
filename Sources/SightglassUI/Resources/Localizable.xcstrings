@@ -186,10 +186,19 @@
     "%arg points" : {
 
     },
+    "%arg processes" : {
+
+    },
     "%arg pt" : {
 
     },
     "%arg rows" : {
+
+    },
+    "%arg services" : {
+
+    },
+    "%arg sessions" : {
 
     },
     "%arg shortcut, %arg" : {
@@ -210,16 +219,6 @@
     },
     "%arg while on battery, in Low Power Mode or under heat" : {
 
-    },
-    "%arg · %arg namespaces" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg · %2$arg namespaces"
-          }
-        }
-      }
     },
     "%arg · external" : {
 
@@ -395,7 +394,13 @@
     "/" : {
 
     },
+    "1 process" : {
+
+    },
     "1 s" : {
+
+    },
+    "1 session" : {
 
     },
     "100%" : {
@@ -726,9 +731,6 @@
 
     },
     "Charge" : {
-
-    },
-    "Check Now" : {
 
     },
     "Check for updates" : {
@@ -1815,6 +1817,12 @@
     "Not installed" : {
 
     },
+    "Not known whether it is loaded" : {
+
+    },
+    "Not loaded" : {
+
+    },
     "Not looked for" : {
 
     },
@@ -1855,6 +1863,9 @@
 
     },
     "Nothing recorded at this moment." : {
+
+    },
+    "Nothing recorded in this period" : {
 
     },
     "Nothing recorded in this stretch" : {
@@ -1926,9 +1937,6 @@
     "On this Mac only" : {
 
     },
-    "On this Mac only; nothing is sent" : {
-
-    },
     "One item for every module, with our spacing; each cell still opens its own panel. Off: one item per module, with the wider gap macOS puts between items." : {
 
     },
@@ -1947,13 +1955,7 @@
     "Open Developer in the main window" : {
 
     },
-    "Open Logs in Terminal" : {
-
-    },
     "Open Menu Bar Settings" : {
-
-    },
-    "Open Release Page" : {
 
     },
     "Open System Settings" : {
@@ -1977,22 +1979,28 @@
     "Open in App Store…" : {
 
     },
-    "Open in Browser" : {
-
-    },
-    "Open in Editor" : {
-
-    },
     "Open in Finder" : {
 
     },
     "Open in Terminal" : {
 
     },
+    "Open in browser" : {
+
+    },
+    "Open in editor" : {
+
+    },
     "Open in the editor" : {
 
     },
     "Open in window" : {
+
+    },
+    "Open logs in Terminal" : {
+
+    },
+    "Open release page" : {
 
     },
     "Open the main window" : {
@@ -2223,6 +2231,12 @@
     "Quality and speed" : {
 
     },
+    "Quiet from" : {
+
+    },
+    "Quiet until" : {
+
+    },
     "Quit" : {
 
     },
@@ -2254,6 +2268,9 @@
 
     },
     "Read again now" : {
+
+    },
+    "Read on this Mac only; nothing is sent." : {
 
     },
     "Read usage files" : {
@@ -2323,6 +2340,9 @@
 
     },
     "Remove %arg" : {
+
+    },
+    "Remove %arg…" : {
 
     },
     "Remove with uncommitted changes…" : {
@@ -2449,6 +2469,9 @@
 
     },
     "Search" : {
+
+    },
+    "Search already uses it" : {
 
     },
     "Searched for worktrees and dependency folders" : {
@@ -2889,6 +2912,9 @@
     "The same span before this one" : {
 
     },
+    "The server reports no memory for this model" : {
+
+    },
     "The sightglass command was not found" : {
 
     },
@@ -2959,6 +2985,9 @@
 
     },
     "This chip's GPU temperature sensors are not known yet" : {
+
+    },
+    "This copy" : {
 
     },
     "This file is not a Sightglass settings export." : {
@@ -3201,6 +3230,9 @@
     "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
 
     },
+    "Where %arg connects" : {
+
+    },
     "Who is using it" : {
 
     },
@@ -3273,6 +3305,9 @@
     "amber warning · red critical" : {
 
     },
+    "and" : {
+
+    },
     "at %arg" : {
 
     },
@@ -3294,6 +3329,9 @@
     "checked %arg" : {
 
     },
+    "container runtime" : {
+
+    },
     "context %arg%% used" : {
 
     },
@@ -3304,6 +3342,9 @@
 
     },
     "each app's own update feed host, one request per app" : {
+
+    },
+    "extension" : {
 
     },
     "footprint" : {
@@ -3385,6 +3426,9 @@
         }
       }
     },
+    "model server" : {
+
+    },
     "network ↓ %arg %arg ↑ %arg %arg" : {
       "localizations" : {
         "en" : {
@@ -3435,6 +3479,9 @@
 
     },
     "peak %arg%%" : {
+
+    },
+    "per-app data unavailable" : {
 
     },
     "read %arg" : {

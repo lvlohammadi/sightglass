@@ -15,7 +15,7 @@ struct InsightsContent: View {
                     HStack {
                         Text("Findings").capStyle()
                         Spacer()
-                        Toggle("Show resolved", isOn: $vm.showResolved).toggleStyle(.checkbox).font(Tokens.Typography.small)
+                        Toggle("Show resolved", isOn: $vm.showResolved).toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
                         AreaPhaseNote(phase: vm.phase)
                     }
                     let shown = vm.shown
@@ -174,27 +174,40 @@ struct FindingCard: View {
     }
 }
 
-/// Every rule with its switch and, when it could not judge, why.
+/// Every rule with its switch, the switches in one column. Rules that could not judge are
+/// grouped last under a single "No data to judge" note; each one's reason is on hover.
 struct RuleList: View {
     var vm: InsightsViewModel
     @State private var notify = InsightsPreferences.notifyFindings
     var body: some View {
+        let groups = RuleList.groups(FindingRule.allCases) { vm.note(for: $0) != nil }
         AreaSection(title: String(localized: "Rules")) {
             Toggle("Notify for critical findings", isOn: $notify)
-                .toggleStyle(.checkbox).font(Tokens.Typography.small)
+                .toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
                 .onChange(of: notify) { InsightsPreferences.notifyFindings = notify }
-            ForEach(FindingRule.allCases, id: \.self) { rule in
-                VStack(alignment: .leading, spacing: 2) {
-                    Toggle(isOn: Binding(get: { !vm.disabled.contains(rule) }, set: { vm.setRule(rule, on: $0) })) {
-                        Text(rule.title).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text1)
-                    }
-                    .toggleStyle(.switch).controlSize(.mini)
-                    if let note = vm.note(for: rule) {
-                        // Almost no prose (DESIGN 12): the reason is on hover.
-                        Text("No data to judge").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).help(note)
-                    }
-                }
+            ForEach(groups.judged, id: \.self) { row($0) }
+            if !groups.waiting.isEmpty {
+                // Almost no prose (DESIGN 12): said once; each rule's reason is on hover.
+                Text("No data to judge").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                    .padding(.top, 6)
+                ForEach(groups.waiting, id: \.self) { row($0) }
             }
         }
+    }
+
+    /// Rules that judged, then rules that had no data, each in their usual order.
+    static func groups(_ rules: [FindingRule], lacksData: (FindingRule) -> Bool) -> (judged: [FindingRule], waiting: [FindingRule]) {
+        (rules.filter { !lacksData($0) }, rules.filter(lacksData))
+    }
+
+    private func row(_ rule: FindingRule) -> some View {
+        let note = vm.note(for: rule)
+        return HStack {
+            Text(rule.title).font(Tokens.Typography.body).foregroundStyle(note == nil ? Tokens.Palette.text1 : Tokens.Palette.text2)
+            Spacer(minLength: 12)
+            Toggle(rule.title, isOn: Binding(get: { !vm.disabled.contains(rule) }, set: { vm.setRule(rule, on: $0) }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.mini)
+        }
+        .help(note ?? "")
     }
 }

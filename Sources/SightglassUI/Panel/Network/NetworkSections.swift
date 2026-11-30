@@ -262,7 +262,7 @@ struct NetworkUsageCard: View {
                 ForEach(shown) { p in
                     HStack {
                         Text(p.label).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize().frame(minWidth: 46, alignment: .leading)
-                        Text(Format.bytes(p.total.totalBytes).text).monospacedDigit().foregroundStyle(Tokens.Palette.text1)
+                        InlineValue(shown: NetworkRows.periodTotal(p))
                         Spacer()
                         if interfaces {
                             Text(p.byInterface.prefix(2).map { "\($0.name) \(Format.bytes($0.amount.totalBytes).text)" }.joined(separator: " · "))

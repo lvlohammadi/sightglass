@@ -41,6 +41,13 @@ struct WorktreeDiskBreakdown: Sendable, Equatable {
     /// Dependency folders inside the worktree, largest first, by what removing each frees.
     var dependencies: [Part]
 
+    /// A breakdown for renders: a third of the worktree in dependency folders, a tenth in git data.
+    static func sample(for w: Worktree) -> WorktreeDiskBreakdown {
+        let total = w.size.value ?? 0
+        return WorktreeDiskBreakdown(git: w.isMain ? .measured(total / 10) : .unavailable("Kept in the main worktree"),
+                                     dependencies: [Part(name: "node_modules", bytes: total / 3)])
+    }
+
     /// What the total leaves after git data and dependency folders; nil while a part is unknown.
     func rest(of total: Reading<UInt64>) -> UInt64? {
         guard let total = total.value else { return nil }

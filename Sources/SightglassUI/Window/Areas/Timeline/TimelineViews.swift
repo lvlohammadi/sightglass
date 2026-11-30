@@ -13,7 +13,7 @@ struct TimelineContent: View {
             HStack(spacing: 12) {
                 Segmented(options: TimelineRange.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.range, label: String(localized: "Range"))
                     .frame(maxWidth: 360)
-                Toggle("Previous period", isOn: $vm.showCompare).toggleStyle(.checkbox).font(Tokens.Typography.small)
+                Toggle("Previous period", isOn: $vm.showCompare).toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
                 Spacer()
                 if vm.pinned, let t = vm.playhead {
                     Chip(text: t.areaClock, style: .accent)

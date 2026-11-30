@@ -742,13 +742,18 @@ struct MoreOwnersRow: View {
 /// The short description under an owner's name in a panel.
 func ownerDetail(_ o: OwnerUsage) -> String? {
     switch o.owner.id.kind {
-    case .agentSession: return o.sessionCount > 1 ? "\(o.sessionCount) sessions" : "1 session"
-    case .containerRuntime: return "container runtime"
-    case .modelServer: return "model server"
-    case .system: return "\(o.processCount) services"
-    case .appExtension: return "extension"
-    case .app, .process, .other: return o.processCount > 1 ? "\(o.processCount) processes" : nil
+    case .agentSession: return o.sessionCount > 1 ? String(localized: "\(o.sessionCount) sessions") : String(localized: "1 session")
+    case .containerRuntime: return String(localized: "container runtime")
+    case .modelServer: return String(localized: "model server")
+    case .system: return String(localized: "\(o.processCount) services")
+    case .appExtension: return String(localized: "extension")
+    case .app, .process, .other: return o.processCount > 1 ? String(localized: "\(o.processCount) processes") : nil
     }
+}
+
+/// `ownerDetail`, or "1 process" where a panel row shows nothing (search, Lens).
+func ownerCount(_ o: OwnerUsage) -> String {
+    ownerDetail(o) ?? (o.processCount == 1 ? String(localized: "1 process") : String(localized: "\(o.processCount) processes"))
 }
 
 /// A short message in place of a section that has no data yet.

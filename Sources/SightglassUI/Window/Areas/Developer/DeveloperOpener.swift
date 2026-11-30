@@ -102,7 +102,7 @@ enum DeveloperOpener {
 struct WorktreeOpenButtons: View {
     var path: String
     var body: some View {
-        Button("Open in Editor") { DeveloperOpener.run(.openInEditor(path: path)) }
+        Button("Open in editor") { DeveloperOpener.run(.openInEditor(path: path)) }
         Button("Open in Terminal") { DeveloperOpener.run(.openInTerminal(path: path)) }
         Button("Reveal in Finder") { DeveloperOpener.run(.revealInFinder(path: path)) }
     }
@@ -123,7 +123,7 @@ struct ContainerActionButtons: View {
             Button("Start") { request(.startContainer(id: id, name: name, runtime: runtime)) }
         }
         Button("Copy ID") { DeveloperOpener.run(.copyContainerID(id: id)) }
-        Button("Open Logs in Terminal") { DeveloperOpener.run(.openLogs(containerID: id, socketPath: runtime.socketPath)) }
+        Button("Open logs in Terminal") { DeveloperOpener.run(.openLogs(containerID: id, socketPath: runtime.socketPath)) }
     }
 }
 
@@ -132,7 +132,7 @@ struct PortActionButtons: View {
     var port: ListeningPort
     var request: ((DeveloperAction) -> Void)?
     var body: some View {
-        Button("Open in Browser") { DeveloperOpener.run(.openInBrowser(port: port)) }
+        Button("Open in browser") { DeveloperOpener.run(.openInBrowser(port: port)) }
         Button("Copy URL") { DeveloperOpener.run(.copyURL(port: port)) }
         if let request { Button("Quit \(port.processName)…") { request(.quitProcess(pid: port.pid, name: port.processName, port: port.port)) } }
     }

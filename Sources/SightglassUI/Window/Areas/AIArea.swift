@@ -13,18 +13,26 @@ struct AIArea: View {
         let tools = (snapshot?.usage ?? []).filter(\.installed)
         VStack(alignment: .leading, spacing: 16) {
             AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt)
-            HStack(alignment: .top, spacing: 12) {
-                AIToolsSection(tools: tools, now: now, loading: snapshot == nil, feed: feed).frame(maxWidth: .infinity)
+            // Tokens only for tools whose files may be read; nothing is drawn for the others.
+            let allowed = tools.filter { feed.consent.isAllowed($0.tool) }
+            let agents = AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
+            // Two columns of about the same height whether or not usage files may be read: the
+            // coding tools beside the local models and services. "Agents now" sits under the
+            // tools while they are only switches, and moves right once their limit cards show.
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 16) {
+                    AIToolsSection(tools: tools, now: now, loading: snapshot == nil, feed: feed)
+                    if allowed.isEmpty { agents }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: 16) {
                     AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
                     AIEndpointsCard(feed: feed)
-                    AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
+                    if !allowed.isEmpty { agents }
                     AIProvidersSection(feed: feed)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            // Tokens only for tools whose files may be read; nothing is drawn for the others.
-            let allowed = tools.filter { feed.consent.isAllowed($0.tool) }
             if !allowed.isEmpty { AIEstimatesSection(tools: allowed, now: now) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)

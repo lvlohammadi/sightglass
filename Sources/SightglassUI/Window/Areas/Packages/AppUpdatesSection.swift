@@ -35,7 +35,7 @@ struct AppUpdatesSection: View {
                 if !store.output.isEmpty { outputBox }
                 rows
                 statuses
-                Toggle(String(localized: "Notify me when updates are found"), isOn: $notify).toggleStyle(.checkbox).font(Tokens.Typography.small)
+                Toggle(String(localized: "Notify me when updates are found"), isOn: $notify).toggleStyle(.visibleCheckbox).font(Tokens.Typography.small)
             }
         }
     }
@@ -62,7 +62,7 @@ struct AppUpdatesSection: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .toggleStyle(.checkbox)
+                .toggleStyle(.visibleCheckbox)
             }
         }
     }
@@ -83,7 +83,7 @@ struct AppUpdatesSection: View {
                             if u.isRunning { Chip(text: String(localized: "running"), style: .warn) }
                         }
                         Text(AppUpdatesRows.sourceName(u.source) + " · " + AppUpdatesRows.checked(u))
-                            .font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     InlineValue(shown: Shown.from(u.installed) { $0 }).frame(width: 90, alignment: .trailing)
@@ -92,8 +92,9 @@ struct AppUpdatesSection: View {
                     Text(u.sizeBytes.map { Format.diskBytes($0).text } ?? "—").foregroundStyle(Tokens.Palette.text2)
                         .help(u.sizeBytes == nil ? String(localized: "The source does not say the download size") : "")
                         .frame(width: 70, alignment: .trailing)
+                    // An update is offered only when both versions are known.
                     Button(AppUpdatesRows.verb(u.action)) { store.review([u]) }
-                        .disabled(store.runningTitle != nil).help(u.action.preview)
+                        .disabled(store.runningTitle != nil || !AppUpdatesRows.offersUpdate(u)).help(u.action.preview)
                 }
                 .font(Tokens.Typography.small).monospacedDigit()
                 .padding(.horizontal, 10).padding(.vertical, 5)
@@ -172,11 +173,13 @@ enum AppUpdatesRows {
         }
     }
 
+    /// "3 h ago", as the rest of the app says it.
     static func relative(_ date: Date, now: Date = Date()) -> String {
-        let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .short
-        return f.localizedString(for: date, relativeTo: now)
+        PackagesRows.ago(now.timeIntervalSince(date))
     }
+
+    /// True when the row may offer its action: an unknown installed or available version never offers Update.
+    static func offersUpdate(_ u: AppUpdate) -> Bool { u.installed.isAvailable && u.available.isAvailable }
 
     /// When the row was checked, and how old the source's own data was when it is older.
     static func checked(_ u: AppUpdate, now: Date = Date()) -> String {

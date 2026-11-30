@@ -73,7 +73,9 @@ struct DiskDeveloperSpace: View {
     }
 
     var body: some View {
-        let parts = Self.reclaimable(caches: model.packages.value?.caches ?? [], folders: DiskHoldingsFeed.dependencyFolders)
+        // In demo the same packages data the Packages area shows; otherwise what was last measured.
+        let demo = DemoMode.isOn ? DemoFixtures.packagesUpdate(now: Date()) : nil
+        let parts = Self.reclaimable(caches: demo?.caches ?? model.packages.value?.caches ?? [], folders: demo?.folders ?? DiskHoldingsFeed.dependencyFolders)
         Button(action: open) {
             HStack(spacing: 8) {
                 Image(systemName: "shippingbox").foregroundStyle(Tokens.Palette.text2).accessibilityHidden(true)
