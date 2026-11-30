@@ -328,7 +328,7 @@ struct AboutSettings: View {
                     Text("What is using this Mac, and why.").foregroundStyle(Tokens.Palette.text2)
                 }
             }
-            SettingsGroup(title: String(localized: "Version")) {
+            SettingsGroup(title: String(localized: "This copy")) {
                 AdaptiveRow(String(localized: "Version")) { Text(SightglassVersion.current).monospacedDigit().textSelection(.enabled) }
                 if let build = Self.build(Bundle.main.infoDictionary ?? [:]) {
                     Hairline()

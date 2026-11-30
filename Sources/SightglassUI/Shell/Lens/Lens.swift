@@ -62,13 +62,23 @@ struct LensSummary: Equatable {
     }
 
     static func make(appName: String, bundlePath: String?, owners: [OwnerUsage], window: HistoryWindow?,
-                     comparison: BaselineComparison? = nil) -> LensSummary {
+                     comparison: BaselineComparison? = nil, now: Date = Date()) -> LensSummary {
         let usage = owner(bundlePath: bundlePath, name: appName, in: owners)
         let layer = usage.flatMap { usage in window?.layers.first { $0.owner.id == usage.owner.id } }
-        let hour = layer?.values ?? []
+        // The last bucket is left out while it is still filling: an average of a sample or two
+        // ends the line in a kink that the next refresh takes back.
+        let full = window.map { completeBuckets($0, now: now) } ?? 0
+        let hour = Array((layer?.values ?? []).prefix(full))
         let (verdict, basis) = verdict(now: usage?.cpu.value, comparison: comparison, hour: hour)
         return LensSummary(appName: appName, usage: usage, hour: hour, hourAverage: layer?.average,
-                           recorded: window?.total.map { $0 != nil } ?? [], verdict: verdict, basis: basis)
+                           recorded: Array((window?.total.map { $0 != nil } ?? []).prefix(full)), verdict: verdict, basis: basis)
+    }
+
+    /// The buckets that have ended by `now`; all of them if the window ended earlier.
+    static func completeBuckets(_ window: HistoryWindow, now: Date) -> Int {
+        guard window.step > 0 else { return window.buckets }
+        let ended = Int((now.timeIntervalSince(window.start) / window.step).rounded(.down))
+        return max(0, min(window.buckets, ended))
     }
 }
 
@@ -130,7 +140,7 @@ struct LensCard: View {
         case .process, .other: String(localized: "Process")
         case .system: "macOS"
         }
-        return "\(kind) · \(usage.owner.name) · \(usage.processCount)"
+        return "\(kind) · \(ownerCount(usage))"
     }
 
     @ViewBuilder private var verdictChip: some View {

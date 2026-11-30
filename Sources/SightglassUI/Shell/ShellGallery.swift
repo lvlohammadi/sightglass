@@ -58,7 +58,8 @@ final class ShellGallery: GalleryEntries {
     private static func searchSample(_ model: AppModel) -> [SearchItem] {
         let live = (model.snapshot?.attribution?.owners ?? []).prefix(6).map { usage in
             SearchItem(id: usage.owner.name, kind: .app, title: usage.owner.name,
-                       detail: "\(usage.processCount) · \(usage.topProcessName)", actions: [.init(title: "Open Apps") {}, .init(title: "Show in Finder") {}])
+                       detail: ownerCount(usage), actions: [.init(title: "Open Apps") {}, .init(title: "Show in Finder") {}], iconPath: usage.owner.bundlePath,
+                       symbolName: OwnerIcon.symbol(for: usage.owner.id.kind))
         }
         return Array(live) + [
             SearchItem(id: "c", kind: .container, title: "postgres-dev", detail: "Docker · running", actions: [.init(title: "Open Developer") {}, .init(title: "Copy") {}]),
@@ -73,7 +74,9 @@ final class ShellGallery: GalleryEntries {
         for i in 0..<60 {
             let wave: Double = 0.05 * sin(Double(i) / 6)
             // A rise over the last ten minutes, eased in rather than a step.
-            let burst: Double = i > 48 ? 0.3 * min(1, Double(i - 48) / 6) : 0
+            // A smooth rise over the last twelve minutes (smoothstep), as a busy build looks.
+            let t = min(1, max(0, Double(i - 46) / 12))
+            let burst: Double = 0.3 * t * t * (3 - 2 * t)
             hour.append(0.08 + wave + burst)
         }
         return LensSummary(appName: usage?.owner.name ?? "Terminal", usage: usage, hour: hour, hourAverage: 0.1,
