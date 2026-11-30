@@ -41,3 +41,15 @@ import Testing
         #expect(DemoFixtures.kubernetesRemote.unreadReason != nil)
     }
 }
+
+@MainActor @Suite struct KubernetesDisplayTests {
+    @Test func oneStateAtATime() {
+        #expect(KubernetesSection.display(nil) == .hidden)
+        guard case .pods(_, _, let pods) = KubernetesSection.display(DemoFixtures.kubernetes) else { Issue.record("local cluster"); return }
+        #expect(pods.count == DemoFixtures.kubernetes.pods.count)
+        guard case .notRead(let context, _) = KubernetesSection.display(DemoFixtures.kubernetesRemote) else { Issue.record("remote"); return }
+        #expect(context == DemoFixtures.kubernetesRemote.context)
+        // The demo's Developer area is fed the local cluster only.
+        #expect(DemoFixtures.kubernetes.unreadReason == nil)
+    }
+}

@@ -72,7 +72,8 @@ enum DemoFixtures {
         ])
     }
 
-    /// A context whose cluster is not on this Mac: named, never asked.
+    /// A context whose cluster is not on this Mac: named, never asked. Only its own gallery entry
+    /// shows it; the demo's Developer area has the local cluster alone.
     static var kubernetesRemote: KubernetesState {
         KubernetesState(context: "staging", server: "https://k8s.example.com:6443",
                         unreadReason: "The current context points at a cluster that is not on this Mac; Sightglass reads only local clusters",
