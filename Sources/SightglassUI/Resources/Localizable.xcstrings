@@ -951,6 +951,9 @@
     "Detailed" : {
 
     },
+    "Details: %arg" : {
+
+    },
     "Developer" : {
 
     },
@@ -1087,6 +1090,9 @@
 
     },
     "Figures" : {
+
+    },
+    "Find newer versions of your apps. Each source is off until you turn it on." : {
 
     },
     "Finder" : {
@@ -1965,9 +1971,6 @@
     "Open Developer in the main window" : {
 
     },
-    "Open Menu Bar Settings" : {
-
-    },
     "Open System Settings" : {
 
     },
@@ -2008,6 +2011,9 @@
 
     },
     "Open logs in Terminal" : {
+
+    },
+    "Open menu bar settings" : {
 
     },
     "Open release page" : {
@@ -2569,9 +2575,6 @@
 
     },
     "Sightglass Settings" : {
-
-    },
-    "Sightglass can tell you when an installed app or package has a newer version. Each source contacts another host, so all start off; turn on the ones you want. Nothing is downloaded or installed without your click." : {
 
     },
     "Sightglass has not measured anything yet. Try again in a few seconds." : {
@@ -3253,9 +3256,6 @@
 
     },
     "When the file reaches this size, the oldest detail is first combined into coarser steps (totals are kept), and only then is the oldest history dropped." : {
-
-    },
-    "Where %arg connects" : {
 
     },
     "Who is using it" : {
