@@ -12,8 +12,9 @@ import Testing
     }
 
     @Test func oncePerIncidentNoBacklogRememberedAcrossLaunches() throws {
-        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.incidents"))
-        defaults.removePersistentDomain(forName: "sightglass.test.incidents")
+        // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
+        let suite = "sightglass.test.incidents.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
         var posted: [String] = []
         let post: AlertNotifier.Post = { title, _, id in posted.append(id + "|" + title) }
 
@@ -29,12 +30,13 @@ import Testing
         relaunched.consider([status(["a", "b", "c"])], firstLook: false)
         #expect(posted.count == 2)
         #expect(posted[1].contains("Errors on c"))
-        defaults.removePersistentDomain(forName: "sightglass.test.incidents")
+        defaults.removePersistentDomain(forName: suite)
     }
 
     @Test func providerStatusIsRememberedAndOffByDefault() throws {
-        let defaults = try #require(UserDefaults(suiteName: "sightglass.test.providers"))
-        defaults.removePersistentDomain(forName: "sightglass.test.providers")
+        // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
+        let suite = "sightglass.test.providers.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
         let model = AIPanelModel(source: FakeAISource(), defaults: defaults)
         #expect(!model.providerStatusOn)
         #expect(model.notifyIncidents)
@@ -45,6 +47,6 @@ import Testing
         #expect(!again.notifyIncidents)
         again.providerStatusOn = false
         model.providerStatusOn = false
-        defaults.removePersistentDomain(forName: "sightglass.test.providers")
+        defaults.removePersistentDomain(forName: suite)
     }
 }
