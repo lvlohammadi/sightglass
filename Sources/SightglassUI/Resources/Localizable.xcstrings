@@ -285,6 +285,16 @@
         }
       }
     },
+    "%arg: %arg, of %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$arg: %2$arg, of %3$arg"
+          }
+        }
+      }
+    },
     "%arg: download %arg, upload %arg" : {
       "localizations" : {
         "en" : {

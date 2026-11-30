@@ -47,3 +47,13 @@ import Testing
         #expect(throws: Never.self) { try NetworkCLI.parse(["--scope", "external"]) }
     }
 }
+
+@Suite struct VerifyRoundsTests {
+    @Test func roundsSetTheLengthAndLatencyAllowsOneOutlier() {
+        #expect(NetworkVerify.repeats(windows: 2) == (costSamples: 4, checks: 2))
+        #expect(NetworkVerify.repeats(windows: 30) == (costSamples: 20, checks: 3))
+        #expect(NetworkVerify.latencyPasses([0.0004, 0.0009, 0.012]))       // one slow reply in three
+        #expect(!NetworkVerify.latencyPasses([0.004, 0.003, 0.0001]))       // median over 2 ms
+        #expect(!NetworkVerify.latencyPasses([]))
+    }
+}

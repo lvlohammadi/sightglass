@@ -274,7 +274,7 @@ enum VitalsText {
         var head = "Sightglass \(SightglassVersion.current) · \(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text) · macOS \(m.osVersion)"
         if let up = s.uptimeSeconds { head += " · up \(Format.duration(seconds: up))" }
 
-        func row(_ label: String, _ text: String) -> String { label.padding(toLength: 10, withPad: " ", startingAt: 0) + text }
+        func row(_ label: String, _ text: String) -> String { label.padding(toLength: max(10, label.count + 1), withPad: " ", startingAt: 0) + text }
         var lines = [head, ""]
 
         let load = s.cpu.loadAverage.map { String(format: "%.2f", $0) }.joined(separator: " ")
@@ -292,7 +292,7 @@ enum VitalsText {
         lines.append(row("Network", net))
 
         if let boot = s.disk.bootVolume {
-            lines.append(row("Disk", "\(Format.diskBytes(boot.availableBytes).text) free of \(Format.diskBytes(boot.totalBytes).text)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
+            lines.append(row("Disk", "\(Format.diskBytes(boot.totalBytes).text), \(Format.volumeFree(boot))   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         } else {
             lines.append(row("Disk", "\(Text.dash)   read \(Text.rate(s.disk.readBytesPerSecond))  write \(Text.rate(s.disk.writeBytesPerSecond))"))
         }

@@ -364,7 +364,7 @@ enum Rules {
         guard secondsLeft <= t.diskHorizon else { return out }
         let span = TimeRange(start: first.start, end: last.end)
         let fullAt = last.end.addingTimeInterval(secondsLeft)
-        let facts = [Fact("free now", last.level, .diskBytes, range: last.range),
+        let facts = [Fact("free now, with what can be purged", last.level, .diskBytes, range: last.range),
                      Fact("lost", loss, .diskBytes, range: span),
                      Fact("trend", fit.slope * 86_400, .diskBytesPerDay, range: span, estimated: true),
                      Fact("projected full", fullAt.timeIntervalSince1970, .date, at: fullAt, estimated: true),

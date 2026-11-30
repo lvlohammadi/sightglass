@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 @testable import SightglassDeveloper
-import SightglassEngine
+@testable import SightglassEngine
 @testable import SightglassInsights
 @testable import SightglassPackages
 @testable import SightglassCLI
@@ -124,8 +124,8 @@ import SightglassEngine
 
 @Suite struct InsightsDiskHoldingsTests {
     @Test func folderOptionIsRepeatable() throws {
-        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/code/a", "--folder", "~/b"])
-        #expect(o.folders == ["/code/a", NSHomeDirectory() + "/b"])
+        let o = try InsightsCLI.Options.parse(["insights", "--folder", "/tmp", "--folder", "~"])
+        #expect(o.folders == ["/tmp", NSHomeDirectory()])
         #expect(try InsightsCLI.Options.parse(["insights"]).folders.isEmpty)
     }
 
@@ -181,5 +181,22 @@ import SightglassEngine
     @Test func rulesFileProblemsAreOneLine() {
         let corrupted = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "x"))
         #expect(InsightsCLI.jsonProblem(corrupted) == "not valid JSON")
+    }
+}
+
+@Suite struct SmallFaultTests {
+    @Test func freeSpaceIsSaidOneWay() {
+        var v = VolumeSpace(name: "Macintosh HD", mountPoint: "/", totalBytes: 494_000_000_000, availableBytes: 34_900_000_000,
+                            purgeableBytes: .measured(6_900_000_000), isBoot: true)
+        #expect(Format.volumeFree(v) == "free 28 GB · ≈ 6.9 GB more can be purged" || Format.volumeFree(v) == "free 28.0 GB · ≈ 6.9 GB more can be purged")
+        #expect(v.freeNowBytes == 28_000_000_000)
+        v.purgeableBytes = .unavailable("x")
+        #expect(Format.volumeFree(v).hasPrefix("free 34.9 GB") && !Format.volumeFree(v).contains("purged"))
+    }
+
+    @Test func rootIsNotAWorktreeAndTinyEnergyIsNotZero() {
+        #expect(DeveloperCLI.worktreeCell("/") == "—" && DeveloperCLI.worktreeCell(nil) == "—")
+        #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
+        #expect(Format.power(0.0002).text == "<1 mW")
     }
 }
