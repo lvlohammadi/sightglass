@@ -168,7 +168,7 @@ struct FindingCard: View {
         case .memoryPressure, .swapGrowth, .leakSuspect, .idleCost: Tokens.Palette.memory
         case .batteryDrain: Tokens.Palette.power
         case .diskFilling: Tokens.Palette.disk
-        case .networkDominance, .connectivityDrops: Tokens.Palette.network
+        case .networkDominance, .connectivityDrops, .poorInternet: Tokens.Palette.network
         }
     }
 }

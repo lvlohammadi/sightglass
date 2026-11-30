@@ -346,6 +346,11 @@ public actor InMemoryHistory: HistoryWriting, HistoryQuerying {
         try QueryFront.receipt(tables, subject, in: range)
     }
 
+    /// See `HistoryQuerying.ownerTimeline(_:in:step:top:)`.
+    public func ownerTimeline(_ measure: OwnerMeasure, in range: DateInterval, step: TimeInterval, top: Int) async throws -> OwnerTimeline {
+        try QueryFront.ownerTimeline(tables, measure, in: range, step: step, top: top)
+    }
+
     /// See `HistoryQuerying.findOwners(matching:)`.
     public func findOwners(matching text: String) async throws -> [Owner] { tables.findOwners(text) }
 

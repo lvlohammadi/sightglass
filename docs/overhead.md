@@ -259,6 +259,6 @@ The footprint stays at 18 to 21 MB with only the menu bar. Opening a panel loads
 ## Not measured yet
 
 - On battery power, and with Low Power Mode on. The policy steps one mode toward Efficient then (unit-tested), but no run was made on battery.
-- The main window on the Timeline (the Timeline does not exist yet).
+- The main window on the Timeline: the Timeline area exists now, but no overhead run has been made with it open.
 - Energy: the app's own `ri_energy_nj` is shown in its footer, but no run recorded it here.
 - Any chip other than M3 Pro.

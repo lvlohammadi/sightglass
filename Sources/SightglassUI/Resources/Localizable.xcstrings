@@ -925,6 +925,19 @@
     "Internet" : {
 
     },
+    "Internet dropped" : {
+
+    },
+    "Internet dropped for %arg · %arg" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Internet dropped for %1$arg · %2$arg"
+          }
+        }
+      }
+    },
     "Internet quality" : {
 
     },
@@ -2325,6 +2338,12 @@
 
     },
     "out %arg" : {
+
+    },
+    "router answered" : {
+
+    },
+    "router did not answer" : {
 
     },
     "step %arg" : {

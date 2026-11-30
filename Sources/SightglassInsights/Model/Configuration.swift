@@ -93,6 +93,12 @@ public struct InsightThresholds: Sendable, Equatable, Codable {
 
     /// Connectivity: shortest drop that counts.
     public var dropDuration: TimeInterval = 30
+    /// Internet quality: loss to the public target that counts as poor, 0...1.
+    public var poorLoss: Double = 0.05
+    /// Internet quality: round trip to the public target that counts as poor, in milliseconds.
+    public var poorLatencyMilliseconds: Double = 150
+    /// Internet quality: shortest poor stretch that is reported.
+    public var poorDuration: TimeInterval = 10 * 60
 
     /// The product defaults.
     public init() {}

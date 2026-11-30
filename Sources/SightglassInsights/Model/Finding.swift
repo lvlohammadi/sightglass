@@ -37,6 +37,8 @@ public enum FindingRule: String, Sendable, Codable, CaseIterable, Comparable {
     case idleCost = "idle-cost"
     /// The network connection dropped.
     case connectivityDrops = "connectivity-drops"
+    /// The internet was slow or lossy for a sustained stretch (recorded probe rounds).
+    case poorInternet = "poor-internet"
 
     /// A short title for the rule chip.
     public var title: String {
@@ -51,6 +53,7 @@ public enum FindingRule: String, Sendable, Codable, CaseIterable, Comparable {
         case .networkDominance: "Network traffic"
         case .idleCost: "Idle cost"
         case .connectivityDrops: "Connection drops"
+        case .poorInternet: "Poor internet quality"
         }
     }
 

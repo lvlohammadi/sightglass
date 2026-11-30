@@ -14,6 +14,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private var statusBar: StatusBarController!
     private var performance: PerformanceController!
     private var alerts: AlertNotifier?
+    private var quality: QualityRecorder?
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
     private let windowState = WindowState()
@@ -49,6 +50,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
             // Per-app network traffic goes into the same history; per-site traffic is saved beside it.
             if let store = model.historyStore.usageWriter {
                 NetworkHistoryRecorder.shared.start { await store.record($0) }
+                // Internet quality, continuously at a low rate that follows the performance mode.
+                let quality = QualityRecorder(write: { sample, marker in
+                    if let sample { await store.record(sample) }
+                    if let marker { await store.addMarker(marker) }
+                }, interval: { [weak self] in QualityRecorder.interval(for: self?.performance?.effectiveMode ?? .balanced) })
+                quality.start()
+                self.quality = quality
             }
             // Alert rules saved in the Alerts area are evaluated once a minute and notify.
             alerts = AlertNotifier(history: model.historyStore)
