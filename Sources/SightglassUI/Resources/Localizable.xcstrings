@@ -694,6 +694,9 @@
     "Counted from this Mac's logs; the plan also counts other devices" : {
 
     },
+    "Counted in more than one app" : {
+
+    },
     "Counted while Sightglass is open" : {
 
     },
@@ -794,6 +797,9 @@
 
     },
     "Each row is a share of the whole Mac, like the headline. Click for shares of one core." : {
+
+    },
+    "Each row is the app's physical footprint, as Activity Monitor's Memory column: its own memory plus its compressed pages. Memory two apps share is counted in both, so the rows can add up past memory in use." : {
 
     },
     "Edit this panel" : {
@@ -2160,6 +2166,9 @@
     "The preview shows the running app's figures" : {
 
     },
+    "The rows add up to more than memory in use because memory two apps share, and the compressed pages each app owns, count in every footprint that includes them. Rows minus this overlap equal memory in use." : {
+
+    },
     "The sightglass command was not found" : {
 
     },
@@ -2236,6 +2245,9 @@
 
     },
     "Unit: percent of the Mac" : {
+
+    },
+    "Unit: physical footprint" : {
 
     },
     "Unknown Location state" : {
@@ -2422,6 +2434,9 @@
 
     },
     "each app's own update feed host, one request per app" : {
+
+    },
+    "footprint" : {
 
     },
     "formulae.brew.sh, by Homebrew itself; nothing about your packages is sent" : {
