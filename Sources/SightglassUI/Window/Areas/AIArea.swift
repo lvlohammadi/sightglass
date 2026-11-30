@@ -12,7 +12,8 @@ struct AIArea: View {
         let now = snapshot?.takenAt ?? Date()
         let tools = (snapshot?.usage ?? []).filter(\.installed)
         VStack(alignment: .leading, spacing: 16) {
-            AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt)
+            // The toolbar already says "AI"; only a stale or failed read gets a line here.
+            PanelConditionLine(condition: model.ai.state.panelCondition) { Task { await model.ai.refresh() } }
             // Tokens only for tools whose files may be read; nothing is drawn for the others.
             let allowed = tools.filter { feed.consent.isAllowed($0.tool) }
             let agents = AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
@@ -34,6 +35,9 @@ struct AIArea: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             if !allowed.isEmpty { AIEstimatesSection(tools: allowed, now: now) }
+            // Across the page under both columns: what the model servers and agents did lately.
+            KindActivityCard(title: String(localized: "Model servers and agents"), kinds: [.modelServer, .agentSession],
+                             color: Tokens.Palette.accent, model: model, graphHeight: 150)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .onAppear { model.ai.activate(); feed.activate() }

@@ -14,6 +14,16 @@ final class KindActivity {
     private(set) var state: RecordedSeries.State = .idle
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    /// Renders only: activity already read, by kinds, so a window capture shows the graph and
+    /// not "Reading history…". A card for those kinds starts from it.
+    static var preloaded: [Set<OwnerKind>: KindActivity] = [:]
+
+    /// Reads now and waits for it (renders).
+    func loadNow(_ kinds: Set<OwnerKind>, range: GraphRange, store: RecordedHistoryStore) async {
+        load(kinds, range: range, store: store)
+        await task?.value
+    }
+
     func load(_ kinds: Set<OwnerKind>, range: GraphRange, store: RecordedHistoryStore, now: Date = Date()) {
         task?.cancel()
         store.open()
@@ -50,10 +60,18 @@ struct KindActivityCard: View {
     /// Shown in place of "Reading history…" and "None recorded" when nothing of this kind runs
     /// now, such as "No model server running".
     var emptyText: String? = nil
+    /// The graph's height; the window gives it more room than a panel.
+    var graphHeight: CGFloat = 44
     @State private var range: GraphRange = .hour
-    @State private var activity = KindActivity()
+    @State private var activity: KindActivity
     /// A snapshot cannot wait for the history query, so it leaves the card out.
     @Environment(\.isSnapshot) private var isSnapshot
+
+    init(title: String, kinds: Set<OwnerKind>, color: Color, model: AppModel, emptyText: String? = nil, graphHeight: CGFloat = 44) {
+        self.title = title; self.kinds = kinds; self.color = color; self.model = model
+        self.emptyText = emptyText; self.graphHeight = graphHeight
+        _activity = State(initialValue: KindActivity.preloaded[kinds] ?? KindActivity())
+    }
 
     var body: some View {
         if !isSnapshot { card }
@@ -77,13 +95,17 @@ struct KindActivityCard: View {
                 default: EmptyView()
                 }
             }
-            .frame(height: 44 * Look.current.graphScale)
+            .frame(height: graphHeight * Look.current.graphScale)
             .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .help("CPU of the busiest owners of this kind in the range, from recorded history; ones outside the busiest are not counted.")
             .accessibilityElement()
             .accessibilityLabel(String(localized: "\(title) over \(range.spokenSpan)"))
         }
-        .onChange(of: range, initial: true) { _, new in activity.load(kinds, range: new, store: model.historyStore) }
+        .onChange(of: range, initial: true) { _, new in
+            // A preloaded activity (renders) is already read for the first range.
+            if activity.state == .ready, KindActivity.preloaded[kinds] === activity, new == .hour { return }
+            activity.load(kinds, range: new, store: model.historyStore)
+        }
     }
 }
