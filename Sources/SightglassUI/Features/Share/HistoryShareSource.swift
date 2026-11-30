@@ -100,10 +100,29 @@ enum SharePreview {
 }
 
 final class ShareGallery: GalleryEntries {
+    /// Under `--demo`: the demo week's build two hours ago, on the real clock, from the same
+    /// history the panels and Timeline read.
+    @MainActor static var demoMoment: ShareMoment?
+
+    @MainActor static func loadDemo(_ context: GalleryContext) async {
+        guard DemoMode.isOn, demoMoment == nil else { return }
+        context.model.historyStore.open()
+        guard let reader = context.model.historyStore.reader else { return }
+        let now = Date()
+        let range = DateInterval(start: now.addingTimeInterval(-150 * 60), end: now.addingTimeInterval(-90 * 60))
+        let source = HistoryShareSource(reader: reader, cores: context.model.snapshot?.machine.coreCount ?? 11,
+                                        title: String(localized: "Build spike"))
+        demoMoment = try? await source.moment(for: range)
+    }
+
     override class var entries: [GalleryEntry] {
         [
-            GalleryEntry("feature-share-card") { _ in ShareCard(moment: SharePreview.moment()).padding(12) },
-            GalleryEntry("feature-share-card-hidden-names") { _ in ShareCard(moment: SharePreview.moment().hidingNames()).padding(12) },
+            GalleryEntry("feature-share-card", frame: .bare, prepare: { context in await loadDemo(context) }) { _ in
+                ShareCard(moment: demoMoment ?? SharePreview.moment())
+            },
+            GalleryEntry("feature-share-card-hidden-names", frame: .bare, prepare: { context in await loadDemo(context) }) { _ in
+                ShareCard(moment: (demoMoment ?? SharePreview.moment()).hidingNames())
+            },
         ]
     }
 }

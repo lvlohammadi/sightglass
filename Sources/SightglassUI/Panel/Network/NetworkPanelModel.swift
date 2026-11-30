@@ -93,7 +93,7 @@ enum NetworkRows {
     }
 
     /// Bytes of a total as text, through the engine's formatter.
-    static func bytes(_ amount: TrafficAmount) -> String { Format.bytes(amount.totalBytes).text }
+    static func bytes(_ amount: TrafficAmount) -> String { Format.bytes(amount.totalBytes).panel.text }
 
     /// Milliseconds from seconds, two significant places.
     static func milliseconds(_ seconds: Double?) -> Shown {

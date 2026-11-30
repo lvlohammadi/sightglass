@@ -12,17 +12,8 @@ struct AIPanel: View {
 
     var body: some View {
         let snapshot = feed.displayed(model.ai.value)
-        PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
-            switch model.ai.state {
-            case .stale(let since):
-                RetryNote(text: String(localized: "Not updated since \(AIRows.stamp(since, now: Date()))"), tone: .warn) {
-                    Task { await model.ai.refresh() }
-                }
-            case .unavailable(let reason):
-                RetryNote(text: reason) { Task { await model.ai.refresh() } }
-            default:
-                EmptyView()
-            }
+        PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator,
+                   condition: model.ai.state.panelCondition, retry: { Task { await model.ai.refresh() } }) {
             let models = feed.mergedModels(snapshot?.models)
             // Sections in the owner's order (Settings › Menu bar › Module panels).
             ForEach(model.settings.appearance.sections(.ai).visible(.ai), id: \.self) { section in
@@ -75,7 +66,7 @@ struct AIHeader: View {
         case .idle, .loading: takenAt.map { "Read at \(AIRows.stamp($0, now: Date()))" } ?? "Reading"
         case .ready: String(localized: "Live")
         case .stale(let since): String(localized: "Stale since \(AIRows.stamp(since, now: Date()))")
-        case .unavailable(let reason): reason
+        case .unavailable: String(localized: "Not available")
         }
     }
 }

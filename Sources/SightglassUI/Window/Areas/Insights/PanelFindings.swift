@@ -1,3 +1,4 @@
+import SightglassEngine
 import SightglassInsights
 import SwiftUI
 
@@ -13,12 +14,12 @@ struct PanelFindings: View {
         Group {
             if !shown.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Findings").capStyle()
+                    Text("Findings").capStyle().padding(.horizontal, 4)
                     ForEach(shown) { f in
                         Button { TimelineFocus.shared.show(f.evidence.range) } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 Chip(text: f.rule.title, style: f.severity == .critical ? .crit : .warn)
-                                Text(f.summary).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                                Text(Format.unbreakable(f.summary)).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                                     .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             }
                         }

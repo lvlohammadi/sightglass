@@ -25,6 +25,14 @@ struct DeveloperPanel: View {
                 }
             }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) },
                order: model.settings.appearance.sections(.developer).visible(.developer))
+                .onChange(of: model.developer.state, initial: true) { _, state in
+                    // A store held stale (review renders, or a source that stopped) shows as stale here too.
+                    switch state {
+                    case .stale(let since): vm.markStale(since: since)
+                    case .unavailable(let reason): vm.markUnavailable(reason)
+                    default: break
+                    }
+                }
             KindActivityCard(title: String(localized: "Agents and containers"), kinds: [.agentSession, .containerRuntime],
                              color: Tokens.Palette.cpu, model: model)
                 .padding(.horizontal, Look.current.panelPadding)
@@ -79,9 +87,9 @@ struct DeveloperPanelContent: View {
                 SkeletonRows(count: 3)
                     .help(String(localized: "Reading worktrees, agents and containers…"))
             case .unavailable(let reason):
-                RetryNote(text: reason) { vm.retry() }
+                PanelConditionLine(condition: .failed(reason: reason)) { vm.retry() }
             case .stale(let since):
-                RetryNote(text: String(localized: "Not updated since \(since.formatted(date: .omitted, time: .shortened))"), tone: .warn) { vm.retry() }
+                PanelConditionLine(condition: .stale(since: since)) { vm.retry() }
                 sections(rows).opacity(0.55)
             case .ready:
                 sections(rows)

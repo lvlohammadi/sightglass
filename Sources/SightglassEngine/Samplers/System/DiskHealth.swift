@@ -25,6 +25,17 @@ public struct DiskHealth: Sendable, Equatable, Codable {
 
     public var isHealthy: Bool { criticalWarnings.isEmpty && spareFraction > spareThresholdFraction }
 
+    /// From figures already known (demo data and tests).
+    public init(model: String?, wearFraction: Double, spareFraction: Double, spareThresholdFraction: Double, temperatureCelsius: Double?,
+                powerOnHours: UInt64, powerCycles: UInt64, unsafeShutdowns: UInt64, mediaErrors: UInt64,
+                bytesWritten: UInt64, bytesRead: UInt64, criticalWarnings: [String] = []) {
+        self.model = model; self.wearFraction = wearFraction; self.spareFraction = spareFraction
+        self.spareThresholdFraction = spareThresholdFraction; self.temperatureCelsius = temperatureCelsius
+        self.powerOnHours = powerOnHours; self.powerCycles = powerCycles; self.unsafeShutdowns = unsafeShutdowns
+        self.mediaErrors = mediaErrors; self.bytesWritten = bytesWritten; self.bytesRead = bytesRead
+        self.criticalWarnings = criticalWarnings
+    }
+
     /// From the raw log. A temperature of 0 K means the drive did not report one.
     public init(model: String?, raw: sg_nvme_health) {
         self.model = model

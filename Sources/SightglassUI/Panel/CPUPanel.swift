@@ -21,7 +21,8 @@ struct CPUPanel: View {
         let s = model.snapshot
         let machine = s?.machine
         PanelFrame(module: .cpu, subtitle: machine.map { "\($0.shortChip) · \($0.performanceCores) performance + \($0.efficiencyCores) efficiency" } ?? "",
-                   coordinator: coordinator) {
+                   coordinator: coordinator,
+                   condition: model.condition(for: .cpu), retry: { model.retry() }) {
             headline(s)
             // Optional sections in the owner's order (Settings › Menu bar › Module panels).
             ForEach(model.settings.appearance.sections(.cpu).visible(.cpu), id: \.self) { section in
@@ -98,14 +99,14 @@ struct CPUPanel: View {
         return RecordedProcesses.interval(playhead: graphPlayhead, range: range)
     }
 
-    /// The last hour stacked by owner, with a playhead and one activity strip per owner.
-
     /// The recorded range's series and owners, ending `panOffset` before now.
     private func loadRecorded(_ range: GraphRange) {
         let end = Date().addingTimeInterval(graphPlayhead.panOffset)
-            recorded.load([.cpuTotal, .gpuUtilization], range: range, store: model.historyStore, now: end)
-            recordedOwners.load(.cpuTime, band: .cpuTotal, range: range, store: model.historyStore, now: end)
+        recorded.load([.cpuTotal, .gpuUtilization], range: range, store: model.historyStore, now: end)
+        recordedOwners.load(.cpuTime, band: .cpuTotal, range: range, store: model.historyStore, now: end)
     }
+
+    /// The last hour stacked by owner, with a playhead and one activity strip per owner.
     private func history(_ window: HistoryWindow, cores: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HistoryGraph(window: window, color: Tokens.Palette.cpu, ceiling: Double(max(cores, 1)), playhead: $playhead, pinned: $pinned)

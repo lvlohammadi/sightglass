@@ -110,7 +110,8 @@ enum Gallery {
         for i in tinted.indices { tinted[i].options.colour = .tint }
         let rings: [CellSpec] = [CellSpec(.cpu, .ring), CellSpec(.memory, .ring), CellSpec(.disk, .ring), CellSpec(.battery, .segments)]
         return [
-            Row(title: "Combined · default", items: [whole(.overview, StyleSettings.defaultCombined), whole(.overview, [.glyph])]),
+            Row(title: "Combined · default", items: [whole(.overview, StyleSettings.defaultCombined)]),
+            Row(title: "Combined · glyph only", items: [whole(.overview, [.glyph])]),
             Row(title: "Combined · graphic", items: [whole(.overview, graphic)]),
             Row(title: "Combined · tinted", items: [whole(.overview, tinted)]),
             Row(title: "Combined · rings", items: [whole(.overview, rings)]),

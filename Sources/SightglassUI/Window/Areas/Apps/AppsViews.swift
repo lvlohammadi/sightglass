@@ -168,7 +168,7 @@ struct ProcessTable: View {
                                 .frame(minWidth: OwnerTable.nameMinimum, maxWidth: .infinity, alignment: .leading)
                             Text(p.owner).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).frame(width: 150, alignment: .leading)
                             Text(Format.cpuPercent(p.cpu) + "%").font(Tokens.Typography.mono).frame(width: 70, alignment: .trailing)
-                            Text(Format.bytes(p.memory).text).font(Tokens.Typography.mono).frame(width: 80, alignment: .trailing)
+                            Text(Format.bytes(p.memory).panel.text).font(Tokens.Typography.mono).frame(width: 80, alignment: .trailing)
                             Text(Format.power(p.energy).text).font(Tokens.Typography.mono).frame(width: 70, alignment: .trailing)
                         }
                         .padding(.vertical, 4)

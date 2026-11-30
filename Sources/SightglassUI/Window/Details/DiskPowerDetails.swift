@@ -21,7 +21,7 @@ struct VolumeRow: Equatable, Identifiable {
         volumes.sorted { $0.isBoot != $1.isBoot ? $0.isBoot : $0.name < $1.name }.map { v in
             let used = v.totalBytes >= v.availableBytes ? v.totalBytes - v.availableBytes : 0
             return VolumeRow(id: v.mountPoint, name: v.name, capacity: Format.diskBytes(v.totalBytes).text,
-                             used: Format.diskBytes(used).text, free: Format.diskBytes(v.availableBytes).text,
+                             used: Format.diskBytes(used).text, free: Format.diskBytes(v.shownFreeBytes).text,
                              purgeable: Shown.from(v.purgeableBytes) { Format.diskBytes($0).text },
                              usedFraction: v.totalBytes > 0 ? Double(used) / Double(v.totalBytes) : 0, boot: v.isBoot)
         }
@@ -160,7 +160,7 @@ struct PowerDetailView: View {
                         }
                         FactRow(key: String(localized: "Health"), value: .percent(b.healthFraction))
                         FactRow(key: String(localized: "Cycles"), value: Shown.from(b.cycleCount) { Format.grouped($0) })
-                        FactRow(key: String(localized: "Adapter"), value: Shown.from(b.adapterWatts, unit: "W") { Format.fixed($0, decimals: 0) })
+                        FactRow(key: String(localized: "Adapter"), value: .adapter(b))
                     } else {
                         QuietNote(text: String(localized: "This Mac has no battery.")).padding(16)
                     }

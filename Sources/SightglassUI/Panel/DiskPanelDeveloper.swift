@@ -8,8 +8,24 @@ import SwiftUI
 /// the panel opens. Always a forecast (≈); when no trend is judged, the card says why.
 struct DiskTimeLeft: View {
     var model: AppModel
-    @State private var text: String?
-    @State private var note: String?
+    /// The last forecast read, so a panel opened again (or a render) starts from it.
+    @MainActor static var cached: (text: String?, note: String?)?
+    @State private var text: String? = DiskTimeLeft.cached?.text
+    @State private var note: String? = DiskTimeLeft.cached?.note
+
+    /// Reads the forecast now and keeps it; renders call it before drawing the Disk panel.
+    @MainActor static func preload(_ model: AppModel) async {
+        cached = await read(model)
+    }
+
+    @MainActor private static func read(_ model: AppModel) async -> (text: String?, note: String?) {
+        model.historyStore.open()
+        guard let reader = model.historyStore.reader else { return (nil, "No recorded history yet.") }
+        guard let report = try? await InsightsEngine(history: reader).evaluate(InsightsRequest(rules: [.diskFilling]), at: Date()) else {
+            return (nil, "The free-space trend could not be read.")
+        }
+        return describe(report)
+    }
 
     /// The card's line for a report: the forecast, or why there is none.
     static func describe(_ report: InsightsReport) -> (text: String?, note: String?) {
@@ -35,12 +51,9 @@ struct DiskTimeLeft: View {
         .padding(.horizontal, 10).padding(.vertical, 7)
         .card(radius: 10)
         .task {
-            model.historyStore.open()
-            guard let reader = model.historyStore.reader else { note = "No recorded history yet."; return }
-            guard let report = try? await InsightsEngine(history: reader).evaluate(InsightsRequest(rules: [.diskFilling]), at: Date()) else {
-                note = "The free-space trend could not be read."; return
-            }
-            (text, note) = Self.describe(report)
+            let fresh = await Self.read(model)
+            Self.cached = fresh
+            (text, note) = fresh
         }
     }
 }

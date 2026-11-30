@@ -6,7 +6,8 @@ import SwiftUI
 /// ten minutes while it is on screen; the figures change over days.
 @MainActor @Observable
 final class DiskHealthModel {
-    static let shared = DiskHealthModel()
+    /// The app's drives; in demo mode an invented internal drive, never this Mac's own.
+    static let shared = DemoMode.isOn ? DiskHealthModel(read: { DemoMode.drives }) : DiskHealthModel()
     private(set) var drives: [DriveHealth]?
     private let read: @Sendable () -> [DriveHealth]
     @ObservationIgnored private var viewers = 0
@@ -31,6 +32,12 @@ final class DiskHealthModel {
                 try? await Task.sleep(for: .seconds(600), tolerance: .seconds(60))
             }
         }
+    }
+
+    /// Reads once now and waits for it, so a render draws the log and not its loading line.
+    func loadOnce() async {
+        let read = self.read
+        drives = await Task.detached(priority: .utility) { read() }.value
     }
 
     func deactivate() {
@@ -91,7 +98,8 @@ struct DriveHealthRows: View {
                             note: String(localized: "of rated endurance"))
                     .help(String(localized: "The drive's own estimate of how much of its rated write endurance is used. It can pass 100%; the drive keeps working."))
                 KeyValueRow(key: String(localized: "Spare"), value: Shown(text: Format.percent(h.spareFraction), unit: "%"),
-                            note: String(localized: "warns below \(Format.percent(h.spareThresholdFraction))%"))
+                            note: String(localized: "drive's limit \(Format.percent(h.spareThresholdFraction))%"))
+                    .help(String(localized: "Spare blocks the drive keeps to replace worn ones, and the level at which the drive itself raises a warning. The limit is the drive's own NVMe threshold: many drives use about 10%, Apple's internal drives report 99%, so they warn as soon as any spare is used."))
                 KeyValueRow(key: String(localized: "Temperature"),
                             value: h.temperatureCelsius.map { Shown(text: String(Int($0.rounded())), unit: "°C") }
                                 ?? .dash(String(localized: "The drive did not report a temperature")))
@@ -109,16 +117,15 @@ struct DriveHealthRows: View {
     }
 }
 
-/// `panel-disk-health-dark.png` and `-light.png`: the section with this Mac's own drive.
+/// `panel-disk-health-dark.png` and `-light.png`: the section with the app's drives (demo data under `--demo`).
 final class DiskHealthGallery: GalleryEntries {
-    @MainActor private static let live = DiskHealthModel()
+    @MainActor private static var shared: DiskHealthModel { .shared }
 
     override class var entries: [GalleryEntry] {
-        [GalleryEntry("panel-disk-health", size: CGSize(width: 340, height: 290), prepare: { _ in
-            live.activate()
-            try? await Task.sleep(for: .seconds(1))
+        [GalleryEntry("panel-disk-health", prepare: { _ in
+            await shared.loadOnce()
         }) { _ in
-            DiskHealthSection(feed: live).padding(14)
+            DiskHealthSection(feed: shared).padding(14).frame(width: 340)
         }]
     }
 }

@@ -25,7 +25,8 @@ struct BatteryImpactColumn: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            // No card of its own: it sits in the panel's container, its title on the panel's content edge.
+            // No card of its own: rows inset like the Temperatures rows above it.
+            .padding(.horizontal, 4)
             .padding(.top, 6)
         }
     }

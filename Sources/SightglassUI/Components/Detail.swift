@@ -223,10 +223,13 @@ struct MiniTrend: View {
             let index = 29 - Int((age / 2).rounded())
             if (0..<30).contains(index) { slots[index] = point.value }
         }
-        // Fill short holes between sweeps so a 5 s cadence still reads as a line.
+        // Hold short holes between sweeps (up to 4 s) so a 5 s cadence still reads as one line;
+        // a longer stretch without a sweep stays a gap. Render runs stall the main thread between
+        // images, which is not a gap in the data, so they hold every hole.
+        let limit = RenderPrefill.isRendering ? Int.max : 2
         var held: Double? = nil, run = 0
         for i in slots.indices {
-            if let v = slots[i] { held = v; run = 0 } else if held != nil, run < 2 { slots[i] = held; run += 1 }
+            if let v = slots[i] { held = v; run = 0 } else if held != nil, run < limit { slots[i] = held; run += 1 }
         }
         if let first = slots.firstIndex(where: { $0 != nil }) { for i in 0..<first { slots[i] = nil } }
         return slots

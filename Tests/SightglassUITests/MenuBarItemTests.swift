@@ -257,7 +257,7 @@ enum Options {
         let expected: [(ItemMetric, String, String, String)] = [
             (.cpu, "CPU", "23%", ""), (.memory, "MEM", "71%", ""), (.gpu, "GPU", "8%", ""),
             (.download, "", "↓ 4.2", "MB/s"), (.upload, "", "↑ 300", "KB/s"),
-            (.temperature, "TMP", "62°", ""), (.power, "PWR", "14", "W"), (.disk, "SSD", "68 G", ""), (.battery, "BAT", "64%", ""),
+            (.temperature, "TMP", "62°", ""), (.power, "PWR", "14", "W"), (.disk, "SSD", "60", "GB"), (.battery, "BAT", "64%", ""),
         ]
         for (metric, label, value, unit) in expected {
             let cell = StatusContentBuilder.cell(CellSpec(metric, .value), s, history: nil)
@@ -342,7 +342,7 @@ enum Options {
         let cells = StatusContentBuilder.item(.overview, s, cells: [CellSpec(.download, .value), CellSpec(.power, .value)], health: .calm, isOpen: false).cells
         #expect(cells.map(\.value) == ["↓ <1", "<0.1"])
         let disk = StatusContentBuilder.item(.disk, s, cells: [Module.disk.defaultItem], health: .calm, isOpen: false).cells.first?.value
-        #expect(disk == "<1 G")
+        #expect(disk == "<1")
     }
 
     @Test func powerHasOneDecimalBelowTenWatts() {

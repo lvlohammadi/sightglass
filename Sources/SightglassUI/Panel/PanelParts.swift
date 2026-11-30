@@ -101,21 +101,33 @@ struct PanelFrame<Content: View, Footer: View>: View {
     var module: Module
     var subtitle: String
     @Bindable var coordinator: PanelCoordinator
+    /// Stale or failed: a line with the reason and Retry; a failed panel drops its body.
+    var condition: PanelCondition = .live
+    var retry: () -> Void = {}
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
     @Environment(\.isInWindow) private var inWindow
 
+    @ViewBuilder private var body_: some View {
+        PanelConditionLine(condition: condition, retry: retry)
+        switch condition {
+        case .failed: EmptyView()
+        case .stale: content.opacity(0.55)
+        case .live: content
+        }
+    }
+
     var body: some View {
         if inWindow {
             VStack(alignment: .leading, spacing: 14) {
-                content
+                body_
                 footer
             }
             .frame(maxWidth: 640, alignment: .topLeading)
         } else {
             VStack(alignment: .leading, spacing: Look.current.sectionGap) {
                 header
-                content
+                body_
                 footer
             }
             .padding(Look.current.panelPadding)
@@ -376,7 +388,8 @@ struct GraphMarkers: View, Equatable {
                 Triangle()
                     .fill(tint(marker.kind))
                     .frame(width: 6, height: 5)
-                    .position(x: graphX(Double(marker.bucket), slots: slots, in: rect), y: 4)
+                    // Kept inside the graph's rounded corners.
+                    .position(x: min(max(graphX(Double(marker.bucket), slots: slots, in: rect), 9), rect.width - 9), y: 5)
                     .help(marker.detail)
                     .accessibilityLabel(marker.detail)
             }
@@ -821,5 +834,23 @@ private struct SelfCostText: View, Equatable {
             .font(Tokens.Typography.small)
             .foregroundStyle(Tokens.Palette.text3)
             .accessibilityLabel("Sightglass itself uses \(cpu.spoken("percent of one core")) and \(memory.spoken()) of memory")
+    }
+}
+
+/// The start, middle and end times under a recorded graph ("09:10 · 21:10 · now").
+struct GraphTimeAxis: View {
+    var times: [Date]
+
+    var body: some View {
+        HStack {
+            if let first = times.first { Text(first, format: .dateTime.hour().minute()) }
+            Spacer()
+            if times.count > 2 { Text(times[times.count / 2], format: .dateTime.hour().minute()) }
+            Spacer()
+            Text(String(localized: "now"))
+        }
+        .font(Tokens.Typography.small).monospacedDigit().foregroundStyle(Tokens.Palette.text3)
+        .padding(.horizontal, 4)
+        .accessibilityHidden(true)
     }
 }
