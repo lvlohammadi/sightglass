@@ -699,6 +699,18 @@ final class DemoDeveloperFeed: DeveloperFeed {
     func runtimeDisk(_ runtimes: [ContainerRuntimeEndpoint]) async -> [RuntimeDiskRow] {
         runtimes.map { RuntimeDiskRow(runtime: $0, disk: .measured(DemoFixtures.runtimeDisk)) }
     }
+
+    func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] {
+        PreviewDeveloperFeed.sampleProcesses
+    }
+
+    func kubernetes() async -> KubernetesState? { nil }
+
+    /// Demo never runs a command: fixed output only.
+    func prune(_ command: PruneCommand, line: @escaping @Sendable (String) -> Void) async throws -> Int32 {
+        ["Total reclaimed space: 0B (demo: nothing was run)"].forEach(line)
+        return 0
+    }
 }
 
 // MARK: - History

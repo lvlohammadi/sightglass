@@ -21,7 +21,7 @@ public enum ActivityMapper {
             guard let cwd = p.workingDirectory, let root = Paths.deepest(containing: cwd, in: roots) else { continue }
             processWorktree[p.pid] = root
             activity[root, default: .none].processes.append(
-                .init(pid: p.pid, name: p.executableName, owner: owners[p.pid]?.name))
+                .init(pid: p.pid, name: p.executableName, owner: owners[p.pid]?.name, parentPid: p.parentPid))
         }
         for port in ports {
             guard let root = processWorktree[port.pid] else { continue }
