@@ -278,10 +278,13 @@ public enum AICLI {
                 lines.append("    process  \(text(p.footprintBytes) { Format.bytes($0).text })  CPU \(text(p.cpu) { Format.cpuPercent($0) + "%" })"
                              + "  energy \(text(p.energyWatts) { Format.power($0).text })  pids \(p.pids.map(String.init).joined(separator: ","))")
             }
-            var t = Table(["MODEL", "LOADED", "IN MEMORY", "GPU", "ON DISK", "UNLOADS IN"], right: [2, 3, 4, 5])
+            // Memory in 1024-based units, as Activity Monitor and the rest of Sightglass show it; on
+            // disk in 1000-based units, as Finder and `ollama list` show it.
+            var t = Table(["MODEL", "LOADED", "IN MEMORY", "GPU", "ON DISK", "CONTEXT", "UNLOADS IN"], right: [2, 3, 4, 5, 6])
             for m in s.models {
                 t.add([m.name, text(m.loaded) { $0 ? "yes" : "no" }, text(m.memoryHeldBytes) { Format.bytes($0).text },
-                       text(m.gpuBytes) { Format.bytes($0).text }, text(m.sizeBytes) { Format.bytes($0).text },
+                       text(m.gpuBytes) { Format.bytes($0).text }, text(m.sizeBytes) { Format.diskBytes($0).text },
+                       m.contextLength.map { Format.grouped($0) } ?? "—",
                        m.keptLoaded ? "never" : text(m.untilUnloadSeconds) { AITime.duration($0) }])
             }
             if !s.models.isEmpty { lines.append(t.render().split(separator: "\n").map { "    " + $0 }.joined(separator: "\n")) }

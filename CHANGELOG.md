@@ -112,6 +112,16 @@ version being released into the release notes.
 
 **AI**
 
+- **Findings worded by a local model** (off by default; Settings › Privacy › Findings, and the
+  connections list): a model server on this Mac (loopback only, enforced in code) rewords each
+  finding's sentence. A worded sentence is shown only when it keeps every number, name and
+  meaning word (no, not, warning, at least…) of the rule's sentence and adds none, and it is
+  marked as generated with the rule's sentence on hover. 8 s timeout; one request at a time;
+  cached per finding and sentence. Alerts and notifications always use the rule's sentence.
+  Checked with qwen3:0.6b on Ollama 0.40.17: 25 of 32 fixture sentences accepted (the other 7 came
+  back unchanged), median 318 ms, about 0.5 s of server CPU per sentence. A model that small
+  mostly spells out units; a larger model words more freely.
+- `sightglass ai models`: on-disk sizes in Finder's units (as `ollama list`), and a CONTEXT column.
 - **OpenCode** joins the coding tools: token use as OpenCode counts it, from its documented
   `opencode stats --json` (run with `--standalone`, so no background service is left running),
   after the same per-tool consent. OpenCode has no plan limit of its own, so the limit is a dash
@@ -207,7 +217,6 @@ version being released into the release notes.
 - **Desktop widgets and Control Center controls are not built.** The extension must run in the
   App Sandbox and needs an App Group to get data from the app; an App Group needs a Team ID,
   which needs a paid Apple Developer membership (`docs/capabilities.md`).
-- **On-device phrasing is not built**: no model server was available to verify it.
 - **Golden files cover seven commands** (14 files): `vitals` text and JSON, `top` and
   `top --worktrees`, `serve --metrics`, `net` (overview, apps, sites, offline), `ai` (usage,
   models, status), `insights` and `why`. The other subcommands have none yet.

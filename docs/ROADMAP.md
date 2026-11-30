@@ -40,7 +40,6 @@ Since 0.1.0-beta.2, on `main` (details in `CHANGELOG.md`):
   membership, which I do not have (`docs/capabilities.md`).
 - **Notarised releases.** Also need that membership. Releases are signed ad hoc; building from
   source avoids the approval a download needs.
-- **On-device phrasing of findings.** Not built: no model server was available to verify it.
 - **A second language.** Needs translation and review by a fluent speaker
   (`docs/localisation.md`).
 
