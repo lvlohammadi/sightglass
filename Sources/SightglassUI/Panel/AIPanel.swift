@@ -23,14 +23,26 @@ struct AIPanel: View {
             default:
                 EmptyView()
             }
-            AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
-            AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
             let models = feed.mergedModels(snapshot?.models)
-            KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model,
-                             emptyText: models.map { $0.servers.contains(where: \.reachable) } == false
-                                 ? String(localized: "No model server running") : nil)
-            AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
-            AIProvidersSection(feed: feed)
+            // Sections in the owner's order (Settings › Menu bar › Module panels).
+            ForEach(model.settings.appearance.sections(.ai).visible(.ai), id: \.self) { section in
+                switch section {
+                case .tools:
+                    AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
+                case .models:
+                    AIModelsSection(report: models, feed: feed)
+                case .servers:
+                    KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model,
+                                     emptyText: models.map { $0.servers.contains(where: \.reachable) } == false
+                                         ? String(localized: "No model server running") : nil)
+                case .agents:
+                    AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
+                case .providers:
+                    AIProvidersSection(feed: feed)
+                default:
+                    EmptyView()
+                }
+            }
         } footer: {
             HStack {
                 Spacer()

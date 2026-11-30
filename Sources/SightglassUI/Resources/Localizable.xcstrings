@@ -1195,6 +1195,9 @@
     "Interface" : {
 
     },
+    "Interfaces" : {
+
+    },
     "Internet" : {
 
     },
@@ -1331,6 +1334,9 @@
     "List" : {
 
     },
+    "Listening ports" : {
+
+    },
     "Listing processes…" : {
 
     },
@@ -1350,6 +1356,9 @@
 
     },
     "Local files" : {
+
+    },
+    "Local models" : {
 
     },
     "Location is restricted on this Mac" : {
@@ -2126,6 +2135,9 @@
 
     },
     "Quality" : {
+
+    },
+    "Quality and speed" : {
 
     },
     "Quit" : {
@@ -2996,6 +3008,9 @@
 
     },
     "Uptime" : {
+
+    },
+    "Usage" : {
 
     },
     "Use" : {

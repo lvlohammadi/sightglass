@@ -23,7 +23,8 @@ struct DeveloperPanel: View {
                     if !coordinator.isPinned(.developer) { coordinator.close(.developer) }
                     coordinator.actions?.openWindow(area)
                 }
-            }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) })
+            }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) },
+               order: model.settings.appearance.sections(.developer).visible(.developer))
             KindActivityCard(title: String(localized: "Agents and containers"), kinds: [.agentSession, .containerRuntime],
                              color: Tokens.Palette.cpu, model: model)
                 .padding(.horizontal, Look.current.panelPadding)
@@ -61,6 +62,8 @@ struct DeveloperPanelContent: View {
     var openArea: (WindowArea) -> Void
     var pin: PanelPin? = nil
     var width: CGFloat = 400
+    /// The shown sections in order (Settings › Menu bar › Module panels).
+    var order: [PanelSection] = PanelSection.sections(of: .developer)
 
     var body: some View {
         let rows = vm.rows
@@ -125,40 +128,50 @@ struct DeveloperPanelContent: View {
         if rows.isEmpty {
             QuietNote(text: vm.query.isEmpty ? "No agents, worktrees or containers." : "Nothing matches “\(vm.query)”.")
         }
-        if !rows.agents.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle("Agents")
-                ForEach(rows.agents) { AgentLine(agent: $0) }
-            }
-        }
-        if !rows.worktrees.isEmpty || rows.gitUnavailable != nil {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(title: String(localized: "Worktrees")) {
-                    Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+        ForEach(order, id: \.self) { section in
+            switch section {
+            case .agents:
+                if !rows.agents.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SectionTitle("Agents")
+                        ForEach(rows.agents) { AgentLine(agent: $0) }
+                    }
                 }
-                if let reason = rows.gitUnavailable { QuietNote(text: reason) }
-                ForEach(rows.worktrees.prefix(6)) { w in
-                    WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
-                        .contextMenu { WorktreeOpenButtons(path: w.id) }
-                }
-            }
-        }
-        if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionTitle("Containers")
-                ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
-                ForEach(rows.containers.prefix(6)) { c in
-                    ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
-                        .contextMenu {
-                            ContainerActionButtons(id: c.id, name: c.name, running: c.running, runtime: c.runtime) { a in Task { await vm.request(a) } }
+            case .worktrees:
+                if !rows.worktrees.isEmpty || rows.gitUnavailable != nil {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SectionTitle(title: String(localized: "Worktrees")) {
+                            Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                         }
+                        if let reason = rows.gitUnavailable { QuietNote(text: reason) }
+                        ForEach(rows.worktrees.prefix(6)) { w in
+                            WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
+                                .contextMenu { WorktreeOpenButtons(path: w.id) }
+                        }
+                    }
                 }
-            }
-        }
-        if !rows.ports.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Listening ports")
-                PortChips(ports: rows.ports) { a in Task { await vm.request(a) } }
+            case .containers:
+                if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SectionTitle("Containers")
+                        ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
+                        ForEach(rows.containers.prefix(6)) { c in
+                            ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
+                                .contextMenu {
+                                    ContainerActionButtons(id: c.id, name: c.name, running: c.running, runtime: c.runtime) { a in Task { await vm.request(a) } }
+                                }
+                        }
+                    }
+                }
+            case .ports:
+                if !rows.ports.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        SectionTitle("Listening ports")
+                        PortChips(ports: rows.ports) { a in Task { await vm.request(a) } }
+                    }
+                }
+            default:
+                EmptyView()
             }
         }
     }

@@ -122,7 +122,7 @@ struct ModuleSectionsSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach([Module.cpu, .memory, .disk, .power], id: \.self) { module in
+            ForEach([Module.cpu, .memory, .disk, .power, .network, .developer, .ai], id: \.self) { module in
                 let sections = styles.sections(module)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(module.title).capStyle()
