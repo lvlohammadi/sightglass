@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-import SightglassDeveloper
+@testable import SightglassDeveloper
 import SightglassEngine
 @testable import SightglassInsights
-import SightglassPackages
+@testable import SightglassPackages
 @testable import SightglassCLI
 
 @Suite struct ArgumentsTests {
@@ -164,5 +164,22 @@ import SightglassPackages
     @Test func receiptForAMissingFolderFails() async {
         let db = FileManager.default.temporaryDirectory.appendingPathComponent("receipt-\(UUID().uuidString).sqlite").path
         #expect(await HistoryCLI.run(["receipt", "--worktree", "/nonexistent-\(UUID().uuidString)", "--db", db]) != 0)
+    }
+}
+
+/// Values that cannot be right fail with one line and exit 64, never a silent default.
+@Suite struct BadValueTests {
+    @Test func missingFoldersAreRejectedEverywhere() throws {
+        #expect(CLIUsage.folderProblem("--folder", "/nonexistent-\(UUID().uuidString)")?.contains("no folder") == true)
+        #expect(CLIUsage.folderProblem("--folder", "/etc/hosts")?.contains("is a file") == true)
+        #expect(CLIUsage.folderProblem("--folder", "~") == nil)
+        #expect(throws: (any Error).self) { try DeveloperCLI.Options.parse(["worktrees", "--folder", "/nonexistent"]) }
+        #expect(throws: (any Error).self) { try InsightsCLI.Options.parse(["insights", "--folder", "/nonexistent"]) }
+        #expect(throws: (any Error).self) { try PackagesCLI.parse(["deps", "--root", "/nonexistent"]) }
+    }
+
+    @Test func rulesFileProblemsAreOneLine() {
+        let corrupted = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "x"))
+        #expect(InsightsCLI.jsonProblem(corrupted) == "not valid JSON")
     }
 }

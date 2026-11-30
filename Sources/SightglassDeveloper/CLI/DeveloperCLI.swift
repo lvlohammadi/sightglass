@@ -75,7 +75,10 @@ public enum DeveloperCLI {
                 switch a {
                 case "--json": o.json = true
                 case "--size": o.size = true
-                case "--folder": o.folders.append(try value(a))
+                case "--folder":
+                    let path = try value(a)
+                    if let problem = CLIUsage.folderProblem(a, path) { throw Problem(message: problem) }
+                    o.folders.append(path)
                 case "--exclude": o.excluded.append(Paths.real(try value(a)))
                 case "--duration":
                     let text = try value(a)

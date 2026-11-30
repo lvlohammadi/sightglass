@@ -39,3 +39,11 @@ import Testing
         #expect(OwnerNetwork.key(browser) == "app:com.example.browser")
     }
 }
+
+@Suite struct NetworkScopeTests {
+    @Test func unknownScopeIsAnError() throws {
+        #expect(throws: (any Error).self) { try NetworkCLI.parse(["--scope", "bogus"]) }
+        #expect(throws: Never.self) { try NetworkCLI.parse(["--scope", "lo0"]) }
+        #expect(throws: Never.self) { try NetworkCLI.parse(["--scope", "external"]) }
+    }
+}
