@@ -220,16 +220,6 @@
     "%arg while on battery, in Low Power Mode or under heat" : {
 
     },
-    "%arg · %arg namespaces" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg · %2$arg namespaces"
-          }
-        }
-      }
-    },
     "%arg · external" : {
 
     },
@@ -2316,6 +2306,9 @@
     "Remove %arg" : {
 
     },
+    "Remove %arg…" : {
+
+    },
     "Remove with uncommitted changes…" : {
 
     },
@@ -3405,6 +3398,9 @@
 
     },
     "notify, and mark it on the Timeline" : {
+
+    },
+    "now" : {
 
     },
     "of %arg" : {

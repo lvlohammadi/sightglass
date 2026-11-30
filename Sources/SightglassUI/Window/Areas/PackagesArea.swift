@@ -147,8 +147,10 @@ struct PackagesAreaContent: View {
                 }
             }
             if u.folders.isEmpty { EmptyLine(text: String(localized: "No dependency folders under the scanned folders.")) } else {
-                TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing), ("LINKED", 80, .trailing),
-                                      ("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
+                // Linked is a column only when some folder shares files with a store outside it.
+                let linked = PackagesRows.anyLinked(u.folders)
+                TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing)] + (linked ? [("LINKED", 80, .trailing)] : [])
+                            + [("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
                 VStack(spacing: 0) {
                     ForEach(u.folders) { f in
                         HStack(spacing: 10) {
@@ -161,7 +163,7 @@ struct PackagesAreaContent: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             InlineValue(shown: PackagesRows.own(f.size)).frame(width: 80, alignment: .trailing)
-                            InlineValue(shown: PackagesRows.linked(f.size), color: Tokens.Palette.text2).frame(width: 80, alignment: .trailing)
+                            if linked { InlineValue(shown: PackagesRows.linked(f.size), color: Tokens.Palette.text2).frame(width: 80, alignment: .trailing) }
                             InlineValue(shown: PackagesRows.lastUsed(f.lastUsed)).frame(width: 90, alignment: .trailing)
                             Text(f.rebuildSource?.rebuildHint ?? "—").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
                                 .frame(width: 110, alignment: .trailing)
