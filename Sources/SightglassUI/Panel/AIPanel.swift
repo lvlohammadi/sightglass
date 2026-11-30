@@ -11,11 +11,14 @@ struct AIPanel: View {
     @State private var now = Date()
 
     var body: some View {
-        let snapshot = model.ai.value ?? feed.snapshot
+        let snapshot = feed.displayed(model.ai.value)
         PanelFrame(module: .ai, subtitle: AIHeader(state: model.ai.state, takenAt: snapshot?.takenAt).subtitle, coordinator: coordinator) {
             AIToolsSection(tools: (snapshot?.usage ?? []).filter(\.installed), now: snapshot?.takenAt ?? now, loading: snapshot == nil, feed: feed)
             AIModelsSection(report: feed.mergedModels(snapshot?.models), feed: feed)
-            KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model)
+            let models = feed.mergedModels(snapshot?.models)
+            KindActivityCard(title: String(localized: "Model servers"), kinds: [.modelServer], color: Tokens.Palette.gpu, model: model,
+                             emptyText: models.map { $0.servers.contains(where: \.reachable) } == false
+                                 ? String(localized: "No model server running") : nil)
             AIAgentsSection(agents: (model.snapshot?.attribution?.owners ?? []).filter { $0.owner.id.kind == .agentSession })
             AIProvidersSection(feed: feed)
         } footer: {
@@ -55,7 +58,8 @@ struct AIHeader: View {
     }
 }
 
-/// One card per coding tool: ring, countdown, week bar, source chip, and the Live limits switch.
+/// One card per allowed coding tool (ring, countdown, week bar, source chip, Live limits switch),
+/// after one compact row of switches for the tools whose files may not be read yet.
 struct AIToolsSection: View {
     var tools: [ToolUsage]
     var now: Date
@@ -63,47 +67,33 @@ struct AIToolsSection: View {
     @Bindable var feed: AIPanelModel = .shared
 
     var body: some View {
+        let waiting = tools.filter { !feed.consent.isAllowed($0.tool) }
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Coding tools")
             if tools.isEmpty {
                 QuietNote(text: loading ? "Reading" : "No coding tool found")
             }
-            ForEach(tools) { tool in card(tool) }
+            if !waiting.isEmpty { consentRow(waiting.map(\.tool)) }
+            ForEach(tools.filter { feed.consent.isAllowed($0.tool) }) { tool in allowedCard(tool) }
         }
     }
 
-    @ViewBuilder
-    private func card(_ tool: ToolUsage) -> some View {
-        if feed.consent.isAllowed(tool.tool) { allowedCard(tool) } else { askCard(tool.tool) }
-    }
-
-    /// Before the owner allows a tool's files to be read: a dash and the question, asked once;
-    /// after "Not now", a dash and where to change it.
-    private func askCard(_ tool: CodingTool) -> some View {
-        let asked = feed.consent.answer(tool) == .declined
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                RingGauge(value: nil, color: Tokens.Palette.text3, lineWidth: 4) {
-                    Text("—").font(.system(size: 10, weight: .semibold))
-                }
-                .frame(width: 34, height: 34)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
-                    Text(asked ? String(localized: "Reading its files is off · Settings › Privacy") : String(localized: "Not read yet"))
-                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
-                }
+    /// One row for every tool found whose files may not be read yet: a switch each. Nothing of a
+    /// tool is read, and no card is drawn for it, until its switch is on.
+    private func consentRow(_ tools: [CodingTool]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Read usage files").font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
+                Text("On this Mac only").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                 Spacer()
             }
-            if !asked {
-                Text(LocalFileConsent.question(tool))
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 12) {
+            .help(String(localized: "Each tool's own files show its limits and token counts. Nothing is sent anywhere."))
+            ForEach(tools, id: \.self) { tool in
+                HStack {
+                    Text(tool.displayName).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                     Spacer()
-                    Button("Not now") { feed.consent.set(tool, allowed: false) }
-                        .buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
-                    Button("Allow") { feed.consent.set(tool, allowed: true) }
-                        .buttonStyle(.plain).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.accentText)
+                    DrawnSwitch(isOn: Binding(get: { feed.consent.isAllowed(tool) }, set: { feed.consent.set(tool, allowed: $0) }),
+                                label: String(localized: "Read \(tool.displayName)'s usage files"))
                 }
             }
         }

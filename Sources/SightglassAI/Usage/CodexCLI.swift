@@ -22,6 +22,9 @@ public struct CodexCLIReport: Sendable, Equatable {
         public var date: String
         /// Tokens counted that day.
         public var tokens: Int
+
+        /// A day.
+        public init(date: String, tokens: Int) { self.date = date; self.tokens = tokens }
     }
 
     /// "plus", "pro" …

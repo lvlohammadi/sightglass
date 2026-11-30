@@ -879,6 +879,9 @@
     "Each row is a share of the whole Mac, like the headline. Click for shares of one core." : {
 
     },
+    "Each tool's own files show its limits and token counts. Nothing is sent anywhere." : {
+
+    },
     "Edit this panel" : {
 
     },
@@ -1410,6 +1413,9 @@
     "No listening ports visible. Other users' ports need elevated access." : {
 
     },
+    "No model server running" : {
+
+    },
     "No network connection" : {
 
     },
@@ -1558,6 +1564,9 @@
 
     },
     "On disk" : {
+
+    },
+    "On this Mac only" : {
 
     },
     "On this Mac only; nothing is sent" : {
@@ -1854,7 +1863,7 @@
     "Read %arg's usage files" : {
 
     },
-    "Read %arg's usage files on this Mac to show its limits and token counts? Nothing is sent anywhere." : {
+    "Read usage files" : {
 
     },
     "Reading" : {
@@ -1867,9 +1876,6 @@
 
     },
     "Reading images, volumes and build cache…" : {
-
-    },
-    "Reading its files is off · Settings › Privacy" : {
 
     },
     "Reading recorded history…" : {

@@ -68,6 +68,12 @@ public enum SnapshotRenderer {
             // waits a minute so the menu bar graphs and owner trends are full.
             let gallery = ProcessInfo.processInfo.arguments.contains("--gallery")
             try? await Task.sleep(for: .seconds(gallery ? 64 : 14))
+            // The AI store is read once before drawing, exactly as the app reads it, so the AI
+            // panel and area show its figures rather than a first read still running.
+            if !DemoMode.isOn {
+                model.ai.activate()
+                await model.ai.refresh()
+            }
             // The demo stores are read once before drawing, so no view shows a loading state.
             if DemoMode.isOn {
                 // Active, so their state is current rather than stale since the last read.
