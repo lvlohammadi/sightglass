@@ -176,7 +176,7 @@ public enum SnapshotRenderer {
                     let size = entry.size ?? CGSize(width: 900, height: 640)
                     writeWindow(entry.build(context), size: NSSize(width: size.width, height: size.height), dark: dark,
                                 title: entry.title ?? String(localized: "Sightglass"), mainWindow: entry.frame == .mainWindow,
-                                fit: entry.fit, configure: entry.configure, to: url)
+                                fit: entry.fit, configure: entry.configure, settle: entry.settle, to: url)
                 }
             }
         }
@@ -302,7 +302,7 @@ public enum SnapshotRenderer {
     /// its content at the given width.
     private static func writeWindow<V: View>(_ view: V, size: NSSize, dark: Bool, title: String = "Sightglass Settings",
                                              mainWindow: Bool = false, fit: Bool = false,
-                                             configure: (@MainActor (NSWindow) -> Void)? = nil, to url: URL) {
+                                             configure: (@MainActor (NSWindow) -> Void)? = nil, settle: TimeInterval? = nil, to url: URL) {
         guard wanted(url.lastPathComponent) else { return }
         NSApp.setActivationPolicy(.accessory)
         let window = OffscreenWindow(contentRect: NSRect(origin: .zero, size: size),
@@ -332,7 +332,7 @@ public enum SnapshotRenderer {
         window.setFrameOrigin(OffscreenWindow.farAway(size: window.frame.size))
         window.orderFrontRegardless()
         // Demo areas read their week of history when they appear; give them time to draw it.
-        RunLoop.main.run(until: Date().addingTimeInterval(DemoMode.isOn ? 3.0 : 1.5))
+        RunLoop.main.run(until: Date().addingTimeInterval(settle ?? (DemoMode.isOn ? 3.0 : 1.5)))
         // screencapture draws exactly what the window server shows, glass included; it needs
         // Screen Recording permission for the terminal.
         let capture = Process()

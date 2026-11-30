@@ -39,6 +39,8 @@ struct GalleryEntry {
     var fit: Bool
     /// `window` only: styles the window as the app styles that particular window.
     var configure: (@MainActor (NSWindow) -> Void)?
+    /// `window` only: seconds the window draws before the capture, for views that load on appear.
+    var settle: TimeInterval?
     let build: @MainActor (GalleryContext) -> AnyView
     /// Awaited before `build`, outside any capture: loads data the view needs (a history read),
     /// so the image shows the loaded view and not its loading state.
@@ -46,7 +48,7 @@ struct GalleryEntry {
 
     init<V: View>(_ name: String, size: CGSize? = nil, frame: Frame = .panel, galleryOnly: Bool = false,
                   title: String? = nil, fit: Bool = false, configure: (@MainActor (NSWindow) -> Void)? = nil,
-                  prepare: (@MainActor (GalleryContext) async -> Void)? = nil,
+                  settle: TimeInterval? = nil, prepare: (@MainActor (GalleryContext) async -> Void)? = nil,
                   @ViewBuilder build: @escaping @MainActor (GalleryContext) -> V) {
         self.name = name
         self.size = size
@@ -55,6 +57,7 @@ struct GalleryEntry {
         self.title = title
         self.fit = fit
         self.configure = configure
+        self.settle = settle
         self.prepare = prepare
         self.build = { AnyView(build($0)) }
     }
