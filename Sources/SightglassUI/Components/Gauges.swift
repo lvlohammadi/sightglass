@@ -55,7 +55,7 @@ struct ArcGauge<Content: View>: View {
                 ArcDot(turn: Self.startTurn + Self.sweep * f, inset: lineWidth / 2, radius: lineWidth * 0.95)
                     .fill(color.opacity(0.28))
                 if let peak {
-                    ArcTick(turn: Self.startTurn + Self.sweep * min(max(peak, 0), 1), inner: lineWidth - 1, outer: -3)
+                    ArcTick(turn: Self.startTurn + Self.sweep * min(max(peak, 0), 1), inner: lineWidth + 1, outer: 0.8)
                         .stroke(Tokens.Palette.text2, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
                 }
             }

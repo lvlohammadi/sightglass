@@ -33,8 +33,11 @@ struct NetworkQualityCard: View {
                         figure(String(localized: "DNS"), dns)
                     }
                 }
-                LatencyLine(values: latencies)
-                    .frame(height: 22)
+                // Only once there is a line to read: two points made an orphan tick in the corner.
+                if latencies.compactMap({ $0 }).count >= 10 {
+                    LatencyLine(values: latencies)
+                        .frame(height: 22)
+                }
                 if let target, target.text != String(localized: "Off") {
                     HStack {
                         Text("Internet").foregroundStyle(Tokens.Palette.text3)
@@ -126,6 +129,21 @@ struct NetworkSpeedCard: View {
                           slots: history.capacity, fillOpacity: 0.2)
                     .frame(height: 18)
                     .accessibilityLabel("Download over the last \(history.results.count) tests")
+            }
+            if let at = last?.endedAt ?? last?.startedAt {
+                HStack(spacing: 4) {
+                    Text("Tested").foregroundStyle(Tokens.Palette.text3)
+                    Text(at, format: .relative(presentation: .named)).foregroundStyle(Tokens.Palette.text2)
+                }
+                .font(Tokens.Typography.small).lineLimit(1)
+            }
+            if let rpm = last?.responsivenessRPM {
+                HStack(spacing: 4) {
+                    Text("Responsiveness").foregroundStyle(Tokens.Palette.text3)
+                    InlineValue(shown: Shown(text: Format.grouped(Int(rpm.rounded())), unit: "RPM"))
+                }
+                .font(Tokens.Typography.small).lineLimit(1)
+                .help("Round trips per minute while the connection is loaded: higher is better")
             }
             HStack(spacing: 4) {
                 Text("Link").foregroundStyle(Tokens.Palette.text3)
@@ -263,7 +281,8 @@ struct NetworkUsageCard: View {
 /// The tunnel as a best guess, naming the app behind it.
 func tunnelShown(_ tunnel: Reading<TunnelState>) -> Shown {
     guard let t = tunnel.value else { return .dash(tunnel.reason ?? "Not checked") }
-    guard t.active else { return Shown(text: String(localized: "None"), state: .estimated) }
+    // "None" is a plain answer: the ≈ belongs to a tunnel that was inferred, not to its absence.
+    guard t.active else { return Shown(text: String(localized: "None")) }
     let who = t.serviceName ?? t.owner?.processName ?? "On"
     return Shown(text: "\(who)\(t.interface.map { " · \($0)" } ?? "")", state: .estimated)
 }

@@ -18,10 +18,14 @@ final class RecordedStackGallery: GalleryEntries {
         }) { context in
             let cores = Double(max(context.model.snapshot?.machine.coreCount ?? 1, 1))
             VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(title: String(localized: "CPU · last 24 hours")) {
+                    Text("100%").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                }
                 PanelGraph(values: series.values(.cpuTotal).map { $0.map { $0 / cores } }, color: Tokens.Palette.cpu, range: .day,
                            label: "CPU use over 24 hours", times: series.times,
                            stack: owners.window.map { OwnerStack(window: $0, scale: 1 / cores) },
                            extras: series.extras(.cpuTotal, scale: 1 / cores))
+                GraphTimeAxis(times: series.times)
                 if let window = owners.window {
                     ActivityStrips(window: window, color: Tokens.Palette.cpu, playhead: nil).padding(.horizontal, 6)
                 }

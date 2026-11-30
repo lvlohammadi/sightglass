@@ -26,16 +26,16 @@ struct Shown: Equatable {
 
     static func bytes(_ reading: Reading<UInt64>) -> Shown {
         switch reading {
-        case .measured(let v): let q = Format.bytes(v); return Shown(text: q.value, unit: q.unit, state: .measured)
-        case .estimated(let v): let q = Format.bytes(v); return Shown(text: q.value, unit: q.unit, state: .estimated)
+        case .measured(let v): let q = Format.bytes(v).panel; return Shown(text: q.value, unit: q.unit, state: .measured)
+        case .estimated(let v): let q = Format.bytes(v).panel; return Shown(text: q.value, unit: q.unit, state: .estimated)
         case .unavailable(let reason): return .dash(reason)
         }
     }
 
     static func rate(_ reading: Reading<Double>) -> Shown {
         switch reading {
-        case .measured(let v): let q = Format.rate(bytesPerSecond: v); return Shown(text: q.value, unit: q.unit, state: .measured)
-        case .estimated(let v): let q = Format.rate(bytesPerSecond: v); return Shown(text: q.value, unit: q.unit, state: .estimated)
+        case .measured(let v): let q = Format.rate(bytesPerSecond: v).panel; return Shown(text: q.value, unit: q.unit, state: .measured)
+        case .estimated(let v): let q = Format.rate(bytesPerSecond: v).panel; return Shown(text: q.value, unit: q.unit, state: .estimated)
         case .unavailable(let reason): return .dash(reason)
         }
     }
@@ -344,5 +344,16 @@ struct IconButton: View {
         .onHover { hovering = $0 }
         .accessibilityLabel(label)
         .help(label)
+    }
+}
+
+extension Format.Quantity {
+    /// The panels' one rule for amounts and rates: one decimal under 10, kept when it is ".0"
+    /// ("2.0 GB" beside "2.7 GB", "1.0 MB/s"), whole numbers from 10 ("13 GB", "24 MB/s").
+    /// Whole units (MB, KB, B) and figures already whole stay as they are.
+    var panel: Format.Quantity {
+        guard ["GB", "TB", "MB/s", "GB/s", "KB/s"].contains(unit), let v = Double(value) else { return self }
+        if v >= 9.95 { return Format.Quantity(value: String(Int(v.rounded())), unit: unit) }
+        return Format.Quantity(value: String(format: "%.1f", v), unit: unit)
     }
 }

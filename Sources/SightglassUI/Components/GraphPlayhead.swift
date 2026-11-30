@@ -215,7 +215,7 @@ struct StretchSummaryCard: View {
             let at = s.peakAt.map { " " + String(localized: "at \($0.formatted(.dateTime.hour().minute()))") } ?? ""
             parts.append(String(localized: "peak \(Format.percent(peakShare))%") + at)
         }
-        if let minutes = s.coreMinutes { parts.append(String(localized: "\(Format.trimmed(minutes)) core-min")) }
+        if let minutes = s.coreMinutes { parts.append(String(localized: "\(Format.duration(seconds: minutes * 60)) of core time")) }
         if let wh = s.wattHours { parts.append(String(localized: "\(Format.trimmed(wh)) Wh")) }
         return parts.joined(separator: " · ")
     }

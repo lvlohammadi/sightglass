@@ -93,9 +93,6 @@
         }
       }
     },
-    "%arg core-min" : {
-
-    },
     "%arg days" : {
 
     },
@@ -149,6 +146,9 @@
           }
         }
       }
+    },
+    "%arg of core time" : {
+
     },
     "%arg on the Mac: %arg · %arg" : {
       "localizations" : {
@@ -396,6 +396,9 @@
 
     },
     "1 s" : {
+
+    },
+    "100%" : {
 
     },
     "2 s" : {
@@ -686,6 +689,9 @@
 
     },
     "CPU used by processes of other accounts that apps cannot read without elevated access: WindowServer, Spotlight, the kernel and macOS services. It is the measured total minus every app above, not a guess; short-lived processes that exit between two samples are rare and small next to it." : {
+
+    },
+    "CPU · last 24 hours" : {
 
     },
     "Cached" : {
@@ -2355,6 +2361,9 @@
     "Reset to default" : {
 
     },
+    "Responsiveness" : {
+
+    },
     "Rest of the system" : {
 
     },
@@ -2383,6 +2392,9 @@
 
     },
     "Ring" : {
+
+    },
+    "Round trips per minute while the connection is loaded: higher is better" : {
 
     },
     "Rounded" : {
@@ -2606,6 +2618,9 @@
     "Spare" : {
 
     },
+    "Spare blocks the drive keeps to replace worn ones, and the level at which the drive itself raises a warning. The limit is the drive's own NVMe threshold: many drives use about 10%, Apple's internal drives report 99%, so they warn as soon as any spare is used." : {
+
+    },
     "Spectrum" : {
 
     },
@@ -2737,6 +2752,9 @@
 
     },
     "Terminal" : {
+
+    },
+    "Tested" : {
 
     },
     "Testing…" : {
@@ -3282,6 +3300,9 @@
     "critical pressure" : {
 
     },
+    "drive's limit %arg%%" : {
+
+    },
     "each app's own update feed host, one request per app" : {
 
     },
@@ -3398,6 +3419,9 @@
     "notify, and mark it on the Timeline" : {
 
     },
+    "now" : {
+
+    },
     "of %arg" : {
 
     },
@@ -3444,9 +3468,6 @@
 
     },
     "to full" : {
-
-    },
-    "warns below %arg%%" : {
 
     },
     "· %arg" : {
