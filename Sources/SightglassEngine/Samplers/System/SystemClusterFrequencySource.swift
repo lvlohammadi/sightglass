@@ -28,6 +28,28 @@ public enum ClusterFrequencyCalculator {
         return hz
     }
 
+    /// Residency per cluster kind from the channels of "CPU Complex Performance States".
+    ///
+    /// Each cluster has two channels: `ECPU`/`PCPU` and `ECPM`/`PCPM`. Only the `…CPM` channel follows
+    /// the clock the cores run at. On an M3 Pro under every load tried (one, three and five busy
+    /// performance cores), the kernel's cycle counters of busy processes gave 3,575–3,576 MHz while
+    /// `PCPM` gave 3,576 MHz and `PCPU` stayed in its top state, 4,056 MHz; summing both, as before,
+    /// reported their mean (+6.7%). Channels of one kind (several clusters) are summed state by state;
+    /// the `…CPU` channels are used only on a chip that has no `…CPM` channel for that kind.
+    public static func residency(_ channels: [(name: String, states: [Int64])]) -> (performance: [Int64], efficiency: [Int64]) {
+        func pick(_ prefix: String) -> [Int64] {
+            let kind = channels.filter { $0.name.hasPrefix(prefix) }
+            let clock = kind.filter { $0.name.contains("CPM") }
+            var out: [Int64] = []
+            for channel in clock.isEmpty ? kind : clock {
+                if out.count < channel.states.count { out += [Int64](repeating: 0, count: channel.states.count - out.count) }
+                for (i, v) in channel.states.enumerated() { out[i] += v }
+            }
+            return out
+        }
+        return (pick("P"), pick("E"))
+    }
+
     /// Frequencies of a `voltage-states*` property: (hertz, millivolts) pairs of UInt32.
     public static func frequencies(_ data: Data) -> [UInt32] {
         guard data.count % 8 == 0 else { return [] }
@@ -81,21 +103,17 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
         guard let before, let delta = IOReportCreateSamplesDelta(before, current, nil) else {
             return (.unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)), .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)))
         }
-        var efficiency: [Int64] = [], performance: [Int64] = []
+        var channels: [(name: String, states: [Int64])] = []
         IOReportIterate(delta) { channel in
             guard IOReportChannelGetFormat(channel) == 2 else { return 0 }
             let name = (IOReportChannelGetChannelName(channel) as String?) ?? ""
             let count = IOReportStateGetCount(channel)
             var states = [Int64](repeating: 0, count: Int(max(0, count)))
             for i in 0..<count { states[Int(i)] = IOReportStateGetResidency(channel, i) }
-            // Channels are per cluster ("ECPU", "PCPU", "PCPU1"...); sum clusters of a kind state by state.
-            func add(_ into: inout [Int64]) {
-                if into.count < states.count { into += [Int64](repeating: 0, count: states.count - into.count) }
-                for (i, v) in states.enumerated() { into[i] += v }
-            }
-            if name.hasPrefix("E") { add(&efficiency) } else if name.hasPrefix("P") { add(&performance) }
+            channels.append((name, states))
             return 0
         }
+        let (performance, efficiency) = ClusterFrequencyCalculator.residency(channels)
         func reading(_ residency: [Int64], _ table: [UInt32]) -> Reading<Double> {
             guard !residency.isEmpty else { return .unavailable(String(localized: "No residency for this cluster", bundle: .sightglass)) }
             guard let hz = ClusterFrequencyCalculator.averageActiveHz(residency: residency, table: table) else {

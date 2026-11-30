@@ -198,3 +198,64 @@ public struct Marker: Sendable, Equatable, Hashable {
         self.value = value; self.detail = detail
     }
 }
+
+extension UsageSample {
+    /// The longest window that is split; see `split(atBucketsOf:)`.
+    public static let longestSplitMilliseconds: Int64 = 60_000
+
+    /// This sample cut at bucket boundaries, so each part's window lies inside one bucket.
+    ///
+    /// A sample records what happened in `(time − duration, time]`, and the store counts all of it in
+    /// the bucket that holds `time`. The engine sweeps processes every 2 to 10 s while the finest owner
+    /// buckets are 5 s wide, so a range that starts between sweeps was charged for usage from before
+    /// its start: a process busy on one core read 54 core-seconds in a 40-second range. Counters are
+    /// shared by the overlap of the window with each bucket, rounded down, with the last part taking
+    /// the remainder so sums are exact; gauges (memory) are a level at `time` and stay whole in the
+    /// last part. A window longer than a minute only arises across a stall or sleep, which the
+    /// recorder marks as a gap, so it is left whole rather than spread into the gap.
+    public func split(atBucketsOf widthMilliseconds: Int64) -> [UsageSample] {
+        let end = TimeMath.milliseconds(time)
+        let window = max(1, (durationNanoseconds + 999_999) / 1_000_000)
+        let first = TimeMath.alignDown(end - window + 1, widthMilliseconds), last = TimeMath.alignDown(end, widthMilliseconds)
+        guard widthMilliseconds > 0, first < last, window <= Self.longestSplitMilliseconds else { return [self] }
+        var overlaps: [(bucket: Int64, overlap: Int64)] = []
+        var bucket = first
+        while bucket <= last {
+            let overlap = min(bucket + widthMilliseconds, end) - max(bucket, end - window)
+            if overlap > 0 { overlaps.append((bucket, overlap)) }
+            bucket += widthMilliseconds
+        }
+        func share(_ value: Int64, _ overlap: Int64) -> Int64 {
+            Int64((Double(value) * Double(overlap) / Double(window)).rounded(.down))
+        }
+        func part(_ values: [OwnerMeasure: OwnerValue], _ index: Int) -> [OwnerMeasure: OwnerValue] {
+            let isLast = index == overlaps.count - 1
+            var out: [OwnerMeasure: OwnerValue] = [:]
+            for (measure, v) in values {
+                if measure.kind == .gauge {
+                    if isLast { out[measure] = v }
+                } else if isLast {
+                    let given = overlaps.dropLast().reduce(Int64(0)) { $0 + share(v.value, $1.overlap) }
+                    out[measure] = OwnerValue(v.value - given, estimated: v.estimated)
+                } else {
+                    out[measure] = OwnerValue(share(v.value, overlaps[index].overlap), estimated: v.estimated)
+                }
+            }
+            return out
+        }
+        var given: Int64 = 0
+        return overlaps.indices.map { index in
+            let isLast = index == overlaps.count - 1
+            let duration = isLast ? durationNanoseconds - given
+                : Int64(Double(durationNanoseconds) * Double(overlaps[index].overlap) / Double(window))
+            given += isLast ? 0 : duration
+            var piece = self
+            piece.time = isLast ? time : TimeMath.date(min(end, overlaps[index].bucket + widthMilliseconds - 1))
+            piece.durationNanoseconds = max(1, duration)
+            piece.owners = owners.map { var r = $0; r.values = part($0.values, index); return r }
+            piece.worktrees = worktrees.map { var r = $0; r.values = part($0.values, index); return r }
+            piece.processes = processes.map { var r = $0; r.values = part($0.values, index); return r }
+            return piece
+        }
+    }
+}

@@ -17,6 +17,9 @@ public struct RecorderConfiguration: Sendable {
     public var spikeLevel: Double
     /// ...and how far above the average of the previous minute it must be.
     public var spikeRise: Double
+    /// Width of the store's finest owner bucket; usage samples are cut at these boundaries
+    /// (see `UsageSample.split(atBucketsOf:)`).
+    public var usageBucketMilliseconds: Int64 = TierLadder.owners.baseWidthMilliseconds
 
     /// Creates a configuration with defaults matching the engine's 1-second vitals tier.
     public init(vitalsInterval: Double = 1, gapThreshold: Double = 5, clockChangeTolerance: Double = 2,
@@ -130,7 +133,9 @@ public actor HistoryRecorder {
         if let attribution = snapshot.attribution, isNewSweep(snapshot, attribution) {
             lastAttribution = attribution
             lastAttributionSequence = snapshot.attributionSequence
-            if let usage = SnapshotBridge.usage(attribution, time: wall) { await writer.record(usage) }
+            if let usage = SnapshotBridge.usage(attribution, time: wall) {
+                for part in usage.split(atBucketsOf: configuration.usageBucketMilliseconds) { await writer.record(part) }
+            }
             await markLaunches(attribution, at: wall)
         }
         await markThermal(snapshot, at: wall)

@@ -58,3 +58,23 @@ import Testing
         #expect(!(try #require(PmsetBattery.parse(try fixture("pmset-batt.txt")))).isCharging)
     }
 }
+
+@Suite struct LevelChangeBracket {
+    @Test func aSwapBurstInsideTheWindowIsCounted() throws {
+        // 64 MiB written to swap between reads 10 ms apart, all inside a 1 s window.
+        let burst: Double = 64 * 1_048_576
+        let after: (Double, Double) = (100 + burst, 100 + burst)
+        let r = try #require(TickRecorder.levelChangeRange(start: 0, end: 1, before: (100, 100), after: after))
+        #expect(r.lowerBound == burst && r.upperBound == burst)
+    }
+
+    @Test func aBurstAtAnEdgeMayFallEitherSide() throws {
+        let r = try #require(TickRecorder.levelChangeRange(start: 0, end: 1, before: (0, 10), after: (10, 10)))
+        #expect(r.contains(0) && r.contains(10))
+    }
+
+    @Test func aFallingLevelGivesANegativeRate() throws {
+        let r = try #require(TickRecorder.levelChangeRange(start: 0, end: 2, before: (100, 100), after: (40, 40)))
+        #expect(r == -30 ... -30)
+    }
+}
