@@ -258,7 +258,7 @@ struct OwnersTable: View, Equatable {
                     .frame(width: 48, alignment: .trailing)
                 UsageBar(fraction: (o.cpu.value ?? 0) / top, color: barColor).frame(width: 56)
             }
-        case .memory: Text(Format.bytes(o.memoryBytes).text)
+        case .memory: Text(Format.bytes(o.memoryBytes).panel.text)
         case .energy: InlineValue(shown: .watts(o.energyWatts))
         case .disk:
             InlineValue(shown: .rate(o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)), color: Tokens.Palette.text2)
@@ -296,7 +296,7 @@ struct WorktreeTable: View, Equatable {
                     Text(w.path == nil ? "\(w.processCount) processes" : w.ownerNames.prefix(3).joined(separator: ", "))
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
                     InlineValue(shown: Shown.from(w.cpu, unit: "%") { Format.cpuPercent($0) })
-                    Text(Format.bytes(w.memoryBytes).text)
+                    Text(Format.bytes(w.memoryBytes).panel.text)
                 }
                 .padding(.vertical, 7)
                 .accessibilityElement(children: .combine)
