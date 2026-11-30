@@ -278,14 +278,15 @@ struct WorktreeLine: View {
             Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
             InlineValue(shown: row.memory).font(Tokens.Typography.small).frame(width: 60, alignment: .trailing)
             // A fixed slot keeps the columns aligned whether or not Remove is offered.
+            // An icon, so the slot every row keeps is narrow and the names get the room.
             Group {
                 if row.removable {
-                    Button("Remove…", action: onRemove).buttonStyle(.plain).foregroundStyle(Tokens.Palette.accentText)
+                    IconButton(symbol: "trash", label: String(localized: "Remove \(row.title)…"), action: onRemove)
                 } else {
                     Color.clear
                 }
             }
-            .font(Tokens.Typography.small).frame(width: 58, alignment: .trailing)
+            .frame(width: 28, alignment: .trailing)
         }
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)

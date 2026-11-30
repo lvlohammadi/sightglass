@@ -206,7 +206,7 @@ struct KubernetesSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionTitle(title: String(localized: "Kubernetes")) {
-                Text("\(state.context) · \(state.namespaces.count) namespaces").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                Text(state.unreadReason == nil ? "\(state.context) · \(state.namespaces.count) namespaces" : state.context).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
             }
             if let reason = state.unreadReason {
                 EmptyLine(text: reason)

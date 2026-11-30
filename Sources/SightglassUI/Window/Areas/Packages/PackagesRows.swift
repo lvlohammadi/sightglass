@@ -63,9 +63,12 @@ enum PackagesRows {
     static func ago(_ seconds: Double) -> String {
         guard seconds.isFinite else { return "—" }
         if seconds < 60 { return String(localized: "now") }
-        let text = Format.duration(seconds: seconds)
-        let trimmed = text.replacingOccurrences(of: " 0 h", with: "").replacingOccurrences(of: " 0 m", with: "")
-        return trimmed + " ago"
+        return span(seconds) + " ago"
+    }
+
+    /// A duration with a zero second part dropped: "96 d", "4 h 48 m".
+    static func span(_ seconds: Double) -> String {
+        Format.duration(seconds: seconds).replacingOccurrences(of: " 0 h", with: "").replacingOccurrences(of: " 0 m", with: "")
     }
 
     /// Whether any folder is hard-linked to files outside it, so the Linked column says something.
@@ -79,7 +82,7 @@ enum PackagesRows {
         if let days = unusedDays {
             for f in u.folders {
                 guard let d = f.lastUsed.date.value, now.timeIntervalSince(d) > days * 86_400, f.rebuildSource?.canRebuild == true else { continue }
-                out.append("\(DeveloperRows.shortPath(f.path)) · \(own(f.size).inline) · unused \(Format.duration(seconds: now.timeIntervalSince(d)))")
+                out.append("\(DeveloperRows.shortPath(f.path)) · \(own(f.size).inline) · unused \(span(now.timeIntervalSince(d)))")
             }
         }
         if oldToolchains {
