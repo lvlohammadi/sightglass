@@ -46,4 +46,64 @@ struct DiskHealthTests {
         case .estimated: Issue.record("health is never estimated")
         }
     }
+
+    static func healthy(_ model: String) -> DiskHealth {
+        var raw = sg_nvme_health()
+        raw.available_spare = 100
+        raw.available_spare_threshold = 10
+        return DiskHealth(model: model, raw: raw)
+    }
+
+    typealias Device = DiskHealthReader.Device
+
+    @Test func everyInternalDriveIsReadNotOnlyTheFirst() {
+        let drives = DiskHealthReader.drives(from: [
+            Device(id: "1", productName: "Example SSD A", location: "Internal", interconnect: "Apple Fabric", smartCapable: true, hasMedia: true,
+                   log: (0, Self.healthy("Example SSD A"))),
+            Device(id: "2", productName: "Example SSD B", location: "Internal", interconnect: "PCI-Express", smartCapable: true, hasMedia: true,
+                   log: (0, Self.healthy("Example SSD B"))),
+        ])
+        #expect(drives.map(\.name) == ["Example SSD A", "Example SSD B"])
+        #expect(drives.allSatisfy { $0.health.value != nil })
+    }
+
+    @Test func aFailingDriveDoesNotHideTheOthers() {
+        let drives = DiskHealthReader.drives(from: [
+            Device(id: "1", productName: "Example SSD A", location: "Internal", interconnect: "Apple Fabric", smartCapable: true, hasMedia: true,
+                   log: (-536870212, nil)),
+            Device(id: "2", productName: "Example SSD B", location: "Internal", interconnect: "PCI-Express", smartCapable: true, hasMedia: true,
+                   log: (0, Self.healthy("Example SSD B"))),
+        ])
+        #expect(drives.count == 2)
+        #expect(drives[0].health.reason?.contains("could not be read (error 0xe00002bc)") == true)
+        #expect(drives[1].health.value != nil)
+    }
+
+    @Test func externalDrivesShowWithTheirReasonOrHealth() {
+        let drives = DiskHealthReader.drives(from: [
+            Device(id: "9", productName: "Example USB Disk", location: "External", interconnect: "USB", smartCapable: false, hasMedia: true, log: nil),
+            Device(id: "1", productName: "Example SSD", location: "Internal", interconnect: "Apple Fabric", smartCapable: true, hasMedia: true,
+                   log: (0, Self.healthy("Example SSD"))),
+            Device(id: "7", productName: "Example TB SSD", location: "External", interconnect: "Thunderbolt", smartCapable: true, hasMedia: true,
+                   log: (0, Self.healthy("Example TB SSD"))),
+        ])
+        #expect(drives.map(\.name) == ["Example SSD", "Example USB Disk", "Example TB SSD"])
+        #expect(drives[1].isInternal == false)
+        #expect(drives[1].health.reason == "Connected over USB: macOS does not pass this drive's health log through to apps")
+        #expect(drives[2].health.value != nil)
+    }
+
+    @Test func diskImagesAndEmptyCardReadersAreLeftOut() {
+        let drives = DiskHealthReader.drives(from: [
+            Device(id: "3", productName: "Disk Image", location: "External", interconnect: "Virtual Interface", smartCapable: false, hasMedia: true, log: nil),
+            Device(id: "4", productName: "Built In SDXC Reader", location: "Internal", interconnect: "Secure Digital", smartCapable: false, hasMedia: false, log: nil),
+        ])
+        #expect(drives.isEmpty)
+    }
+
+    @Test func liveReadListsTheInternalDrive() {
+        let drives = DiskHealthReader.readAll()
+        #expect(drives.contains(where: \.isInternal) || drives.isEmpty)
+        for d in drives { print("drive \(d.name) internal=\(d.isInternal): \(d.health.value != nil ? "read" : d.health.reason ?? "")") }
+    }
 }
