@@ -59,6 +59,14 @@ verifier have run on a Mac.
   switched off in Insights shows no finding in panels; rates read "KB/s", not "KB/s/s".
 - **Localisation.** Several hundred labels that were passed as plain strings go through the
   String Catalog.
+- **Developer window.** The worktree detail decided removal with its own rules: a worktree
+  with changes and an agent in it said "Has uncommitted changes" instead of naming what runs in
+  it, and a worktree whose folder is gone was removed from inside that folder. It now follows the
+  panel's decision. The subtitle and the Overview note say "1 agent", not "1 agents".
+- **Insights.** A rule that cannot judge names the reading in words ("No free disk space
+  recorded in the range"), not its series key ("disk.available").
+- **Right to left.** The dot between the GPU's use and its memory in the CPU panel stays
+  between them.
 
 ## [1.0.2] - 2026-11-30
 
