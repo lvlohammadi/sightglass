@@ -33,6 +33,12 @@ Milestones from `docs/PRD.md` section 12, what is blocked, and what comes next.
 - Shortcuts and Spotlight actions, device batteries, drive health, settings sync through a
   folder, the engine's reasons in the String Catalog.
 
+**Unreleased, after 1.0.2:** remove any linked worktree from the panel, its context
+menu or the Developer window, with or without its branch (`git branch -d` only); Settings ›
+Developer (sections, order, rows, hidden clean worktrees, stale age, agent wait threshold);
+ahead and behind, last commit, stale marks, build and test outcomes, and agent wait times in
+the Developer panel (`CHANGELOG.md`).
+
 ## Blocked
 
 - **Desktop widgets and Control Center controls.** The extension must run in the App Sandbox,
