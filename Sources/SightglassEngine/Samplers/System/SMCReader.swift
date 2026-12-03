@@ -52,7 +52,9 @@ final class SMCReader: Sendable {
             guard open(&state) else { return [] }
             if let keys = state.keys { return keys }
             var keys: [String] = []
-            if let count = rawBytes("#KEY", &state).map({ b in Int(UInt32(b[0]) << 24 | UInt32(b[1]) << 16 | UInt32(b[2]) << 8 | UInt32(b[3])) }) {
+            // The key count is four bytes; a controller that declares it shorter lists no keys.
+            if let b = rawBytes("#KEY", &state), b.count >= 4 {
+                let count = Int(UInt32(b[0]) << 24 | UInt32(b[1]) << 16 | UInt32(b[2]) << 8 | UInt32(b[3]))
                 keys.reserveCapacity(count)
                 for index in 0..<min(count, 10_000) {
                     var input = SMCParamStruct()
