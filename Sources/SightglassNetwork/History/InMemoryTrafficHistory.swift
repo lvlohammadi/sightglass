@@ -1,9 +1,12 @@
 import Foundation
 import SightglassEngine
 
-/// Traffic history held in memory: one-minute buckets for the last day, hourly buckets before
+/// Traffic history held in memory: one-minute buckets for the last day, 15-minute buckets before
 /// that, up to `maximumAge`. Totals for a range add every bucket that starts inside it, so a range
-/// edge is exact to the minute (to the hour for data older than a day).
+/// edge is exact to the minute (to the quarter hour for data older than a day). A quarter hour,
+/// not an hour: local midnight falls on a quarter hour of UTC in every time zone, so the bucket
+/// at the start of a week or month is never split by it (at UTC+5:30 or +5:45 an hour would be,
+/// and was left out whole).
 public actor InMemoryTrafficHistory: TrafficHistory {
     private struct SliceKey: Hashable {
         var app: String
@@ -26,13 +29,13 @@ public actor InMemoryTrafficHistory: TrafficHistory {
 
     private var buckets: [Int: Bucket] = [:]  // keyed by bucket start (seconds since 1970)
     private let fineSeconds = 60
-    private let coarseSeconds = 3600
+    private let coarseSeconds = 900
     private let fineSpan: TimeInterval
     private let maximumAge: TimeInterval
 
     /// Creates an empty history.
     /// - Parameters:
-    ///   - fineSpan: how long one-minute buckets are kept before they are merged into hours.
+    ///   - fineSpan: how long one-minute buckets are kept before they are merged into quarter hours.
     ///   - maximumAge: data older than this is dropped.
     public init(fineSpan: TimeInterval = 24 * 3600, maximumAge: TimeInterval = 40 * 24 * 3600) {
         self.fineSpan = fineSpan
@@ -75,9 +78,9 @@ public actor InMemoryTrafficHistory: TrafficHistory {
     private func compact(now: Date) {
         let oldest = now.addingTimeInterval(-maximumAge).timeIntervalSince1970
         let fineLimit = now.addingTimeInterval(-fineSpan).timeIntervalSince1970
-        // Every aged minute leaves the table before any hour is built: an hour bucket has the key
-        // of its first minute, so a minute merged while that first minute was still held went
-        // into it and was dropped with it.
+        // Every aged minute leaves the table before any quarter hour is built: a coarse bucket has
+        // the key of its first minute, so a minute merged while that first minute was still held
+        // went into it and was dropped with it.
         var aged: [(key: Int, bucket: Bucket)] = []
         for (key, bucket) in buckets {
             if bucket.end.timeIntervalSince1970 <= oldest {
@@ -89,14 +92,16 @@ public actor InMemoryTrafficHistory: TrafficHistory {
             aged.append((key, bucket))
         }
         for (key, bucket) in aged {
-            let hourKey = Int(floor(Double(key) / Double(coarseSeconds))) * coarseSeconds
-            var hour = buckets[hourKey] ?? Bucket(start: Date(timeIntervalSince1970: Double(hourKey)),
-                                                  end: Date(timeIntervalSince1970: Double(hourKey + coarseSeconds)),
-                                                  seconds: coarseSeconds, firstData: bucket.firstData, lastData: bucket.lastData)
-            add(Array(bucket.slices.values), interfaces: Array(bucket.interfaces.values), available: bucket.attributionAvailable, into: &hour)
-            hour.firstData = min(hour.firstData, bucket.firstData)
-            hour.lastData = max(hour.lastData, bucket.lastData)
-            buckets[hourKey] = hour
+            // A saved file from before may hold hour buckets; a minute inside one of them still
+            // goes to its own quarter hour, or to the hour when it is the hour's first quarter.
+            let coarseKey = Int(floor(Double(key) / Double(coarseSeconds))) * coarseSeconds
+            var coarse = buckets[coarseKey] ?? Bucket(start: Date(timeIntervalSince1970: Double(coarseKey)),
+                                                      end: Date(timeIntervalSince1970: Double(coarseKey + coarseSeconds)),
+                                                      seconds: coarseSeconds, firstData: bucket.firstData, lastData: bucket.lastData)
+            add(Array(bucket.slices.values), interfaces: Array(bucket.interfaces.values), available: bucket.attributionAvailable, into: &coarse)
+            coarse.firstData = min(coarse.firstData, bucket.firstData)
+            coarse.lastData = max(coarse.lastData, bucket.lastData)
+            buckets[coarseKey] = coarse
         }
     }
 

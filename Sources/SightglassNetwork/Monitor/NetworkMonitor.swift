@@ -171,7 +171,7 @@ public actor NetworkMonitor {
                 for o in batch.observations where !o.isClosed {
                     live[o.id] = LiveFlow(firstSeen: o.metadata.startedAt ?? date, lastSeen: date)
                 }
-                let reason = "The first sample sets the baseline; traffic is counted from the next one"
+                let reason = String(localized: "The first sample sets the baseline; traffic is counted from the next one", bundle: .sightglass)
                 appsReading = .unavailable(reason); sitesReading = .unavailable(reason); connectionsReading = .unavailable(reason)
             } else {
                 available = true
