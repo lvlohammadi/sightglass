@@ -12,14 +12,16 @@ struct OverviewView: View {
 
     var body: some View {
         let s = model.snapshot
+        let load = s?.cpu.loadAverage.first.map { String(format: "%.2f", $0) }
+        let pressure = s?.memory.pressure.value?.rawValue ?? "—"
         VStack(alignment: .leading, spacing: 18) {
             // Three columns: the six cards make two full rows instead of four and two.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 165), spacing: 12), count: 3), spacing: 12) {
-                card(String(localized: "CPU"), s?.cpu.loadAverage.first.map { String(localized: "load \(String(format: "%.2f", $0))") } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
+                card(String(localized: "CPU"), load.map { String(localized: "load \($0)") } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
                      model.history.cpuTotal, 1, Tokens.Palette.cpu, .cpu)
                 card(String(localized: "GPU"), s?.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } ?? "", .percent(s?.gpu.utilization ?? .unavailable("")), nil,
                      model.history.gpu, 1, Tokens.Palette.gpu, .cpu)
-                card(String(localized: "Memory"), String(localized: "pressure \(s?.memory.pressure.value?.rawValue ?? "—")"), .percent(s?.memory.usedFraction ?? .unavailable("")),
+                card(String(localized: "Memory"), String(localized: "pressure \(pressure)"), .percent(s?.memory.usedFraction ?? .unavailable("")),
                      s?.memory.usedBytes.value.map { String(localized: "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)") },
                      model.history.memoryUsedFraction, 1, Tokens.Palette.memory, .memory)
                 card(String(localized: "Disk"), s?.disk.bootVolume.map { String(localized: "\(Format.diskBytes($0.shownFreeBytes).text) free") } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), String(localized: "write"),
