@@ -263,7 +263,9 @@ public final class ContainerSampler: Sendable {
         let meta: Meta = state.withLock { $0.meta[endpoint.resolvedPath] }.flatMap { now.timeIntervalSince($0.at) < 300 ? $0 : nil }
             ?? {
                 let m = Meta(version: try? client.version(), info: try? client.info(), at: now)
-                state.withLock { $0.meta[endpoint.resolvedPath] = m }
+                if m.version != nil || m.info != nil {
+                    state.withLock { $0.meta[endpoint.resolvedPath] = m }
+                }
                 return m
             }()
         runtime.version = meta.version?.version

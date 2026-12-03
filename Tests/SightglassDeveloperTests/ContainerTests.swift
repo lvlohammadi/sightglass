@@ -317,6 +317,43 @@ import Testing
         _ = sampler.sample(endpointB)
         #expect(serverB.requests.filter { $0 == "GET /containers/bbbb/json" }.count == 1)
     }
+
+    @Test func failedMetadataIsNotCached() throws {
+        let tmp = try TempDir(); defer { tmp.cleanup() }
+        let calls = CallCounter()
+        let server = try MockSocketServer(path: tmp.path + "/d.sock") { _, path in
+            if path == "/version" {
+                return calls.next("version") == 1
+                    ? .json(#"{"message":"starting"}"#, status: 503)
+                    : .json(#"{"Version":"29.7.2","ApiVersion":"1.55"}"#)
+            }
+            if path == "/info" {
+                return calls.next("info") == 1
+                    ? .json(#"{"message":"starting"}"#, status: 503)
+                    : .json(#"{"NCPU":2,"MemTotal":4107407360}"#)
+            }
+            if path.hasPrefix("/containers/json") { return .json("[]") }
+            return .json("{}", status: 404)
+        }
+        defer { server.stop() }
+        let endpoint = ContainerRuntimeEndpoint(kind: .dockerDesktop, socketPath: server.path, resolvedPath: server.path)
+        let sampler = ContainerSampler()
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let first = sampler.sample(endpoint, now: t0)
+        #expect(first.version == nil && first.machineCPUs == nil && first.machineMemoryBytes == nil)
+
+        // Next poll retries immediately instead of holding an empty Meta for 300 s.
+        let second = sampler.sample(endpoint, now: t0.addingTimeInterval(1))
+        #expect(second.version == "29.7.2" && second.apiVersion == "1.55")
+        #expect(second.machineCPUs == 2 && second.machineMemoryBytes == 4_107_407_360)
+
+        // Once succeeded, the metadata is cached.
+        let third = sampler.sample(endpoint, now: t0.addingTimeInterval(2))
+        #expect(third.version == "29.7.2" && third.machineCPUs == 2)
+        #expect(server.requests.filter { $0 == "GET /version" }.count == 2)
+        #expect(server.requests.filter { $0 == "GET /info" }.count == 2)
+    }
 }
 
 final class CallCounter: @unchecked Sendable {
