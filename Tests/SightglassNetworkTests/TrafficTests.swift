@@ -93,6 +93,27 @@ import Testing
         #expect(grouped.sites[0].memberNames == ["img.example.com", "www.example.com"])
         #expect(grouped.sites[0].amount.rxBytes == 200)
     }
+
+    @Test func aDomainsOwnHostGroupsWithItsSubdomains() {
+        let book = NameBook()
+        book.record("example.com", for: IPAddress("93.184.216.34")!, source: .observedOnThisMac)
+        book.record("www.example.com", for: IPAddress("93.184.216.35")!, source: .observedOnThisMac)
+        let r = SiteResolver(names: book)
+        let app = AppRef(key: "app:x", name: "X", kind: .app)
+        let slices = ["93.184.216.34", "93.184.216.35"].map { address in
+            TrafficSlice(app: app, site: r.site(for: meta(remote: address)), interface: "en0", interfaceKind: .physical,
+                         transport: .tcp, isIPv6: false, amount: TrafficAmount(rxBytes: 100, txBytes: 10))
+        }
+        let grouped = TrafficReport.build(range: DateInterval(start: .distantPast, end: .distantFuture), covered: nil, windowSeconds: nil,
+                                          slices: slices, interfaces: [], scope: .external, grouping: .registrableDomain, attributionAvailable: true)
+        #expect(grouped.sites.count == 1)
+        #expect(grouped.sites[0].site.key == "domain:example.com")
+        #expect(grouped.sites[0].memberNames == ["example.com", "www.example.com"])
+        #expect(grouped.sites[0].amount.rxBytes == 200)
+        #expect(grouped.apps[0].sites.count == 1)
+        let once = SiteGrouping.registrableDomain.group(slices[0].site)
+        #expect(SiteGrouping.registrableDomain.group(once) == once)
+    }
 }
 
 @Suite struct InvariantTests {

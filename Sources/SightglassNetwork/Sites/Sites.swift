@@ -182,10 +182,11 @@ public enum SiteGrouping: String, Sendable, Codable {
     /// The group label is marked estimated; the full names are kept inside the group.
     case registrableDomain
 
-    /// The site a full-name site falls under.
+    /// The site a full-name site falls under. A host that is its own registrable domain
+    /// ("example.com") falls under the same group as its subdomains, not on a row of its own.
     public func group(_ site: Site) -> Site {
         guard self == .registrableDomain, let host = site.hostName,
-              let domain = RegistrableDomain.of(host), domain != host else { return site }
+              let domain = RegistrableDomain.of(host) else { return site }
         return Site(key: "domain:\(domain)", label: domain, hostName: domain, address: nil, nameSource: site.nameSource,
                     role: nil, isEstimated: true)
     }
