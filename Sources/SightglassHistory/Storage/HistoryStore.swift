@@ -99,7 +99,8 @@ public actor HistoryStore: HistoryWriting {
     private var pendingGaps: [Gap] = []
     private var pendingMarkers: [Marker] = []
     private var newestMs: Int64?
-    private var newestUsageMs: Int64?
+    /// Time of the usage sample recorded last; not the newest one ever after the clock is set back.
+    private var latestUsageMs: Int64?
     private var lastFlushMs: Int64?
     private var closed = false
     /// Tests set this to make the next write fail as if SQLite had returned the error.
@@ -519,7 +520,7 @@ public actor HistoryStore: HistoryWriting {
                                             processSlot: { slot(for: SubjectInfo($0), at: time) }) else { return }
         let start = TimeMath.alignDown(resolved.timeMilliseconds, configuration.ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
-        newestUsageMs = max(newestUsageMs ?? .min, resolved.timeMilliseconds)
+        latestUsageMs = resolved.timeMilliseconds
         noteSample(resolved.timeMilliseconds)
     }
 
@@ -604,7 +605,11 @@ public actor HistoryStore: HistoryWriting {
         }
         let db = try connection()
         let base = configuration.ownerTiers.baseWidthMilliseconds
-        let closedIntervals = pendingUsage.keys.filter { force || $0 + base <= (newestUsageMs ?? .min) }.sorted()
+        // Every interval is closed except the one the last sweep fell into. Judged by the newest
+        // sweep ever recorded, every interval after the clock was set back counted as closed while
+        // it was still filling, and was written, merged and trimmed again at each flush.
+        let open = latestUsageMs.map { TimeMath.alignDown($0, base) }
+        let closedIntervals = pendingUsage.keys.filter { force || $0 != open }.sorted()
         guard !pendingVitals.isEmpty || !closedIntervals.isEmpty || !pendingGaps.isEmpty || !pendingMarkers.isEmpty
             || !unsavedOwners.isEmpty || !unsavedSeries.isEmpty else { return }
         // `saveRegistry` forgets what it has written; when the transaction is rolled back those
@@ -796,8 +801,17 @@ public actor HistoryStore: HistoryWriting {
     /// Stores exact hour values for every hour completed since the last pass (at most 31 days
     /// back), before roll-up can trim owners out of coarse intervals; drops those past 31 days.
     private func updateHourly(_ db: Connection, newest: Int64) throws {
-        let complete = TimeMath.alignDown(newest, Hourly.width)
-        let keep = complete - Hourly.keep
+        let newestHour = TimeMath.alignDown(newest, Hourly.width)
+        // An hour is complete once nothing of it is still held in memory: the last usage interval
+        // of an hour stays open until the next sweep, a few seconds into the next hour, and an
+        // hour value written before that would miss it for good.
+        var oldestHeld = newest
+        if let usage = pendingUsage.keys.min() { oldestHeld = min(oldestHeld, usage) }
+        if let vitals = pendingVitals.keys.map(\.t).min() { oldestHeld = min(oldestHeld, vitals) }
+        // Held back by one hour at most: an interval left open for longer (no sweeps at all) does
+        // not stop the hours after it.
+        let complete = max(TimeMath.alignDown(oldestHeld, Hourly.width), newestHour - Hourly.width)
+        let keep = newestHour - Hourly.keep
         let done = Int64(try db.text("SELECT value FROM meta WHERE key = 'hourly_done'") ?? "") ?? keep
         let start = max(done, keep)
         if start < complete {

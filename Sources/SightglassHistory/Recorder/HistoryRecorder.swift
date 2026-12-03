@@ -54,6 +54,9 @@ public actor HistoryRecorder {
     private var last: (wall: Date, continuous: UInt64, awake: UInt64)?
     private var started = false
     private var pausedAt: Date?
+    /// True between `pause()` and `resume()`. `pausedAt` alone cannot say so: it stays set
+    /// after `resume()` until the next snapshot writes the gap.
+    private var paused = false
     private var lastAttribution: Attribution?
     private var lastAttributionSequence: UInt64 = 0
     private var knownOwners: Set<OwnerID>?
@@ -92,14 +95,17 @@ public actor HistoryRecorder {
 
     /// Stops recording until `resume()`; the stretch in between becomes a "paused" gap.
     public func pause() async {
-        guard pausedAt == nil else { return }
-        pausedAt = last?.wall ?? clock.wallNow()
+        guard !paused else { return }
+        paused = true
+        // Paused again before a snapshot arrived: the gap still starts at the first pause.
+        if pausedAt == nil { pausedAt = last?.wall ?? clock.wallNow() }
         await writer.flush()
     }
 
     /// Resumes after `pause()`.
     public func resume() {
-        guard pausedAt != nil else { return }
+        guard paused else { return }
+        paused = false
         // The gap is written with the next snapshot, which also starts a fresh window.
         last = nil
     }
@@ -111,7 +117,7 @@ public actor HistoryRecorder {
 
     /// Records one snapshot taken just now.
     public func ingest(_ snapshot: Snapshot) async {
-        if pausedAt != nil, last != nil { return }   // paused and not yet resumed
+        if paused { return }   // paused and not yet resumed
         let wall = clock.wallNow()
         let continuous = clock.continuousNanoseconds()
         let awake = clock.awakeNanoseconds()

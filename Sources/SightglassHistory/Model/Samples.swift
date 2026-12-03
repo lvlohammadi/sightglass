@@ -250,7 +250,10 @@ extension UsageSample {
                 : Int64(Double(durationNanoseconds) * Double(overlaps[index].overlap) / Double(window))
             given += isLast ? 0 : duration
             var piece = self
-            piece.time = isLast ? time : TimeMath.date(min(end, overlaps[index].bucket + widthMilliseconds - 1))
+            // A window that ends exactly on a boundary holds nothing of the bucket that starts
+            // there, so its last part stays in the bucket before, like every other part.
+            piece.time = isLast && overlaps[index].bucket == last ? time
+                : TimeMath.date(min(end, overlaps[index].bucket + widthMilliseconds - 1))
             piece.durationNanoseconds = max(1, duration)
             piece.owners = owners.map { var r = $0; r.values = part($0.values, index); return r }
             piece.worktrees = worktrees.map { var r = $0; r.values = part($0.values, index); return r }

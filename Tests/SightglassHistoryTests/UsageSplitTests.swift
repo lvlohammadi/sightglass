@@ -83,6 +83,24 @@ struct UsageSplitTests {
         #expect(zip(parts, [0, 5_000, 10_000]).allSatisfy { TimeMath.alignDown(TimeMath.milliseconds($0.time) - TimeMath.milliseconds(epoch), 5_000) == $1 })
     }
 
+    @Test func aWindowEndingOnABoundaryStaysOutOfTheNextBucket() {
+        // Window (0 s, 10 s]: all of it lies in the buckets of 0 s and 5 s, none in the one that starts at 10 s.
+        let sample = UsageSample(time: epoch.addingTimeInterval(10), durationNanoseconds: 10_000_000_000,
+                                 owners: [OwnerReading(owner: owner(7), values: [.cpuTime: OwnerValue(1_000_000_007), .memory: OwnerValue(99)])])
+        let parts = sample.split(atBucketsOf: 5_000)
+        #expect(parts.count == 2)
+        #expect(parts.compactMap { $0.owners.first?.values[.cpuTime]?.value } == [500_000_003, 500_000_004])
+        #expect(parts.last?.owners.first?.values[.memory]?.value == 99)
+        #expect(parts.map(\.durationNanoseconds).reduce(0, +) == 10_000_000_000)
+        #expect(parts.map { TimeMath.alignDown(TimeMath.milliseconds($0.time) - TimeMath.milliseconds(epoch), 5_000) } == [0, 5_000])
+        // A window inside one bucket that ends on its far edge is placed in that bucket too.
+        let short = UsageSample(time: epoch.addingTimeInterval(10), durationNanoseconds: 4_000_000_000, owners: [])
+        let placed = short.split(atBucketsOf: 5_000)
+        #expect(placed.count == 1)
+        #expect(placed.first.map { TimeMath.alignDown(TimeMath.milliseconds($0.time) - TimeMath.milliseconds(epoch), 5_000) } == 5_000)
+        #expect(placed.first?.durationNanoseconds == 4_000_000_000)
+    }
+
     @Test func windowsInsideOneBucketOrLongerThanAMinuteAreUnchanged() {
         let inside = UsageSample(time: epoch.addingTimeInterval(4.5), durationNanoseconds: 4_000_000_000, owners: [])
         #expect(inside.split(atBucketsOf: 5_000) == [inside])

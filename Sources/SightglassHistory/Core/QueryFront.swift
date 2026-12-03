@@ -218,9 +218,9 @@ extension QueryFront {
                     if peak.map({ level > $0.value || (level == $0.value && t < $0.at) }) ?? true { peak = (level, t) }
                 }
             }
-            if measure == .cpuTime {
-                covered = intervals.values.compactMap(\.total).reduce(0) { $0 + Double($1.durationNanoseconds) / 1e9 }
-            }
+            // The largest coverage of any measure: with CPU time unrecorded (unavailable) and energy
+            // or memory recorded, the span is not "nothing recorded".
+            covered = max(covered, intervals.values.compactMap(\.total).reduce(0) { $0 + Double($1.durationNanoseconds) / 1e9 })
             return ReceiptFigure(measure: measure, sum: sum, possiblyInOther: missing, available: !intervals.isEmpty)
         }
 

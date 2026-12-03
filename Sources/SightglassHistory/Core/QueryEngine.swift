@@ -206,9 +206,11 @@ enum QueryEngine {
         let share: (Int64) -> Double = { s.total.sum != 0 ? Double($0) / Double(s.total.sum) : 0 }
         var listed: [OwnerStretch] = []
         var named: Int64 = 0
+        var listedSlots = Set<Int64>()
         for entry in s.owners.prefix(max(0, limit)) {
             guard let who = owner(entry.slot) else { continue }
             named = named.saturatingAdd(entry.bucket.sum)
+            listedSlots.insert(entry.slot)
             listed.append(OwnerStretch(owner: who, sum: entry.bucket.sum, share: share(entry.bucket.sum),
                                        average: level(entry.bucket.sum, total: s.total, measure: measure),
                                        peak: entry.bucket.maximum / divisor,
@@ -217,7 +219,8 @@ enum QueryEngine {
         // "Other" peak: the stored other rows and the owners not listed; a lower bound.
         var otherPeak: UsageBucket?
         for row in rows where row.slot == OwnerSlot.other { otherPeak.merge(row.bucket) }
-        for entry in s.owners.dropFirst(listed.count) { otherPeak.merge(entry.bucket) }
+        // By slot, not by position: an owner without a name row is skipped above and belongs here.
+        for entry in s.owners where !listedSlots.contains(entry.slot) { otherPeak.merge(entry.bucket) }
         let otherSum = s.total.sum - named
         let other: OwnerStretch? = otherSum == 0 && otherPeak == nil ? nil : OwnerStretch(
             owner: nil, sum: otherSum, share: share(otherSum), average: level(otherSum, total: s.total, measure: measure),

@@ -93,7 +93,14 @@ enum SnapshotBridge {
             values.append(SeriesValue(.diskAvailable, Int64(clamping: boot.availableBytes), estimated: false))
             values.append(SeriesValue(.diskCapacity, Int64(clamping: boot.totalBytes), estimated: false))
         }
-        level(.fanSpeed, snapshot.thermal.fans) { fans in Int64((fans.map(\.rpm).max() ?? 0).rounded()) }
+        // A speed that is not a number is no reading (converting it would trap); a Mac without
+        // fans reads 0 as before.
+        if let fans = snapshot.thermal.fans.value {
+            let speeds = fans.map(\.rpm).filter { $0.isFinite && abs($0) < 9e18 }
+            if fans.isEmpty || !speeds.isEmpty {
+                values.append(SeriesValue(.fanSpeed, Int64((speeds.max() ?? 0).rounded()), estimated: snapshot.thermal.fans.isEstimated))
+            }
+        }
         // Only when the network was read: an unread network is unknown, not disconnected.
         if snapshot.windows[.network] != nil || snapshot.network.primaryName != nil {
             values.append(SeriesValue(.networkConnected, snapshot.network.primaryName == nil ? 0 : 1, estimated: false))
