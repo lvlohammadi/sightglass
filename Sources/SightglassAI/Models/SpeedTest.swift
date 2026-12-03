@@ -108,7 +108,9 @@ public struct SpeedTest: Sendable {
         let mean: Reading<Double> = samples.isEmpty ? .unavailable(String(localized: "No power reading during the test", bundle: .sightglass)) : .measured(samples.reduce(0, +) / Double(samples.count))
         let energyWh = mean.map { $0 * wall / 3600 }
         let perWh: Reading<Double> = timing.tokens.combined(with: energyWh) { t, wh in wh > 0 ? Double(t) / wh : 0 }
-        let perWhReading: Reading<Double> = perWh.value.map { .estimated($0) } ?? perWh
+        // A mean of 0 W is no power reading: tokens for no energy is not a figure, and not 0.
+        var perWhReading: Reading<Double> = perWh
+        if let v = perWh.value { perWhReading = (energyWh.value ?? 0) > 0 ? .estimated(v) : .unavailable(String(localized: "No power reading during the test", bundle: .sightglass)) }
         let aboveIdle: Reading<Double> = mean.combined(with: idle) { m, i in max(0, m - i) * wall / 3600 }
         var perAbove: Reading<Double> = timing.tokens.combined(with: aboveIdle) { t, wh in wh > 0 ? Double(t) / wh : 0 }
         if let v = perAbove.value { perAbove = (aboveIdle.value ?? 0) > 0 ? .estimated(v) : .unavailable(String(localized: "Power did not rise above idle", bundle: .sightglass)) }

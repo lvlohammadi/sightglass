@@ -252,4 +252,18 @@ struct SpeedTestTests {
         #expect(abs(perWh - 128 / (20 * result.wallSeconds / 3600)) < 1e-6)
         #expect(result.tokensPerWattHourAboveIdle.value == nil)   // constant power: nothing above idle
     }
+
+    @Test("A power source that reads 0 W gives no tokens per watt-hour, not 0")
+    func zeroPower() async throws {
+        let http = FakeHTTP()
+        http.slow("127.0.0.1:11434/api/generate", delay: 0.2, body: try Fixture.data("ollama-generate.json"))
+        var test = SpeedTest(http: http, power: Power(watts: 0))
+        test.idleSampleSeconds = 0.1
+        test.powerInterval = 0.05
+        let result = try await test.run(try ModelServerEndpoint(kind: .ollama, port: 11434), model: "llama3.2:3b")
+        #expect(result.tokensPerSecond == .measured(64))
+        #expect(result.tokensPerWattHour.value == nil)
+        #expect(result.tokensPerWattHour.reason != nil)
+        #expect(result.tokensPerWattHourAboveIdle.value == nil)
+    }
 }
