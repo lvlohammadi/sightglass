@@ -55,8 +55,18 @@ import Testing
     }
 
     @Test func intervalIsBounded() throws {
-        #expect(try Arguments.parse(["vitals", "--interval", "2.5"]).interval == 2.5)
-        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "600"]) }
+        #expect(try Arguments.parse(["vitals", "--sample", "--interval", "2.5"]).interval == 2.5)
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--sample", "--interval", "600"]) }
+    }
+
+    /// Without --sample the running app's sample is read and an interval would be ignored: it is refused.
+    @Test func intervalNeedsSample() throws {
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--interval", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--worktrees", "--interval", "5"]) }
+        #expect(try Arguments.parse(["top", "--interval", "5", "--sample"]).interval == 5)
+        // `top --processes` always samples here, so its interval is always used.
+        #expect(try Arguments.parse(["top", "--processes", "--interval", "5"]).interval == 5)
     }
 }
 
