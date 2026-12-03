@@ -263,13 +263,23 @@ public enum DeveloperCLI {
         var classifier = OwnerClassifier()
         let owners = classifier.classify(secondSweep.processes).owners
         let window = ProcessWindow(previous: firstSweep, current: secondSweep, elapsedSeconds: elapsed)
+        // Apple's `container` has no socket: it is read through its own command, as the app does.
+        if let apple = AppleContainerRuntime() {
+            var state = apple.sample()
+            if state.error == nil, state.containers.contains(where: { $0.state == "running" }) {
+                // The first reading only starts the statistics read; this command waits for it.
+                apple.readStatistics()
+                state = apple.sample()
+            }
+            runtimes.append(state)
+        }
         for i in runtimes.indices {
             if let key = runtimes[i].endpoint.kind.ownerKey { runtimes[i].hostCost = window.hostCost(ownerKey: key, owners: owners) }
         }
 
         if o.json { return try printJSON(ContainersOutput(windowSeconds: elapsed, runtimes: runtimes)) }
         guard !runtimes.isEmpty else {
-            print("No container runtime found (Docker Desktop, OrbStack, Colima, Rancher Desktop or Podman).")
+            print("No container runtime found (Docker Desktop, OrbStack, Colima, Rancher Desktop, Podman or Apple container).")
             return
         }
         for r in runtimes {
