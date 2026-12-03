@@ -46,7 +46,7 @@ public struct DeveloperConfiguration: Sendable, Equatable {
     public var interval: Duration
     /// Worktree git state (PRD: slow tier, 10 to 60 seconds).
     public var gitInterval: Duration
-    /// How often to look for a runtime socket while none is found.
+    /// How often to look for runtime sockets.
     public var runtimeProbeInterval: Duration
     /// How often folders the user added are rescanned for new repositories.
     public var folderScanInterval: Duration
@@ -205,12 +205,10 @@ public actor DeveloperMonitor {
         recentUnits.append(contentsOf: finishedUnits)
         if recentUnits.count > Self.recentUnitLimit { recentUnits.removeFirst(recentUnits.count - Self.recentUnitLimit) }
 
-        // Runtimes: look for sockets only now and then while none is found.
-        if endpoints.isEmpty {
-            if lastProbe.map({ now.seconds(since: $0) >= Self.seconds(configuration.runtimeProbeInterval) }) ?? true {
-                endpoints = locator.locate()
-                lastProbe = now
-            }
+        // Runtimes: check for sockets on the probe interval so runtimes that start or go away are picked up.
+        if lastProbe.map({ now.seconds(since: $0) >= Self.seconds(configuration.runtimeProbeInterval) }) ?? true {
+            endpoints = locator.locate()
+            lastProbe = now
         }
         var runtimes: [RuntimeState] = []
         for endpoint in endpoints {
@@ -224,11 +222,6 @@ public actor DeveloperMonitor {
             var state = apple.sample()
             state.hostCost = window.hostCost(ownerKey: ContainerRuntimeEndpoint.Kind.appleContainer.ownerKey ?? "", owners: classification.owners)
             runtimes.append(state)
-        }
-        // A runtime that went away is looked for again on the next probe.
-        if runtimes.contains(where: { $0.error != nil && $0.endpoint.kind != .appleContainer }) {
-            endpoints = locator.locate()
-            lastProbe = now
         }
 
         // Worktrees: git state on the slow tier; the activity map every poll.

@@ -263,6 +263,97 @@ import Testing
         #expect(server.requests.filter { $0 == "GET /version" }.count == 1)
         #expect(server.requests.filter { $0.hasPrefix("GET /containers/a1b2") && $0.hasSuffix("/json") }.count == 1)
     }
+
+    @Test func twoRuntimesThroughOneSamplerKeepTheirOwnCaches() throws {
+        let tmp = try TempDir(); defer { tmp.cleanup() }
+        let firstStats = try Fixture.data("stats-cgroup2-oneshot.json")
+        let nextStats = try Fixture.data("stats-cgroup2-oneshot-next.json")
+        let inspect = try Fixture.data("inspect-running.json")
+        let calls = CallCounter()
+        func makeServer(name: String, id: String) throws -> MockSocketServer {
+            try MockSocketServer(path: tmp.path + "/\(name).sock") { _, path in
+                if path.hasPrefix("/containers/json") {
+                    if name == "a" && calls.next("list-\(id)") == 3 { return .json("[]") }
+                    return .json(#"[{"Id":"\#(id)","Names":["/\#(name)"],"State":"running","Status":"Up 1 minute"}]"#)
+                }
+                if path.contains("/stats") {
+                    let n = calls.next("stats-\(id)")
+                    return .json(n == 2 ? nextStats : firstStats)
+                }
+                if path.hasSuffix("/json") && path.hasPrefix("/containers/") { return .json(inspect) }
+                if path == "/version" { return .json(#"{"Version":"29.7.2","ApiVersion":"1.55"}"#) }
+                if path == "/info" { return .json(#"{"NCPU":2,"MemTotal":4107407360}"#) }
+                return .json("{}", status: 404)
+            }
+        }
+        let serverA = try makeServer(name: "a", id: "aaaa")
+        defer { serverA.stop() }
+        let serverB = try makeServer(name: "b", id: "bbbb")
+        defer { serverB.stop() }
+        let endpointA = ContainerRuntimeEndpoint(kind: .dockerDesktop, socketPath: serverA.path, resolvedPath: serverA.path)
+        let endpointB = ContainerRuntimeEndpoint(kind: .orbStack, socketPath: serverB.path, resolvedPath: serverB.path)
+
+        let sampler = ContainerSampler()
+        let firstA = sampler.sample(endpointA)
+        let firstB = sampler.sample(endpointB)
+        #expect(firstA.containers.first?.figures?.cpuPercent.reason == "Needs a second sample")
+        #expect(firstB.containers.first?.figures?.cpuPercent.reason == "Needs a second sample")
+
+        // Sampling B does not wipe A's previous CPU counters or inspect cache, and vice versa.
+        let secondA = sampler.sample(endpointA)
+        let secondB = sampler.sample(endpointB)
+        let cpuA = try #require(secondA.containers.first?.figures?.cpuPercent.value)
+        let cpuB = try #require(secondB.containers.first?.figures?.cpuPercent.value)
+        #expect(abs(cpuA - 2.0) < 1e-9)
+        #expect(abs(cpuB - 2.0) < 1e-9)
+        #expect(serverA.requests.filter { $0 == "GET /containers/aaaa/json" }.count == 1)
+        #expect(serverB.requests.filter { $0 == "GET /containers/bbbb/json" }.count == 1)
+
+        // Removing a container from A prunes A's cache without touching B's cache.
+        #expect(sampler.sample(endpointA).containers.isEmpty)
+        let returnedA = sampler.sample(endpointA)
+        #expect(returnedA.containers.first?.figures?.cpuPercent.reason == "Needs a second sample")
+        #expect(serverA.requests.filter { $0 == "GET /containers/aaaa/json" }.count == 2)
+        _ = sampler.sample(endpointB)
+        #expect(serverB.requests.filter { $0 == "GET /containers/bbbb/json" }.count == 1)
+    }
+
+    @Test func failedMetadataIsNotCached() throws {
+        let tmp = try TempDir(); defer { tmp.cleanup() }
+        let calls = CallCounter()
+        let server = try MockSocketServer(path: tmp.path + "/d.sock") { _, path in
+            if path == "/version" {
+                return calls.next("version") == 1
+                    ? .json(#"{"message":"starting"}"#, status: 503)
+                    : .json(#"{"Version":"29.7.2","ApiVersion":"1.55"}"#)
+            }
+            if path == "/info" {
+                return calls.next("info") == 1
+                    ? .json(#"{"message":"starting"}"#, status: 503)
+                    : .json(#"{"NCPU":2,"MemTotal":4107407360}"#)
+            }
+            if path.hasPrefix("/containers/json") { return .json("[]") }
+            return .json("{}", status: 404)
+        }
+        defer { server.stop() }
+        let endpoint = ContainerRuntimeEndpoint(kind: .dockerDesktop, socketPath: server.path, resolvedPath: server.path)
+        let sampler = ContainerSampler()
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+        let first = sampler.sample(endpoint, now: t0)
+        #expect(first.version == nil && first.machineCPUs == nil && first.machineMemoryBytes == nil)
+
+        // Next poll retries immediately instead of holding an empty Meta for 300 s.
+        let second = sampler.sample(endpoint, now: t0.addingTimeInterval(1))
+        #expect(second.version == "29.7.2" && second.apiVersion == "1.55")
+        #expect(second.machineCPUs == 2 && second.machineMemoryBytes == 4_107_407_360)
+
+        // Once succeeded, the metadata is cached.
+        let third = sampler.sample(endpoint, now: t0.addingTimeInterval(2))
+        #expect(third.version == "29.7.2" && third.machineCPUs == 2)
+        #expect(server.requests.filter { $0 == "GET /version" }.count == 2)
+        #expect(server.requests.filter { $0 == "GET /info" }.count == 2)
+    }
 }
 
 final class CallCounter: @unchecked Sendable {

@@ -241,6 +241,7 @@ public final class ContainerSampler: Sendable {
         var previous: [String: Previous] = [:]
         var inspected: [String: Inspected] = [:]
         var meta: [String: Meta] = [:]
+        var seenByEndpoint: [String: Set<String>] = [:]
     }
 
     private let state = Mutex(State())
@@ -262,7 +263,9 @@ public final class ContainerSampler: Sendable {
         let meta: Meta = state.withLock { $0.meta[endpoint.resolvedPath] }.flatMap { now.timeIntervalSince($0.at) < 300 ? $0 : nil }
             ?? {
                 let m = Meta(version: try? client.version(), info: try? client.info(), at: now)
-                state.withLock { $0.meta[endpoint.resolvedPath] = m }
+                if m.version != nil || m.info != nil {
+                    state.withLock { $0.meta[endpoint.resolvedPath] = m }
+                }
                 return m
             }()
         runtime.version = meta.version?.version
@@ -287,8 +290,12 @@ public final class ContainerSampler: Sendable {
             runtime.containers.append(read(summary, client: client, now: now))
         }
         state.withLock { s in
-            s.previous = s.previous.filter { live.contains($0.key) }
-            s.inspected = s.inspected.filter { live.contains($0.key) }
+            let gone = (s.seenByEndpoint[endpoint.resolvedPath] ?? []).subtracting(live)
+            for id in gone {
+                s.previous[id] = nil
+                s.inspected[id] = nil
+            }
+            s.seenByEndpoint[endpoint.resolvedPath] = live
         }
         return runtime
     }

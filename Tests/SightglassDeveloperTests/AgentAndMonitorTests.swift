@@ -201,4 +201,61 @@ final class ManualClock: EngineClock, @unchecked Sendable {
         #expect(found.runtimes.map(\.name) == ["OrbStack"])
         #expect(found.runtimes.first?.error == nil)
     }
+
+    @Test func secondRuntimeIsDiscoveredWhileFirstStaysHealthyAndErrorsRespectProbeInterval() async throws {
+        let tmp = try TempDir(); defer { tmp.cleanup() }
+        let clock = ManualClock()
+        let firstPath = tmp.path + "/orb.sock"
+        let secondPath = tmp.path + "/colima.sock"
+        let thirdPath = tmp.path + "/docker.sock"
+        let firstServer = try MockSocketServer(path: firstPath) { _, p in p.hasPrefix("/containers/json") ? .json("[]") : .json("{}") }
+        var firstStopped = false
+        defer { if !firstStopped { firstServer.stop() } }
+
+        let monitor = DeveloperMonitor(
+            configuration: DeveloperConfiguration(runtimeProbeInterval: .seconds(10), measureSizes: false),
+            processes: FakeProcessSource([]), ports: NoPorts(), git: nil,
+            locator: ContainerRuntimeLocator(candidates: [
+                .init(kind: .orbStack, path: firstPath),
+                .init(kind: .colima, path: secondPath),
+                .init(kind: .dockerDesktop, path: thirdPath),
+            ]),
+            detector: AgentSessionDetector(claudeSessions: nil),
+            workUnits: nil,
+            appleContainer: nil,
+            clock: clock)
+
+        let initial = await monitor.poll()
+        #expect(initial.runtimes.map(\.name) == ["OrbStack"])
+        #expect(initial.runtimes.first?.error == nil)
+
+        // Start a second runtime while the first stays healthy: discovered on the next probe interval.
+        let secondServer = try MockSocketServer(path: secondPath) { _, p in p.hasPrefix("/containers/json") ? .json("[]") : .json("{}") }
+        defer { secondServer.stop() }
+        clock.advance(seconds: 1)
+        #expect(await monitor.poll().runtimes.map(\.name) == ["OrbStack"])
+        #expect(secondServer.requests.isEmpty)
+        clock.advance(seconds: 10)
+        let both = await monitor.poll()
+        #expect(both.runtimes.map(\.name) == ["OrbStack", "Colima"])
+        #expect(both.runtimes.allSatisfy { $0.error == nil })
+
+        // Stop the first runtime so it errors, and start a third; probing still waits for the probe interval.
+        firstServer.stop()
+        firstStopped = true
+        let thirdServer = try MockSocketServer(path: thirdPath) { _, p in p.hasPrefix("/containers/json") ? .json("[]") : .json("{}") }
+        defer { thirdServer.stop() }
+        clock.advance(seconds: 1)
+        let afterError = await monitor.poll()
+        #expect(afterError.runtimes.first?.error != nil)
+        clock.advance(seconds: 1)
+        _ = await monitor.poll()
+        #expect(thirdServer.requests.isEmpty)
+
+        // Once the probe interval elapses, the stopped runtime is dropped and the third is found.
+        clock.advance(seconds: 10)
+        let recovered = await monitor.poll()
+        #expect(recovered.runtimes.map(\.name) == ["Colima", "Docker Desktop"])
+        #expect(recovered.runtimes.allSatisfy { $0.error == nil })
+    }
 }
