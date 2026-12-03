@@ -53,6 +53,14 @@ import Testing
         #expect(await HistoryCLI.run(["history", "--db", NSTemporaryDirectory()]) == 64)
     }
 
+    /// A bare number is seconds at any length, and a length without end is refused.
+    @Test func lastTakesBareSecondsAndRefusesInfinity() throws {
+        #expect(HistoryCLI.duration("5") == 5 && HistoryCLI.duration("90") == 90 && HistoryCLI.duration("2h") == 7_200)
+        #expect(try HistoryCLI.parse(["--last", "90"], now: now).range.duration == 90)
+        #expect(throws: UsageError.self) { try HistoryCLI.parse(["--last", "inf"], now: now) }
+        #expect(throws: UsageError.self) { try HistoryCLI.parse(["--last", "infd"], now: now) }
+    }
+
     @Test func helpPrintsAndSucceeds() async {
         #expect(await HistoryCLI.run(["history", "--help"]) == 0)
         #expect(await HistoryCLI.run(["receipt", "-h"]) == 0)

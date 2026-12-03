@@ -94,7 +94,7 @@ enum HistoryCLI {
             case "--json": options.json = true
             case "--last":
                 let text = try value(a)
-                guard let seconds = duration(text), seconds > 0 else { throw UsageError("--last takes a length such as 30m, 2h or 7d, got \"\(text)\"") }
+                guard let seconds = duration(text), seconds > 0, seconds.isFinite else { throw UsageError("--last takes a length such as 30m, 2h or 7d, got \"\(text)\"") }
                 options.range = DateInterval(start: now.addingTimeInterval(-seconds), end: now)
             case "--from", "--to":
                 let text = try value(a)
@@ -130,7 +130,8 @@ enum HistoryCLI {
 
     /// "90s", "30m", "2h", "7d" in seconds.
     static func duration(_ text: String) -> TimeInterval? {
-        guard let unit = text.last, let number = Double(text.dropLast()) else { return Double(text) }
+        // A bare number is seconds, whatever its length: the last digit of "90" is not a unit.
+        guard let unit = text.last, !unit.isNumber, let number = Double(text.dropLast()) else { return Double(text) }
         switch unit {
         case "s": return number
         case "m": return number * 60
