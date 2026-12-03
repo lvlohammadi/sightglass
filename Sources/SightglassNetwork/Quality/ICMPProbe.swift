@@ -88,6 +88,15 @@ public final class ICMPProbe: Sendable {
         return (isReply && seq == sequence && (id == identifier || v6), ttl)
     }
 
+    /// True when a reply that matched may be this probe's, judged by where it came from. An
+    /// ICMPv6 reply carries no identifier to compare (the kernel sets it), so any echo reply with
+    /// the same sequence would match: it must come from the target. A source that could not be
+    /// read rules nothing out.
+    static func isFromTarget(source: IPAddress?, target: IPAddress, v6: Bool) -> Bool {
+        guard v6, let source else { return true }
+        return source == target
+    }
+
     /// Sends one echo request and waits up to `timeout` seconds for its reply.
     public func send(sequence: UInt16, timeout: Double = 2) -> ProbeResult {
         let v6 = target.family == .v6
@@ -140,11 +149,19 @@ public final class ICMPProbe: Sendable {
             // A signal ends the wait early; the reply may still come, so wait out the time left.
             if ready < 0 && errno == EINTR { continue }
             guard ready > 0 else { break }
-            let got = recv(fd, &buffer, buffer.count, 0)
+            var from = sockaddr_storage()
+            var fromLength = socklen_t(MemoryLayout<sockaddr_storage>.size)
+            let got = withUnsafeMutablePointer(to: &from) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    recvfrom(fd, &buffer, buffer.count, 0, $0, &fromLength)
+                }
+            }
             guard got > 0 else { break }
             let end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            let sender = withUnsafeBytes(of: &from) { Array($0.prefix(Int(fromLength))) }
+            let source = FlowEndpoint(sockaddr: sender)?.address
             let match = Self.matchReply(Array(buffer[0..<got]), identifier: identifier, sequence: sequence, v6: v6)
-            if match.matched {
+            if match.matched && Self.isFromTarget(source: source, target: target, v6: v6) {
                 return ProbeResult(target: target, sentAt: sentAt, sequence: sequence,
                                    roundTrip: Double(end - start) / 1e9, ttl: match.ttl, error: nil)
             }

@@ -133,6 +133,13 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(v6[0] == 128)
         v6[0] = 129
         #expect(ICMPProbe.matchReply(v6, identifier: 1, sequence: 3, v6: true).matched)
+        // ICMPv6 has no identifier to compare: a reply with the same sequence from another host is not ours.
+        #expect(ICMPProbe.matchReply(v6, identifier: 2, sequence: 3, v6: true).matched)
+        let target = IPAddress("2001:db8::1")!
+        #expect(ICMPProbe.isFromTarget(source: target, target: target, v6: true))
+        #expect(!ICMPProbe.isFromTarget(source: IPAddress("2001:db8::2"), target: target, v6: true))
+        #expect(ICMPProbe.isFromTarget(source: nil, target: target, v6: true))
+        #expect(ICMPProbe.isFromTarget(source: IPAddress("192.0.2.9"), target: IPAddress("192.0.2.1")!, v6: false))
     }
 
     @Test func statisticsCoverOnlyTheTargetProbedLast() {
