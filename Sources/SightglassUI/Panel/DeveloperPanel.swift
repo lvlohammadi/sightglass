@@ -158,8 +158,13 @@ struct DeveloperPanelContent: View {
     private func subtitle(_ rows: DeveloperRows) -> String {
         guard vm.update != nil else { return "—" }
         let agents = rows.agents.count, worktrees = rows.worktreeCount, containers = rows.containers.filter(\.running).count
-        return String(localized: "\(agents) agents · \(worktrees) worktrees · \(containers) containers")
+        return [DeveloperPanelContent.agents(agents), DeveloperPanelContent.worktrees(worktrees), DeveloperPanelContent.containers(containers)].joined(separator: " · ")
     }
+
+    // One count per phrase, singular for one: "1 agent", not "1 agents".
+    static func agents(_ n: Int) -> String { n == 1 ? String(localized: "1 agent") : String(localized: "\(n) agents") }
+    static func worktrees(_ n: Int) -> String { n == 1 ? String(localized: "1 worktree") : String(localized: "\(n) worktrees") }
+    static func containers(_ n: Int) -> String { n == 1 ? String(localized: "1 container") : String(localized: "\(n) containers") }
 
     /// The sections drawn here, in order.
     private var shownSections: [DeveloperSection] {

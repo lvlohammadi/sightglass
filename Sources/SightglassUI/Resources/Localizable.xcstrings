@@ -115,16 +115,6 @@
         }
       }
     },
-    "%arg agents · %arg worktrees · %arg containers" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$arg agents · %2$arg worktrees · %3$arg containers"
-          }
-        }
-      }
-    },
     "%arg ago" : {
 
     },
@@ -147,6 +137,9 @@
 
     },
     "%arg clean worktrees hidden" : {
+
+    },
+    "%arg containers" : {
 
     },
     "%arg context" : {
@@ -408,6 +401,9 @@
     "%arg while on battery, in Low Power Mode or under heat" : {
 
     },
+    "%arg worktrees" : {
+
+    },
     "%arg · %arg namespaces" : {
       "localizations" : {
         "en" : {
@@ -634,6 +630,9 @@
     "/" : {
 
     },
+    "1 agent" : {
+
+    },
     "1 agent has been waiting %arg" : {
 
     },
@@ -646,6 +645,12 @@
     "1 clean worktree hidden" : {
 
     },
+    "1 container" : {
+
+    },
+    "1 model server" : {
+
+    },
     "1 process" : {
 
     },
@@ -656,6 +661,9 @@
 
     },
     "1 volume" : {
+
+    },
+    "1 worktree" : {
 
     },
     "100%" : {

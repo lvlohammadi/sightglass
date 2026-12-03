@@ -133,8 +133,8 @@ private struct ModuleSummaryBlock: View {
             let count = module == .developer ? owners.filter { $0.owner.id.kind == .agentSession }.map { max($0.sessionCount, 1) }.reduce(0, +) : owners.count
             let containers = owners.contains { $0.owner.id.kind == .containerRuntime }
             let note = module == .developer
-                ? String(localized: "\(count) agents") + (containers ? String(localized: " · containers") : "")
-                : String(localized: "\(count) model servers")
+                ? DeveloperPanelContent.agents(count) + (containers ? String(localized: " · containers") : "")
+                : (count == 1 ? String(localized: "1 model server") : String(localized: "\(count) model servers"))
             // An AI provider incident (provider status is off by default) badges the AI row.
             let incident = module == .ai && AIPanelModel.shared.providers.contains(where: \.needsAttention)
             VitalCard(module: module.module, title: module.title, note: note,
