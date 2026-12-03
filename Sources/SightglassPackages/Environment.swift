@@ -52,6 +52,9 @@ public struct SystemCommandRunner: CommandRunning {
         "DENO_NO_UPDATE_CHECK": "1", "RUSTUP_AUTO_INSTALL": "0", "BUN_DISABLE_UPDATE_CHECK": "1", "NO_COLOR": "1",
     ]
 
+    /// Seconds to wait for the end of the output once the tool itself has exited or been stopped.
+    static let outputGrace: Double = 2
+
     public func run(_ executable: String, _ arguments: [String], searchPath: [String], timeout: Double) -> CommandResult {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
@@ -74,8 +77,12 @@ public struct SystemCommandRunner: CommandRunning {
         for (index, pipe) in [out, err].enumerated() {
             readers.enter()
             DispatchQueue.global(qos: .utility).async {
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                collected.withLock { if index == 0 { $0.0 = data } else { $0.1 = data } }
+                // Piece by piece, so what was read is kept when the wait for the end gives up below.
+                while true {
+                    let data = pipe.fileHandleForReading.availableData
+                    if data.isEmpty { break }
+                    collected.withLock { if index == 0 { $0.0.append(data) } else { $0.1.append(data) } }
+                }
                 readers.leave()
             }
         }
@@ -98,7 +105,9 @@ public struct SystemCommandRunner: CommandRunning {
                 finished.wait()
             }
         }
-        readers.wait()
+        // The output ends when the last writer closes it. A process the tool started and left behind
+        // can hold it open long after the tool itself is gone, so the wait has a limit.
+        _ = readers.wait(timeout: .now() + Self.outputGrace)
         let (o, e) = collected.withLock { $0 }
         return CommandResult(status: timedOut ? -1 : process.terminationStatus,
                              output: String(decoding: o, as: UTF8.self),

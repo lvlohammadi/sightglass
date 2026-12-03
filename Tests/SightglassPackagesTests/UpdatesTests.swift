@@ -374,6 +374,28 @@ struct CommandStreamTests {
     }
 }
 
+@Suite("Running tools")
+struct CommandRunnerTests {
+    @Test("A timeout returns even when a process the tool left behind keeps the output open")
+    func timeoutWithOutputHeldOpen() {
+        let clock = ContinuousClock()
+        let start = clock.now
+        // The shell is stopped by the timeout; the sleep it started keeps both pipes open for 20 seconds.
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "/bin/sleep 20 & echo started; wait"], searchPath: [], timeout: 0.5)
+        let seconds = (clock.now - start) / .seconds(1)
+        #expect(result.timedOut)
+        #expect(result.status == -1)
+        #expect(result.output == "started\n")
+        #expect(seconds < 10)
+    }
+
+    @Test("Output and status of a tool that ends by itself")
+    func plainRun() {
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "echo out; echo err 1>&2; exit 3"], searchPath: [], timeout: 10)
+        #expect(result == CommandResult(status: 3, output: "out\n", errorOutput: "err\n"))
+    }
+}
+
 @Suite("sightglass updates")
 struct UpdatesCLITests {
     @Test("Without --online only Homebrew is checked; --source narrows")
