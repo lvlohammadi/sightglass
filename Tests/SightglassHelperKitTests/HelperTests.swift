@@ -168,6 +168,7 @@ import Testing
     @Test func onlyAClosedListenerEndsTheServer() {
         #expect(HelperServer.acceptFailureIsFinal(EBADF))
         #expect(HelperServer.acceptFailureIsFinal(EINVAL))
+        #expect(HelperServer.acceptFailureIsFinal(ENOTSOCK))
         for code in [EMFILE, ENFILE, ECONNABORTED, ENOBUFS, ENOMEM] {
             #expect(!HelperServer.acceptFailureIsFinal(code))
         }

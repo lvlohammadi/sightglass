@@ -100,7 +100,7 @@ public struct HelperServer: Sendable {
     /// Whether a failed `accept` ends the server. Only a listener that is closed or is no longer
     /// a listening socket does; a connection that went away or a full descriptor table passes.
     static func acceptFailureIsFinal(_ code: Int32) -> Bool {
-        code == EBADF || code == EINVAL
+        code == EBADF || code == EINVAL || code == ENOTSOCK
     }
 
     /// Accepts and answers connections one at a time; returns when `listener` is closed.
