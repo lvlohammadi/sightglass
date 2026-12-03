@@ -64,8 +64,10 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
     private let subscribed: CFMutableDictionary?
     private let efficiencyTable: [UInt32]
     private let performanceTable: [UInt32]
-    private var previous: CFDictionary?
+    private var previous: (sample: CFDictionary, time: UInt64)?
     private let failure: String?
+    /// Seconds; the CPU feed's quiet interval is 10 s in Efficient.
+    static let longestWindow: Double = 15
 
     public init() {
         efficiencyTable = Self.table("voltage-states1-sram")
@@ -93,14 +95,18 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
 
     public func readFrequencies() -> (performance: Reading<Double>, efficiency: Reading<Double>) {
         if let failure { return (.unavailable(failure), .unavailable(failure)) }
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         guard let subscription, let subscribed, let current = IOReportCreateSamples(subscription, subscribed, nil) else {
             return (.unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)), .unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)))
         }
-        let before: CFDictionary? = lock.withLock {
-            defer { previous = current }
+        let before = lock.withLock {
+            defer { previous = (current, now) }
             return previous
         }
-        guard let before, let delta = IOReportCreateSamplesDelta(before, current, nil) else {
+        // The frequency is read only while a view shows it. A window that reaches back to the
+        // last time one did spans time nobody looked at: start a new one instead of averaging over it.
+        guard let before, now > before.time, Double(now - before.time) / 1e9 <= Self.longestWindow,
+              let delta = IOReportCreateSamplesDelta(before.sample, current, nil) else {
             return (.unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)), .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)))
         }
         var channels: [(name: String, states: [Int64])] = []
