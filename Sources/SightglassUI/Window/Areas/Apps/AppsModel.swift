@@ -255,6 +255,9 @@ final class AppsViewModel {
     }
 
     private func modeChanged() {
+        // The process table has no Disk column: a sort by it would leave the rows in CPU order
+        // with no header marked, so it becomes the CPU sort it is drawn as.
+        if mode == .processes, sort == .disk { sort = .cpu }
         processLoop?.cancel()
         processLoop = nil
         guard active, mode == .processes else { return }

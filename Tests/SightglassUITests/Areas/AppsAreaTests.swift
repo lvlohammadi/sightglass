@@ -83,6 +83,17 @@ func attribution(_ owners: [OwnerUsage]) -> Attribution {
         vm.deactivate()
     }
 
+    @Test func aDiskSortBecomesTheCPUSortTheProcessTableShows() {
+        let vm = AppsViewModel(snapshot: { nil }, history: { nil })
+        vm.sort = .disk
+        vm.mode = .processes
+        #expect(vm.sort == .cpu, "the process table has no Disk column to mark")
+        vm.sort = .memory
+        vm.mode = .apps
+        vm.mode = .processes
+        #expect(vm.sort == .memory)
+    }
+
     @Test func noSnapshotIsLoadingNotZero() {
         let vm = AppsViewModel(snapshot: { nil }, history: { nil })
         #expect(vm.phase == .loading)
