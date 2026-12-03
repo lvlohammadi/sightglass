@@ -170,8 +170,18 @@ enum StatusContentBuilder {
     private static func rate(_ arrow: String, _ reading: Reading<Double>) -> Cell {
         guard let v = reading.value else { return Cell(label: "", value: "\(arrow) —", tone: .unavailable) }
         let mark = reading.isEstimated ? "≈" : ""
-        if v >= 1e6 { return Cell(label: "", value: "\(arrow) \(mark)\(Format.megabytesPerSecond(v))", unit: "MB/s") }
-        return Cell(label: "", value: "\(arrow) \(mark)\(Format.fixed(v / 1e3, decimals: 0))", unit: "KB/s")
+        let figure = menuRate(v)
+        return Cell(label: "", value: "\(arrow) \(mark)\(figure.value)", unit: figure.unit)
+    }
+
+    /// A rate's number and unit for the menu bar: at most three digits in every unit, as the
+    /// cell's width is measured (`StatusItemMetrics.rateCases`). Each unit starts where the one
+    /// below would round up to 1000 of itself: never "1000 KB/s" or "1200 MB/s".
+    static func menuRate(_ bytesPerSecond: Double) -> (value: String, unit: String) {
+        guard bytesPerSecond.isFinite else { return ("—", "KB/s") }
+        if bytesPerSecond >= 999.5e6 { return (Format.megabytesPerSecond(bytesPerSecond / 1e3), "GB/s") }
+        if bytesPerSecond >= 999.5e3 { return (Format.megabytesPerSecond(bytesPerSecond), "MB/s") }
+        return (Format.fixed(bytesPerSecond / 1e3, decimals: 0), "KB/s")
     }
 
     /// One decimal below 10 W, whole watts above; never "0" for a non-zero reading.
@@ -182,11 +192,18 @@ enum StatusContentBuilder {
     private static func diskCell(_ s: Snapshot?) -> Cell {
         guard let boot = s?.disk.bootVolume else { return Cell(label: "", value: "—", tone: .unavailable) }
         // Decimal units, as Finder shows free space.
-        let gb = Double(boot.shownFreeBytes) / 1e9
-        let terabytes = gb >= 999.5
-        let text = terabytes ? Format.fixed(gb / 1000, decimals: 1) : Format.fixed(gb, decimals: 0)
+        let figure = menuDisk(boot.shownFreeBytes)
         let freeFraction = Double(boot.shownFreeBytes) / Double(max(boot.totalBytes, 1))
-        return Cell(label: "", value: text, unit: terabytes ? "TB" : "GB", tone: freeFraction < 0.05 ? .crit : (freeFraction < 0.10 ? .warn : .normal))
+        return Cell(label: "", value: figure.value, unit: figure.unit, tone: freeFraction < 0.05 ? .crit : (freeFraction < 0.10 ? .warn : .normal))
+    }
+
+    /// Free space for the menu bar: whole gigabytes, then terabytes with one decimal up to
+    /// "99.9 TB" and whole from there, so the number never passes the width it is measured with.
+    static func menuDisk(_ bytes: UInt64) -> (value: String, unit: String) {
+        let gb = Double(bytes) / 1e9
+        guard gb >= 999.5 else { return (Format.fixed(gb, decimals: 0), "GB") }
+        let tb = gb / 1000
+        return (Format.fixed(tb, decimals: tb >= 99.95 ? 0 : 1), "TB")
     }
 
     /// Label, unit and number switched off as the options say. The number's own text never changes.
