@@ -93,6 +93,25 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(d.events[2].routerReachable == nil)
     }
 
+    @Test func aNewPublicTargetDoesNotEndTheOldTargetsDrop() async {
+        let monitor = QualityMonitor(settings: QualitySettings(publicTarget: "192.0.2.1"), router: { nil }, route: { _ in nil }, lowPower: { false })
+        let t = Date(timeIntervalSince1970: 0)
+        func round(_ seconds: Double, _ target: String, _ rtt: Double?) -> QualityRound {
+            QualityRound(at: t.addingTimeInterval(seconds), router: nil,
+                         publicTarget: ProbeResult(target: IPAddress(target)!, sentAt: t, sequence: 0, roundTrip: rtt, ttl: nil, error: nil), dns: nil)
+        }
+        await monitor.feedDetector(round(0, "192.0.2.1", nil))
+        await monitor.feedDetector(round(5, "192.0.2.1", nil))
+        #expect(await monitor.report().drops.count == 1)
+        // The same settings again (the app sends them before every round) keep the open drop.
+        await monitor.update(QualitySettings(publicTarget: "192.0.2.1"))
+        #expect(await monitor.report().drops == [DropEvent(start: t, end: nil, routerReachable: nil)])
+        // Another target: its first reply says nothing about the old one.
+        await monitor.update(QualitySettings(publicTarget: "198.51.100.7"))
+        await monitor.feedDetector(round(10, "198.51.100.7", 0.020))
+        #expect(await monitor.report().drops.isEmpty)
+    }
+
     @Test func echoRequestChecksumAndReplyMatching() {
         let packet = ICMPProbe.echoRequest(identifier: 0x1234, sequence: 7, v6: false)
         #expect(packet.count == 64)

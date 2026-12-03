@@ -192,8 +192,10 @@ public actor QualityMonitor {
         self.lowPower = lowPower
     }
 
-    /// Changes the settings.
+    /// Changes the settings. A new public target starts with no drops: a drop open for the old
+    /// target would otherwise be ended by the new target's first reply.
     public func update(_ settings: QualitySettings) {
+        if settings.publicTarget != self.settings.publicTarget { detector = DropDetector() }
         self.settings = settings
         resolvedTarget = nil
     }
