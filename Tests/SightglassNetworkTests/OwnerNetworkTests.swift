@@ -35,6 +35,21 @@ import Testing
         #expect(OwnerNetwork.merge(owners, sample: refused, now: now)[0].networkBytesPerSecond == .unavailable("Statistics are not available"))
     }
 
+    @Test func anExcludedOwnerIsUnavailableNotZero() {
+        // The excluded app's bytes sit under the "Excluded apps" row, as the monitor folds them.
+        let owners = [OwnerUsage.empty(owner: browser), .empty(owner: editor)]
+        let folded = AppTraffic(app: PrivacySettings.excludedApp, amount: .zero,
+                                rate: TrafficRate(rxBytesPerSecond: 4_000, txBytesPerSecond: 100), sites: [], interfaces: [:])
+        let taken = sample(.measured([folded, traffic(editor, rx: 10, tx: 5)]), at: now)
+        for excludedApps in [Set(["app:com.example.browser"]), Set(["Browser"])] {      // by key, by name
+            let merged = OwnerNetwork.merge(owners, sample: taken, now: now, privacy: PrivacySettings(excludedApps: excludedApps))
+            #expect(merged[0].networkBytesPerSecond == .unavailable(OwnerNetwork.excluded))
+            #expect(merged[1].networkBytesPerSecond == .measured(15))
+        }
+        // Without the settings the old behaviour stands.
+        #expect(OwnerNetwork.merge(owners, sample: taken, now: now)[0].networkBytesPerSecond == .measured(0))
+    }
+
     @Test func keyMatchesTheEnginesOwner() {
         #expect(OwnerNetwork.key(browser) == "app:com.example.browser")
     }
