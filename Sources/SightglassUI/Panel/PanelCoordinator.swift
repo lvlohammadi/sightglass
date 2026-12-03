@@ -83,6 +83,8 @@ final class PanelCoordinator {
         if on {
             pinned.insert(module)
             panel.level = .floating
+            // Unpinning switches moving off; a panel pinned again must be movable again.
+            panel.isMovable = true
             panel.isMovableByWindowBackground = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             PinnedPanelMemory.shared.pin(panel, module: module)
