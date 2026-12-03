@@ -34,7 +34,6 @@ struct InsightsContent: View {
                 RuleList(vm: vm).frame(width: 300)
             }
         }
-        .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

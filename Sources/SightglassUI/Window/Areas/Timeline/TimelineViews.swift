@@ -36,7 +36,6 @@ struct TimelineContent: View {
             .environment(\.areaSectionFills, true)
             if vm.selection != nil { TimelineEvents(vm: vm) }
         }
-        .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

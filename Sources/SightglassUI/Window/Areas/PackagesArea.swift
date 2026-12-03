@@ -14,7 +14,7 @@ struct PackagesArea: View {
     }
 
     var body: some View {
-        PackagesAreaContent(vm: vm)
+        PackagesAreaContent(vm: vm, padded: false)
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
     }
@@ -27,6 +27,8 @@ struct PackagesArea: View {
 struct PackagesAreaContent: View {
     @Bindable var vm: PackagesViewModel
     var updates: AppUpdatesStore = .shared
+    /// The main window pads its content itself; a render of this view alone keeps the margin.
+    var padded = true
     @AppStorage("packages.suggest.unused") private var suggestUnused = true
     @AppStorage("packages.suggest.oldToolchains") private var suggestToolchains = true
 
@@ -56,7 +58,7 @@ struct PackagesAreaContent: View {
                 }
             }
         }
-        .padding(Tokens.Space.windowPad)
+        .padding(padded ? Tokens.Space.windowPad : 0)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
