@@ -116,6 +116,30 @@ struct UpdateParserTests {
         #expect(UpdateParsers.appcast(Data("<rss><channel><item>".utf8)) == nil)
     }
 
+    @Test("Sparkle appcast: the size is the full download's, not a delta patch's")
+    func appcastDeltas() throws {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+          <channel>
+            <item><title>2.1</title>
+              <enclosure url="https://example.com/full.zip" length="50000000" sparkle:version="210" sparkle:shortVersionString="2.1"/>
+              <sparkle:deltas>
+                <enclosure url="https://example.com/200-210.delta" length="3000000" sparkle:version="210" sparkle:deltaFrom="200"/>
+                <enclosure url="https://example.com/190-210.delta" length="7000000" sparkle:version="210" sparkle:deltaFrom="190"/>
+              </sparkle:deltas>
+            </item>
+            <item><title>2.0</title>
+              <enclosure url="https://example.com/old.zip" length="48000000" sparkle:version="200" sparkle:shortVersionString="2.0"/>
+            </item>
+          </channel>
+        </rss>
+        """
+        let items = try #require(UpdateParsers.appcast(Data(xml.utf8)))
+        #expect(items.map(\.length) == [50_000_000, 48_000_000])
+        #expect(items.map(\.version) == ["210", "200"])
+    }
+
     @Test("softwareupdate --list")
     func softwareUpdate() {
         let text = """
@@ -325,6 +349,28 @@ struct AppUpdatesCheckerTests {
         let xcode = apps.first { $0.name == "Xcode" }
         #expect(xcode?.fromAppStore == true && xcode?.shortVersion == "27.1" && xcode?.feedURL == nil)
         #expect(apps.first { $0.name == "iTerm" }?.feedURL == URL(string: "https://iterm.example/appcast.xml"))
+    }
+}
+
+@Suite("Command output as lines")
+struct CommandStreamTests {
+    @Test("A character cut in two by a read is decoded whole; the unfinished last line waits")
+    func linesAcrossReads() {
+        let bytes = Array("==> Pouring café\n🍺 done\nrest".utf8)
+        // Every possible place a read can end, including inside the two-byte é and the four-byte 🍺.
+        for cut in 0...bytes.count {
+            var buffer = Data()
+            var lines: [String] = []
+            buffer.append(Data(bytes[..<cut]))
+            lines += CommandStream.takeLines(&buffer)
+            buffer.append(Data(bytes[cut...]))
+            lines += CommandStream.takeLines(&buffer)
+            #expect(lines == ["==> Pouring café", "🍺 done"], "cut at \(cut)")
+            #expect(String(decoding: buffer, as: UTF8.self) == "rest")
+        }
+        var blank = Data("a\n\nb\n".utf8)
+        #expect(CommandStream.takeLines(&blank) == ["a", "", "b"])
+        #expect(blank.isEmpty)
     }
 }
 

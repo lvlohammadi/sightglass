@@ -126,14 +126,19 @@ public enum UpdateParsers {
         var items: [AppcastItem] = []
         private var current: AppcastItem?
         private var text = ""
+        /// True inside `sparkle:deltas`: its enclosures are patches from older builds, not the download.
+        private var inDeltas = false
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,
                     attributes: [String: String] = [:]) {
             text = ""
             switch name {
-            case "item": current = AppcastItem()
+            case "item":
+                current = AppcastItem()
+                inDeltas = false
+            case "sparkle:deltas": inDeltas = true
             case "enclosure":
-                guard current != nil else { return }
+                guard current != nil, !inDeltas else { return }
                 if let v = attributes["sparkle:version"] { current?.version = v }
                 if let v = attributes["sparkle:shortVersionString"] { current?.shortVersion = v }
                 if let v = attributes["sparkle:minimumSystemVersion"] { current?.minimumSystemVersion = v }
@@ -150,6 +155,7 @@ public enum UpdateParsers {
             case "item":
                 if let item = current { items.append(item) }
                 current = nil
+            case "sparkle:deltas": inDeltas = false
             case "sparkle:version" where !value.isEmpty: current?.version = value
             case "sparkle:shortVersionString" where !value.isEmpty: current?.shortVersion = value
             case "sparkle:minimumSystemVersion" where !value.isEmpty: current?.minimumSystemVersion = value

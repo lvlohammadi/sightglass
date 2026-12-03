@@ -188,6 +188,13 @@ public actor ProviderStatusMonitor {
         configuration.enabled = providers
         client = nil
         lastGood = lastGood.filter { id, _ in providers.contains { $0.id == id } }
+        // A provider that was turned off is no longer shown, without waiting for the next read (and
+        // with nothing enabled there is no next read). Nothing is contacted here.
+        let kept = latest.filter { status in providers.contains { $0.id == status.id } }
+        if kept.count != latest.count {
+            latest = kept
+            publish(kept)
+        }
         if providers.isEmpty { stopLoop() } else if !watchers.isEmpty { startIfNeeded() }
     }
 
