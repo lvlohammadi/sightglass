@@ -23,6 +23,9 @@ enum DeveloperAction: Equatable, Identifiable {
     /// A worktree git still lists although its folder is gone: `git worktree remove` run from the
     /// repository, which then only drops git's record of it.
     case removeMissingWorktree(path: String, repositoryRoot: String)
+    /// A clean, idle worktree and then its branch: `git worktree remove`, then `git branch -d`
+    /// from the repository. The safe delete only: git keeps a branch that is not fully merged.
+    case removeWorktreeAndBranch(path: String, branch: String, repositoryRoot: String)
     case quitProcess(pid: Int32, name: String, port: UInt16)
     /// The runtime's own prune command for one category; its output is streamed into the view.
     case prune(kind: PruneKind, runtime: ContainerRuntimeEndpoint, command: PruneCommand, reclaimable: String?)
@@ -43,6 +46,7 @@ enum DeveloperAction: Equatable, Identifiable {
         case .removeWorktree(let path, _): "remove:\(path)"
         case .removeWorktreeDiscardingChanges(let path, _, _): "remove-force:\(path)"
         case .removeMissingWorktree(let path, _): "remove-missing:\(path)"
+        case .removeWorktreeAndBranch(let path, _, _): "remove-with-branch:\(path)"
         case .quitProcess(let pid, _, _): "quit:\(pid)"
         case .prune(let kind, let runtime, _, _): "prune:\(kind.rawValue):\(runtime.resolvedPath)"
         }
@@ -187,12 +191,40 @@ enum DeveloperActions {
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
                                                        directory: nil, timeout: .seconds(30))
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
+        case .removeWorktreeAndBranch(let path, let branch, let repositoryRoot):
+            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            try removeWorktreeAndBranch(path: path, branch: branch, repositoryRoot: repositoryRoot, git: git, runner: SystemCommandRunner())
         case .quitProcess(let pid, _, _):
             guard kill(pid, SIGTERM) == 0 else { throw CommandError(String(cString: strerror(errno))) }
         case .prune(_, _, let command, _):
             // The views run prunes through the feed, to stream the output; this path only reports.
             let status = try await StreamingCommand.run(command.executable, command.arguments) { _ in }
             guard status == 0 else { throw CommandError("\(command.displayString) exited with status \(status)") }
+        }
+    }
+}
+
+extension DeveloperActions {
+    /// The two git command lines of "Remove worktree and branch…", in the order they run. The
+    /// branch goes with `-d`, git's safe delete: never `-D`, and nothing here is ever forced.
+    static func worktreeAndBranchSteps(path: String, branch: String, repositoryRoot: String) -> [[String]] {
+        [["-C", path, "worktree", "remove", path], ["-C", repositoryRoot, "branch", "-d", branch]]
+    }
+
+    /// Removes the worktree, then asks git to delete its branch. When git refuses the worktree
+    /// nothing else runs. When git refuses the branch (not fully merged) the worktree is already
+    /// removed, and git's own message is thrown as the result; nothing is retried.
+    static func removeWorktreeAndBranch(path: String, branch: String, repositoryRoot: String, git: String,
+                                        runner: any CommandRunning) throws {
+        let steps = worktreeAndBranchSteps(path: path, branch: branch, repositoryRoot: repositoryRoot)
+        let environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()]
+        let removed = try runner.run(git, steps[0], environment: environment, directory: nil, timeout: .seconds(30))
+        guard removed.status == 0 else { throw CommandError(String(decoding: removed.stderr, as: UTF8.self)) }
+        let deleted = try runner.run(git, steps[1], environment: environment, directory: nil, timeout: .seconds(30))
+        guard deleted.status == 0 else {
+            let said = String(decoding: deleted.stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = said.isEmpty ? "git branch -d exited with status \(deleted.status)" : said
+            throw CommandError(String(localized: "The worktree was removed; git kept branch \(branch): \(message)"))
         }
     }
 }
@@ -358,6 +390,44 @@ final class DeveloperViewModel {
     }
 
     func cancelPending() { pending = nil; firstStepAccepted = false }
+
+    /// The branch the pending worktree removal may delete as well, or nil when that is not
+    /// offered: decided from the worktree as the last snapshot has it, whatever the search shows.
+    var pendingBranch: (branch: String, repositoryRoot: String)? {
+        guard let pending else { return nil }
+        let path: String
+        switch pending {
+        case .removeWorktree(let p, _), .removeWorktreeAndBranch(let p, _, _): path = p
+        default: return nil
+        }
+        guard let row = DeveloperRows(update: update, query: "").worktrees.first(where: { $0.id == path }),
+              let branch = row.branchToRemove else { return nil }
+        return (branch, row.repositoryRoot)
+    }
+
+    /// Whether the pending removal also deletes the branch.
+    var pendingRemovesBranch: Bool { if case .some(.removeWorktreeAndBranch) = pending { true } else { false } }
+
+    /// Switches the pending removal between keeping its branch and deleting it. The card is
+    /// rebuilt from the new action, so both command lines are listed before anything runs.
+    func setPendingRemovesBranch(_ on: Bool) {
+        guard let pending, let offer = pendingBranch else { return }
+        switch pending {
+        case .removeWorktree(let path, _):
+            if on { self.pending = .removeWorktreeAndBranch(path: path, branch: offer.branch, repositoryRoot: offer.repositoryRoot) }
+        case .removeWorktreeAndBranch(let path, let branch, _):
+            if !on { self.pending = .removeWorktree(path: path, branch: branch) }
+        default:
+            break
+        }
+    }
+
+    /// The checkbox on a plain worktree removal's card: "Also delete branch …".
+    var pendingBranchOption: ConfirmationOption? {
+        guard let offer = pendingBranch else { return nil }
+        return ConfirmationOption(label: String(localized: "Also delete branch \(offer.branch)"), isOn: pendingRemovesBranch,
+                                  set: { [weak self] on in self?.setPendingRemovesBranch(on) })
+    }
 
     /// The command a prune ran and its output so far, streamed line by line.
     private(set) var pruneOutput: [String] = []

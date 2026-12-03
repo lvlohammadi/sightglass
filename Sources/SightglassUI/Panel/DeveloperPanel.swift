@@ -81,9 +81,10 @@ struct DeveloperPanelContent: View {
             header(rows)
             SearchField(text: $vm.query)
             if let confirmation = vm.pendingConfirmation {
-                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } },
+                                 option: vm.pendingBranchOption)
             }
-            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            if let error = vm.lastError { ActionResultLine(text: error) }
             switch vm.phase {
             case .loading:
                 SkeletonRows(count: 3)
@@ -160,7 +161,8 @@ struct DeveloperPanelContent: View {
                             }
                                 .contextMenu {
                                     WorktreeOpenButtons(path: w.id)
-                                    WorktreeRemoveButtons(path: w.id, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: w.removal) { vm.pending = $0 }
+                                    WorktreeRemoveButtons(path: w.id, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: w.removal,
+                                                          branchToRemove: w.branchToRemove) { vm.pending = $0 }
                                 }
                         }
                     }

@@ -27,6 +27,8 @@ struct WorktreesTable: View {
     @Binding var selection: DeveloperSelection?
     /// Running agent sessions: a worktree with one is in use and is not offered for removal.
     var agents: [AgentSession] = []
+    /// Each repository's main worktree branch (`WorktreeRemoval.mainBranches`), which is never deleted.
+    var mainBranches: [String: String] = [:]
     /// Asks for an action from a row's menu (confirmed before it runs); nil leaves Remove out of the menu.
     var request: ((DeveloperAction) -> Void)? = nil
 
@@ -68,8 +70,10 @@ struct WorktreesTable: View {
                             WorktreeOpenButtons(path: w.path)
                             if let request {
                                 let busy = !w.activity.processes.isEmpty || agents.contains { $0.worktree == w.path }
-                                WorktreeRemoveButtons(path: w.path, branch: w.branch, repositoryRoot: w.repositoryRoot,
-                                                      removal: WorktreeRemoval.of(w, busy: busy), request: request)
+                                let removal = WorktreeRemoval.of(w, busy: busy)
+                                WorktreeRemoveButtons(path: w.path, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: removal,
+                                                      branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]),
+                                                      request: request)
                             }
                         }
                         Hairline()

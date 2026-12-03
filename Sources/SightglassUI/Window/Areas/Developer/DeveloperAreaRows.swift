@@ -50,6 +50,9 @@ struct Receipt: Identifiable, Equatable {
 /// The area's derived data. Pure, so tests check it without drawing.
 struct DeveloperAreaRows {
     var worktrees: [Worktree] = []
+    /// The branch each repository's main worktree has checked out, from every worktree (not only
+    /// the ones the search leaves): such a branch is never offered for deletion.
+    var mainBranches: [String: String] = [:]
     var agents: [AgentSession] = []
     var groups: [ContainerGroup] = []
     var runtimes: [RuntimeState] = []
@@ -63,6 +66,7 @@ struct DeveloperAreaRows {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         func ok(_ fields: String?...) -> Bool { q.isEmpty || fields.contains { $0?.lowercased().contains(q) ?? false } }
         worktrees = s.worktrees.filter { ok($0.repository, $0.branch, $0.path) }
+        mainBranches = WorktreeRemoval.mainBranches(s.worktrees)
         agents = s.agents.filter { ok($0.tool, $0.worktree) }
         runtimes = s.runtimes
         var byProject: [String: [ContainerInfo]] = [:]

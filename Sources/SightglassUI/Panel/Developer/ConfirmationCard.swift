@@ -47,6 +47,11 @@ struct Confirmation: Equatable {
             Confirmation(title: String(localized: "Remove missing worktree?"),
                          lines: ["git -C \(repositoryRoot) worktree remove \(path)", "Its folder is already gone; only git's record of it is removed"],
                          total: nil, verb: "Remove", irreversible: true)
+        case .removeWorktreeAndBranch(let path, let branch, let repositoryRoot):
+            Confirmation(title: String(localized: "Remove worktree and branch?"),
+                         lines: ["git worktree remove \(path)", "git -C \(repositoryRoot) branch -d \(branch)",
+                                 String(localized: "Git deletes the branch only if it is fully merged; otherwise the branch is kept")],
+                         total: nil, verb: String(localized: "Remove"), irreversible: true)
         case .prune(let kind, let runtime, let command, let reclaimable):
             Confirmation(title: String(localized: "Clean \(kind.title.lowercased()) in \(runtime.kind.displayName)?"),
                          lines: [command.displayString, "The runtime decides what is unused; its output is shown as it runs"],
@@ -67,11 +72,21 @@ struct Confirmation: Equatable {
     }
 }
 
+/// A choice the card offers before it is confirmed, as a checkbox. Changing it changes the
+/// action, so the lines above it always list what would run.
+struct ConfirmationOption {
+    var label: String
+    var isOn: Bool
+    var set: (Bool) -> Void
+}
+
 /// The card itself, shown in place of the list it came from.
 struct ConfirmationCard: View {
     var confirmation: Confirmation
     var onCancel: () -> Void
     var onConfirm: () -> Void
+    /// Nil for a confirmation with nothing to choose.
+    var option: ConfirmationOption? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -85,6 +100,10 @@ struct ConfirmationCard: View {
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+            if let option {
+                Toggle(option.label, isOn: Binding(get: { option.isOn }, set: { on in option.set(on) }))
+                    .toggleStyle(.visibleCheckbox).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text1)
+            }
             HStack {
                 if let total = confirmation.total { Text(total).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text1) }
                 if confirmation.irreversible { Chip(text: String(localized: "Cannot be undone"), style: .warn) }
@@ -98,5 +117,22 @@ struct ConfirmationCard: View {
         .card(radius: 12)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(confirmation.title)
+    }
+}
+
+/// What the last action answered when it did not go through: the tool's own message, wrapped to
+/// the width it is given. (A chip keeps its text on one line, and a git message is long enough
+/// to widen the panel.)
+struct ActionResultLine: View {
+    var text: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Tokens.Palette.crit)
+                .accessibilityHidden(true)
+            Text(text).foregroundStyle(Tokens.Palette.crit)
+                .lineLimit(5).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 4)
     }
 }

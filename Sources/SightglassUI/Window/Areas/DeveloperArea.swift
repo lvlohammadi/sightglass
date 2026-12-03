@@ -42,17 +42,18 @@ struct DeveloperAreaContent: View {
                 if case .stale(let since) = vm.phase { Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn) }
             }
             if let confirmation = vm.pendingConfirmation {
-                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } },
+                                 option: vm.pendingBranchOption)
                     .frame(maxWidth: 520)
             }
-            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            if let error = vm.lastError { ActionResultLine(text: error).frame(maxWidth: 520, alignment: .leading) }
             switch vm.phase {
             case .loading: QuietNote(text: String(localized: "Reading worktrees, agents and containers…"))
             case .unavailable(let reason): QuietNote(text: reason)
             case .ready, .stale:
                 HStack(alignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 18) {
-                        WorktreesTable(worktrees: rows.worktrees, selection: $selection, agents: rows.agents) { vm.pending = $0 }
+                        WorktreesTable(worktrees: rows.worktrees, selection: $selection, agents: rows.agents, mainBranches: rows.mainBranches) { vm.pending = $0 }
                         AgentCards(agents: rows.agents)
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
@@ -99,9 +100,15 @@ struct DeveloperAreaContent: View {
         switch selection {
         case .worktree(let path):
             if let w = rows.worktrees.first(where: { $0.path == path }) {
+                let busy = !w.activity.processes.isEmpty || rows.agents.contains { $0.worktree == w.path }
+                let branch = WorktreeRemoval.branchRemoved(with: w, removal: WorktreeRemoval.of(w, busy: busy), mainBranch: rows.mainBranches[w.repositoryRoot])
                 WorktreeDetail(worktree: w, agents: rows.agents, onRemove: { vm.pending = .removeWorktree(path: w.path, branch: w.branch) },
                                onRemoveDiscardingChanges: { vm.pending = .removeWorktreeDiscardingChanges(path: w.path, branch: w.branch,
-                                                                                                         changedFiles: w.changedFiles.value ?? 0) })
+                                                                                                         changedFiles: w.changedFiles.value ?? 0) },
+                               branchToRemove: branch,
+                               onRemoveWithBranch: { branch in
+                                   vm.pending = .removeWorktreeAndBranch(path: w.path, branch: branch, repositoryRoot: w.repositoryRoot)
+                               })
             }
         case .container(let id):
             if let c = rows.groups.flatMap(\.containers).first(where: { $0.id == id }),

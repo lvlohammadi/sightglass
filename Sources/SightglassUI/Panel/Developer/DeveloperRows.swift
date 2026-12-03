@@ -32,6 +32,8 @@ struct DeveloperRows {
         var removable: Bool
         /// Whether and how the row's Remove is offered.
         var removal: WorktreeRemoval = .blocked("")
+        /// The branch "Remove worktree and branch…" would delete too; nil when that is not offered.
+        var branchToRemove: String? = nil
     }
 
     struct ContainerRow: Identifiable, Equatable {
@@ -79,6 +81,8 @@ struct DeveloperRows {
         }
 
         let byPath = Dictionary(s.agents.compactMap { a in a.worktree.map { ($0, a) } }, uniquingKeysWith: { a, _ in a })
+        // From every worktree, not only the ones the search leaves: a branch stays protected while its row is filtered out.
+        let mainBranches = WorktreeRemoval.mainBranches(s.worktrees)
         worktrees = s.worktrees.filter { matches($0.repository, $0.branch, $0.path) }.map { w in
             let busy = !w.activity.processes.isEmpty || byPath[w.path] != nil
             let changed = w.changedFiles.value ?? 0
@@ -87,12 +91,14 @@ struct DeveloperRows {
             // An unread status is unknown, never "clean": an unavailable count is not zero.
             let state: WorktreeRow.State = w.isPrunable ? .missing : busy ? .active : !w.changedFiles.isAvailable ? .unknown
                 : changed > 0 ? .changed : w.merged.value == true ? .merged : .clean
+            let removal = WorktreeRemoval.of(w, busy: busy)
             return WorktreeRow(id: w.path, title: w.title, branch: w.branch, repositoryRoot: w.repositoryRoot,
                                state: state, status: Self.status(w),
                                cpu: .dash("Per-worktree CPU comes from the attribution"),
                                memory: w.size.isAvailable ? Shown.diskBytes(w.size) : .dash(w.size.reason ?? ""),
                                removable: !w.isMain && !busy && w.merged.value == true && knownClean && !w.isLocked,
-                               removal: WorktreeRemoval.of(w, busy: busy))
+                               removal: removal,
+                               branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]))
         }
 
         for r in s.runtimes {

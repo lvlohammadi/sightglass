@@ -108,19 +108,24 @@ struct WorktreeOpenButtons: View {
     }
 }
 
-/// Remove, in the worktree rows' menus: the removal the worktree allows (confirmed first), or the
-/// reason it is not offered.
+/// Remove, in the worktree rows' menus: the removal the worktree allows (confirmed first), with
+/// the removal that also deletes its branch when that is allowed, or the reason it is not offered.
 struct WorktreeRemoveButtons: View {
     var path: String
     var branch: String?
     var repositoryRoot: String
     var removal: WorktreeRemoval
+    /// The branch that may go with the worktree (`WorktreeRemoval.branchRemoved`); nil leaves that offer out.
+    var branchToRemove: String? = nil
     var request: (DeveloperAction) -> Void
     var body: some View {
         Divider()
         switch removal {
         case .plain, .missing:
             Button("Remove worktree…", role: .destructive, action: ask)
+            if branchToRemove != nil {
+                Button("Remove worktree and branch…", role: .destructive, action: askWithBranch)
+            }
         case .discardingChanges:
             Button("Remove with uncommitted changes…", role: .destructive, action: ask)
         case .blocked(let reason):
@@ -130,6 +135,10 @@ struct WorktreeRemoveButtons: View {
 
     private func ask() {
         if let action = removal.action(path: path, branch: branch, repositoryRoot: repositoryRoot) { request(action) }
+    }
+
+    private func askWithBranch() {
+        if let branchToRemove { request(.removeWorktreeAndBranch(path: path, branch: branchToRemove, repositoryRoot: repositoryRoot)) }
     }
 }
 

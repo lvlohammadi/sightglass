@@ -9,6 +9,10 @@ struct WorktreeDetail: View {
     var onRemove: () -> Void
     /// The override: removal although the worktree has uncommitted changes (two confirmations).
     var onRemoveDiscardingChanges: (() -> Void)? = nil
+    /// The branch that may go with the worktree (`WorktreeRemoval.branchRemoved`); nil where that is not offered.
+    var branchToRemove: String? = nil
+    /// Asks for the removal that also deletes that branch (`git branch -d`).
+    var onRemoveWithBranch: ((String) -> Void)? = nil
     /// False where the detail already sits in a container of its own (a panel), so there is one border.
     var carded = true
     /// A breakdown already measured (renders, which run no tasks).
@@ -61,6 +65,11 @@ struct WorktreeDetail: View {
                 .help(reason ?? "Lists what will be removed before anything happens")
                 .padding(.horizontal, 4)
             if let reason { Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).padding(.horizontal, 4) }
+            if reason == nil, let branchToRemove, let onRemoveWithBranch {
+                Button("Remove worktree and branch…", role: .destructive) { onRemoveWithBranch(branchToRemove) }
+                    .font(Tokens.Typography.small).padding(.horizontal, 4)
+                    .help("Runs git branch -d after the worktree is removed; git keeps a branch that is not fully merged")
+            }
             if overridable, let onRemoveDiscardingChanges {
                 Button("Remove with uncommitted changes…", role: .destructive, action: onRemoveDiscardingChanges)
                     .font(Tokens.Typography.small).padding(.horizontal, 4)
