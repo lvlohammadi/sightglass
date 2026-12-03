@@ -82,7 +82,9 @@ public enum Format {
     /// 18_600 -> "5 h 10 m". Two units at most.
     public static func duration(seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return "—" }
-        let total = Int(seconds.rounded())
+        // Clamped before converting: a finite value past Int's range would trap. 1e15 s is
+        // over 30 million years, and exact in a Double.
+        let total = Int(min(seconds, 1e15).rounded())
         let d = total / 86_400, h = (total % 86_400) / 3_600, m = (total % 3_600) / 60, s = total % 60
         // A zero second unit is left out: "5 h", not "5 h 0 m".
         if d > 0 { return h > 0 ? "\(d) d \(h) h" : "\(d) d" }
