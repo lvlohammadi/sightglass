@@ -18,9 +18,11 @@ public struct QualityStats: Sendable, Codable, Equatable {
     /// Lost share, 0...1; nil when nothing was sent.
     public var loss: Double? { sent > 0 ? Double(sent - received) / Double(sent) : nil }
 
-    /// Statistics over probes in the order they were sent.
+    /// Statistics over probes in the order they were sent. A request that could not be sent
+    /// because the network would not carry it is counted, as lost; only a probe that could not be
+    /// made at all (`ProbeResult.wasNotProbed`) is left out.
     public init(_ probes: [ProbeResult]) {
-        let sentProbes = probes.filter { $0.error == nil }
+        let sentProbes = probes.filter { !$0.wasNotProbed }
         sent = sentProbes.count
         let rtts = sentProbes.compactMap(\.roundTrip)
         received = rtts.count
@@ -228,10 +230,18 @@ public actor QualityMonitor {
         if let dns = round.dns { for address in dns.addresses { names?.record(dns.host, for: address, source: .observedOnThisMac) } }
         rounds.append(round)
         if rounds.count > keep { rounds.removeFirst(rounds.count - keep) }
-        if let p = round.publicTarget, p.error == nil {
-            detector.feed(at: round.at, publicReplied: p.isReply, routerReplied: round.router.map(\.isReply))
-        }
+        feedDetector(round)
         return round
+    }
+
+    /// Feeds the drop detector one round. A request the network would not carry (no route, the
+    /// link is down) is a lost probe, so a complete loss of link shows as a drop; only a probe
+    /// that could not be made at all says nothing.
+    func feedDetector(_ round: QualityRound) {
+        if let p = round.publicTarget, !p.wasNotProbed {
+            detector.feed(at: round.at, publicReplied: p.isReply,
+                          routerReplied: round.router.flatMap { $0.wasNotProbed ? nil : $0.isReply })
+        }
     }
 
     /// The probes sent to the target probed last. After the router or the public target changes,

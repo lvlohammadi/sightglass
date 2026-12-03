@@ -28,9 +28,42 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(QualityStats([probe(nil), probe(nil)]).rating == .down)
         #expect(QualityStats([probe(0.004), probe(0.005), probe(0.0045)]).rating == .good)
         #expect(QualityStats([probe(0.080), probe(0.081)]).rating == .fair)
-        // A probe that could not be sent is not counted as lost.
-        let unsent = ProbeResult(target: IPAddress("1.1.1.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil, error: "no socket")
+        // A probe that could not be made at all (no echo socket) is not counted as lost.
+        let unsent = ProbeResult(target: IPAddress("192.0.2.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil,
+                                 error: "\(ICMPProbe.notAvailable) (Operation not permitted)")
+        #expect(unsent.wasNotProbed)
         #expect(QualityStats([unsent, probe(0.01)]).sent == 1)
+        #expect(QualityStats([unsent, unsent]).rating == .unknown)
+        // A request the network would not carry is: the link is down, and that is a loss.
+        let refused = ProbeResult(target: IPAddress("192.0.2.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil,
+                                  error: "The echo request could not be sent (Network is unreachable)")
+        #expect(!refused.wasNotProbed)
+        let offline = QualityStats([probe(0.01), refused, refused, refused])
+        #expect(offline.sent == 4 && offline.received == 1 && offline.loss == 0.75)
+        #expect(QualityStats([refused, refused]).rating == .down)
+    }
+
+    @Test func aLinkThatGoesDownIsADrop() async {
+        // With the link down every request fails to send; that is a drop with the router silent.
+        let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true, publicTarget: "192.0.2.1"),
+                                     router: { nil }, route: { _ in nil }, lowPower: { false })
+        let t = Date(timeIntervalSince1970: 0)
+        func result(_ rtt: Double?, _ error: String?) -> ProbeResult {
+            ProbeResult(target: IPAddress("192.0.2.1")!, sentAt: t, sequence: 0, roundTrip: rtt, ttl: nil, error: error)
+        }
+        let refused = result(nil, "The echo request could not be sent (Network is unreachable)")
+        await monitor.feedDetector(QualityRound(at: t, router: result(0.002, nil), publicTarget: result(0.02, nil), dns: nil))
+        await monitor.feedDetector(QualityRound(at: t.addingTimeInterval(5), router: refused, publicTarget: refused, dns: nil))
+        await monitor.feedDetector(QualityRound(at: t.addingTimeInterval(10), router: refused, publicTarget: refused, dns: nil))
+        let drops = await monitor.report().drops
+        #expect(drops == [DropEvent(start: t.addingTimeInterval(5), end: nil, routerReachable: false)])
+
+        // No echo socket at all: nothing is known, so nothing is called a drop.
+        let blind = QualityMonitor(settings: QualitySettings(publicTarget: "192.0.2.1"), router: { nil }, route: { _ in nil }, lowPower: { false })
+        let unsent = result(nil, "\(ICMPProbe.notAvailable) (Operation not permitted)")
+        await blind.feedDetector(QualityRound(at: t, router: nil, publicTarget: unsent, dns: nil))
+        await blind.feedDetector(QualityRound(at: t.addingTimeInterval(5), router: nil, publicTarget: unsent, dns: nil))
+        #expect(await blind.report().drops.isEmpty)
     }
 
     @Test func dropDetectorRecordsWhetherTheRouterStayedReachable() {

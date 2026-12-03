@@ -22,6 +22,11 @@ public struct ProbeResult: Sendable, Codable, Equatable {
 
     /// A reply arrived.
     public var isReply: Bool { roundTrip != nil }
+
+    /// True when nothing could be probed at all (this Mac gives no unprivileged ICMP socket): the
+    /// probe says nothing about the link. A request the network would not carry (no route, the
+    /// link is down) also has `error`, and is a lost probe.
+    public var wasNotProbed: Bool { error?.hasPrefix(ICMPProbe.notAvailable) ?? false }
 }
 
 /// Unprivileged ICMP echo through a datagram socket (`SOCK_DGRAM` + `IPPROTO_ICMP`), which macOS
@@ -29,6 +34,9 @@ public struct ProbeResult: Sendable, Codable, Equatable {
 public final class ICMPProbe: Sendable {
     public let target: IPAddress
     private let identifier: UInt16
+
+    /// How the reason starts when the echo socket could not be opened (see `ProbeResult.wasNotProbed`).
+    static let notAvailable = "Unprivileged ICMP is not available"
 
     /// Creates a probe for one target.
     public init(target: IPAddress) {
@@ -87,7 +95,7 @@ public final class ICMPProbe: Sendable {
         let fd = socket(v6 ? AF_INET6 : AF_INET, SOCK_DGRAM, v6 ? IPPROTO_ICMPV6 : IPPROTO_ICMP)
         guard fd >= 0 else {
             return ProbeResult(target: target, sentAt: sentAt, sequence: sequence, roundTrip: nil, ttl: nil,
-                               error: "Unprivileged ICMP is not available (\(String(cString: strerror(errno))))")
+                               error: "\(Self.notAvailable) (\(String(cString: strerror(errno))))")
         }
         defer { close(fd) }
         var on: Int32 = 1
