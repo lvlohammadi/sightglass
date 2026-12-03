@@ -35,7 +35,7 @@ struct WorktreeDetail: View {
             if !worktree.activity.ports.isEmpty {
                 SectionTitle("Ports")
                 PortChips(ports: worktree.activity.ports.map {
-                    DeveloperRows.PortChip(id: $0.id, port: $0.port, process: $0.processName, pid: $0.pid, reachable: !$0.isLocalOnly)
+                    DeveloperRows.PortChip(id: $0.id, port: $0.port, process: $0.processName, pid: $0.pid, reachable: !$0.isLocalOnly, source: $0)
                 })
             }
             if !worktree.activity.containers.isEmpty {
