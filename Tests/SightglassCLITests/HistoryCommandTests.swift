@@ -39,6 +39,15 @@ import Testing
         #expect(await HistoryCLI.run(["receipt", "--owner", "Xcode", "--count", "3"]) == 64)
     }
 
+    /// `receipt --worktree .` and `--worktree api/` name the folder as history recorded it.
+    @Test func worktreeIsNamedByItsRealPath() {
+        let here = FileManager.default.currentDirectoryPath
+        #expect(HistoryCLI.canonical(".") == HistoryCLI.canonical(here))
+        #expect(HistoryCLI.canonical(here + "/") == HistoryCLI.canonical(here))
+        #expect(HistoryCLI.canonical(".").hasPrefix("/") && !HistoryCLI.canonical(here + "/").hasSuffix("/"))
+        #expect(HistoryCLI.canonical("/nonexistent-folder/x") == "/nonexistent-folder/x")
+    }
+
     /// Owner rows plus the remainder add up to the machine's core time (no 92 min under 3 h 41 min).
     @Test func ownerRowsAddUpWithTheRemainder() {
         let rows = HistoryCLI.ownerShares([(name: "Xcode", coreSeconds: 3_600), (name: "Everything else", coreSeconds: 1_920)],
