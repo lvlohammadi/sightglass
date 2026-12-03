@@ -217,6 +217,8 @@ final class AlertsViewModel {
     func setEnabled(_ id: String, _ on: Bool) {
         guard let i = rules.firstIndex(where: { $0.id == id }) else { return }
         rules[i].enabled = on
+        // The rule in the editor is a copy: without this, saving it would put the old switch back.
+        if draft?.id == id { draft?.enabled = on }
         if persist { AlertStore.save(rules) }
     }
 
