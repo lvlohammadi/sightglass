@@ -21,7 +21,7 @@ public enum AICLI {
       ai statusline      For Claude Code's statusLine setting: keeps the plan's limits Claude Code passes in
       ai status          Status pages of the providers named with --provider, only with --online
 
-      --endpoint <kind>@<port>   Also ask this local server (kind: ollama, lm-studio, openai-compatible)
+      --endpoint <kind>@<port>   models: also ask this local server (kind: ollama, lm-studio, openai-compatible)
       --speed-test <model>       models: run one speed test against <model> on the first server that lists it
       --provider <id>            status: read this provider's public status page (anthropic, openai, cursor, github)
       --online                   status: allows the provider status connection; the host contacted is printed (off otherwise)
@@ -42,6 +42,17 @@ public enum AICLI {
 
     struct Options {
         struct Problem: Error { var message: String }
+        /// The subcommands that read each option (nil is `ai` alone, which shows models, usage and
+        /// the providers named). `--json` goes with all of them and `--speed-test` has its own check.
+        static let homes: [(option: String, subcommands: [String?], goesWith: String)] = [
+            ("--endpoint", [nil, "models"], "ai and ai models"),
+            ("--interval", [nil, "models"], "ai and ai models"),
+            ("--now", ["usage"], "ai usage"),
+            ("--time-zone", ["usage"], "ai usage"),
+            ("--codex-cli", ["usage"], "ai usage"),
+            ("--provider", [nil, "status"], "ai and ai status"),
+            ("--online", [nil, "status"], "ai and ai status"),
+        ]
         var sub: String?
         var json = false
         var endpoints: [ModelServerEndpoint] = []
@@ -59,6 +70,7 @@ public enum AICLI {
 
         static func parse(_ argv: [String]) throws -> Options {
             var o = Options()
+            var given = Set<String>()
             var i = 0
             func value(_ flag: String) throws -> String {
                 i += 1
@@ -67,6 +79,7 @@ public enum AICLI {
             }
             while i < argv.count {
                 let a = argv[i]
+                if a.hasPrefix("--") { given.insert(a) }
                 switch a {
                 case "--json": o.json = true
                 case "--endpoint":
@@ -114,6 +127,10 @@ public enum AICLI {
                 i += 1
             }
             if o.speedTestModel != nil, o.sub != "models" { throw Problem(message: "--speed-test goes with ai models") }
+            // An option the subcommand would not read is a mistake, not something to pass over in silence.
+            for home in homes where given.contains(home.option) && !home.subcommands.contains(o.sub) {
+                throw Problem(message: "\(home.option) goes with \(home.goesWith)")
+            }
             if !o.providers.isEmpty, !o.online {
                 throw Problem(message: "Provider status contacts \(o.providers.compactMap { $0.summaryURL.host() }.joined(separator: ", ")); add --online to allow it")
             }
