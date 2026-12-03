@@ -554,8 +554,9 @@ struct AgentIcon: View {
     ]
 
     var body: some View {
-        if !DemoMode.isOn, let path = Self.bundles[tool], FileManager.default.fileExists(atPath: path),
-           let image = IconCache.shared.icon(for: path) {
+        // The icon cache looks for the bundle once and remembers a miss: nothing is asked of the
+        // file system on a redraw.
+        if !DemoMode.isOn, let path = Self.bundles[tool], let image = IconCache.shared.icon(for: path) {
             Image(nsImage: image).resizable().interpolation(.high)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
