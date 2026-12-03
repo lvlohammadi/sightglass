@@ -213,7 +213,9 @@ extension QueryFront {
                     }
                 } else if !i.named.isEmpty {
                     let level = QueryEngine.level(i.named.values.reduce(Int64(0)) { $0.saturatingAdd($1.sum) }, total: total, measure: measure)
-                    if peak.map({ level > $0.value }) ?? true { peak = (level, t) }
+                    // Intervals come out of a dictionary in no fixed order: a tie goes to the earlier
+                    // one, as for a single subject, so the same history always gives the same time.
+                    if peak.map({ level > $0.value || (level == $0.value && t < $0.at) }) ?? true { peak = (level, t) }
                 }
             }
             if measure == .cpuTime {
