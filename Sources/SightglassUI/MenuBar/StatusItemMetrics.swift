@@ -33,7 +33,9 @@ public enum StatusItemMetrics {
         ["KB/s", "MB/s", "GB/s"].flatMap { unit in
             [StatusContent.Cell(label: "", value: "\(arrow) 999", unit: unit),
              StatusContent.Cell(label: "", value: "\(arrow) ≈999", unit: unit),
-             StatusContent.Cell(label: "", value: "\(arrow) 99.9", unit: unit)]
+             StatusContent.Cell(label: "", value: "\(arrow) 99.9", unit: unit),
+             // An estimated rate with a decimal ("≈12.3") is a decimal point wider than "≈999".
+             StatusContent.Cell(label: "", value: "\(arrow) ≈99.9", unit: unit)]
         }
     }
 
