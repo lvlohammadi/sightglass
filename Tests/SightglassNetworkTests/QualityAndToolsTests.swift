@@ -98,6 +98,16 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(QualityMonitor.toLatestTarget([]).isEmpty)
     }
 
+    @Test func dnsMedianOverAnEvenNumberOfLookupsIsTheMiddleOfTheTwo() {
+        // One uncached lookup and one cached: the median is between them, not the slower one.
+        let report = QualityReport(router: nil, routerStats: nil, publicTarget: nil, publicAddress: nil, publicStats: nil,
+                                   publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [0.040, 0.0004], drops: [],
+                                   paused: nil, rounds: 2)
+        let text = NetworkText.quality(report)
+        #expect(text.contains("DNS lookup: median 20.20 ms over 2 lookups"))
+        #expect(NetworkVerify.median([0.003, 0.001, 0.002]) == 0.002)
+    }
+
     @Test func probeRoundsArePausedInLowPowerMode() async {
         let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true), router: { nil }, route: { _ in nil }, lowPower: { true })
         let round = await monitor.runRound()

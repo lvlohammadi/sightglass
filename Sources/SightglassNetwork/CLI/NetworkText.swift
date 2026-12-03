@@ -181,8 +181,8 @@ enum NetworkText {
                 : "The target is routed through \(path).")
         }
         if !r.dnsSeconds.isEmpty {
-            let sorted = r.dnsSeconds.sorted()
-            lines.append(String(format: "DNS lookup: median %.2f ms over %d lookups (cached answers are fast).", sorted[sorted.count / 2] * 1000, sorted.count))
+            lines.append(String(format: "DNS lookup: median %.2f ms over %d lookups (cached answers are fast).",
+                                NetworkVerify.median(r.dnsSeconds) * 1000, r.dnsSeconds.count))
         }
         lines.append(r.drops.isEmpty ? "No drops." : "Drops: " + r.drops.map { d in
             let router = d.routerReachable.map { $0 ? "router answered" : "router silent too" } ?? "router not probed"
