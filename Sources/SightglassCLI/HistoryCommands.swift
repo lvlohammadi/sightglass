@@ -30,6 +30,17 @@ enum HistoryCLI {
         var database = HistoryConfiguration.defaultFileURL
         var worktree: String??
         var owners: [String] = []
+        /// The options as typed, so one the command does not take can be refused.
+        var given: [String] = []
+    }
+
+    /// The one-line problem when `options` holds an option `command` does not take, or two that
+    /// cannot both apply; nil when they fit. Nothing is accepted and then ignored.
+    static func problem(for command: String, _ options: Options) -> String? {
+        let others = command == "history" ? ["--worktree", "--no-worktree", "--owner"] : ["--step", "--count"]
+        if let extra = options.given.first(where: { others.contains($0) }) { return "\(extra) does not apply to \(command)" }
+        if options.worktree != nil, !options.owners.isEmpty { return "--worktree and --owner cannot be combined" }
+        return nil
     }
 
     static func run(_ argv: [String]) async -> Int32 {
@@ -40,6 +51,7 @@ enum HistoryCLI {
         }
         do {
             let options = try parse(Array(argv.dropFirst()))
+            if let mismatch = problem(for: command, options) { throw UsageError(mismatch) }
             let reader = try open(options.database)
             switch command {
             case "history": try await history(reader, options)
@@ -74,6 +86,7 @@ enum HistoryCLI {
         let iso = ISO8601DateFormatter()
         while i < argv.count {
             let a = argv[i]
+            if a.hasPrefix("-") { options.given.append(a) }
             switch a {
             case "--json": options.json = true
             case "--last":
@@ -284,6 +297,14 @@ enum HistoryCLI {
         [r.cpuTime, r.energy, r.diskRead, r.diskWrite, r.networkIn, r.networkOut].contains { $0.sum > 0 }
     }
 
+    /// A folder as the recorder names it: absolute, symbolic links resolved, no trailing slash.
+    /// The input when it does not exist.
+    static func canonical(_ path: String) -> String {
+        guard let resolved = realpath(path, nil) else { return path }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
     static func receipt(_ reader: HistoryReader, _ o: Options) async throws {
         let subject: ReceiptSubject
         let title: String
@@ -294,8 +315,10 @@ enum HistoryCLI {
                     throw UsageError("No folder at \(path)")
                 }
             }
-            subject = .worktree(worktree)
-            title = worktree ?? "Not in a worktree"
+            // History names a worktree by its real path: "." or "api/" would match nothing.
+            let recorded = worktree.map(canonical)
+            subject = .worktree(recorded)
+            title = recorded ?? "Not in a worktree"
         } else if !o.owners.isEmpty {
             var ids = Set<OwnerID>()
             var names: [String] = []
@@ -314,7 +337,7 @@ enum HistoryCLI {
         let comparison = try await reader.receiptComparison(subject, in: o.range)
         // Nothing recorded for the subject is not a cost of zero.
         guard Self.recordedAnything(comparison.current) || Self.recordedAnything(comparison.previous) else {
-            throw UsageError("Nothing was recorded for \(title) in \(span(comparison.current.range))")
+            throw UsageError("Nothing was recorded for \(TopText.shortenHome(title)) in \(span(comparison.current.range))")
         }
         func figures(_ r: Receipt) -> [ReceiptOutput.Figure] {
             [("core time", "core-ns", r.cpuTime), ("energy", "nJ", r.energy), ("disk written", "B", r.diskWrite),
@@ -329,7 +352,7 @@ enum HistoryCLI {
                                                  peakMemoryExact: comparison.current.peakMemoryExact))
             return
         }
-        guard comparison.current.coveredSeconds > 0 else { return print("No history recorded for \(title) in \(span(o.range)).") }
+        guard comparison.current.coveredSeconds > 0 else { return print("No history recorded for \(TopText.shortenHome(title)) in \(span(o.range)).") }
         func cell(_ f: ReceiptFigure, _ text: (Int64) -> String) -> String {
             f.available ? (f.possiblyInOther > 0 ? "≈ " : "") + text(f.sum) : "—"
         }
@@ -341,7 +364,7 @@ enum HistoryCLI {
              r.networkIn.available && r.networkOut.available ? Format.diskBytes(UInt64(max(0, r.networkIn.sum + r.networkOut.sum))).text : "—",
              cell(r.diskWrite) { Format.diskBytes(UInt64(max(0, $0))).text }]
         }
-        print("Receipt for \(title): \(span(comparison.current.range))\n")
+        print("Receipt for \(TopText.shortenHome(title)): \(span(comparison.current.range))\n")
         var table = TextTable(columns: [.init(""), .init("THIS SPAN", align: .right), .init("SPAN BEFORE", align: .right)])
         let now = column(comparison.current), before = comparison.previous.coveredSeconds > 0 ? column(comparison.previous) : Array(repeating: "—", count: 6)
         for (i, label) in ["Duration", "Core time", "Peak memory", "Energy", "Transferred", "Written"].enumerated() {

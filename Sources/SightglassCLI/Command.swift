@@ -156,7 +156,18 @@ enum Commands {
         var energyWatts: Double
     }
 
-    /// Per-process CPU and memory over a measured window, for comparison with other tools.
+    /// Process rows in the order `--by` asks for, busiest first; ties fall back to CPU, then memory.
+    static func sorted(_ rows: [ProcessRow], by sort: Arguments.Sort) -> [ProcessRow] {
+        rows.sorted { a, b in
+            switch sort {
+            case .cpu: break
+            case .memory: if a.footprintBytes != b.footprintBytes { return a.footprintBytes > b.footprintBytes }
+            case .energy: if a.energyWatts != b.energyWatts { return a.energyWatts > b.energyWatts }
+            }
+            return a.cpu != b.cpu ? a.cpu > b.cpu : a.footprintBytes > b.footprintBytes
+        }
+    }
+
     static func processes(_ arguments: Arguments) async throws {
         let interval = arguments.interval ?? 2
         let source = SystemProcessSource()
@@ -176,8 +187,7 @@ enum Commands {
                               cpu: Double(p.cpuTimeNanoseconds - a.cpuTimeNanoseconds) / 1e9 / elapsed, footprintBytes: p.footprintBytes,
                               energyWatts: Double(p.energyNanojoules &- a.energyNanojoules) / 1e9 / elapsed)
         }
-        rows.sort { $0.cpu != $1.cpu ? $0.cpu > $1.cpu : $0.footprintBytes > $1.footprintBytes }
-        rows = Array(rows.prefix(arguments.count))
+        rows = Array(sorted(rows, by: arguments.sort).prefix(arguments.count))
         if arguments.json { return try printJSON(rows) }
         var table = TextTable(columns: [.init("PID", align: .right), .init("PROCESS", maxWidth: 30), .init("OWNER", maxWidth: 24),
                                         .init("CPU", align: .right), .init("MEM", align: .right)])
@@ -354,6 +364,11 @@ enum TopText {
                        String(w.processCount), w.path == nil ? "" : w.ownerNames.prefix(3).joined(separator: ", "),
                        w.path.map(shortenHome) ?? ""])
         }
+        // The same remainder row as the owners table, so the rows add up to the machine's total here too.
+        if let r = attribution.remainder {
+            table.add([Remainder.name, Text.cpu(r.cpu), Text.bytes(r.memoryBytes), Text.watts(r.energyWatts),
+                       String(attribution.unreadableProcessCount), "", ""])
+        }
         return table.render() + "\n\n" + footer(attribution)
     }
 
@@ -374,6 +389,9 @@ enum TopText {
 
     static func shortenHome(_ path: String) -> String {
         let home = NSHomeDirectory()
-        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+        // On a path-component boundary only: another account's "/Users/dev2" is not "~2".
+        guard home.count > 1 else { return path }
+        if path == home { return "~" }
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 }

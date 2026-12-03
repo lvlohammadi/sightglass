@@ -62,8 +62,17 @@ public enum DeveloperCLI {
           --json           Machine-readable output
         """
 
+        /// The options each command takes; any other is refused, not ignored.
+        static let applicable: [String: Set<String>] = [
+            "worktrees": ["--folder", "--exclude", "--size", "--json"],
+            "agents": ["--interval", "--json"],
+            "containers": ["--interval", "--json"],
+            "units": ["--duration", "--json"],
+        ]
+
         static func parse(_ argv: [String]) throws -> Options {
             var o = Options()
+            var given: [String] = []
             var i = 0
             func value(_ flag: String) throws -> String {
                 i += 1
@@ -72,14 +81,20 @@ public enum DeveloperCLI {
             }
             while i < argv.count {
                 let a = argv[i]
+                if a.hasPrefix("-") { given.append(a) }
                 switch a {
                 case "--json": o.json = true
                 case "--size": o.size = true
                 case "--folder":
                     let path = try value(a)
                     if let problem = CLIUsage.folderProblem(a, path) { throw Problem(message: problem) }
-                    o.folders.append(path)
-                case "--exclude": o.excluded.append(Paths.real(try value(a)))
+                    // Stored as validated: "~/x" is not a folder name the scan can open.
+                    o.folders.append((path as NSString).expandingTildeInPath)
+                case "--exclude":
+                    let path = try value(a)
+                    // An empty folder would contain every path and hide every worktree.
+                    guard !path.isEmpty else { throw Problem(message: "--exclude needs a folder, got an empty value") }
+                    o.excluded.append(Paths.real((path as NSString).expandingTildeInPath))
                 case "--duration":
                     let text = try value(a)
                     guard let d = Double(text), d >= 1, d <= 3600 else {
@@ -102,6 +117,9 @@ public enum DeveloperCLI {
                 i += 1
             }
             guard !o.command.isEmpty else { throw Problem(message: "No command") }
+            if let allowed = applicable[o.command], let extra = given.first(where: { !allowed.contains($0) }) {
+                throw Problem(message: "\(extra) does not apply to \(o.command)")
+            }
             return o
         }
     }
@@ -245,13 +263,23 @@ public enum DeveloperCLI {
         var classifier = OwnerClassifier()
         let owners = classifier.classify(secondSweep.processes).owners
         let window = ProcessWindow(previous: firstSweep, current: secondSweep, elapsedSeconds: elapsed)
+        // Apple's `container` has no socket: it is read through its own command, as the app does.
+        if let apple = AppleContainerRuntime() {
+            var state = apple.sample()
+            if state.error == nil, state.containers.contains(where: { $0.state == "running" }) {
+                // The first reading only starts the statistics read; this command waits for it.
+                apple.readStatistics()
+                state = apple.sample()
+            }
+            runtimes.append(state)
+        }
         for i in runtimes.indices {
             if let key = runtimes[i].endpoint.kind.ownerKey { runtimes[i].hostCost = window.hostCost(ownerKey: key, owners: owners) }
         }
 
         if o.json { return try printJSON(ContainersOutput(windowSeconds: elapsed, runtimes: runtimes)) }
         guard !runtimes.isEmpty else {
-            print("No container runtime found (Docker Desktop, OrbStack, Colima, Rancher Desktop or Podman).")
+            print("No container runtime found (Docker Desktop, OrbStack, Colima, Rancher Desktop, Podman or Apple container).")
             return
         }
         for r in runtimes {
@@ -353,7 +381,10 @@ public enum DeveloperCLI {
 
     static func shortenHome(_ path: String) -> String {
         let home = NSHomeDirectory()
-        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+        // On a path-component boundary only: another account's "/Users/dev2" is not "~2".
+        guard home.count > 1 else { return path }
+        if path == home { return "~" }
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 
     /// A plain aligned table.

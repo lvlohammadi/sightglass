@@ -42,6 +42,18 @@ import Testing
         #expect(throws: UsageError.self) { try Arguments.parse(["top", "--by", "luck"]) }
     }
 
+    /// An option another command takes is refused, never accepted and ignored.
+    @Test func optionsOfAnotherCommandAreRefused() throws {
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--count", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--worktrees"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["--by", "memory", "vitals"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["ports", "--interval", "2"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["ports", "--sample"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--worktrees", "--processes"]) }
+        #expect(try Arguments.parse(["ports", "--json"]).json)
+        #expect(try Arguments.parse(["top", "--worktrees", "--sample", "--interval", "1"]).worktrees)
+    }
+
     @Test func intervalIsBounded() throws {
         #expect(try Arguments.parse(["vitals", "--interval", "2.5"]).interval == 2.5)
         #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "600"]) }
@@ -97,6 +109,18 @@ import Testing
         let a = try Arguments.parse(["top", "--processes", "--json", "--interval", "5"])
         #expect(a.processes)
         #expect(a.interval == 5)
+    }
+
+    /// `top --processes --by memory` sorts by memory, as `top --by memory` does.
+    @Test func processRowsFollowTheSortKey() {
+        let rows = [
+            Commands.ProcessRow(pid: 1, name: "a", owner: "A", ownerKind: "app", cpu: 0.9, footprintBytes: 10, energyWatts: 0.2),
+            Commands.ProcessRow(pid: 2, name: "b", owner: "B", ownerKind: "app", cpu: 0.1, footprintBytes: 30, energyWatts: 0.1),
+            Commands.ProcessRow(pid: 3, name: "c", owner: "C", ownerKind: "app", cpu: 0.5, footprintBytes: 20, energyWatts: 0.3),
+        ]
+        #expect(Commands.sorted(rows, by: .cpu).map(\.pid) == [1, 3, 2])
+        #expect(Commands.sorted(rows, by: .memory).map(\.pid) == [2, 3, 1])
+        #expect(Commands.sorted(rows, by: .energy).map(\.pid) == [3, 1, 2])
     }
 }
 
@@ -198,6 +222,14 @@ import Testing
         #expect(DeveloperCLI.worktreeCell("/") == "—" && DeveloperCLI.worktreeCell(nil) == "—")
         #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
         #expect(Format.power(0.0002).text == "<1 mW")
+    }
+
+    /// `~` stands for the home folder itself, never for a folder whose name only starts like it.
+    @Test func homeIsShortenedOnAPathComponentBoundary() {
+        let home = NSHomeDirectory()
+        #expect(TopText.shortenHome(home) == "~")
+        #expect(TopText.shortenHome(home + "/code/app") == "~/code/app")
+        #expect(TopText.shortenHome(home + "2/code/app") == home + "2/code/app")
     }
 }
 

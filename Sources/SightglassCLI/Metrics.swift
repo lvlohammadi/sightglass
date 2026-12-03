@@ -37,18 +37,34 @@ public enum PrometheusText {
         out.gauge("sightglass_self_cpu_cores", "The monitor's own CPU use, in cores", s.selfCost.cpu)
 
         if let owners = s.attribution?.owners, !owners.isEmpty {
-            let shown = owners.prefix(50)
+            let shown = Array(owners.prefix(50))
+            let labelled = Array(zip(shown, labels(shown)))
             out.family("sightglass_owner_cpu_cores", "CPU use per owner (app, agent, runtime), in cores")
-            for o in shown { out.sample("sightglass_owner_cpu_cores", labels(o), o.cpu) }
+            for (o, l) in labelled { out.sample("sightglass_owner_cpu_cores", l, o.cpu) }
             out.family("sightglass_owner_memory_bytes", "Memory per owner")
-            for o in shown { out.sample("sightglass_owner_memory_bytes", labels(o), Double(o.memoryBytes)) }
+            for (o, l) in labelled { out.sample("sightglass_owner_memory_bytes", l, Double(o.memoryBytes)) }
             out.family("sightglass_owner_energy_watts", "CPU energy per owner")
-            for o in shown { out.sample("sightglass_owner_energy_watts", labels(o), o.energyWatts) }
+            for (o, l) in labelled { out.sample("sightglass_owner_energy_watts", l, o.energyWatts) }
         }
         return out.text
     }
 
     static func labels(_ o: OwnerUsage) -> [String: String] { ["kind": o.owner.id.kind.rawValue, "owner": o.owner.name] }
+
+    /// The labels of each owner, in order. Two owners can share a kind and a name (two binaries
+    /// called python3 at different paths); those also carry their `key`, because a scrape must
+    /// not hold two samples of one family with the same labels.
+    static func labels(_ owners: [OwnerUsage]) -> [[String: String]] {
+        let plain = owners.map { labels($0) }
+        var count: [[String: String]: Int] = [:]
+        for l in plain { count[l, default: 0] += 1 }
+        return zip(owners, plain).map { o, l in
+            guard count[l, default: 0] > 1 else { return l }
+            var distinct = l
+            distinct["key"] = TopText.shortenHome(o.owner.id.key)
+            return distinct
+        }
+    }
 
     /// Escapes a label value: backslash, double quote and newline.
     static func escape(_ value: String) -> String {

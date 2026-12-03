@@ -15,6 +15,18 @@ import Testing
         #expect(w.text.contains(#"c{kind="app",owner="A \"quoted\"\\name"} 2"#))
     }
 
+    /// Two owners with one kind and name are still two series: a scrape never repeats a label set.
+    @Test func ownersThatShareANameStayDistinct() {
+        let first = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: .process, key: "/usr/bin/python3"), name: "python3"))
+        let second = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: .process, key: "/opt/tools/bin/python3"), name: "python3"))
+        let other = OwnerUsage.empty(owner: Owner(id: OwnerID(kind: .app, key: "com.example.editor"), name: "Editor"))
+        let labels = PrometheusText.labels([first, second, other])
+        #expect(Set(labels).count == 3)
+        #expect(labels[0] == ["kind": "process", "owner": "python3", "key": "/usr/bin/python3"])
+        #expect(labels[1]["key"] == "/opt/tools/bin/python3")
+        #expect(labels[2] == ["kind": "app", "owner": "Editor"])
+    }
+
     @Test func serveNeedsMetricsAndAPort() throws {
         #expect(throws: UsageError.self) { try MetricsCLI.parse(["--port", "9464"]) }
         #expect(throws: UsageError.self) { try MetricsCLI.parse(["--metrics"]) }
