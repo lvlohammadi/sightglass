@@ -34,6 +34,16 @@ import Testing
         #expect(try MetricsCLI.parse(["--metrics", "--port", "9464"]) == .init(port: 9464))
     }
 
+    /// A query string after the path is still the metrics; another path that starts like it is not.
+    @Test func aQueryStringStillAsksForMetrics() {
+        #expect(MetricsServer.asksForMetrics("GET /metrics HTTP/1.1"))
+        #expect(MetricsServer.asksForMetrics("GET /metrics?x=1 HTTP/1.1"))
+        #expect(MetricsServer.asksForMetrics("GET /metrics"))
+        #expect(!MetricsServer.asksForMetrics("GET /metricsx HTTP/1.1"))
+        #expect(!MetricsServer.asksForMetrics("GET /metrics/x HTTP/1.1"))
+        #expect(!MetricsServer.asksForMetrics("POST /metrics HTTP/1.1"))
+    }
+
     @Test func servesMetricsOnLoopbackOnly() async throws {
         let server = try MetricsServer(port: 0) { "sightglass_test 1\n" }
         let port = try await server.start()
@@ -41,6 +51,8 @@ import Testing
         let (data, response) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/metrics")!)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
         #expect(String(decoding: data, as: UTF8.self) == "sightglass_test 1\n")
+        let (_, query) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/metrics?x=1")!)
+        #expect((query as? HTTPURLResponse)?.statusCode == 200)
         let (_, other) = try await URLSession.shared.data(from: URL(string: "http://127.0.0.1:\(port)/other")!)
         #expect((other as? HTTPURLResponse)?.statusCode == 404)
     }

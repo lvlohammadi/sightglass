@@ -140,6 +140,12 @@ public final class MetricsServer: @unchecked Sendable {
 
     public func stop() { listener.cancel() }
 
+    /// Whether a request line asks for the metrics: `GET /metrics`, with or without a query string
+    /// (a scraper may add parameters; they are ignored).
+    static func asksForMetrics(_ line: String) -> Bool {
+        line.hasPrefix("GET /metrics ") || line.hasPrefix("GET /metrics?") || line == "GET /metrics"
+    }
+
     private func handle(_ connection: NWConnection) {
         connection.start(queue: queue)
         connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { [body] data, _, _, _ in
@@ -147,7 +153,7 @@ public final class MetricsServer: @unchecked Sendable {
             let line = request.split(separator: "\r\n", maxSplits: 1).first.map(String.init) ?? ""
             Task {
                 let response: String
-                if line.hasPrefix("GET /metrics ") || line == "GET /metrics" {
+                if MetricsServer.asksForMetrics(line) {
                     let text = await body()
                     response = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n" + text
                 } else {
