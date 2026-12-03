@@ -7,6 +7,7 @@ import SwiftUI
 struct DeveloperArea: View {
     var model: AppModel
     @State private var vm: DeveloperViewModel
+    @Environment(\.isSnapshot) private var isSnapshot
 
     init(model: AppModel, feed: (any DeveloperFeed)? = nil) {
         self.model = model
@@ -14,8 +15,14 @@ struct DeveloperArea: View {
     }
 
     var body: some View {
-        DeveloperAreaContent(vm: vm, appModel: model)
-            .onAppear { vm.activate() }
+        // The window pads its content already.
+        DeveloperAreaContent(vm: vm, appModel: model, padded: false)
+            .onChange(of: model.settings.developer, initial: true) { _, settings in vm.settings = settings }
+            .onAppear {
+                // A render's fixed data never updates; it is not stale for that.
+                vm.watchesForStale = !isSnapshot
+                vm.activate()
+            }
             .onDisappear { vm.deactivate() }
     }
 }
@@ -30,30 +37,34 @@ struct DeveloperAreaContent: View {
     @Bindable var vm: DeveloperViewModel
     /// The app's model, for receipts with recorded figures; nil in previews and tests.
     var appModel: AppModel? = nil
+    /// The margin of a view drawn on its own (a render); false inside the window, which pads its content.
+    var padded = true
     @State var selection: DeveloperSelection?
     @State private var diskLoaded = false
 
     var body: some View {
-        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query)
+        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query, settings: vm.settings, clock: vm.agentClock)
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 SearchField(text: $vm.query).frame(maxWidth: 280)
                 Spacer()
-                if case .stale(let since) = vm.phase { Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn) }
+                if case .stale(let since) = vm.phase { Chip(text: String(localized: "stale since \(since.formatted(date: .omitted, time: .shortened))"), style: .warn) }
             }
             if let confirmation = vm.pendingConfirmation {
-                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } },
+                                 option: vm.pendingBranchOption)
                     .frame(maxWidth: 520)
             }
-            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            if let error = vm.lastError { ActionResultLine(text: error).frame(maxWidth: 520, alignment: .leading) }
             switch vm.phase {
             case .loading: QuietNote(text: String(localized: "Reading worktrees, agents and containers…"))
             case .unavailable(let reason): QuietNote(text: reason)
             case .ready, .stale:
                 HStack(alignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 18) {
-                        WorktreesTable(worktrees: rows.worktrees, selection: $selection, agents: rows.agents) { vm.pending = $0 }
-                        AgentCards(agents: rows.agents)
+                        WorktreesTable(worktrees: rows.worktrees, selection: $selection, agents: rows.agents, mainBranches: rows.mainBranches,
+                                       staleAge: vm.settings.staleWorktreeAge) { vm.pending = $0 }
+                        AgentCards(agents: rows.agents, states: rows.agentStates)
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
                         } request: { a in Task { await vm.request(a) } }
@@ -65,7 +76,8 @@ struct DeveloperAreaContent: View {
                                                 reclaimable: reclaimable)
                         }
                         WorkUnitsSection(running: rows.running, receipts: rows.receipts,
-                                         finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel)
+                                         finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel,
+                                         recent: vm.workUnitRows)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     // The detail opens only for a selection; until then the tables use the whole width.
@@ -74,8 +86,12 @@ struct DeveloperAreaContent: View {
                 .opacity({ if case .stale = vm.phase { 0.55 } else { 1 } }())
             }
         }
-        .padding(Tokens.Space.windowPad)
+        .padding(padded ? Tokens.Space.windowPad : 0)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        // A selection whose row is gone is dropped, so its detail does not come back with the row.
+        .onChange(of: rows.kept(selection)) { _, kept in
+            if kept != selection { selection = kept }
+        }
         // Runtime disk use: once the runtimes are known, then every minute while the area is open.
         .task(id: rows.runtimes.map(\.endpoint.resolvedPath)) {
             while !Task.isCancelled {
@@ -99,9 +115,15 @@ struct DeveloperAreaContent: View {
         switch selection {
         case .worktree(let path):
             if let w = rows.worktrees.first(where: { $0.path == path }) {
+                let busy = !w.activity.processes.isEmpty || rows.agents.contains { $0.worktree == w.path }
+                let branch = WorktreeRemoval.branchRemoved(with: w, removal: WorktreeRemoval.of(w, busy: busy), mainBranch: rows.mainBranches[w.repositoryRoot])
                 WorktreeDetail(worktree: w, agents: rows.agents, onRemove: { vm.pending = .removeWorktree(path: w.path, branch: w.branch) },
                                onRemoveDiscardingChanges: { vm.pending = .removeWorktreeDiscardingChanges(path: w.path, branch: w.branch,
-                                                                                                         changedFiles: w.changedFiles.value ?? 0) })
+                                                                                                         changedFiles: w.changedFiles.value ?? 0) },
+                               branchToRemove: branch,
+                               onRemoveWithBranch: { branch in
+                                   vm.pending = .removeWorktreeAndBranch(path: w.path, branch: branch, repositoryRoot: w.repositoryRoot)
+                               })
             }
         case .container(let id):
             if let c = rows.groups.flatMap(\.containers).first(where: { $0.id == id }),

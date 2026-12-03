@@ -103,6 +103,23 @@ import Testing
                                                   now: Date(timeIntervalSince1970: 1_795_888_510))
         #expect(activity == .estimated(.working))
         #expect(basis == "Claude Code's session file says \"busy\" (updated 10 s ago)")
+        // The moment Claude Code changed its status is when the state began.
+        let state = detector.inferred(tool: "claude-code", root: root, cpu: .unavailable("x"), window: window,
+                                      now: Date(timeIntervalSince1970: 1_795_888_510))
+        #expect(state.activity == .estimated(.working) && state.since == Date(timeIntervalSince1970: 1_795_888_500))
+        // A status time after now is no moment a state can have begun; the status still counts.
+        let early = detector.inferred(tool: "claude-code", root: root, cpu: .unavailable("x"), window: window,
+                                      now: Date(timeIntervalSince1970: 1_795_888_490))
+        #expect(early.activity == .estimated(.working) && early.since == nil)
+        // A file without the time gives the status only.
+        try tmp.write("200.json", #"{"pid":200,"procStart":"Sat Nov 28 17:53:43 2026","status":"waiting"}"#)
+        let untimed = detector.inferred(tool: "claude-code", root: root, cpu: .unavailable("x"), window: window,
+                                        now: Date(timeIntervalSince1970: 1_795_888_510))
+        #expect(untimed.activity == .estimated(.waiting) && untimed.since == nil)
+        // Inferred from CPU: no tool recorded when the state began.
+        let other = detector.inferred(tool: "codex", root: root, cpu: .measured(0.5), window: window,
+                                      now: Date(timeIntervalSince1970: 1_795_888_510))
+        #expect(other.activity == .estimated(.working) && other.since == nil)
     }
 }
 

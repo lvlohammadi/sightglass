@@ -38,12 +38,15 @@ public struct AgentSession: Sendable, Codable, Equatable, Identifiable {
     public var activity: Reading<AgentActivity>
     /// What `activity` rests on, in plain words.
     public var activityBasis: String
+    /// When the tool itself recorded that the state in `activity` began (Claude Code writes it
+    /// to its session file). Nil when the state is inferred from CPU, which has no such moment.
+    public var activitySince: Date?
 
     /// How many processes the session has.
     public var processCount: Int { pids.count }
 
     /// A value with every field given.
-    public init(id: String, tool: String, toolKey: String, pid: Int32, startedAt: Date, elapsedSeconds: Double, workingDirectory: String? = nil, worktree: String? = nil, pids: [Int32], cpu: Reading<Double>, memoryBytes: UInt64, energyWatts: Reading<Double>, cpuTimeSeconds: Double, activity: Reading<AgentActivity>, activityBasis: String) {
+    public init(id: String, tool: String, toolKey: String, pid: Int32, startedAt: Date, elapsedSeconds: Double, workingDirectory: String? = nil, worktree: String? = nil, pids: [Int32], cpu: Reading<Double>, memoryBytes: UInt64, energyWatts: Reading<Double>, cpuTimeSeconds: Double, activity: Reading<AgentActivity>, activityBasis: String, activitySince: Date? = nil) {
         self.id = id
         self.tool = tool
         self.toolKey = toolKey
@@ -59,6 +62,7 @@ public struct AgentSession: Sendable, Codable, Equatable, Identifiable {
         self.cpuTimeSeconds = cpuTimeSeconds
         self.activity = activity
         self.activityBasis = activityBasis
+        self.activitySince = activitySince
     }
 }
 
@@ -112,39 +116,50 @@ public struct AgentSessionDetector: Sendable {
             let cpu = window.cpu(pids)
             let cpuTime = pids.reduce(0.0) { $0 + Double(window.byPid[$1]?.cpuTimeNanoseconds ?? 0) / 1e9 }
             let worktree = root.workingDirectory.flatMap { resolver.worktree(for: $0)?.path }
-            let (activity, basis) = activity(tool: owner.id.key, root: root, cpu: cpu, window: window, now: now)
+            let state = inferred(tool: owner.id.key, root: root, cpu: cpu, window: window, now: now)
             sessions.append(AgentSession(
                 id: "\(owner.id.key):\(rootPid):\(root.startTimeMicroseconds)", tool: owner.name, toolKey: owner.id.key,
                 pid: rootPid, startedAt: startedAt, elapsedSeconds: elapsed, workingDirectory: root.workingDirectory,
                 worktree: worktree, pids: pids, cpu: cpu, memoryBytes: window.memory(pids),
-                energyWatts: window.energy(pids), cpuTimeSeconds: cpuTime, activity: activity, activityBasis: basis))
+                energyWatts: window.energy(pids), cpuTimeSeconds: cpuTime, activity: state.activity, activityBasis: state.basis,
+                activitySince: state.since))
         }
         return sessions.sorted { ($0.startedAt, $0.pid) < ($1.startedAt, $1.pid) }
     }
 
     func activity(tool: String, root: ProcessCounters, cpu: Reading<Double>, window: ProcessWindow,
                   now: Date) -> (Reading<AgentActivity>, String) {
+        let state = inferred(tool: tool, root: root, cpu: cpu, window: window, now: now)
+        return (state.activity, state.basis)
+    }
+
+    /// The activity, what it rests on, and when the tool recorded that the state began: the
+    /// moment Claude Code last changed its status, nil for a state inferred from CPU.
+    func inferred(tool: String, root: ProcessCounters, cpu: Reading<Double>, window: ProcessWindow,
+                  now: Date) -> (activity: Reading<AgentActivity>, basis: String, since: Date?) {
         if tool == "claude-code", let file = claudeSessions?.status(for: root.pid, startMicroseconds: root.startTimeMicroseconds) {
             let age = Int(max(0, now.timeIntervalSince(file.updatedAt)).rounded())
+            // A file without the time, or with one after now, gives the status but no moment.
+            let since: Date? = file.updatedAt.timeIntervalSince1970 > 0 && file.updatedAt <= now ? file.updatedAt : nil
             switch file.status {
             case "busy":
-                return (.estimated(.working), "Claude Code's session file says \"busy\" (updated \(age) s ago)")
+                return (.estimated(.working), "Claude Code's session file says \"busy\" (updated \(age) s ago)", since)
             case "waiting", "idle":
-                return (.estimated(.waiting), "Claude Code's session file says \"\(file.status)\" (updated \(age) s ago)")
+                return (.estimated(.waiting), "Claude Code's session file says \"\(file.status)\" (updated \(age) s ago)", since)
             default:
                 break
             }
         }
         guard let share = cpu.value else {
-            return (.unavailable(String(localized: "Needs two samples to see whether it is busy", bundle: .sightglass)), "CPU over a window, which needs two samples")
+            return (.unavailable(String(localized: "Needs two samples to see whether it is busy", bundle: .sightglass)), "CPU over a window, which needs two samples", nil)
         }
         let percent = String(format: "%.1f%%", share * 100)
         let threshold = String(format: "%.0f%%", workingCPUThreshold * 100)
         let seconds = String(format: "%.1f s", window.elapsedSeconds)
         if share >= workingCPUThreshold {
-            return (.estimated(.working), "Its processes used \(percent) of a core over \(seconds) (working at \(threshold) or more)")
+            return (.estimated(.working), "Its processes used \(percent) of a core over \(seconds) (working at \(threshold) or more)", nil)
         }
-        return (.estimated(.waiting), "Its processes used \(percent) of a core over \(seconds) (below \(threshold))")
+        return (.estimated(.waiting), "Its processes used \(percent) of a core over \(seconds) (below \(threshold))", nil)
     }
 }
 

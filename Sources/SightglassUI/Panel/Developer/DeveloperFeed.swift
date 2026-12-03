@@ -23,6 +23,9 @@ enum DeveloperAction: Equatable, Identifiable {
     /// A worktree git still lists although its folder is gone: `git worktree remove` run from the
     /// repository, which then only drops git's record of it.
     case removeMissingWorktree(path: String, repositoryRoot: String)
+    /// A clean, idle worktree and then its branch: `git worktree remove`, then `git branch -d`
+    /// from the repository. The safe delete only: git keeps a branch that is not fully merged.
+    case removeWorktreeAndBranch(path: String, branch: String, repositoryRoot: String)
     case quitProcess(pid: Int32, name: String, port: UInt16)
     /// The runtime's own prune command for one category; its output is streamed into the view.
     case prune(kind: PruneKind, runtime: ContainerRuntimeEndpoint, command: PruneCommand, reclaimable: String?)
@@ -43,6 +46,7 @@ enum DeveloperAction: Equatable, Identifiable {
         case .removeWorktree(let path, _): "remove:\(path)"
         case .removeWorktreeDiscardingChanges(let path, _, _): "remove-force:\(path)"
         case .removeMissingWorktree(let path, _): "remove-missing:\(path)"
+        case .removeWorktreeAndBranch(let path, _, _): "remove-with-branch:\(path)"
         case .quitProcess(let pid, _, _): "quit:\(pid)"
         case .prune(let kind, let runtime, _, _): "prune:\(kind.rawValue):\(runtime.resolvedPath)"
         }
@@ -81,7 +85,7 @@ extension DeveloperFeed {
     }
 
     func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] {
-        if runtime.kind == .appleContainer { throw CommandError("Apple container does not list the processes inside a container") }
+        if runtime.kind == .appleContainer { throw CommandError(String(localized: "Apple container does not list the processes inside a container")) }
         return try await Task.detached(priority: .utility) {
             try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(5)).processes(containerID)
         }.value
@@ -103,7 +107,7 @@ extension DeveloperFeed {
         await Task.detached(priority: .utility) {
             runtimes.map { r in
                 if r.kind == .appleContainer {
-                    return RuntimeDiskRow(runtime: r, disk: .unavailable("Apple container does not report its disk use"))
+                    return RuntimeDiskRow(runtime: r, disk: .unavailable(String(localized: "Apple container does not report its disk use")))
                 }
                 do { return RuntimeDiskRow(runtime: r, disk: .measured(try DockerClient(socketPath: r.socketPath, timeout: .seconds(60)).diskUsage())) }
                 catch { return RuntimeDiskRow(runtime: r, disk: .unavailable("\(error)")) }
@@ -116,6 +120,9 @@ extension DeveloperFeed {
 enum DeveloperEvent: Sendable {
     case update(DeveloperUpdate)
     case unavailable(String)
+    /// Nothing new as of this moment, from a feed that is still checking: the view model uses
+    /// it to notice that its values have stopped updating.
+    case idle(Date)
 }
 
 /// One update: the module's snapshot plus every listening port.
@@ -174,7 +181,7 @@ enum DeveloperActions {
         case .removeWorktree(let path, _), .removeWorktreeDiscardingChanges(let path, _, _):
             // Forced only after the two confirmations of the override; otherwise git refuses a
             // worktree with changes, and that refusal is shown.
-            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            guard let git = GitLocator.locate() else { throw CommandError(String(localized: "git is not installed")) }
             let force = action.needsSecondConfirmation ? ["--force"] : []
             let result = try SystemCommandRunner().run(git, ["-C", path, "worktree", "remove"] + force + [path],
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
@@ -182,17 +189,45 @@ enum DeveloperActions {
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
         case .removeMissingWorktree(let path, let repositoryRoot):
             // The worktree's own folder is gone, so git runs from the repository that lists it.
-            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            guard let git = GitLocator.locate() else { throw CommandError(String(localized: "git is not installed")) }
             let result = try SystemCommandRunner().run(git, ["-C", repositoryRoot, "worktree", "remove", path],
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
                                                        directory: nil, timeout: .seconds(30))
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
+        case .removeWorktreeAndBranch(let path, let branch, let repositoryRoot):
+            guard let git = GitLocator.locate() else { throw CommandError(String(localized: "git is not installed")) }
+            try removeWorktreeAndBranch(path: path, branch: branch, repositoryRoot: repositoryRoot, git: git, runner: SystemCommandRunner())
         case .quitProcess(let pid, _, _):
             guard kill(pid, SIGTERM) == 0 else { throw CommandError(String(cString: strerror(errno))) }
         case .prune(_, _, let command, _):
             // The views run prunes through the feed, to stream the output; this path only reports.
             let status = try await StreamingCommand.run(command.executable, command.arguments) { _ in }
-            guard status == 0 else { throw CommandError("\(command.displayString) exited with status \(status)") }
+            guard status == 0 else { throw CommandError(String(localized: "\(command.displayString) exited with status \(String(status))")) }
+        }
+    }
+}
+
+extension DeveloperActions {
+    /// The two git command lines of "Remove worktree and branch…", in the order they run. The
+    /// branch goes with `-d`, git's safe delete: never `-D`, and nothing here is ever forced.
+    static func worktreeAndBranchSteps(path: String, branch: String, repositoryRoot: String) -> [[String]] {
+        [["-C", path, "worktree", "remove", path], ["-C", repositoryRoot, "branch", "-d", branch]]
+    }
+
+    /// Removes the worktree, then asks git to delete its branch. When git refuses the worktree
+    /// nothing else runs. When git refuses the branch (not fully merged) the worktree is already
+    /// removed, and git's own message is thrown as the result; nothing is retried.
+    static func removeWorktreeAndBranch(path: String, branch: String, repositoryRoot: String, git: String,
+                                        runner: any CommandRunning) throws {
+        let steps = worktreeAndBranchSteps(path: path, branch: branch, repositoryRoot: repositoryRoot)
+        let environment = ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()]
+        let removed = try runner.run(git, steps[0], environment: environment, directory: nil, timeout: .seconds(30))
+        guard removed.status == 0 else { throw CommandError(String(decoding: removed.stderr, as: UTF8.self)) }
+        let deleted = try runner.run(git, steps[1], environment: environment, directory: nil, timeout: .seconds(30))
+        guard deleted.status == 0 else {
+            let said = String(decoding: deleted.stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let message = said.isEmpty ? String(localized: "git branch -d exited with status \(String(deleted.status))") : said
+            throw CommandError(String(localized: "The worktree was removed; git kept branch \(branch): \(message)"))
         }
     }
 }
@@ -262,18 +297,32 @@ final class DeveloperViewModel {
     /// After this long without an update the values are marked stale.
     @ObservationIgnored var staleAfter: TimeInterval = 10
     @ObservationIgnored private var lastUpdate: Date?
+    /// When the feed was last started: the wait for an update is counted from then at the
+    /// earliest, so values kept from an earlier opening are not stale the moment a view reopens.
+    @ObservationIgnored private var activatedAt: Date?
+    /// The last update of this activation, and the time between its last few updates.
+    @ObservationIgnored private var previousUpdate: Date?
+    @ObservationIgnored private var recentGaps: [TimeInterval] = []
+    /// False in renders, whose fixed data never updates and is not stale for that.
+    @ObservationIgnored var watchesForStale = true
+    /// When each agent session was first seen in its state, from the snapshots received.
+    @ObservationIgnored private(set) var agentClock = AgentStateClock()
 
     init(feed: any DeveloperFeed) { self.feed = feed }
 
     func activate() {
         guard task == nil else { return }
         isActive = true
+        activatedAt = Date()
+        previousUpdate = nil
+        recentGaps = []
         let stream = feed.snapshots()
         task = Task { [weak self] in
             for await event in stream {
                 switch event {
                 case .update(let update): self?.receive(update)
                 case .unavailable(let reason): self?.markUnavailable(reason)
+                case .idle(let now): self?.feedIsIdle(at: now)
                 }
             }
         }
@@ -293,18 +342,41 @@ final class DeveloperViewModel {
     }
 
     func receive(_ update: DeveloperUpdate, at now: Date = Date()) {
+        // Before `update` is set, so the rows drawn for it already have this snapshot's times.
+        agentClock.record(update.snapshot.agents, at: update.snapshot.takenAt)
         self.update = update
+        if let previous = previousUpdate, now > previous {
+            recentGaps = Array((recentGaps + [now.timeIntervalSince(previous)]).suffix(5))
+        }
+        previousUpdate = now
         lastUpdate = now
-        if !update.snapshot.finishedWorkUnits.isEmpty {
-            finishedUnits = Array((update.snapshot.finishedWorkUnits.reversed() + finishedUnits).prefix(100))
+        // A snapshot can arrive twice (what the store already held, then the stream's first
+        // delivery of it): a unit already kept is not listed again.
+        let kept = Set(finishedUnits.map(\.id))
+        let new = update.snapshot.finishedWorkUnits.filter { !kept.contains($0.id) }
+        if !new.isEmpty {
+            finishedUnits = Array((new.reversed() + finishedUnits).prefix(100))
         }
         phase = .ready
     }
 
-    /// Marks the values stale when no update came for `staleAfter` seconds.
+    /// How long without an update before the values are stale: `staleAfter`, or three times the
+    /// slowest of the last few reads where that is longer, so a Mac whose reads are slow is not
+    /// marked stale between two of them.
+    var staleThreshold: TimeInterval { max(staleAfter, 3 * (recentGaps.max() ?? 0)) }
+
+    /// Marks the values stale when no update came for `staleThreshold` seconds. The next
+    /// update makes them current again.
     func checkStale(now: Date = Date()) {
-        guard let last = lastUpdate, phase == .ready, now.timeIntervalSince(last) > staleAfter else { return }
+        guard let last = lastUpdate, phase == .ready else { return }
+        let waitingSince = max(last, activatedAt ?? last)
+        guard now.timeIntervalSince(waitingSince) > staleThreshold else { return }
         phase = .stale(since: last)
+    }
+
+    /// The feed looked and had nothing new: the moment to check how old the values are.
+    func feedIsIdle(at now: Date) {
+        if watchesForStale { checkStale(now: now) }
     }
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
@@ -312,7 +384,14 @@ final class DeveloperViewModel {
     /// The store behind the feed stopped refreshing at `since`.
     func markStale(since: Date) { phase = .stale(since: since) }
 
-    var rows: DeveloperRows { DeveloperRows(update: update, query: query) }
+    /// The owner's choices (Settings › Developer). The view that owns the model hands them over
+    /// and keeps them current; the panel and the area read them here, never from the defaults.
+    var settings = DeveloperSettings()
+
+    var rows: DeveloperRows { DeveloperRows(update: update, query: query, settings: settings, clock: agentClock) }
+
+    /// The finished builds, tests and installs as the recent list shows them, newest first.
+    var workUnitRows: [WorkUnitRow] { WorkUnitRow.rows(finishedUnits, query: query) }
 
     /// Asks for an action: destructive ones wait for `confirm()`, others run at once.
     func request(_ action: DeveloperAction) async {
@@ -359,6 +438,44 @@ final class DeveloperViewModel {
 
     func cancelPending() { pending = nil; firstStepAccepted = false }
 
+    /// The branch the pending worktree removal may delete as well, or nil when that is not
+    /// offered: decided from the worktree as the last snapshot has it, whatever the search shows.
+    var pendingBranch: (branch: String, repositoryRoot: String)? {
+        guard let pending else { return nil }
+        let path: String
+        switch pending {
+        case .removeWorktree(let p, _), .removeWorktreeAndBranch(let p, _, _): path = p
+        default: return nil
+        }
+        guard let row = DeveloperRows(update: update, query: "").worktrees.first(where: { $0.id == path }),
+              let branch = row.branchToRemove else { return nil }
+        return (branch, row.repositoryRoot)
+    }
+
+    /// Whether the pending removal also deletes the branch.
+    var pendingRemovesBranch: Bool { if case .some(.removeWorktreeAndBranch) = pending { true } else { false } }
+
+    /// Switches the pending removal between keeping its branch and deleting it. The card is
+    /// rebuilt from the new action, so both command lines are listed before anything runs.
+    func setPendingRemovesBranch(_ on: Bool) {
+        guard let pending, let offer = pendingBranch else { return }
+        switch pending {
+        case .removeWorktree(let path, _):
+            if on { self.pending = .removeWorktreeAndBranch(path: path, branch: offer.branch, repositoryRoot: offer.repositoryRoot) }
+        case .removeWorktreeAndBranch(let path, let branch, _):
+            if !on { self.pending = .removeWorktree(path: path, branch: branch) }
+        default:
+            break
+        }
+    }
+
+    /// The checkbox on a plain worktree removal's card: "Also delete branch …".
+    var pendingBranchOption: ConfirmationOption? {
+        guard let offer = pendingBranch else { return nil }
+        return ConfirmationOption(label: String(localized: "Also delete branch \(offer.branch)"), isOn: pendingRemovesBranch,
+                                  set: { [weak self] on in self?.setPendingRemovesBranch(on) })
+    }
+
     /// The command a prune ran and its output so far, streamed line by line.
     private(set) var pruneOutput: [String] = []
     private(set) var pruneRunning = false
@@ -379,7 +496,7 @@ final class DeveloperViewModel {
                 let status = try await feed.prune(command) { [weak self] line in Task { @MainActor in self?.pruneOutput.append(line) } }
                 // Lines are appended on the main actor; let them land before the status line.
                 await Task.yield()
-                pruneOutput.append(status == 0 ? "Done." : "Exited with status \(status).")
+                pruneOutput.append(status == 0 ? String(localized: "Done.") : String(localized: "Exited with status \(String(status))."))
                 lastError = nil
             } catch { lastError = "\(error)"; pruneOutput.append("\(error)") }
             await refreshDisk()
@@ -405,13 +522,20 @@ final class StoreDeveloperFeed: DeveloperFeed {
             let task = Task { @MainActor in
                 store.activate()
                 var delivered: Date?
+                var idleChecks = 0
                 while !Task.isCancelled {
                     if case .unavailable(let reason) = store.state { continuation.yield(.unavailable(reason)) }
                     if let value = store.value, let at = store.updatedAt, at != delivered {
                         delivered = at
+                        idleChecks = 0
                         let open = await Task.detached(priority: .utility) { ports.listeningPorts(includeUDP: false) }.value
                         DeveloperPortCache.latest = open
                         continuation.yield(.update(DeveloperUpdate(snapshot: value, ports: open)))
+                    } else {
+                        // This loop already looks twice a second; every fourth look without
+                        // news tells the view model, which then notices a read that hangs.
+                        idleChecks += 1
+                        if idleChecks % 4 == 0 { continuation.yield(.idle(Date())) }
                     }
                     // Checks the store's own timestamp; the store itself reads every 2 s.
                     try? await Task.sleep(for: .milliseconds(500))

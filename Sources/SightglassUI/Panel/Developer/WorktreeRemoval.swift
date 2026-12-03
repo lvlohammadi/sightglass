@@ -36,6 +36,24 @@ enum WorktreeRemoval: Equatable {
         }
     }
 
+    /// The branch "Remove worktree and branch…" would delete after the worktree, or nil when that
+    /// is not offered. Offered only for a plain removal (clean, idle, measured) of a worktree on a
+    /// branch that is neither the repository's default nor the one its main worktree has checked out.
+    static func branchRemoved(with worktree: Worktree, removal: WorktreeRemoval, mainBranch: String?) -> String? {
+        guard removal == .plain, let branch = worktree.branch, !worktree.isDefaultBranch,
+              branch != worktree.defaultBranch, branch != mainBranch else { return nil }
+        return branch
+    }
+
+    /// The branch each repository's main worktree has checked out, by repository root.
+    static func mainBranches(_ worktrees: [Worktree]) -> [String: String] {
+        var branches: [String: String] = [:]
+        for worktree in worktrees where worktree.isMain {
+            if let branch = worktree.branch { branches[worktree.repositoryRoot] = branch }
+        }
+        return branches
+    }
+
     /// Why removal is not offered, or nil when it is.
     var blockedReason: String? {
         if case .blocked(let reason) = self { reason } else { nil }

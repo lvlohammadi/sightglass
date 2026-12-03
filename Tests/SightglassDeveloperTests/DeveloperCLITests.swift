@@ -35,4 +35,14 @@ import Testing
         #expect(try DeveloperCLI.Options.parse(["containers", "--interval", "0.5"]).interval == 0.5)
         #expect(try DeveloperCLI.Options.parse(["units", "--duration", "5"]).duration == 5)
     }
+
+    /// `units --json` reports the time it watched, which is longer than the duration asked for
+    /// (the loop ends on the first sweep past it).
+    @Test func theUnitsWatchIsMeasuredOnTheClock() {
+        let clock = ManualClock()
+        let start = clock.now()
+        #expect(DeveloperCLI.watchedSeconds(since: start, clock: clock) == 0)
+        clock.advance(seconds: 10.5)
+        #expect(abs(DeveloperCLI.watchedSeconds(since: start, clock: clock) - 10.5) < 0.001)
+    }
 }

@@ -340,12 +340,14 @@ public enum DeveloperCLI {
             if clock.now().seconds(since: start) >= duration { break }
             try await Task.sleep(for: .seconds(1))
         }
+        // The time actually watched: the loop ends on the first sweep past `duration`, which is later than it.
+        let watched = watchedSeconds(since: start, clock: clock)
         let rows = finished.map { u -> UnitRow in
             let match = WorkUnitHistory.previous(similarTo: u, in: finished)
             return UnitRow(unit: u, previousSimilarRun: match?.unit.id, similarity: match?.similarity.rawValue)
         }
         tracker.stop()
-        if o.json { return try printJSON(UnitsOutput(watchedSeconds: duration, finished: rows, running: tracker.active)) }
+        if o.json { return try printJSON(UnitsOutput(watchedSeconds: watched, finished: rows, running: tracker.active)) }
         var t = Table(["KIND", "UNIT", "STATE", "DURATION", "PROCS", "WORKTREE", "SHAPE"], right: [3, 4])
         func add(_ u: WorkUnit, _ state: String) {
             let mark = u.certain ? "" : "≈"
@@ -358,6 +360,12 @@ public enum DeveloperCLI {
         guard !finished.isEmpty || !tracker.active.isEmpty else { print("No units of work in \(Int(duration)) s."); return }
         print(t.render())
         print("\n≈ heuristic match. ≤ end found by a sweep (an upper bound), not by the exit event. --json lists every process.")
+    }
+
+    /// Seconds from `start` to now on `clock`: what `units --json` reports as watched, measured
+    /// rather than the duration that was asked for.
+    static func watchedSeconds(since start: MonotonicTime, clock: any EngineClock) -> Double {
+        clock.now().seconds(since: start)
     }
 
     // MARK: helpers

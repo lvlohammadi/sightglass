@@ -9,6 +9,10 @@ struct WorktreeDetail: View {
     var onRemove: () -> Void
     /// The override: removal although the worktree has uncommitted changes (two confirmations).
     var onRemoveDiscardingChanges: (() -> Void)? = nil
+    /// The branch that may go with the worktree (`WorktreeRemoval.branchRemoved`); nil where that is not offered.
+    var branchToRemove: String? = nil
+    /// Asks for the removal that also deletes that branch (`git branch -d`).
+    var onRemoveWithBranch: ((String) -> Void)? = nil
     /// False where the detail already sits in a container of its own (a panel), so there is one border.
     var carded = true
     /// A breakdown already measured (renders, which run no tasks).
@@ -21,30 +25,30 @@ struct WorktreeDetail: View {
                 .padding(.horizontal, 4)
             Hairline()
             DetailFacts {
-                KeyValueRow(key: "Changed", value: Shown.from(worktree.changedFiles) { String($0) })
-                KeyValueRow(key: "Ahead / behind", value: Shown.from(worktree.ahead.combined(with: worktree.behind) { "↑\($0) ↓\($1)" }) { $0 })
-                KeyValueRow(key: "Merged", value: worktree.isDefaultBranch ? Shown(text: "default branch") : Shown.from(worktree.merged) { $0 ? "yes" : "no" })
+                KeyValueRow(key: String(localized: "Changed"), value: Shown.from(worktree.changedFiles) { String($0) })
+                KeyValueRow(key: String(localized: "Ahead / behind"), value: Shown.from(worktree.ahead.combined(with: worktree.behind) { "↑\($0) ↓\($1)" }) { $0 })
+                KeyValueRow(key: String(localized: "Merged"), value: worktree.isDefaultBranch ? Shown(text: String(localized: "default branch")) : Shown.from(worktree.merged) { $0 ? String(localized: "yes") : String(localized: "no") })
             }
             Hairline()
-            SectionTitle("Disk")
+            SectionTitle(String(localized: "Disk"))
             WorktreeDiskRows(worktree: worktree, initial: breakdown)
             Hairline()
-            SectionTitle("Processes")
+            SectionTitle(String(localized: "Processes"))
             if worktree.activity.processes.isEmpty { QuietNote(text: String(localized: "Nothing running here.")).padding(.horizontal, 4) }
             ProcessTreeRows(processes: worktree.activity.processes)
             if !worktree.activity.ports.isEmpty {
-                SectionTitle("Ports")
+                SectionTitle(String(localized: "Ports"))
                 PortChips(ports: worktree.activity.ports.map {
                     DeveloperRows.PortChip(id: $0.id, port: $0.port, process: $0.processName, pid: $0.pid, reachable: !$0.isLocalOnly, source: $0)
                 })
             }
             if !worktree.activity.containers.isEmpty {
-                SectionTitle("Containers")
+                SectionTitle(String(localized: "Containers"))
                 ForEach(worktree.activity.containers, id: \.id) { c in
                     HStack {
                         Text(c.name)
                         Spacer()
-                        Text(c.basis == "bind-mount" ? "≈ mounts a folder" : "compose").foregroundStyle(Tokens.Palette.text3)
+                        Text(c.basis == "bind-mount" ? String(localized: "≈ mounts a folder") : String(localized: "compose")).foregroundStyle(Tokens.Palette.text3)
                     }
                     .font(Tokens.Typography.small).padding(.horizontal, 4)
                 }
@@ -58,9 +62,14 @@ struct WorktreeDetail: View {
             let reason = removalBlocked
             Button("Remove worktree…", role: .destructive, action: onRemove)
                 .disabled(reason != nil)
-                .help(reason ?? "Lists what will be removed before anything happens")
+                .help(reason ?? String(localized: "Lists what will be removed before anything happens"))
                 .padding(.horizontal, 4)
             if let reason { Text(reason).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).padding(.horizontal, 4) }
+            if reason == nil, let branchToRemove, let onRemoveWithBranch {
+                Button("Remove worktree and branch…", role: .destructive) { onRemoveWithBranch(branchToRemove) }
+                    .font(Tokens.Typography.small).padding(.horizontal, 4)
+                    .help("Runs git branch -d after the worktree is removed; git keeps a branch that is not fully merged")
+            }
             if overridable, let onRemoveDiscardingChanges {
                 Button("Remove with uncommitted changes…", role: .destructive, action: onRemoveDiscardingChanges)
                     .font(Tokens.Typography.small).padding(.horizontal, 4)
@@ -79,11 +88,11 @@ struct WorktreeDetail: View {
 
     /// Why removal is not offered, or nil when it is.
     var removalBlocked: String? {
-        if worktree.isMain { return "The main worktree holds the repository" }
-        guard let changed = worktree.changedFiles.value, !worktree.changedFiles.isEstimated else { return "Changes not read yet" }
-        if changed > 0 { return "Has uncommitted changes" }
-        if !worktree.activity.processes.isEmpty || agents.contains(where: { $0.worktree == worktree.path }) { return "Something is running in it" }
-        if worktree.isLocked { return "Locked" }
+        if worktree.isMain { return String(localized: "The main worktree holds the repository") }
+        guard let changed = worktree.changedFiles.value, !worktree.changedFiles.isEstimated else { return String(localized: "Changes not read yet") }
+        if changed > 0 { return String(localized: "Has uncommitted changes") }
+        if !worktree.activity.processes.isEmpty || agents.contains(where: { $0.worktree == worktree.path }) { return String(localized: "Something is running in it") }
+        if worktree.isLocked { return String(localized: "Locked") }
         return nil
     }
 }
@@ -113,32 +122,32 @@ struct ContainerDetail: View {
             Text(container.image ?? "").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3).padding(.horizontal, 4)
             Hairline()
             DetailFacts {
-                KeyValueRow(key: "State", value: Shown(text: container.statusText ?? container.state))
-                KeyValueRow(key: "CPU", value: Shown.from(f?.cpuPercent ?? .unavailable(container.figuresUnavailableReason ?? ""), unit: "%") { Format.cpuPercent($0 / 100) },
-                            note: "of one VM CPU")
-                KeyValueRow(key: "Memory", value: .bytes(f?.memoryUsedBytes ?? missing))
+                KeyValueRow(key: String(localized: "State"), value: Shown(text: container.statusText ?? container.state))
+                KeyValueRow(key: String(localized: "CPU"), value: Shown.from(f?.cpuPercent ?? .unavailable(container.figuresUnavailableReason ?? ""), unit: "%") { Format.cpuPercent($0 / 100) },
+                            note: String(localized: "of one VM CPU"))
+                KeyValueRow(key: String(localized: "Memory"), value: .bytes(f?.memoryUsedBytes ?? missing))
                 // Without a limit of its own, the ceiling the runtime reports is the VM's memory.
-                KeyValueRow(key: container.limits?.memoryBytes == nil ? "VM memory" : "Limit", value: .bytes(f?.memoryLimitBytes ?? missing))
-                KeyValueRow(key: "Net in / out", value: Shown.from((f?.networkReceivedBytes ?? missing).combined(with: f?.networkSentBytes ?? missing) {
+                KeyValueRow(key: container.limits?.memoryBytes == nil ? String(localized: "VM memory") : String(localized: "Limit"), value: .bytes(f?.memoryLimitBytes ?? missing))
+                KeyValueRow(key: String(localized: "Net in / out"), value: Shown.from((f?.networkReceivedBytes ?? missing).combined(with: f?.networkSentBytes ?? missing) {
                     "\(Format.diskBytes($0).text) / \(Format.diskBytes($1).text)" }) { $0 })
-                KeyValueRow(key: "Disk read / write", value: Shown.from((f?.blockReadBytes ?? missing).combined(with: f?.blockWrittenBytes ?? missing) {
+                KeyValueRow(key: String(localized: "Disk read / write"), value: Shown.from((f?.blockReadBytes ?? missing).combined(with: f?.blockWrittenBytes ?? missing) {
                     "\(Format.diskBytes($0).text) / \(Format.diskBytes($1).text)" }) { $0 })
-                KeyValueRow(key: "Processes", value: Shown.from(f?.pids ?? .unavailable(container.figuresUnavailableReason ?? "")) { String($0) })
-                KeyValueRow(key: "Restarts", value: Shown.from(container.restartCount) { String($0) })
+                KeyValueRow(key: String(localized: "Processes"), value: Shown.from(f?.pids ?? .unavailable(container.figuresUnavailableReason ?? "")) { String($0) })
+                KeyValueRow(key: String(localized: "Restarts"), value: Shown.from(container.restartCount) { String($0) })
             }
             Hairline()
             DetailFacts {
-                KeyValueRow(key: "Memory limit", value: container.limits?.memoryBytes.map { Shown.bytes(.measured($0)) } ?? Shown(text: "none"))
-                KeyValueRow(key: "CPU limit", value: container.limits?.cpus.map { Shown(text: Format.fixed($0, decimals: 2), unit: "CPUs") } ?? Shown(text: "none"))
-                KeyValueRow(key: "Restart policy", value: Shown(text: container.limits?.restartPolicy ?? "no"))
+                KeyValueRow(key: String(localized: "Memory limit"), value: container.limits?.memoryBytes.map { Shown.bytes(.measured($0)) } ?? Shown(text: String(localized: "none")))
+                KeyValueRow(key: String(localized: "CPU limit"), value: container.limits?.cpus.map { Shown(text: Format.fixed($0, decimals: 2), unit: "CPUs") } ?? Shown(text: String(localized: "none")))
+                KeyValueRow(key: String(localized: "Restart policy"), value: Shown(text: container.limits?.restartPolicy ?? "no"))
             }
             Hairline()
             if !container.ports.isEmpty {
-                SectionTitle("Ports")
+                SectionTitle(String(localized: "Ports"))
                 ForEach(container.ports, id: \.self) { Text($0.dockerText).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4) }
             }
             if !container.bindSources.isEmpty {
-                SectionTitle("Mounts")
+                SectionTitle(String(localized: "Mounts"))
                 ForEach(container.bindSources, id: \.self) { Text(DeveloperRows.shortPath($0)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4) }
             }
             HStack(spacing: 6) {
@@ -176,12 +185,12 @@ struct ContainerProcessList: View {
 
     init(read: (@Sendable () async throws -> [ContainerProcess])?, initial: [ContainerProcess]? = nil) {
         self.read = read
-        _list = State(initialValue: initial.map { .measured($0) } ?? .unavailable("Reading…"))
+        _list = State(initialValue: initial.map { .measured($0) } ?? .unavailable(String(localized: "Reading…")))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Processes inside")
+            SectionTitle(String(localized: "Processes inside"))
             switch list {
             case .measured(let ps), .estimated(let ps):
                 if ps.isEmpty { QuietNote(text: String(localized: "None listed.")) }
@@ -201,7 +210,7 @@ struct ContainerProcessList: View {
         }
         .task {
             guard let read else {
-                if case .unavailable = list { list = .unavailable("Listed in the Developer window") }
+                if case .unavailable = list { list = .unavailable(String(localized: "Listed in the Developer window")) }
                 return
             }
             do { list = .measured(try await read()) } catch { list = .unavailable("\(error)") }
@@ -223,12 +232,12 @@ struct LogTail: View {
 
     init(read: (@Sendable () async throws -> [String])?, initial: [String]? = nil) {
         self.read = read
-        _lines = State(initialValue: initial.map { .measured($0) } ?? .unavailable("Reading…"))
+        _lines = State(initialValue: initial.map { .measured($0) } ?? .unavailable(String(localized: "Reading…")))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Log")
+            SectionTitle(String(localized: "Log"))
             switch lines {
             case .measured(let l), .estimated(let l):
                 if l.isEmpty { QuietNote(text: String(localized: "No output.")) } else if snapshot {
@@ -253,7 +262,7 @@ struct LogTail: View {
         }
         .task {
             guard let read else {
-                if case .unavailable = lines { lines = .unavailable("The log is read in the Developer window") }
+                if case .unavailable = lines { lines = .unavailable(String(localized: "The log is read in the Developer window")) }
                 return
             }
             while !Task.isCancelled {

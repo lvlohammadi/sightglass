@@ -25,6 +25,9 @@ final class AppSettings {
     var cpuScale: CPUScale { didSet { save() } }
     /// How much is read and recorded while nobody is looking (`PerformancePolicy`).
     var performanceMode: PerformanceMode { didSet { save() } }
+    /// The Developer module's choices (Settings › Developer): its panel's sections and rows,
+    /// the worktree order, and the stale and waiting thresholds.
+    var developer: DeveloperSettings { didSet { save() } }
 
     private let defaults: UserDefaults
     private static let itemsKey = "menuBarItems"
@@ -73,6 +76,7 @@ final class AppSettings {
         glyphOnly = defaults.bool(forKey: Self.glyphKey)
         cpuScale = defaults.string(forKey: Self.scaleKey).flatMap(CPUScale.init(rawValue:)) ?? .oneCore
         performanceMode = defaults.string(forKey: Self.modeKey).flatMap(PerformanceMode.init(rawValue:)) ?? .efficient
+        developer = DeveloperSettings(defaults: defaults)
     }
 
     /// The refresh the menu bar items actually use: in Efficient mode at least 3 s (owner's
@@ -107,5 +111,6 @@ final class AppSettings {
         defaults.set(glyphOnly, forKey: Self.glyphKey)
         defaults.set(cpuScale.rawValue, forKey: Self.scaleKey)
         defaults.set(performanceMode.rawValue, forKey: Self.modeKey)
+        developer.save(to: defaults)
     }
 }

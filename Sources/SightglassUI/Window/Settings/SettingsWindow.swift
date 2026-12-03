@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The Settings sections, in sidebar order (DESIGN.md 8.2, PRD 7.10).
 enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
-    case general, menuBar, appearance, performance, privacy, notifications, history, about
+    case general, menuBar, appearance, performance, developer, privacy, notifications, history, about
 
     var id: String { rawValue }
 
@@ -16,6 +16,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         case .menuBar: String(localized: "Menu bar")
         case .appearance: String(localized: "Appearance")
         case .performance: String(localized: "Performance")
+        case .developer: String(localized: "Developer")
         case .privacy: String(localized: "Privacy")
         case .notifications: String(localized: "Notifications")
         case .history: String(localized: "History")
@@ -29,6 +30,7 @@ enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
         case .menuBar: "menubar.rectangle"
         case .appearance: "paintpalette"
         case .performance: "gauge.with.needle"
+        case .developer: "chevron.left.forwardslash.chevron.right"
         case .privacy: "lock.shield"
         case .notifications: "bell"
         case .history: "clock.arrow.circlepath"
@@ -78,6 +80,7 @@ struct SettingsRoot: View {
         case .menuBar: MenuBarSettings(settings: settings, expanded: expanded)
         case .appearance: AppearanceSettings(settings: settings)
         case .performance: PerformanceSettings(settings: settings, rates: .shared, effective: effective)
+        case .developer: DeveloperSettingsView(settings: settings)
         case .privacy: PrivacySettingsView(connections: .shared, permissions: .shared)
         case .notifications: NotificationSettings(permissions: .shared)
         case .history: HistorySettingsView(history: .shared)

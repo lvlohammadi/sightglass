@@ -19,9 +19,9 @@ struct Confirmation: Equatable {
         if runtime.kind == .appleContainer {
             let commands = verb == "restart" ? ["\(runtime.socketPath) stop \(id)", "\(runtime.socketPath) start \(id)"]
                 : ["\(runtime.socketPath) \(verb) \(id)"]
-            return commands + ["on \(runtime.kind.displayName)"]
+            return commands + [String(localized: "on \(runtime.kind.displayName)")]
         }
-        return ["POST /containers/\(String(id.prefix(12)))/\(verb)", "on \(runtime.kind.displayName)"]
+        return ["POST /containers/\(String(id.prefix(12)))/\(verb)", String(localized: "on \(runtime.kind.displayName)")]
     }
 
     /// The confirmation for a developer action.
@@ -29,42 +29,55 @@ struct Confirmation: Equatable {
         switch action {
         case .startContainer(let id, let name, let runtime):
             Confirmation(title: String(localized: "Start \(name)?"), lines: Self.request("start", id: id, runtime: runtime),
-                         total: nil, verb: "Start", irreversible: false)
+                         total: nil, verb: String(localized: "Start"), irreversible: false)
         case .restartContainer(let id, let name, let runtime):
             Confirmation(title: String(localized: "Restart \(name)?"), lines: Self.request("restart", id: id, runtime: runtime),
-                         total: nil, verb: "Restart", irreversible: false)
+                         total: nil, verb: String(localized: "Restart"), irreversible: false)
         case .stopContainer(let id, let name, let runtime):
             Confirmation(title: String(localized: "Stop \(name)?"), lines: Self.request("stop", id: id, runtime: runtime),
-                         total: nil, verb: "Stop", irreversible: false)
+                         total: nil, verb: String(localized: "Stop"), irreversible: false)
         case .removeWorktree(let path, let branch):
-            Confirmation(title: String(localized: "Remove worktree?"), lines: ["git worktree remove \(path)", "Branch \(branch ?? "—") is kept"],
-                         total: nil, verb: "Remove", irreversible: true)
+            Confirmation(title: String(localized: "Remove worktree?"), lines: ["git worktree remove \(path)", String(localized: "Branch \(branch ?? "—") is kept")],
+                         total: nil, verb: String(localized: "Remove"), irreversible: true)
         case .removeWorktreeDiscardingChanges(let path, let branch, _):
             Confirmation(title: String(localized: "Remove worktree with uncommitted changes?"),
-                         lines: ["git worktree remove --force \(path)", "Its uncommitted changes are deleted with it", "Branch \(branch ?? "—") is kept"],
-                         total: nil, verb: "Continue…", irreversible: true)
+                         lines: ["git worktree remove --force \(path)", String(localized: "Its uncommitted changes are deleted with it"), String(localized: "Branch \(branch ?? "—") is kept")],
+                         total: nil, verb: String(localized: "Continue…"), irreversible: true)
         case .removeMissingWorktree(let path, let repositoryRoot):
             Confirmation(title: String(localized: "Remove missing worktree?"),
-                         lines: ["git -C \(repositoryRoot) worktree remove \(path)", "Its folder is already gone; only git's record of it is removed"],
-                         total: nil, verb: "Remove", irreversible: true)
+                         lines: ["git -C \(repositoryRoot) worktree remove \(path)", String(localized: "Its folder is already gone; only git's record of it is removed")],
+                         total: nil, verb: String(localized: "Remove"), irreversible: true)
+        case .removeWorktreeAndBranch(let path, let branch, let repositoryRoot):
+            Confirmation(title: String(localized: "Remove worktree and branch?"),
+                         lines: ["git worktree remove \(path)", "git -C \(repositoryRoot) branch -d \(branch)",
+                                 String(localized: "Git deletes the branch only if it is fully merged; otherwise the branch is kept")],
+                         total: nil, verb: String(localized: "Remove"), irreversible: true)
         case .prune(let kind, let runtime, let command, let reclaimable):
             Confirmation(title: String(localized: "Clean \(kind.title.lowercased()) in \(runtime.kind.displayName)?"),
-                         lines: [command.displayString, "The runtime decides what is unused; its output is shown as it runs"],
-                         total: reclaimable.map { "Frees up to \($0)" }, verb: "Clean", irreversible: true)
+                         lines: [command.displayString, String(localized: "The runtime decides what is unused; its output is shown as it runs")],
+                         total: reclaimable.map { String(localized: "Frees up to \($0)") }, verb: String(localized: "Clean"), irreversible: true)
         case .quitProcess(let pid, let name, let port):
-            Confirmation(title: String(localized: "Quit \(name)?"), lines: ["kill -TERM \(pid)", "Frees port \(port)"], total: nil, verb: "Quit", irreversible: false)
+            Confirmation(title: String(localized: "Quit \(name)?"), lines: ["kill -TERM \(pid)", String(localized: "Frees port \(String(port))")], total: nil, verb: String(localized: "Quit"), irreversible: false)
         }
     }
 
     /// The second card of an override, or nil when the action has one card.
     static func second(_ action: DeveloperAction) -> Confirmation? {
         guard case .removeWorktreeDiscardingChanges(let path, _, let changed) = action else { return nil }
-        let files = changed == 1 ? "1 changed file" : "\(changed) changed files"
+        let files = changed == 1 ? String(localized: "1 changed file") : String(localized: "\(changed) changed files")
         return Confirmation(title: String(localized: "Delete \(files) for good?"),
-                            lines: ["\(files) in \(DeveloperRows.shortPath(path)) are not committed anywhere.",
-                                    "They cannot be recovered after the worktree is removed."],
-                            total: nil, verb: "Delete \(files) and remove", irreversible: true)
+                            lines: [String(localized: "\(files) in \(DeveloperRows.shortPath(path)) are not committed anywhere."),
+                                    String(localized: "They cannot be recovered after the worktree is removed.")],
+                            total: nil, verb: String(localized: "Delete \(files) and remove"), irreversible: true)
     }
+}
+
+/// A choice the card offers before it is confirmed, as a checkbox. Changing it changes the
+/// action, so the lines above it always list what would run.
+struct ConfirmationOption {
+    var label: String
+    var isOn: Bool
+    var set: (Bool) -> Void
 }
 
 /// The card itself, shown in place of the list it came from.
@@ -72,6 +85,8 @@ struct ConfirmationCard: View {
     var confirmation: Confirmation
     var onCancel: () -> Void
     var onConfirm: () -> Void
+    /// Nil for a confirmation with nothing to choose.
+    var option: ConfirmationOption? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -85,6 +100,10 @@ struct ConfirmationCard: View {
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Tokens.Palette.card, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+            if let option {
+                Toggle(option.label, isOn: Binding(get: { option.isOn }, set: { on in option.set(on) }))
+                    .toggleStyle(.visibleCheckbox).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text1)
+            }
             HStack {
                 if let total = confirmation.total { Text(total).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text1) }
                 if confirmation.irreversible { Chip(text: String(localized: "Cannot be undone"), style: .warn) }
@@ -98,5 +117,22 @@ struct ConfirmationCard: View {
         .card(radius: 12)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(confirmation.title)
+    }
+}
+
+/// What the last action answered when it did not go through: the tool's own message, wrapped to
+/// the width it is given. (A chip keeps its text on one line, and a git message is long enough
+/// to widen the panel.)
+struct ActionResultLine: View {
+    var text: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Tokens.Palette.crit)
+                .accessibilityHidden(true)
+            Text(text).foregroundStyle(Tokens.Palette.crit)
+                .lineLimit(5).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 4)
     }
 }
