@@ -160,6 +160,10 @@ public struct QualityReport: Sendable, Codable, Equatable {
     public var rounds: Int
     /// Why the public target has no figures: its name could not be looked up. Nil otherwise.
     public var publicTargetError: String?
+    /// Why the last probe to the router could not be sent (`ProbeResult.error`); nil when it was.
+    public var routerProbeError: String?
+    /// Why the last probe to the public target could not be sent; nil when it was.
+    public var publicProbeError: String?
 }
 
 /// Runs the probe rounds and keeps the last hour.
@@ -278,6 +282,7 @@ public actor QualityMonitor {
             publicStats: publicProbes.isEmpty ? nil : QualityStats(publicProbes),
             publicPathInterface: path?.interface, publicPathIsTunnel: path?.isTunnel ?? false,
             dnsSeconds: lookups.filter { $0.host == lookups.last?.host }.compactMap(\.seconds), drops: detector.events, paused: pauseReason,
-            rounds: rounds.count, publicTargetError: unresolved ? lookupError : nil)
+            rounds: rounds.count, publicTargetError: unresolved ? lookupError : nil,
+            routerProbeError: routerProbes.last?.error, publicProbeError: publicProbes.last?.error)
     }
 }

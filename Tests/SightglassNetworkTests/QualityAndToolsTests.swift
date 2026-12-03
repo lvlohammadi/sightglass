@@ -182,6 +182,29 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(lines[3] == "\(NetworkText.dash) \(reason)")
     }
 
+    @Test func probesThatCouldNotBeSentShowTheReason() {
+        let address = IPAddress("192.168.1.1")!
+        func unsent(_ error: String) -> ProbeResult {
+            ProbeResult(target: address, sentAt: Date(), sequence: 1, roundTrip: nil, ttl: nil, error: error)
+        }
+        func report(_ probes: [ProbeResult]) -> QualityReport {
+            QualityReport(router: address, routerStats: QualityStats(probes), publicTarget: nil, publicAddress: nil, publicStats: nil,
+                          publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [], drops: [], paused: nil, rounds: probes.count,
+                          routerProbeError: probes.last?.error)
+        }
+        // No echo socket: nothing was probed, so no count of 0 and no rating, only why.
+        let blocked = "\(ICMPProbe.notAvailable) (Operation not permitted)"
+        var lines = NetworkText.quality(report([unsent(blocked), unsent(blocked)])).split(separator: "\n").map(String.init)
+        #expect(lines[1].hasPrefix("router 192.168.1.1"))
+        #expect(!lines[1].contains("unknown") && !lines[1].dropFirst("router 192.168.1.1".count).contains("0"))
+        #expect(lines[2] == "router 192.168.1.1: \(NetworkText.dash) \(blocked)")
+        // The link is down: every probe is lost, and the reason says why.
+        let refused = "The echo request could not be sent (Network is unreachable)"
+        lines = NetworkText.quality(report([unsent(refused), unsent(refused)])).split(separator: "\n").map(String.init)
+        #expect(lines[1].contains("100%") && lines[1].hasSuffix("down"))
+        #expect(lines[2] == "router 192.168.1.1: \(NetworkText.dash) \(refused)")
+    }
+
     @Test func probeRoundsArePausedInLowPowerMode() async {
         let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true), router: { nil }, route: { _ in nil }, lowPower: { true })
         let round = await monitor.runRound()
