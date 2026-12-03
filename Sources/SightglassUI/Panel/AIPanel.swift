@@ -236,7 +236,7 @@ struct AIModelsSection: View {
         let loaded = m.loaded.value == true
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Circle().fill(loaded ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
+                loadMark(ModelLoadMark.of(m.loaded))
                 Text(m.name).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
                 Text(server.name).foregroundStyle(Tokens.Palette.text3)
                 Spacer()
@@ -267,6 +267,43 @@ struct AIModelsSection: View {
         }
         .font(.system(size: 12))
         .padding(.horizontal, 4)
+    }
+
+    /// The row's state mark: a green dot when loaded, a grey one when not, and a dash with
+    /// the reason when the server does not say (never the "not loaded" dot).
+    private func loadMark(_ mark: ModelLoadMark) -> some View {
+        Group {
+            switch mark {
+            case .loaded: Circle().fill(Tokens.Palette.ok)
+            case .notLoaded: Circle().fill(Tokens.Palette.text3)
+            case .unknown(let reason): InlineValue(shown: .dash(reason)).fixedSize()
+            }
+        }
+        .frame(width: 7, height: 7)
+        .help(mark.label)
+        .accessibilityElement()
+        .accessibilityLabel(mark.label)
+    }
+}
+
+/// What a local model's row shows for "is it loaded": yes, no, or not reported by its server.
+enum ModelLoadMark: Equatable {
+    case loaded, notLoaded, unknown(String)
+
+    static func of(_ loaded: Reading<Bool>) -> ModelLoadMark {
+        switch loaded {
+        case .measured(let on), .estimated(let on): on ? .loaded : .notLoaded
+        case .unavailable(let reason): .unknown(reason)
+        }
+    }
+
+    /// The mark's tooltip and what VoiceOver says for it.
+    var label: String {
+        switch self {
+        case .loaded: String(localized: "Loaded")
+        case .notLoaded: String(localized: "Not loaded")
+        case .unknown(let reason): reason.isEmpty ? String(localized: "Not known whether it is loaded") : reason
+        }
     }
 }
 
