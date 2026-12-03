@@ -95,12 +95,11 @@ struct PowerPanel: View {
                         QuietNote(text: String(localized: "Measuring energy per app…"))
                     } else {
                         let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
-                        let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
                         ForEach(rows) { o in
                             ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power) {
                                 OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
                                          fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
-                                         trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
+                                         trailingNote: share(o, of: b?.systemPowerWatts.value), trend: .energy)
                                     .help("CPU energy of this owner's processes")
                             }
                         }
@@ -162,9 +161,15 @@ struct PowerPanel: View {
 
     private func adapterText(_ b: BatteryVitals) -> Shown { .adapter(b) }
 
-    private func share(_ o: OwnerUsage, of total: Double) -> (String, Chip.Style)? {
-        guard let w = o.energyWatts.value, total > 0 else { return nil }
-        return ("\(Format.percent(w / total))%", .plain)
+    private func share(_ o: OwnerUsage, of systemPower: Double?) -> (String, Chip.Style)? {
+        Self.share(o.energyWatts.value, ofSystemPower: systemPower).map { ($0, Chip.Style.plain) }
+    }
+
+    /// An owner's share of system power, "12%". None when system power is unavailable: a share
+    /// of the listed rows' sum would look the same and mean something else.
+    static func share(_ watts: Double?, ofSystemPower total: Double?) -> String? {
+        guard let watts, let total, total > 0 else { return nil }
+        return "\(Format.percent(watts / total))%"
     }
 
     private func subtitle(_ b: BatteryVitals?, _ t: ThermalVitals?) -> String {
