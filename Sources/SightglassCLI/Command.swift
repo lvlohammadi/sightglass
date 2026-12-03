@@ -364,6 +364,11 @@ enum TopText {
                        String(w.processCount), w.path == nil ? "" : w.ownerNames.prefix(3).joined(separator: ", "),
                        w.path.map(shortenHome) ?? ""])
         }
+        // The same remainder row as the owners table, so the rows add up to the machine's total here too.
+        if let r = attribution.remainder {
+            table.add([Remainder.name, Text.cpu(r.cpu), Text.bytes(r.memoryBytes), Text.watts(r.energyWatts),
+                       String(attribution.unreadableProcessCount), "", ""])
+        }
         return table.render() + "\n\n" + footer(attribution)
     }
 

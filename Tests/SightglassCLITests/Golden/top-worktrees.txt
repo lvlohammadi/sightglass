@@ -1,5 +1,6 @@
-WORKTREE            CPU      MEM  ENERGY  PROCS  OWNERS  PATH
-Not in a worktree  590%  29.1 GB  10.6 W    503
+WORKTREE                           CPU      MEM  ENERGY  PROCS  OWNERS  PATH
+Not in a worktree                 590%  29.1 GB  10.6 W    503
+Other users and ended processes  ≈510%        —       —    175
 
 busy 1100% (11.00 cores) · 54% of CPU activity attributed · 678 processes, 175 not readable without elevated access · window 2.17 s
 CPU is a share of one core (100% = one core busy). Rows plus the remainder add up to the machine's total.
