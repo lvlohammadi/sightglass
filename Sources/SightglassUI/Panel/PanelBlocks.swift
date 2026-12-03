@@ -383,7 +383,8 @@ private struct AIFacts: View {
     var body: some View {
         let a = model.ai.value
         Group {
-            KeyValueRow(key: String(localized: "Model servers"), value: a.map { Shown(text: "\($0.models?.servers.count ?? 0)") } ?? .dash("Reading"))
+            // The servers are nil until their first read: a dash until then, not "0".
+            KeyValueRow(key: String(localized: "Model servers"), value: a.flatMap { $0.models }.map { Shown(text: "\($0.servers.count)") } ?? .dash("Reading"))
             KeyValueRow(key: String(localized: "Coding tools"), value: a.map { Shown(text: "\($0.usage.filter(\.installed).count)") } ?? .dash("Reading"))
         }
         .onAppear { model.ai.activate() }
