@@ -194,7 +194,8 @@ private struct GraphBlockView: View {
     static func series(_ s: GraphSeries, history h: VitalsHistory, total: Double, cores: Double)
         -> ([Double?], Double?, Double, (Double) -> String) {
         let percent: (Double) -> String = { "\(Format.percent($0))%" }
-        let rate: (Double) -> String = { Format.rate(bytesPerSecond: $0).text + "/s" }
+        // `Format.rate` already carries the unit with its "/s".
+        let rate: (Double) -> String = { Format.rate(bytesPerSecond: $0).text }
         switch s {
         case .cpu: return (h.cpuTotal, 1, 1 / cores, percent)
         case .gpu: return (h.gpu, 1, 1, percent)
