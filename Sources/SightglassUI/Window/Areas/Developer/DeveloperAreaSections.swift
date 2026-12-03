@@ -328,6 +328,9 @@ struct WorkUnitsSection: View {
     /// figures recorded in history (core time, memory, energy, bytes), as the panel's Recent work does.
     var finished: [WorkUnit] = []
     var appModel: AppModel? = nil
+    /// The finished units as the recent list shows them, newest first: outcome, duration, and
+    /// the comparison with the run of the same command before.
+    var recent: [WorkUnitRow] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Builds, tests and installs")
@@ -342,6 +345,11 @@ struct WorkUnitsSection: View {
                 .font(Tokens.Typography.small).padding(.horizontal, 10)
             }
             if running.isEmpty && receipts.isEmpty { EmptyLine(text: String(localized: "No builds, tests or installs since this view opened.")) }
+            if !recent.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(recent) { WorkUnitLine(row: $0).padding(.horizontal, 6) }
+                }
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
                 if let appModel {
                     ForEach(recordedUnits) { RecordedReceiptCard(unit: $0, model: appModel) }

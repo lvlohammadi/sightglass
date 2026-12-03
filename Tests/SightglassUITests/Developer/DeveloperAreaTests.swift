@@ -27,9 +27,17 @@ import Testing
 
     @Test func receivingAccumulatesFinishedUnits() {
         let vm = DeveloperViewModel(feed: PreviewDeveloperFeed())
+        // The same snapshot again (what the store held, then the stream's first delivery of it):
+        // a unit is one run, so it is kept once.
         vm.receive(DeveloperPreviewData.update)
         vm.receive(DeveloperPreviewData.update)
-        #expect(vm.finishedUnits.count == 8 && vm.finishedUnits.first?.id == "u4")
+        #expect(vm.finishedUnits.map(\.id) == ["u4", "u3", "u2", "u1"])
+        // Units that finish later are added in front.
+        var next = DeveloperPreviewData.update
+        next.snapshot.finishedWorkUnits = [DeveloperPreviewData.unit("u5", .test, ["swift", "test"], worktree: "/Users/dev/shop-wt/search",
+                                                                     start: -30, seconds: 12, processes: 4)]
+        vm.receive(next)
+        #expect(vm.finishedUnits.count == 5 && vm.finishedUnits.first?.id == "u5")
     }
 
     @Test func removalIsGuarded() throws {

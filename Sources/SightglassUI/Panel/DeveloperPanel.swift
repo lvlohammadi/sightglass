@@ -43,7 +43,7 @@ struct DeveloperPanel: View {
                 .padding(.horizontal, Look.current.panelPadding)
                 .padding(.bottom, 8)
             if trailing {
-                DeveloperWorkUnits(vm: vm, appModel: model)
+                DeveloperWorkUnits(vm: vm, appModel: model) { coordinator?.openInWindow(.developer) }
                     .padding([.horizontal, .bottom], Look.current.panelPadding)
             }
         }
@@ -165,7 +165,7 @@ struct DeveloperPanelContent: View {
             case .worktrees: worktreesSection(rows)
             case .containers: containersSection(rows)
             case .ports: portsSection(rows)
-            case .workUnits: DeveloperWorkUnits(vm: vm, appModel: appModel)
+            case .workUnits: DeveloperWorkUnits(vm: vm, appModel: appModel) { openArea(.developer) }
             }
         }
     }
@@ -275,13 +275,24 @@ struct DeveloperPanelContent: View {
     }
 }
 
-/// Builds and test runs in the panel: with the app's model, the receipts of the newest two.
+/// Builds and test runs in the panel: the recent list (outcome, duration, and the comparison
+/// with the run before) and, with the app's model, the receipts of the newest two.
 struct DeveloperWorkUnits: View {
     var vm: DeveloperViewModel
     /// Nil in renders and tests, which have no recorded history to read receipts from.
     var appModel: AppModel? = nil
+    /// Opens the Developer area, where the whole list is.
+    var openArea: () -> Void = {}
 
     var body: some View {
+        let recent = DeveloperRows.limited(vm.workUnitRows, to: vm.settings.rowLimit(.workUnits))
+        if !recent.shown.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(DeveloperSection.workUnits.title)
+                ForEach(recent.shown) { WorkUnitLine(row: $0) }
+                if recent.more > 0 { MoreLine(count: recent.more, action: openArea) }
+            }
+        }
         if let appModel {
             // The view model keeps the units finished while the panel is open; one snapshot only
             // carries those of its own two seconds.

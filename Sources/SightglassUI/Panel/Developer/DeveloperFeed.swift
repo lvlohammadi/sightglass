@@ -327,8 +327,12 @@ final class DeveloperViewModel {
     func receive(_ update: DeveloperUpdate, at now: Date = Date()) {
         self.update = update
         lastUpdate = now
-        if !update.snapshot.finishedWorkUnits.isEmpty {
-            finishedUnits = Array((update.snapshot.finishedWorkUnits.reversed() + finishedUnits).prefix(100))
+        // A snapshot can arrive twice (what the store already held, then the stream's first
+        // delivery of it): a unit already kept is not listed again.
+        let kept = Set(finishedUnits.map(\.id))
+        let new = update.snapshot.finishedWorkUnits.filter { !kept.contains($0.id) }
+        if !new.isEmpty {
+            finishedUnits = Array((new.reversed() + finishedUnits).prefix(100))
         }
         phase = .ready
     }
@@ -349,6 +353,9 @@ final class DeveloperViewModel {
     var settings = DeveloperSettings()
 
     var rows: DeveloperRows { DeveloperRows(update: update, query: query, settings: settings) }
+
+    /// The finished builds, tests and installs as the recent list shows them, newest first.
+    var workUnitRows: [WorkUnitRow] { WorkUnitRow.rows(finishedUnits, query: query) }
 
     /// Asks for an action: destructive ones wait for `confirm()`, others run at once.
     func request(_ action: DeveloperAction) async {

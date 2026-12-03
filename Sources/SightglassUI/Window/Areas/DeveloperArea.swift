@@ -68,7 +68,8 @@ struct DeveloperAreaContent: View {
                                                 reclaimable: reclaimable)
                         }
                         WorkUnitsSection(running: rows.running, receipts: rows.receipts,
-                                         finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel)
+                                         finished: vm.finishedUnits.filter { u in rows.receipts.contains { $0.id == u.id } }, appModel: appModel,
+                                         recent: vm.workUnitRows)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     // The detail opens only for a selection; until then the tables use the whole width.
