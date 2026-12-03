@@ -25,8 +25,9 @@ private func freshDefaults() -> UserDefaults {
         // The four sections in the module panels' order, builds and tests under them.
         #expect(settings.panelLayout(base: .standard(.developer)) == all)
         // And the rows are the rows without any settings.
-        let plain = DeveloperRows(update: DeveloperPreviewData.update, query: "")
-        let withDefaults = DeveloperRows(update: DeveloperPreviewData.update, query: "", settings: settings)
+        // One moment for both, so an age cannot tick over between them.
+        let plain = DeveloperRows(update: DeveloperPreviewData.update, query: "", now: DeveloperPreviewData.now)
+        let withDefaults = DeveloperRows(update: DeveloperPreviewData.update, query: "", settings: settings, now: DeveloperPreviewData.now)
         #expect(withDefaults.worktrees == plain.worktrees && withDefaults.hiddenCleanWorktrees == 0)
         #expect(AppSettings(defaults: freshDefaults()).developer == DeveloperSettings())
     }

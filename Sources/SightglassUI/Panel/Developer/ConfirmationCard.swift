@@ -37,11 +37,11 @@ struct Confirmation: Equatable {
             Confirmation(title: String(localized: "Stop \(name)?"), lines: Self.request("stop", id: id, runtime: runtime),
                          total: nil, verb: String(localized: "Stop"), irreversible: false)
         case .removeWorktree(let path, let branch):
-            Confirmation(title: String(localized: "Remove worktree?"), lines: ["git worktree remove \(path)", String(localized: "Branch \(branch ?? "—") is kept")],
+            Confirmation(title: String(localized: "Remove worktree?"), lines: ["git -C \(path) worktree remove \(path)", String(localized: "Branch \(branch ?? "—") is kept")],
                          total: nil, verb: String(localized: "Remove"), irreversible: true)
         case .removeWorktreeDiscardingChanges(let path, let branch, _):
             Confirmation(title: String(localized: "Remove worktree with uncommitted changes?"),
-                         lines: ["git worktree remove --force \(path)", String(localized: "Its uncommitted changes are deleted with it"), String(localized: "Branch \(branch ?? "—") is kept")],
+                         lines: ["git -C \(path) worktree remove --force \(path)", String(localized: "Its uncommitted changes are deleted with it"), String(localized: "Branch \(branch ?? "—") is kept")],
                          total: nil, verb: String(localized: "Continue…"), irreversible: true)
         case .removeMissingWorktree(let path, let repositoryRoot):
             Confirmation(title: String(localized: "Remove missing worktree?"),
@@ -49,7 +49,7 @@ struct Confirmation: Equatable {
                          total: nil, verb: String(localized: "Remove"), irreversible: true)
         case .removeWorktreeAndBranch(let path, let branch, let repositoryRoot):
             Confirmation(title: String(localized: "Remove worktree and branch?"),
-                         lines: ["git worktree remove \(path)", "git -C \(repositoryRoot) branch -d \(branch)",
+                         lines: ["git -C \(path) worktree remove \(path)", "git -C \(repositoryRoot) branch -d \(branch)",
                                  String(localized: "Git deletes the branch only if it is fully merged; otherwise the branch is kept")],
                          total: nil, verb: String(localized: "Remove"), irreversible: true)
         case .prune(let kind, let runtime, let command, let reclaimable):

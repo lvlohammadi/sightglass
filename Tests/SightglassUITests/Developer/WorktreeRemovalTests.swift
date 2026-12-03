@@ -55,7 +55,7 @@ import Testing
         await vm.confirm()
         #expect(vm.pendingConfirmation?.title == "Delete 3 changed files for good?")
         vm.pending = .removeWorktreeDiscardingChanges(path: "/Users/dev/shop-wt/b", branch: "feat/b", changedFiles: 1)
-        #expect(vm.pendingConfirmation?.lines.first == "git worktree remove --force /Users/dev/shop-wt/b")
+        #expect(vm.pendingConfirmation?.lines.first == "git -C /Users/dev/shop-wt/b worktree remove --force /Users/dev/shop-wt/b")
         await vm.confirm()
         #expect(feed.actions.isEmpty && vm.pendingConfirmation?.title == "Delete 1 changed file for good?")
         await vm.confirm()

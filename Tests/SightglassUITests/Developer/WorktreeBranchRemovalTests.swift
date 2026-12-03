@@ -85,7 +85,7 @@ private final class ScriptedGit: CommandRunning {
         let action = DeveloperAction.removeWorktreeAndBranch(path: path, branch: "feat/old", repositoryRoot: root)
         let card = Confirmation.of(action)
         #expect(card.title == "Remove worktree and branch?" && card.irreversible && card.verb == "Remove")
-        #expect(Array(card.lines.prefix(2)) == ["git worktree remove /Users/dev/shop-wt/old", "git -C /Users/dev/shop branch -d feat/old"])
+        #expect(Array(card.lines.prefix(2)) == ["git -C /Users/dev/shop-wt/old worktree remove /Users/dev/shop-wt/old", "git -C /Users/dev/shop branch -d feat/old"])
         #expect(action.needsConfirmation && !action.needsSecondConfirmation && Confirmation.second(action) == nil)
         #expect(action.id != DeveloperAction.removeWorktree(path: path, branch: "feat/old").id)
         let steps = DeveloperActions.worktreeAndBranchSteps(path: path, branch: "feat/old", repositoryRoot: root)
