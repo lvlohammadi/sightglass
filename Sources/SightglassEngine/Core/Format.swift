@@ -40,9 +40,10 @@ public enum Format {
     public static func bytes(_ bytes: UInt64) -> Quantity {
         let b = Double(bytes)
         let kb = 1024.0, mb = kb * 1024, gb = mb * 1024, tb = gb * 1024
-        if b >= tb { return Quantity(value: trimmed(b / tb), unit: "TB") }
-        if b >= gb { return Quantity(value: trimmed(b / gb), unit: "GB") }
-        if b >= mb { return Quantity(value: String(Int((b / mb).rounded())), unit: "MB") }
+        // Each unit starts where the one below would round up to 1024 of itself: never "1024 MB".
+        if b >= tb - gb / 2 { return Quantity(value: trimmed(b / tb), unit: "TB") }
+        if b >= gb - mb / 2 { return Quantity(value: trimmed(b / gb), unit: "GB") }
+        if b >= mb - kb / 2 { return Quantity(value: String(Int((b / mb).rounded())), unit: "MB") }
         if b >= kb { return Quantity(value: String(Int((b / kb).rounded())), unit: "KB") }
         return Quantity(value: String(bytes), unit: "B")
     }
@@ -50,9 +51,10 @@ public enum Format {
     /// Storage capacity, decimal units as Finder reports them (1 GB = 10⁹ bytes).
     public static func diskBytes(_ bytes: UInt64) -> Quantity {
         let b = Double(bytes)
-        if b >= 1e12 { return Quantity(value: trimmed(b / 1e12), unit: "TB") }
-        if b >= 1e9 { return Quantity(value: trimmed(b / 1e9), unit: "GB") }
-        if b >= 1e6 { return Quantity(value: String(Int((b / 1e6).rounded())), unit: "MB") }
+        // Each unit starts where the one below would round up to 1000 of itself: never "1000 MB".
+        if b >= 999.5e9 { return Quantity(value: trimmed(b / 1e12), unit: "TB") }
+        if b >= 999.5e6 { return Quantity(value: trimmed(b / 1e9), unit: "GB") }
+        if b >= 999.5e3 { return Quantity(value: String(Int((b / 1e6).rounded())), unit: "MB") }
         if b >= 1e3 { return Quantity(value: String(Int((b / 1e3).rounded())), unit: "KB") }
         return Quantity(value: String(bytes), unit: "B")
     }
@@ -61,8 +63,9 @@ public enum Format {
     /// decimal below, and "<0.1 KB/s" for a trickle, never "0 KB/s" for a non-zero rate.
     public static func rate(bytesPerSecond: Double) -> Quantity {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return Quantity(value: "—", unit: "") }
-        if bytesPerSecond >= 1e9 { return Quantity(value: trimmed(bytesPerSecond / 1e9), unit: "GB/s") }
-        if bytesPerSecond >= 1e6 { return Quantity(value: trimmed(bytesPerSecond / 1e6), unit: "MB/s") }
+        // Each unit starts where the one below would round up to 1000 of itself: never "1000 KB/s".
+        if bytesPerSecond >= 999.5e6 { return Quantity(value: trimmed(bytesPerSecond / 1e9), unit: "GB/s") }
+        if bytesPerSecond >= 999.5e3 { return Quantity(value: trimmed(bytesPerSecond / 1e6), unit: "MB/s") }
         let kb = bytesPerSecond / 1e3
         if kb >= 9.95 { return Quantity(value: String(Int(kb.rounded())), unit: "KB/s") }
         let text = fixed(kb, decimals: 1)

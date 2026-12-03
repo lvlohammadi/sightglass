@@ -128,6 +128,20 @@ import Testing
         #expect(Format.rate(bytesPerSecond: 0) == Format.Quantity(value: "0", unit: "KB/s"))
     }
 
+    @Test func aValueThatRoundsUpToTheNextUnitUsesIt() {
+        #expect(Format.bytes(1_073_741_823) == Format.Quantity(value: "1", unit: "GB"))          // never "1024 MB"
+        #expect(Format.bytes(1_048_575) == Format.Quantity(value: "1", unit: "MB"))              // never "1024 KB"
+        #expect(Format.bytes(1_099_511_627_775) == Format.Quantity(value: "1", unit: "TB"))      // never "1024 GB"
+        #expect(Format.bytes(1_073_741_824 - 1_048_576) == Format.Quantity(value: "1023", unit: "MB"))
+        #expect(Format.diskBytes(999_700_000) == Format.Quantity(value: "1", unit: "GB"))        // never "1000 MB"
+        #expect(Format.diskBytes(999_700) == Format.Quantity(value: "1", unit: "MB"))
+        #expect(Format.diskBytes(999_700_000_000) == Format.Quantity(value: "1", unit: "TB"))
+        #expect(Format.diskBytes(999_400_000) == Format.Quantity(value: "999", unit: "MB"))
+        #expect(Format.rate(bytesPerSecond: 999_700) == Format.Quantity(value: "1", unit: "MB/s"))   // never "1000 KB/s"
+        #expect(Format.rate(bytesPerSecond: 999_700_000) == Format.Quantity(value: "1", unit: "GB/s"))
+        #expect(Format.rate(bytesPerSecond: 999_400) == Format.Quantity(value: "999", unit: "KB/s"))
+    }
+
     @Test func powerUsesMilliwattsBelowOneWatt() {
         #expect(Format.power(14.23) == Format.Quantity(value: "14.2", unit: "W"))
         #expect(Format.power(1) == Format.Quantity(value: "1.0", unit: "W"))
