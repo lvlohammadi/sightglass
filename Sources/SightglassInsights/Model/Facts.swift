@@ -43,6 +43,8 @@ public enum FactUnit: String, Sendable, Codable, CaseIterable {
     case diskBytesPerDay
     /// Network or disk traffic, decimal units.
     case transferBytes
+    /// Network or disk throughput in bytes per second, decimal units ("2.4 MB/s").
+    case transferRate
     /// Power.
     case watts
     /// Energy.
@@ -108,6 +110,7 @@ public enum FactFormat {
         case .cores: return Format.fixed(value, decimals: 1) + " cores"
         case .bytes: return signed(value) { Format.bytes($0).text }
         case .diskBytes, .transferBytes: return signed(value) { Format.diskBytes($0).text }
+        case .transferRate: return Format.rate(bytesPerSecond: value).text
         case .bytesPerHour: return signed(value) { Format.bytes($0).text } + "/h"
         case .diskBytesPerDay: return signed(value) { Format.diskBytes($0).text } + "/day"
         case .watts: return Format.power(max(0, value)).text
