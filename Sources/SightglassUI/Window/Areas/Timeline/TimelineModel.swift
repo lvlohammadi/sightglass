@@ -405,10 +405,13 @@ final class TimelineViewModel {
             let loaded = try await TimelineLoader.load(history, range: range, end: now())
             data = loaded
             loadedAt = now()
+            // A playhead the range no longer holds (a shorter range was chosen, or the range moved
+            // on) would be drawn clamped to an edge, at a moment it is not: it goes back to now.
+            if let playhead, playhead < loaded.range.start || playhead > loaded.range.end { releasePlayhead() }
             phase = loaded.isEmpty ? .empty("No history recorded in the last \(range.rawValue)") : .ready
             applyFocus()
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 

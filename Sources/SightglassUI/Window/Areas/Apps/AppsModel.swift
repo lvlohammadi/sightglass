@@ -298,7 +298,7 @@ final class AppsViewModel {
             inspectorPhase = h.cpu.allSatisfy({ $0 == nil }) && h.memory.allSatisfy({ $0 == nil })
                 ? .empty(String(localized: "No recorded history for \(owner.name) in the last hour")) : .ready
         } catch {
-            inspectorPhase = .unavailable(String(describing: error))
+            inspectorPhase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 
