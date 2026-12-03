@@ -32,7 +32,9 @@ struct DiskPanel: View {
                     SectionTitle(title: String(localized: "Activity")) {
                         HStack(spacing: 4) {
                             Text("Read \(Shown.rate(d?.readBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.disk)
-                            Text("· Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
+                            // The dot is its own text, so a right-to-left layout keeps it between the two.
+                            Text(verbatim: "·").foregroundStyle(Tokens.Palette.text2)
+                            Text("Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
                         }
                         .font(Tokens.Typography.small).monospacedDigit()
                     }
