@@ -23,28 +23,52 @@ public struct ProcessWindow: Sendable {
     static let needsWindow = "Needs two samples"
 
     /// Share of one core the processes used over the window. A process that started
-    /// inside the window counts from zero, as its whole CPU time falls inside it.
+    /// inside the window counts from zero, as its whole CPU time falls inside it. An older
+    /// process the earlier sweep did not read has no baseline and is left out: counting it
+    /// from zero would charge its whole lifetime to this window.
     public func cpu(_ pids: [Int32]) -> Reading<Double> {
-        guard previous != nil, elapsedSeconds > 0 else { return .unavailable(Self.needsWindow) }
+        guard let previous, elapsedSeconds > 0 else { return .unavailable(Self.needsWindow) }
         var nanoseconds: UInt64 = 0
+        var present = 0, counted = 0
         for pid in pids {
             guard let p = byPid[pid] else { continue }
-            let start = before[p.key]?.cpuTimeNanoseconds ?? 0
+            present += 1
+            let start: UInt64
+            if let earlier = before[p.key] {
+                start = earlier.cpuTimeNanoseconds
+            } else if p.startTimeMicroseconds >= previous.takenAtMicroseconds {
+                start = 0
+            } else {
+                continue
+            }
+            counted += 1
             if p.cpuTimeNanoseconds >= start { nanoseconds += p.cpuTimeNanoseconds - start }
         }
+        if present > 0, counted == 0 { return .unavailable(Self.needsWindow) }
         return .measured(Double(nanoseconds) / 1e9 / elapsedSeconds)
     }
 
     /// Watts over the window from the per-process energy counter.
     public func energy(_ pids: [Int32]) -> Reading<Double> {
         if let reason = current.energyUnavailableReason { return .unavailable(reason) }
-        guard previous != nil, elapsedSeconds > 0 else { return .unavailable(Self.needsWindow) }
+        guard let previous, elapsedSeconds > 0 else { return .unavailable(Self.needsWindow) }
         var nanojoules: UInt64 = 0
+        var present = 0, counted = 0
         for pid in pids {
             guard let p = byPid[pid] else { continue }
-            let start = before[p.key]?.energyNanojoules ?? 0
+            present += 1
+            let start: UInt64
+            if let earlier = before[p.key] {
+                start = earlier.energyNanojoules
+            } else if p.startTimeMicroseconds >= previous.takenAtMicroseconds {
+                start = 0
+            } else {
+                continue
+            }
+            counted += 1
             if p.energyNanojoules >= start { nanojoules += p.energyNanojoules - start }
         }
+        if present > 0, counted == 0 { return .unavailable(Self.needsWindow) }
         return .measured(Double(nanojoules) / 1e9 / elapsedSeconds)
     }
 

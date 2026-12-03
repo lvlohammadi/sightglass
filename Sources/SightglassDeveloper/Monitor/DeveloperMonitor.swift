@@ -145,6 +145,8 @@ public actor DeveloperMonitor {
     public func setFolders(_ folders: [String]) {
         guard folders != configuration.folders else { return }
         configuration.folders = folders
+        // The repositories found under the old folders go with them; the next scan finds the new ones.
+        folderRoots = []
         lastFolderScan = nil
         lastGit = nil
     }

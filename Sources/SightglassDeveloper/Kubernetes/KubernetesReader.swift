@@ -89,7 +89,14 @@ public struct KubernetesReader: Sendable {
     public static func isLocal(_ server: String) -> Bool {
         guard let host = URL(string: server)?.host?.lowercased() else { return false }
         return ["localhost", "127.0.0.1", "::1", "[::1]", "kubernetes.docker.internal", "host.docker.internal"].contains(host)
-            || host.hasSuffix(".localhost") || host.hasPrefix("127.")
+            || host.hasSuffix(".localhost") || isLoopbackIPv4(host)
+    }
+
+    /// True for `127.x.y.z` written as four decimal numbers. A name that merely starts with
+    /// "127." (such as `127.example.com`) is another machine.
+    static func isLoopbackIPv4(_ host: String) -> Bool {
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count == 4 && parts.allSatisfy { UInt8($0) != nil } && parts[0] == "127"
     }
 
     /// The current context and, for a local cluster, its namespaces and pods. Nil when no context is set.
