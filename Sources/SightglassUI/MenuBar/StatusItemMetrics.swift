@@ -14,13 +14,16 @@ public enum StatusItemMetrics {
     static func worstCases(_ metric: ItemMetric) -> [StatusContent.Cell] {
         switch metric {
         case .pressure: []
-        case .cpu, .gpu, .memory: [.init(label: "", value: "100%"), .init(label: "", value: "—")]
+        case .cpu, .memory: [.init(label: "", value: "100%"), .init(label: "", value: "—")]
+        // GPU use is an estimate on a chip Sightglass has not verified, and a busy GPU reads 100%.
+        case .gpu: [.init(label: "", value: "100%"), .init(label: "", value: "≈100%"), .init(label: "", value: "—")]
         case .battery: [.init(label: "", value: "100%"), .init(label: "", value: "≈100%")]
         case .download, .network: rateCases("↓")
         case .upload: rateCases("↑")
         case .temperature: [.init(label: "", value: "≈100°")]
         case .power: [.init(label: "", value: "≈999", unit: "W")]
-        case .disk: [.init(label: "", value: "999", unit: "GB"), .init(label: "", value: "9.9", unit: "TB")]
+        // Terabytes keep one decimal up to "99.9 TB" and are whole from 100 TB (`StatusContentBuilder.menuDisk`).
+        case .disk: [.init(label: "", value: "999", unit: "GB"), .init(label: "", value: "99.9", unit: "TB")]
         case .agents: [.init(label: "", value: "99!"), .init(label: "", value: "—")]
         case .aiUsage: [.init(label: "", value: "100%!"), .init(label: "", value: "99!"), .init(label: "", value: "—")]
         }

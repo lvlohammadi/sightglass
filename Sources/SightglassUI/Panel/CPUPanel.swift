@@ -189,7 +189,7 @@ struct CPUPanel: View {
                 let cores = s?.machine.coreCount ?? 1
                 let scale = model.settings.cpuScale
                 let busy = max(s?.attribution?.busyCores.value ?? 0, 0.001)
-                let rest = range == .live ? Array(model.cpuOwners.dropFirst(rows.count)) : []
+                let rest = range == .live ? ownersNotListed(rows, in: s?.attribution) : []
                 let restCPU = rest.compactMap(\.cpu.value).reduce(0, +)
                 let remainder = range == .live ? s?.attribution?.remainder : nil
                 CPUOwnersContent(rows: rows, values: rows.map { CPUFigures.owner($0.cpu, cores: cores, scale: scale) },
@@ -220,7 +220,7 @@ struct CPUPanel: View {
         if let s, let r = s.attribution?.remainder {
             RemainderRow(value: CPUFigures.owner(r.cpu, cores: s.machine.coreCount, scale: model.settings.cpuScale),
                          share: (r.cpu.value ?? 0) / max(s.attribution?.busyCores.value ?? 0, 0.001), color: Tokens.Palette.cpu,
-                         help: "CPU used by processes of other accounts that apps cannot read without elevated access: WindowServer, Spotlight, the kernel and macOS services. It is the measured total minus every app above, not a guess; short-lived processes that exit between two samples are rare and small next to it.")
+                         help: String(localized: "CPU used by processes of other accounts that apps cannot read without elevated access: WindowServer, Spotlight, the kernel and macOS services. It is the measured total minus every app above, not a guess; short-lived processes that exit between two samples are rare and small next to it."))
         }
     }
 

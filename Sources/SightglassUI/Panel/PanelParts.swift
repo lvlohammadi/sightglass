@@ -174,7 +174,8 @@ struct PanelHeader: View, Equatable {
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             IconButton(symbol: pinned ? "pin.fill" : "pin",
-                       label: pinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window") {
+                       label: pinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
+                           : String(localized: "Keep this panel open as a floating window")) {
                 coordinator.setPinned(module, !pinned)
             }
             IconButton(symbol: "macwindow", label: String(localized: "Open \(module.title) in the main window")) {
@@ -705,7 +706,7 @@ private struct OwnerRowContent: View, Equatable {
 /// accounts), so it sits apart from the rows: under a hairline, its bar a thin track showing
 /// its share of the machine's total, not on the rows' scale.
 struct RemainderRow: View {
-    var title: String = "Kernel and other accounts"
+    var title: String = String(localized: "Kernel and other accounts")
     var value: Shown
     /// Share of the machine's measured total, 0...1.
     var share: Double
@@ -780,6 +781,14 @@ struct MoreOwnersRow: View {
     }
 }
 
+/// The owners a list leaves out: every owner of the sample that is not one of its rows. The
+/// model's ranked lists keep only the sixteen busiest, so what is left of those is not all of
+/// the rest; taken from the sample, rows, "more apps" and the remainder add up to the total.
+func ownersNotListed(_ rows: [OwnerUsage], in attribution: Attribution?) -> [OwnerUsage] {
+    let listed = Set(rows.map(\.id))
+    return (attribution?.owners ?? []).filter { !listed.contains($0.id) }
+}
+
 /// The short description under an owner's name in a panel.
 func ownerDetail(_ o: OwnerUsage) -> String? {
     switch o.owner.id.kind {
@@ -819,7 +828,7 @@ struct SkeletonRows: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(0..<count, id: \.self) { i in
                 HStack(spacing: 9) {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Tokens.Palette.card2).frame(width: 22, height: 22)
+                    RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous).fill(Tokens.Palette.card2).frame(width: 22, height: 22)
                     VStack(alignment: .leading, spacing: 5) {
                         Capsule().fill(Tokens.Palette.card2).frame(width: [140, 110, 160][i % 3], height: 8)
                         Capsule().fill(Tokens.Palette.card2.opacity(0.7)).frame(width: [80, 64, 96][i % 3], height: 6)

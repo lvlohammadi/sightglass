@@ -45,7 +45,7 @@ struct PowerPanel: View {
                     // on macOS 27, so they get no row at all, and GPU power only once it is read.
                     if let gpu = s?.gpu.powerWatts, gpu.value != nil {
                         KeyValueCard {
-                            KeyValueRow(key: "GPU power", value: .watts(gpu))
+                            KeyValueRow(key: String(localized: "GPU power"), value: .watts(gpu))
                         }
                     }
                 }
@@ -62,7 +62,7 @@ struct PowerPanel: View {
                     }
                     let sensors = t?.sensors ?? []
                     if sensors.isEmpty {
-                        QuietNote(text: t?.cpuTemperatureCelsius.reason ?? "Reading the sensors…")
+                        QuietNote(text: t?.cpuTemperatureCelsius.reason ?? String(localized: "Reading the sensors…"))
                     } else {
                         ForEach(sensors) { sensor in
                             HStack(spacing: 10) {
@@ -95,19 +95,26 @@ struct PowerPanel: View {
                         QuietNote(text: String(localized: "Measuring energy per app…"))
                     } else {
                         let top = max(rows.compactMap(\.energyWatts.value).max() ?? 1, 0.5)
-                        let sum = rows.compactMap(\.energyWatts.value).reduce(0, +)
                         ForEach(rows) { o in
                             ExpandableOwner(id: o.id, expanded: $expanded, attribution: model.snapshot?.attribution, measure: .energy, color: Tokens.Palette.power) {
                                 OwnerRow(owner: o, value: .watts(o.energyWatts), detail: ownerDetail(o),
                                          fraction: (o.energyWatts.value ?? 0) / top, color: Tokens.Palette.power,
-                                         trailingNote: share(o, of: b?.systemPowerWatts.value ?? sum), trend: .energy)
+                                         trailingNote: share(o, of: b?.systemPowerWatts.value), trend: .energy)
                                     .help("CPU energy of this owner's processes")
                             }
+                        }
+                        // The apps below the listed rows as one row: the rest of the system is system
+                        // power minus every app, so without it the list would not add up.
+                        let rest = ownersNotListed(rows, in: model.snapshot?.attribution)
+                        if let more = Self.restEnergy(rest) {
+                            MoreOwnersRow(count: rest.count, value: .watts(more),
+                                          share: b?.systemPowerWatts.value.map { (more.value ?? 0) / max($0, 0.001) } ?? 0,
+                                          color: Tokens.Palette.power)
                         }
                         if let r = model.snapshot?.attribution?.remainder, r.energyWatts.value != nil {
                             RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
                                          share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
-                                         help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
+                                         help: String(localized: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read."))
                         }
                         BatteryImpactEntry(model: model)
                     }
@@ -162,22 +169,38 @@ struct PowerPanel: View {
 
     private func adapterText(_ b: BatteryVitals) -> Shown { .adapter(b) }
 
-    private func share(_ o: OwnerUsage, of total: Double) -> (String, Chip.Style)? {
-        guard let w = o.energyWatts.value, total > 0 else { return nil }
-        return ("\(Format.percent(w / total))%", .plain)
+    private func share(_ o: OwnerUsage, of systemPower: Double?) -> (String, Chip.Style)? {
+        Self.share(o.energyWatts.value, ofSystemPower: systemPower).map { ($0, Chip.Style.plain) }
+    }
+
+    /// What the apps a list leaves out use together; nil when none of them reports energy or
+    /// they use none, so no row is drawn for them.
+    static func restEnergy(_ rest: [OwnerUsage]) -> Reading<Double>? {
+        let watts = rest.compactMap(\.energyWatts.value)
+        let sum = watts.reduce(0, +)
+        guard !watts.isEmpty, sum > 0 else { return nil }
+        return rest.contains { $0.energyWatts.isEstimated } ? .estimated(sum) : .measured(sum)
+    }
+
+    /// An owner's share of system power, "12%". None when system power is unavailable: a share
+    /// of the listed rows' sum would look the same and mean something else.
+    static func share(_ watts: Double?, ofSystemPower total: Double?) -> String? {
+        guard let watts, let total, total > 0 else { return nil }
+        return "\(Format.percent(watts / total))%"
     }
 
     private func subtitle(_ b: BatteryVitals?, _ t: ThermalVitals?) -> String {
         var parts: [String] = []
-        if let b, b.isPresent { parts.append(b.isOnACPower.value == true ? "On power adapter" : "On battery") }
-        if let p = t?.pressure.value { parts.append("thermal state \(p.rawValue)") }
+        if let b, b.isPresent { parts.append(b.isOnACPower.value == true ? String(localized: "On power adapter") : String(localized: "On battery")) }
+        if let p = t?.pressure.value { parts.append(String(localized: "thermal state \(p.rawValue)")) }
         return parts.joined(separator: " · ")
     }
 
     private func fanText(_ t: ThermalVitals?) -> String {
         switch t?.fans {
         case .measured(let fans), .estimated(let fans):
-            return fans.isEmpty ? "No fans" : "Fans " + fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
+            let speeds = fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ")
+            return fans.isEmpty ? String(localized: "No fans") : String(localized: "Fans \(speeds) rpm")
         default:
             return ""
         }
@@ -216,9 +239,9 @@ struct PowerPanel: View {
                             .font(Tokens.Typography.h3)
                     }
                 }
-                KeyValueRow(key: "Health · cycles",
+                KeyValueRow(key: String(localized: "Health · cycles"),
                             value: Shown(text: "\(Shown.percent(b.healthFraction).inline) · \(b.cycleCount.value.map(String.init) ?? "—")"))
-                KeyValueRow(key: "Adapter",
+                KeyValueRow(key: String(localized: "Adapter"),
                             value: adapterText(b))
                     .help(b.adapterName ?? "")
             }
