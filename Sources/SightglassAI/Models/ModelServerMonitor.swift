@@ -186,10 +186,25 @@ public actor ModelServerMonitor {
             }
         }
         // A model-server process that answered on no port: shown with its cost, marked unreachable.
+        var joined = Set<String>()
         for (key, group) in serverPids.sorted(by: { $0.key < $1.key }) where !answeredOwners.contains(key) {
-            guard let kind = Self.kind(forOwnerKey: key),
-                  let endpoint = candidates.first(where: { $0.ownerKey == key })?.0 ?? (try? ModelServerEndpoint(kind: kind, port: 0)) else { continue }
+            guard let kind = Self.kind(forOwnerKey: key) else { continue }
             let pids = group.pids.sorted()
+            let seen = candidates.first(where: { $0.ownerKey == key })?.0
+            // No listener was seen for it (the port source cannot read every process's sockets). When a
+            // server of its kind answered and is tied to these processes or to none, that is this
+            // process: it joins that row instead of adding a second, "not listening" one.
+            if seen == nil, let index = servers.firstIndex(where: { s in
+                s.reachable && s.endpoint.kind == kind && !joined.contains(s.id)
+                    && (s.process.map { !Set($0.pids).isDisjoint(with: pids) } ?? true)
+            }) {
+                joined.insert(servers[index].id)
+                if servers[index].process == nil {
+                    servers[index].process = cost(pids, window: window, basis: "Processes the engine attributes to \(group.name)")
+                }
+                continue
+            }
+            guard let endpoint = seen ?? (try? ModelServerEndpoint(kind: kind, port: 0)) else { continue }
             let reason = endpoint.port == 0 ? "Running, but not listening on any port Sightglass can see"
                 : "Running, but did not answer on port \(endpoint.port)"
             servers.append(ModelServer(endpoint: endpoint, name: group.name, version: nil, reachable: false, unreachableReason: reason,

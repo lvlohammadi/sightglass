@@ -111,14 +111,16 @@ public enum PackagesCLI {
         // Sizes are reused from the saved measurements unless a folder changed (fingerprint and the
         // file-system event log say so), so a second run takes seconds instead of a minute.
         let cacheURL = URL(fileURLWithPath: ((options.cacheFile ?? defaultCacheFile.path) as NSString).expandingTildeInPath)
-        let cache = options.refresh ? ScanCache() : ScanCache.load(from: cacheURL)
-        options.savedSince = cache.entries.values.map(\.measuredAt).min()
+        // `--refresh` walks again what this command measures. The saved file is loaded all the same: it is
+        // written back whole, and starting from nothing would drop what the other commands saved.
+        let cache = ScanCache.load(from: cacheURL)
+        options.savedSince = options.refresh ? nil : cache.entries.values.map(\.measuredAt).min()
         if options.measure, ["deps", "caches", "toolchains"].contains(options.command), isatty(STDERR_FILENO) == 1 {
             FileHandle.standardError.write(Data((options.savedSince == nil || options.refresh
                 ? "Measuring sizes: every folder is walked once, which can take a minute…\n"
                 : "Measuring sizes: saved measurements are reused where nothing changed…\n").utf8))
         }
-        let scanner = PackagesScanner(sizeScanner: SizeScanner(cache: cache))
+        let scanner = PackagesScanner(sizeScanner: SizeScanner(cache: cache, reuseSaved: !options.refresh))
         do {
             switch options.command {
             case "deps": try await deps(scanner, options)
@@ -126,7 +128,7 @@ public enum PackagesCLI {
             case "updates": try await updates(options)
             default: try await toolchains(scanner, options)
             }
-            // `updates` measures nothing: saving after it would write the empty set of `--refresh` over the saved sizes.
+            // `updates` measures nothing, so it has nothing to save.
             if options.measure, ["deps", "caches", "toolchains"].contains(options.command) { try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try await scanner.sizeScanner.cache.save(to: cacheURL) }
             return 0

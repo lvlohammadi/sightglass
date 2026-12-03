@@ -25,6 +25,12 @@ struct AppVersionTests {
         ("1.0.1", "1.0", .orderedDescending),
         ("1.0", "1.0b2", .orderedDescending),
         ("1.0b3", "1.0b2", .orderedDescending),
+        ("1.2b", "1.2", .orderedDescending),
+        ("1.2a", "1.2", .orderedDescending),
+        ("1.2b", "1.2a", .orderedDescending),
+        ("1.2b", "1.2b3", .orderedDescending),
+        ("1.2a1", "1.2", .orderedAscending),
+        ("1.2 b 3", "1.2", .orderedAscending),
         ("1.0rc1", "1.0beta9", .orderedDescending),
         ("1.0-beta.2", "1.0", .orderedAscending),
         ("v2.1", "2.1", .orderedSame),
@@ -371,6 +377,62 @@ struct CommandStreamTests {
         var blank = Data("a\n\nb\n".utf8)
         #expect(CommandStream.takeLines(&blank) == ["a", "", "b"])
         #expect(blank.isEmpty)
+    }
+}
+
+@Suite("A command a person watches")
+struct CommandStreamRunTests {
+    @Test("Every line arrives in order before the status, the unfinished last line too")
+    func linesThenStatus() async {
+        let lines = Mutex<[String]>([])
+        let command = ToolCommand(executable: "/bin/sh", arguments: ["-c", "echo one; echo two 1>&2; printf three; exit 3"], effect: "Prints three lines")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        #expect(status == 3)
+        #expect(lines.withLock { $0 } == ["one", "two", "three"])
+    }
+
+    @Test("The status does not wait for a process the command left behind with the output open")
+    func outputHeldOpen() async {
+        let lines = Mutex<[String]>([])
+        let clock = ContinuousClock()
+        let start = clock.now
+        let command = ToolCommand(executable: "/bin/sh", arguments: ["-c", "/bin/sleep 20 & echo started"], effect: "Leaves a sleep behind")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        let seconds = (clock.now - start) / .seconds(1)
+        #expect(status == 0)
+        #expect(lines.withLock { $0 } == ["started"])
+        #expect(seconds < 10)
+    }
+
+    @Test("A command that cannot start says so and returns -1")
+    func cannotStart() async {
+        let lines = Mutex<[String]>([])
+        let command = ToolCommand(executable: "/definitely/not/here", arguments: [], effect: "Nothing")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        #expect(status == -1)
+        #expect(lines.withLock { $0 }.count == 1)
+    }
+}
+
+@Suite("Running tools")
+struct CommandRunnerTests {
+    @Test("A timeout returns even when a process the tool left behind keeps the output open")
+    func timeoutWithOutputHeldOpen() {
+        let clock = ContinuousClock()
+        let start = clock.now
+        // The shell is stopped by the timeout; the sleep it started keeps both pipes open for 20 seconds.
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "/bin/sleep 20 & echo started; wait"], searchPath: [], timeout: 0.5)
+        let seconds = (clock.now - start) / .seconds(1)
+        #expect(result.timedOut)
+        #expect(result.status == -1)
+        #expect(result.output == "started\n")
+        #expect(seconds < 10)
+    }
+
+    @Test("Output and status of a tool that ends by itself")
+    func plainRun() {
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "echo out; echo err 1>&2; exit 3"], searchPath: [], timeout: 10)
+        #expect(result == CommandResult(status: 3, output: "out\n", errorOutput: "err\n"))
     }
 }
 

@@ -94,7 +94,7 @@ public struct CombinedUsage: Sendable, Codable, Equatable {
         public var skippedAsNested: Bool
     }
 
-    /// The parts, in the order given.
+    /// The parts, in the order given; a root given more than once has one part.
     public var parts: [Part]
     /// Allocated bytes of the union.
     public var allocatedBytes: UInt64
@@ -105,7 +105,11 @@ public struct CombinedUsage: Sendable, Codable, Equatable {
     /// so pass stores before the projects that link to them.
     ///
     /// A root nested inside another is left out: plain `du` would count its single-link files twice.
+    /// A root given twice is counted once: two equal paths would each read as nested in the other,
+    /// and the folder would add nothing to the total.
     public init(_ measurements: [RootMeasurement]) {
+        var seenPaths = Set<String>()
+        let measurements = measurements.filter { seenPaths.insert($0.path).inserted }
         var firstOwner: [FileKey: Int] = [:]
         var holders: [FileKey: [Int]] = [:]
         var totalBlocks: UInt64 = 0

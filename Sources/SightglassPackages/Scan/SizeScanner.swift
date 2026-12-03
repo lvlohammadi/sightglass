@@ -78,16 +78,21 @@ public actor SizeScanner {
     public private(set) var cache: ScanCache
     private let options: DiskUsageOptions
     private let useEventLog: Bool
+    private let reuseSaved: Bool
 
     /// Creates a scanner.
     /// - Parameters:
     ///   - cache: Results from an earlier scan.
     ///   - options: How walks count.
     ///   - useEventLog: Check cached roots against the file-system event log as well as their fingerprint.
-    public init(cache: ScanCache = ScanCache(), options: DiskUsageOptions = DiskUsageOptions(), useEventLog: Bool = true) {
+    ///   - reuseSaved: False walks every root asked for again. The cache still takes the new results, and
+    ///     keeps its entries for roots this scanner is never asked about.
+    public init(cache: ScanCache = ScanCache(), options: DiskUsageOptions = DiskUsageOptions(), useEventLog: Bool = true,
+                reuseSaved: Bool = true) {
         self.cache = cache
         self.options = options
         self.useEventLog = useEventLog
+        self.reuseSaved = reuseSaved
     }
 
     /// Drops cached results for `root` and everything inside it.
@@ -114,7 +119,7 @@ public actor SizeScanner {
         }
 
         // One replay of the event log covers every cached root.
-        let cachedRoots = accepted.filter { cache.entries[$0]?.options == options }
+        let cachedRoots = reuseSaved ? accepted.filter { cache.entries[$0]?.options == options } : []
         var changes: FileEventChanges?
         // The replay covers everything up to this id; a root it clears is current as of here.
         let replayedUpTo = FileEventHistory.currentEventID()
@@ -133,7 +138,7 @@ public actor SizeScanner {
             for (index, root) in accepted.enumerated() {
                 if Task.isCancelled { break }
                 let fingerprint = RootFingerprint.take(root)
-                if let entry = cache.entries[root], entry.options == options, entry.measurement.complete,
+                if reuseSaved, let entry = cache.entries[root], entry.options == options, entry.measurement.complete,
                    let fingerprint, fingerprint == entry.fingerprint,
                    !(changes?.touches(root) ?? false) {
                     // Move the entry's id forward, so the next replay covers only what happened since this one.

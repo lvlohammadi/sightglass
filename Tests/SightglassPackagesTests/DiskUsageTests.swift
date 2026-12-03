@@ -179,6 +179,20 @@ struct DiskUsageTests {
         #expect(combined.parts[0].newBytes == outer.allocatedBlocks * 512)
         expectMatchesDu(f.path("a"))
     }
+
+    @Test("A root given twice is counted once, not left out as nested in itself")
+    func duplicateRoots() {
+        var a = RootMeasurement(path: "/tmp/sample/a")
+        a.singleBlocks = 40
+        var b = RootMeasurement(path: "/tmp/sample/b")
+        b.singleBlocks = 10
+        let combined = CombinedUsage([a, b, a])
+        #expect(combined.parts.map(\.path) == ["/tmp/sample/a", "/tmp/sample/b"])
+        #expect(combined.parts.allSatisfy { !$0.skippedAsNested })
+        #expect(combined.allocatedBytes == 50 * 512)
+        #expect(combined.kilobytes == 25)
+        #expect(CombinedUsage([a, a]) == CombinedUsage([a]))
+    }
 }
 
 @Suite("Scan roots, cache and invalidation")
@@ -315,6 +329,26 @@ struct ScanTests {
         #expect(loaded == (await scanner.cache))
         let reused = await SizeScanner(cache: loaded, useEventLog: false).measure([f.path("p")])
         #expect(reused.metrics.rootsReused == 1)
+    }
+
+    @Test("Measuring again (--refresh) walks what is asked for and keeps the saved entries of everything else")
+    func refreshKeepsOtherEntries() async {
+        let f = Fixture()
+        f.file("deps/x", bytes: 5_000)
+        f.file("cache/y", bytes: 7_000)
+        let first = SizeScanner(useEventLog: false)
+        _ = await first.measure([f.path("deps"), f.path("cache")])
+        let saved = await first.cache
+        #expect(saved.entries.count == 2)
+
+        let refreshing = SizeScanner(cache: saved, useEventLog: false, reuseSaved: false)
+        let again = await refreshing.measure([f.path("deps")])
+        #expect(again.metrics.rootsWalked == 1)
+        #expect(again.metrics.rootsReused == 0)
+        #expect(again.reused.isEmpty)
+        let after = await refreshing.cache
+        #expect(after.entries[f.path("cache")] == saved.entries[f.path("cache")])
+        #expect(after.entries[f.path("deps")] != nil)
     }
 
     @Test("Refused roots are reported and not walked")
