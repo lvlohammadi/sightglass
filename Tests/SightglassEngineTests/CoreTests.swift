@@ -60,6 +60,15 @@ import Testing
         #expect(CounterRate.perSecond(previous: 1, current: 2, elapsedSeconds: -1) == nil)
         #expect(CounterRate.perSecond(previous: 1, current: 2, elapsedSeconds: .nan) == nil)
     }
+
+    @Test func noElapsedTimeIsNotReportedAsAReset() {
+        let noTime = CounterRate.reading(previous: 1, current: 2, elapsedSeconds: 0)
+        let reset = CounterRate.reading(previous: 2, current: 1, elapsedSeconds: 1)
+        #expect(noTime.value == nil && reset.value == nil)
+        #expect(noTime.reason != reset.reason)
+        #expect(CounterRate.reading(previous: nil, current: 2, elapsedSeconds: 0).reason != noTime.reason)
+        #expect(CounterRate.reading(previous: 1, current: 3, elapsedSeconds: 2).value == 1)
+    }
 }
 
 @Suite struct MonotonicTimeTests {
