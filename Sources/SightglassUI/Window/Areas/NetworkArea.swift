@@ -234,7 +234,9 @@ struct NetworkPublicAddressCard: View {
                 }
                 if let info = explorer.publicAddress.value {
                     KeyValueRow(key: "Address", value: Shown(text: info.address.description, state: .estimated))
-                    KeyValueRow(key: "Place", value: Shown(text: [info.city, info.country].compactMap { $0 }.joined(separator: ", "), state: .estimated))
+                    // A service that names no place leaves a dash with the reason, not an empty value.
+                    let place = [info.city, info.country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+                    KeyValueRow(key: String(localized: "Place"), value: place.isEmpty ? .dash(String(localized: "Not given")) : Shown(text: place, state: .estimated))
                     KeyValueRow(key: "Operator", value: info.network.map { Shown(text: $0, state: .estimated) } ?? .dash("Not given"))
                 } else {
                     QuietNote(text: explorer.publicAddress.reason ?? "")
