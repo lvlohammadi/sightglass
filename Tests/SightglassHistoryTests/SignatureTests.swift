@@ -261,6 +261,9 @@ struct SignatureTests {
         let receipt = try await memory.receipt(.owners(ids), in: everything)
         #expect(receipt.peakMemoryBytes == Double(500 << 20))
         #expect(receipt.peakMemoryAt == epoch)
+        // CPU time was not recorded, memory was: the span still counts as recorded.
+        #expect(receipt.cpuTime.available == false)
+        #expect(receipt.coveredSeconds == 200)
     }
 
     @Test func receiptBoundsWhenOwnersWereFoldedIntoOther() async throws {
