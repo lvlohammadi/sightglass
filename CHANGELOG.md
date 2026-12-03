@@ -7,6 +7,59 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+Not yet built, tested or measured: this section was written with the changes, on a machine
+without a Swift toolchain. No figure is claimed until `swift test`, the renders and the
+verifier have run on a Mac.
+
+### Added
+
+- **Developer: remove a worktree, with or without its branch.** Every linked worktree has
+  Remove in its row, its context menu and the Developer window. "Remove worktree and branch…"
+  also runs `git branch -d` afterwards: git's safe delete only, so a branch that is not fully
+  merged is kept and git's message is shown. Both command lines are shown before anything runs.
+- **Settings › Developer.** Which sections the panel shows and in what order, rows per section,
+  the worktree order, hiding clean worktrees (counted in one row), the age after which a clean
+  idle worktree is marked stale, and how long an agent may wait before it is marked.
+- **Developer panel and window.** Worktree rows show ahead and behind, the last commit's age
+  and a stale mark. Finished builds and tests show their outcome, their duration and the change
+  from the run before. Agent rows say how long they have worked or waited; a long wait is the
+  panel's finding. Section titles carry their count.
+
+### Changed
+
+- `vitals --interval` and `top --interval` without `--sample` exit 64; before, the interval was
+  ignored whenever the running app answered.
+- `history` and `receipt`: `--last` with `--from` or `--to` exits 64, and `--to` alone is the
+  hour before it.
+- `deps --no-size --json` leaves out `totalAllocatedBytes` and `totalExclusiveBytes` instead of
+  giving 0.
+- `agents --json` may carry `activitySince`; `units --json` reports the seconds it watched.
+- The history recorder's gap threshold is 20 s, above the engine's quiet cadence of 10 s; at
+  5 s every sample of a quiet Mac was recorded as a gap. Gaps already recorded stay.
+- Menu bar: the GPU and disk cells are measured with "≈100%" and "99.9 TB".
+
+### Fixed
+
+- **Three states.** Figures that were shown or exported as 0 when they were not measured are
+  a dash with the reason: developer space in the Disk panel, the hidden processes' row, model
+  servers before their first read, unrecorded averages in `history`, `caches --no-size`, an
+  app excluded from per-app network, a worktree with no recorded CPU in the idle-cost finding.
+- **Lists that did not add up.** `top --worktrees` and the Power, CPU and memory panels have a
+  row for what the listed rows leave out.
+- **Network.** Minutes that aged together lost about half of their hour's traffic; a domain and
+  its `www` host were two rows; a link that went down showed neither loss nor a drop; a new
+  quality target carried the old target's statistics.
+- **History.** A write that was rolled back left new series and owners without a row; after the
+  clock was set back every sample was written on its own.
+- **Engine and helper.** Sizes and rates that round up to the next unit use it ("1.0 GB", never
+  "1024 MB"); the helper survives an interrupted read and a failed accept; several conversions
+  that could stop the app on an unexpected value are guarded.
+- **Windows and panels.** A change of look repaints the open window; a panel pinned a second
+  time can be moved; an alert rule switched off in the list stays off when saved; a rule
+  switched off in Insights shows no finding in panels; rates read "KB/s", not "KB/s/s".
+- **Localisation.** Several hundred labels that were passed as plain strings go through the
+  String Catalog.
+
 ## [1.0.2] - 2026-11-30
 
 A cost release: the main window and the menu bar's memory, found by profiling and by hiding

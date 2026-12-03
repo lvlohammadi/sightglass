@@ -1319,9 +1319,9 @@ A fresh clone of `origin/main` in a temporary folder: `swift build`, `swift test
 
 `Verification/` is a separate Swift package that depends on the root package by path (so the product's `Package.swift` is untouched). The tool runs the release `sightglass` binary with `--json`, and in the same seconds reads the reference for each number. One round is:
 
-1. **Vitals.** `vm_stat`, `sysctl`, `netstat -ib`, `ioreg IOBlockStorageDriver` and `df -k` are read just before. Then `sightglass vitals --json --interval 1`, `sightglass vitals --interval 1` (text), `top -l 2 -s 1` and `iostat -w 1 -c 2` start together. As soon as the JSON command exits, the same tools are read again, followed by `ioreg` (GPU, battery), `pmset`, `route`, `scutil` and `netstat -rn`.
-2. **Per process.** `ps -A -o pid,time,rss`, then `sightglass top --processes --json --interval 2`, then `ps` again, `footprint -p` for the three largest processes (and the memory load child), and `vmmap --summary` once per phase.
-3. **Per owner.** `sightglass top --json --interval 2` beside `top -l 2 -s 2 -stats pid,cpu,power`.
+1. **Vitals.** `vm_stat`, `sysctl`, `netstat -ib`, `ioreg IOBlockStorageDriver` and `df -k` are read just before. Then `sightglass vitals --sample --json --interval 1`, `sightglass vitals --sample --interval 1` (text), `top -l 2 -s 1` and `iostat -w 1 -c 2` start together. As soon as the JSON command exits, the same tools are read again, followed by `ioreg` (GPU, battery), `pmset`, `route`, `scutil` and `netstat -rn`.
+2. **Per process.** `ps -A -o pid,time,rss`, then `sightglass top --sample --processes --json --interval 2`, then `ps` again, `footprint -p` for the three largest processes (and the memory load child), and `vmmap --summary` once per phase.
+3. **Per owner.** `sightglass top --sample --json --interval 2` beside `top -l 2 -s 2 -stats pid,cpu,power`.
 
 Throughout, a thread in the tool reads `host_processor_info` every 10 ms and keeps the readings with their wall-clock time, so the CPU reference can be interpolated to the edges of Sightglass's window.
 
