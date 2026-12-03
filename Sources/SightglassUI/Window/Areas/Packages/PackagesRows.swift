@@ -35,7 +35,7 @@ enum PackagesRows {
         text.replacingOccurrences(of: home + "/", with: "~/")
     }
 
-    static let notMeasured = "Not measured"
+    static let notMeasured = String(localized: "Not measured")
 
     static func size(_ report: SizeReport?) -> Shown {
         guard let r = report else { return .dash(notMeasured) }
@@ -63,7 +63,7 @@ enum PackagesRows {
     static func ago(_ seconds: Double) -> String {
         guard seconds.isFinite else { return "—" }
         if seconds < 60 { return String(localized: "now") }
-        return span(seconds) + " ago"
+        return String(localized: "\(span(seconds)) ago")
     }
 
     /// A duration with a zero second part dropped: "96 d", "4 h 48 m".
@@ -82,13 +82,13 @@ enum PackagesRows {
         if let days = unusedDays {
             for f in u.folders {
                 guard let d = f.lastUsed.date.value, now.timeIntervalSince(d) > days * 86_400, f.rebuildSource?.canRebuild == true else { continue }
-                out.append("\(DeveloperRows.shortPath(f.path)) · \(own(f.size).inline) · unused \(span(now.timeIntervalSince(d)))")
+                out.append("\(DeveloperRows.shortPath(f.path)) · \(own(f.size).inline) · " + String(localized: "unused \(span(now.timeIntervalSince(d)))"))
             }
         }
         if oldToolchains {
             for t in u.toolchains where !t.isDefault {
                 guard let d = t.lastUsed.date.value, now.timeIntervalSince(d) > 90 * 86_400 else { continue }
-                out.append("\(t.runtime) \(t.version.version) · \(size(t.size).inline) · \(t.uninstallCommand?.displayString ?? "no uninstall command")")
+                out.append("\(t.runtime) \(t.version.version) · \(size(t.size).inline) · \(t.uninstallCommand?.displayString ?? String(localized: "no uninstall command"))")
             }
         }
         return out

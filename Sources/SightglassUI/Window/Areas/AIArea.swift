@@ -67,7 +67,7 @@ struct AIEstimatesSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Tokens")
+            SectionTitle(String(localized: "Tokens"))
             ForEach(tools) { tool in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(tool.tool.displayName).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
@@ -136,7 +136,7 @@ struct AIEndpointsCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Model server endpoints")
+            SectionTitle(String(localized: "Model server endpoints"))
             ForEach(feed.endpoints) { e in
                 HStack {
                     Text(e.kind.displayName).foregroundStyle(Tokens.Palette.text1)
