@@ -101,7 +101,8 @@ enum Commands {
     static func vitals(_ arguments: Arguments) async throws {
         if !arguments.sample, let answer = await appSample() {
             if arguments.json { return try printJSON(answer.snapshot, source: "app-live", sampledAt: answer.snapshot.timestamp) }
-            print(VitalsText.render(answer.snapshot, interval: answer.snapshot.windows[.cpu].map { $0.end.timeIntervalSince($0.start ?? $0.end) } ?? 1))
+            print(VitalsText.render(answer.snapshot, interval: answer.snapshot.windows[.cpu].map { $0.end.timeIntervalSince($0.start ?? $0.end) } ?? 1,
+                                    fromApp: true))
             print("\n" + appSampleNote(answer))
             return
         }
@@ -280,7 +281,8 @@ enum Commands {
 }
 
 enum VitalsText {
-    static func render(_ s: Snapshot, interval: Double) -> String {
+    /// `fromApp` says the snapshot is the running app's, so its own cost is the app's, not this command's.
+    static func render(_ s: Snapshot, interval: Double, fromApp: Bool = false) -> String {
         let m = s.machine
         var head = "Sightglass \(SightglassVersion.current) · \(m.modelName) · \(m.shortChip) · \(Format.bytes(m.memoryBytes).text) · macOS \(m.osVersion)"
         if let up = s.uptimeSeconds { head += " · up \(Format.duration(seconds: up))" }
@@ -327,7 +329,7 @@ enum VitalsText {
             }
         }()
         lines.append(row("Thermal", "\(Text.celsius(s.thermal.cpuTemperatureCelsius))   \(fans)   state \(s.thermal.pressure.value?.rawValue ?? Text.dash)"))
-        lines.append(row("Itself", "\(Text.bytes(s.selfCost.footprintBytes)) (this command, not the app)"))
+        lines.append(row("Itself", "\(Text.bytes(s.selfCost.footprintBytes)) (\(fromApp ? "the running Sightglass app, not this command" : "this command, not the app"))"))
         lines.append("")
         lines.append(String(format: "Rates measured over %.2f s. — unavailable, never shown as zero. ≈ estimated.", interval))
         return lines.joined(separator: "\n")
