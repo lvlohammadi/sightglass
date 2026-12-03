@@ -3,7 +3,8 @@ import SightglassEngine
 
 /// What `opencode stats --json` prints, the parts Sightglass reads.
 public enum OpenCodeStatsParser {
-    /// Token totals as OpenCode counts them for the range asked; nil when the answer is not stats JSON.
+    /// Token totals as OpenCode counts them for the range asked; nil when the answer is not stats JSON
+    /// or lacks one of the counts: a count OpenCode did not print is unknown, not 0.
     public static func totals(_ data: Data) -> (totals: TokenTotals, sessions: Int)? {
         struct Stats: Decodable {
             struct Tokens: Decodable {
@@ -12,10 +13,12 @@ public enum OpenCodeStatsParser {
             }
             var sessions: Int?; var steps: Int?; var tokens: Tokens?
         }
-        guard let s = try? JSONDecoder().decode(Stats.self, from: data), let t = s.tokens else { return nil }
+        guard let s = try? JSONDecoder().decode(Stats.self, from: data), let t = s.tokens,
+              let steps = s.steps, let input = t.input, let output = t.output, let reasoning = t.reasoning,
+              let cacheRead = t.cache?.read, let cacheWrite = t.cache?.write else { return nil }
         // Reasoning tokens are billed as output.
-        let totals = TokenTotals(messages: s.steps ?? 0, inputTokens: t.input ?? 0, outputTokens: (t.output ?? 0) + (t.reasoning ?? 0),
-                                 cacheReadTokens: t.cache?.read ?? 0, cacheWriteTokens: t.cache?.write ?? 0)
+        let totals = TokenTotals(messages: steps, inputTokens: input, outputTokens: output + reasoning,
+                                 cacheReadTokens: cacheRead, cacheWriteTokens: cacheWrite)
         return (totals, s.sessions ?? 0)
     }
 }
@@ -50,13 +53,18 @@ public actor OpenCodeAdapter: CodingToolAdapter, InstallProbing {
         }
         var estimates: [UsageEstimate] = []
         var problem: String?
+        var failed = false
         let calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = timeZone; return c }()
         for (window, days, start) in [(UsageWindowKind.today, 0, calendar.startOfDay(for: now)),
                                       (.last7Days, 7, now.addingTimeInterval(-7 * 86_400))] {
             do {
                 let out = try await runner.run(opencode, ["stats", "--standalone", "--days", String(days), "--json"],
                                                input: nil, done: nil, timeout: 15)
-                if let parsed = OpenCodeStatsParser.totals(out.stdout) {
+                // A failed run's output is not figures, whatever it printed.
+                if out.status != 0 {
+                    problem = "opencode stats ended with status \(out.status)"
+                    failed = true
+                } else if let parsed = OpenCodeStatsParser.totals(out.stdout) {
                     estimates.append(UsageEstimate(window: window, start: start, end: now, totals: .measured(parsed.totals)))
                 } else {
                     problem = "opencode stats gave no figures"
@@ -69,7 +77,8 @@ public actor OpenCodeAdapter: CodingToolAdapter, InstallProbing {
                               limitsUnavailableReason: "OpenCode has no plan limit of its own; it uses your providers' keys",
                               estimates: estimates, estimatesUnavailableReason: estimates.isEmpty ? problem : nil, plan: nil,
                               agentSessionIDs: [], readAt: now, files: [], notes: problem.map { [$0] } ?? [])
-        cached = (now, usage)
+        // A failed run is not kept for the interval: the next read asks again.
+        if !failed { cached = (now, usage) }
         return usage
     }
 }
