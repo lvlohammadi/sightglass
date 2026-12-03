@@ -68,6 +68,20 @@ import Testing
         #expect(w.layers.first { $0.owner.name == "B" }?.peakBucket == 3)
     }
 
+    /// A window with no step, or a time far outside it, still names a bucket of the window.
+    @Test func bucketAtATimeIsAlwaysInsideTheWindow() {
+        let empty = HistoryWindow(start: t0, step: 0, buckets: 0, total: [], minimum: [], maximum: [], layers: [], other: [])
+        #expect(empty.bucket(at: t0) == 0)
+        #expect(empty.bucket(at: t0.addingTimeInterval(30)) == 0)
+        let tiny = HistoryWindow(start: t0, step: 1e-300, buckets: 6, total: [], minimum: [], maximum: [], layers: [], other: [])
+        #expect(tiny.bucket(at: t0.addingTimeInterval(60)) == 5)
+        #expect(tiny.bucket(at: t0.addingTimeInterval(-60)) == 0)
+        let window = HistoryWindow(start: t0, step: 10, buckets: 6, total: [], minimum: [], maximum: [], layers: [], other: [])
+        #expect(window.bucket(at: t0.addingTimeInterval(31)) == 3)
+        #expect(window.bucket(at: t0.addingTimeInterval(600)) == 5)
+        #expect(window.bucket(at: t0.addingTimeInterval(-1)) == 0)
+    }
+
     @Test func aClockSetBackStartsAFreshHistory() {
         var h = OwnerHistory()
         h.record(attribution([("A", 1)]), at: t0)
