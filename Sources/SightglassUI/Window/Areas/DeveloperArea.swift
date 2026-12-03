@@ -15,6 +15,7 @@ struct DeveloperArea: View {
 
     var body: some View {
         DeveloperAreaContent(vm: vm, appModel: model)
+            .onChange(of: model.settings.developer, initial: true) { _, settings in vm.settings = settings }
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
     }
@@ -34,7 +35,7 @@ struct DeveloperAreaContent: View {
     @State private var diskLoaded = false
 
     var body: some View {
-        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query)
+        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query, settings: vm.settings)
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 SearchField(text: $vm.query).frame(maxWidth: 280)

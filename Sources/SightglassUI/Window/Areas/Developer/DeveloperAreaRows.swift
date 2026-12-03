@@ -60,12 +60,13 @@ struct DeveloperAreaRows {
     var running: [WorkUnit] = []
     var receipts: [Receipt] = []
 
-    init(update: DeveloperUpdate?, finished: [WorkUnit], query: String) {
+    init(update: DeveloperUpdate?, finished: [WorkUnit], query: String, settings: DeveloperSettings = DeveloperSettings()) {
         guard let update else { return }
         let s = update.snapshot
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         func ok(_ fields: String?...) -> Bool { q.isEmpty || fields.contains { $0?.lowercased().contains(q) ?? false } }
-        worktrees = s.worktrees.filter { ok($0.repository, $0.branch, $0.path) }
+        let busy = Set(s.agents.compactMap(\.worktree))
+        worktrees = settings.worktreeOrder.sorted(s.worktrees, busy: busy).filter { ok($0.repository, $0.branch, $0.path) }
         mainBranches = WorktreeRemoval.mainBranches(s.worktrees)
         agents = s.agents.filter { ok($0.tool, $0.worktree) }
         runtimes = s.runtimes

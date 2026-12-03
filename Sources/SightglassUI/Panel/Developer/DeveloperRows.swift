@@ -34,6 +34,9 @@ struct DeveloperRows {
         var removal: WorktreeRemoval = .blocked("")
         /// The branch "Remove worktree and branch…" would delete too; nil when that is not offered.
         var branchToRemove: String? = nil
+
+        /// Nothing running in it and no changes, as measured: what "Hide clean worktrees" leaves out.
+        var isCleanAndIdle: Bool { state == .clean || state == .merged }
     }
 
     struct ContainerRow: Identifiable, Equatable {
@@ -64,8 +67,10 @@ struct DeveloperRows {
     var ports: [PortChip] = []
     var gitUnavailable: String?
     var runtimeErrors: [String] = []
+    /// Clean, idle worktrees left out of `worktrees` because Settings › Developer hides them.
+    var hiddenCleanWorktrees = 0
 
-    init(update: DeveloperUpdate?, query: String) {
+    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings()) {
         guard let update else { return }
         let s = update.snapshot
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -83,7 +88,8 @@ struct DeveloperRows {
         let byPath = Dictionary(s.agents.compactMap { a in a.worktree.map { ($0, a) } }, uniquingKeysWith: { a, _ in a })
         // From every worktree, not only the ones the search leaves: a branch stays protected while its row is filtered out.
         let mainBranches = WorktreeRemoval.mainBranches(s.worktrees)
-        worktrees = s.worktrees.filter { matches($0.repository, $0.branch, $0.path) }.map { w in
+        let ordered = settings.worktreeOrder.sorted(s.worktrees, busy: Set(byPath.keys))
+        worktrees = ordered.filter { matches($0.repository, $0.branch, $0.path) }.map { w in
             let busy = !w.activity.processes.isEmpty || byPath[w.path] != nil
             let changed = w.changedFiles.value ?? 0
             // Remove needs a measured "no changes": an unread or cached count is not enough.
@@ -99,6 +105,12 @@ struct DeveloperRows {
                                removable: !w.isMain && !busy && w.merged.value == true && knownClean && !w.isLocked,
                                removal: removal,
                                branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]))
+        }
+        // A search looks through every worktree; without one, the clean idle ones can be left out and counted.
+        if settings.hidesCleanWorktrees, q.isEmpty {
+            let kept = worktrees.filter { !$0.isCleanAndIdle }
+            hiddenCleanWorktrees = worktrees.count - kept.count
+            worktrees = kept
         }
 
         for r in s.runtimes {
@@ -122,7 +134,21 @@ struct DeveloperRows {
         gitUnavailable = s.gitUnavailableReason
     }
 
-    var isEmpty: Bool { agents.isEmpty && worktrees.isEmpty && containers.isEmpty && ports.isEmpty }
+    var isEmpty: Bool { agents.isEmpty && worktrees.isEmpty && hiddenCleanWorktrees == 0 && containers.isEmpty && ports.isEmpty }
+
+    /// Every worktree found, listed or hidden, so the header's count and the list add up.
+    var worktreeCount: Int { worktrees.count + hiddenCleanWorktrees }
+
+    /// The rows a section shows under its limit, and how many it leaves for "N more" (a limit of 0 shows every row).
+    static func limited<Row>(_ rows: [Row], to limit: Int) -> (shown: [Row], more: Int) {
+        guard limit > 0, rows.count > limit else { return (rows, 0) }
+        return (Array(rows.prefix(limit)), rows.count - limit)
+    }
+
+    /// "1 clean worktree hidden", "4 clean worktrees hidden".
+    static func hiddenCleanText(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 clean worktree hidden") : String(localized: "\(count) clean worktrees hidden")
+    }
 
     /// "3 changed · ↑2 ↓1", "clean", "merged".
     static func status(_ w: Worktree) -> String {

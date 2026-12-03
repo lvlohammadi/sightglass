@@ -344,7 +344,11 @@ final class DeveloperViewModel {
     /// The store behind the feed stopped refreshing at `since`.
     func markStale(since: Date) { phase = .stale(since: since) }
 
-    var rows: DeveloperRows { DeveloperRows(update: update, query: query) }
+    /// The owner's choices (Settings › Developer). The view that owns the model hands them over
+    /// and keeps them current; the panel and the area read them here, never from the defaults.
+    var settings = DeveloperSettings()
+
+    var rows: DeveloperRows { DeveloperRows(update: update, query: query, settings: settings) }
 
     /// Asks for an action: destructive ones wait for `confirm()`, others run at once.
     func request(_ action: DeveloperAction) async {
