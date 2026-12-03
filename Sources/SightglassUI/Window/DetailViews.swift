@@ -19,12 +19,12 @@ struct CPUDetailView: View {
                     // Short labels in a 2 × 2 grid: at window width a single row broke them mid-word.
                     Grid(alignment: .leading, horizontalSpacing: 26, verticalSpacing: 10) {
                         GridRow {
-                            stat(String(localized: "Load"), Shown(text: (s?.cpu.loadAverage ?? []).map { String(format: "%.2f", $0) }.joined(separator: " · ")))
+                            stat(String(localized: "Load"), Self.loadShown(s?.cpu.loadAverage))
                                 .help(String(localized: "Load average over 1, 5 and 15 minutes"))
-                            stat(String(localized: "Uptime"), s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(""))
+                            stat(String(localized: "Uptime"), s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash(String(localized: "Not read yet")))
                         }
                         GridRow {
-                            stat(String(localized: "Processes"), s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(""))
+                            stat(String(localized: "Processes"), s?.attribution.map { Shown(text: "\(Format.grouped($0.totalProcessCount)) · \(Format.grouped($0.threadCount))") } ?? .dash(String(localized: "Waiting for two process samples")))
                                 .help(String(localized: "Processes · threads"))
                             stat(String(localized: "Frequency"),
                                  .clusterFrequency(performance: s?.cpu.performanceFrequencyHz ?? .unavailable(String(localized: "Not read yet")),
@@ -111,10 +111,10 @@ struct CPUDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Power and heat").font(Tokens.Typography.h3).padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
             row(String(localized: "CPU temperature"), .celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")))
-            row(String(localized: "Thermal pressure"), Shown(text: s?.thermal.pressure.value?.rawValue.capitalized ?? "—"))
+            row(String(localized: "Thermal pressure"), Self.pressureShown(s?.thermal.pressure))
             row(String(localized: "System power"), .watts(s?.battery.systemPowerWatts ?? .unavailable("")))
             row(String(localized: "CPU power"), .dash("This Mac does not report CPU power to apps on macOS 27"))
-            row(String(localized: "Fans"), fans(s))
+            row(String(localized: "Fans"), Self.fansShown(s?.thermal.fans))
             Text("CPU power shows a dash because macOS 27 stopped reporting it to apps on this chip. Energy per app still works.")
                 .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                 .padding(16)
@@ -123,11 +123,29 @@ struct CPUDetailView: View {
         .card()
     }
 
-    private func fans(_ s: Snapshot?) -> Shown {
-        switch s?.thermal.fans {
-        case .measured(let f), .estimated(let f):
-            return Shown(text: f.isEmpty ? "None" : f.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm")
-        default: return .dash("")
+    /// The load averages, "1.20 · 1.05 · 0.98". Before the first sample there are none: a dash
+    /// with the reason, never an empty figure.
+    static func loadShown(_ load: [Double]?) -> Shown {
+        guard let load, !load.isEmpty else { return .dash(String(localized: "Not read yet")) }
+        return Shown(text: load.map { String(format: "%.2f", $0) }.joined(separator: " · "))
+    }
+
+    /// The thermal state in words, keeping the reading's state: an unread one is a dash with its reason.
+    static func pressureShown(_ pressure: Reading<ThermalPressure>?) -> Shown {
+        Shown.from(pressure ?? .unavailable(String(localized: "Not read yet"))) { level in
+            switch level {
+            case .nominal: return String(localized: "Nominal")
+            case .fair: return String(localized: "Fair")
+            case .serious: return String(localized: "Serious")
+            case .critical: return String(localized: "Critical")
+            }
+        }
+    }
+
+    /// Fan speeds, keeping the reading's state: estimated speeds carry ≈ and unread ones their reason.
+    static func fansShown(_ fans: Reading<[Fan]>?) -> Shown {
+        Shown.from(fans ?? .unavailable(String(localized: "Not read yet"))) { f in
+            f.isEmpty ? String(localized: "None") : f.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
         }
     }
 
