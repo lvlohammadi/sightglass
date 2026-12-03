@@ -15,7 +15,8 @@ struct DeveloperArea: View {
     }
 
     var body: some View {
-        DeveloperAreaContent(vm: vm, appModel: model)
+        // The window pads its content already.
+        DeveloperAreaContent(vm: vm, appModel: model, padded: false)
             .onChange(of: model.settings.developer, initial: true) { _, settings in vm.settings = settings }
             .onAppear {
                 // A render's fixed data never updates; it is not stale for that.
@@ -36,6 +37,8 @@ struct DeveloperAreaContent: View {
     @Bindable var vm: DeveloperViewModel
     /// The app's model, for receipts with recorded figures; nil in previews and tests.
     var appModel: AppModel? = nil
+    /// The margin of a view drawn on its own (a render); false inside the window, which pads its content.
+    var padded = true
     @State var selection: DeveloperSelection?
     @State private var diskLoaded = false
 
@@ -83,7 +86,7 @@ struct DeveloperAreaContent: View {
                 .opacity({ if case .stale = vm.phase { 0.55 } else { 1 } }())
             }
         }
-        .padding(Tokens.Space.windowPad)
+        .padding(padded ? Tokens.Space.windowPad : 0)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         // A selection whose row is gone is dropped, so its detail does not come back with the row.
         .onChange(of: rows.kept(selection)) { _, kept in
