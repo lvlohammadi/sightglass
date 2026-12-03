@@ -149,6 +149,15 @@ import Testing
         #expect(rows[2].isLocalOnly)
     }
 
+    @Test func mappedIPv4LoopbackIsLocalAndNoAddressIsNot() {
+        // A dual-stack socket bound to the IPv4 loopback reports it as an IPv4-mapped address.
+        let mapped = ListeningPort.grouped([(8080, "tcp", "::ffff:127.0.0.1", 7, "server")])
+        #expect(mapped[0].isLocalOnly)
+        let mixed = ListeningPort.grouped([(8080, "tcp", "::ffff:127.0.0.1", 7, "server"), (8080, "tcp", "::ffff:192.168.50.35", 7, "server")])
+        #expect(!mixed[0].isLocalOnly)
+        #expect(!ListeningPort(port: 8080, proto: "tcp", addresses: [], pid: 7, processName: "server").isLocalOnly)
+    }
+
     @Test func differentProcessesOnOnePortStayApart() {
         let rows = ListeningPort.grouped([(80, "tcp", "127.0.0.1", 1, "a"), (80, "tcp", "127.0.0.2", 2, "b")])
         #expect(rows.count == 2)

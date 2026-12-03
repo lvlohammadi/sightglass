@@ -10,6 +10,10 @@ public enum CounterRate {
     /// The same as a `Reading`, with a reason a person can read.
     public static func reading(previous: UInt64?, current: UInt64, elapsedSeconds: Double) -> Reading<Double> {
         guard let previous else { return .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)) }
+        // No elapsed time is not a reset: say what happened.
+        guard elapsedSeconds.isFinite, elapsedSeconds > 0 else {
+            return .unavailable(String(localized: "No time passed between samples", bundle: .sightglass))
+        }
         guard let rate = perSecond(previous: previous, current: current, elapsedSeconds: elapsedSeconds) else {
             return .unavailable(String(localized: "The counter was reset during this interval", bundle: .sightglass))
         }

@@ -49,8 +49,12 @@ public enum BatteryHealth {
 public final class SystemBatterySource: BatterySource, @unchecked Sendable {
     private let battery: IOObject?
     /// System Settings' health figure and when it was read; it changes over weeks, not seconds.
-    private let systemHealth = Mutex<(value: Double, readAt: MonotonicTime)?>(nil)
+    /// A nil value is a read that failed: it is remembered too, so `system_profiler` is not
+    /// started again at every battery read.
+    private let systemHealth = Mutex<(value: Double?, readAt: MonotonicTime)?>(nil)
     static let healthRefreshSeconds = 3_600.0
+    /// A failed read is tried again after this long.
+    static let healthRetrySeconds = 600.0
 
     public init() {
         let services = IOKitSupport.services(matchingClass: "AppleSmartBattery")
@@ -132,12 +136,15 @@ public final class SystemBatterySource: BatterySource, @unchecked Sendable {
     /// System Settings' figure, read at most once an hour; the gauge's estimate otherwise.
     private func health(fallback: () -> Reading<Double>) -> Reading<Double> {
         let now = SystemClock().now()
-        if let cached = systemHealth.withLock({ $0 }), now.seconds(since: cached.readAt) < Self.healthRefreshSeconds {
-            return .measured(cached.value)
+        if let cached = systemHealth.withLock({ $0 }) {
+            let age = now.seconds(since: cached.readAt)
+            if let value = cached.value, age < Self.healthRefreshSeconds { return .measured(value) }
+            if cached.value == nil, age < Self.healthRetrySeconds { return fallback() }
         }
-        guard let value = BatteryHealth.readSystemFigure() else { return fallback() }
-        systemHealth.withLock { $0 = (value, now) }
-        return .measured(value)
+        let read = BatteryHealth.readSystemFigure()
+        systemHealth.withLock { $0 = (read, now) }
+        if let figure = read { return .measured(figure) }
+        return fallback()
     }
 
     /// Whole-machine power. The SMC's `PSTR` key updates every second; the battery
