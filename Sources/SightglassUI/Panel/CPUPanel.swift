@@ -189,7 +189,7 @@ struct CPUPanel: View {
                 let cores = s?.machine.coreCount ?? 1
                 let scale = model.settings.cpuScale
                 let busy = max(s?.attribution?.busyCores.value ?? 0, 0.001)
-                let rest = range == .live ? Array(model.cpuOwners.dropFirst(rows.count)) : []
+                let rest = range == .live ? ownersNotListed(rows, in: s?.attribution) : []
                 let restCPU = rest.compactMap(\.cpu.value).reduce(0, +)
                 let remainder = range == .live ? s?.attribution?.remainder : nil
                 CPUOwnersContent(rows: rows, values: rows.map { CPUFigures.owner($0.cpu, cores: cores, scale: scale) },

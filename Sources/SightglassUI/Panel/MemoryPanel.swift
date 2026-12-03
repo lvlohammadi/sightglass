@@ -275,7 +275,7 @@ struct MemoryPanel: View {
                             .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
                     }
                 }
-                let rest = model.memoryOwners.dropFirst(rows.count)
+                let rest = ownersNotListed(rows, in: model.snapshot?.attribution)
                 if !rest.isEmpty {
                     let bytes = rest.reduce(UInt64(0)) { $0 + $1.memoryBytes }
                     MoreOwnersRow(count: rest.count, value: .bytes(.measured(bytes)), share: Double(bytes) / Double(max(model.snapshot?.memory.usedBytes.value ?? 1, 1)), color: Tokens.Palette.memory)
