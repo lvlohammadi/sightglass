@@ -134,8 +134,11 @@ struct PowerPanel: View {
             VStack(alignment: .leading, spacing: 6) {
                 RangeControl(range: $range)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(t?.lowPowerMode ?? false ? "Low Power Mode on" : "Low Power Mode off")
-                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                // Before the first sample the mode is not known: no line, rather than "off".
+                if let t {
+                    Text(t.lowPowerMode ? "Low Power Mode on" : "Low Power Mode off")
+                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                }
             }
         }
         .onChange(of: range, initial: true) { _, new in

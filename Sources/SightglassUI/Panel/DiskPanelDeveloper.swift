@@ -64,25 +64,41 @@ struct DiskDeveloperSpace: View {
     var model: AppModel
     var open: () -> Void
 
-    /// Bytes per kind, from what is already measured; nil when nothing is.
-    static func reclaimable(caches: [SharedCache], folders: [DependencyFolder]) -> (caches: UInt64, folders: UInt64)? {
-        let c = caches.filter { $0.cleanCommand != nil }.compactMap { $0.size?.allocatedBytes }
-        let f = folders.filter { $0.rebuildSource?.canRebuild ?? false }.compactMap { $0.size?.exclusiveBytes.value }
-        guard !c.isEmpty || !f.isEmpty else { return nil }
-        return (c.reduce(0, +), f.reduce(0, +))
+    /// Bytes per kind, from what is already measured; nil when nothing is. A kind that was never
+    /// read (nil), or whose items have no measured size yet, is nil and never 0.
+    static func reclaimable(caches: [SharedCache]?, folders: [DependencyFolder]?) -> (caches: UInt64?, folders: UInt64?)? {
+        let cleanable = caches?.filter { $0.cleanCommand != nil }
+        let c = cleanable?.compactMap { $0.size?.allocatedBytes }
+        let rebuildable = folders?.filter { $0.rebuildSource?.canRebuild ?? false }
+        let f = rebuildable?.compactMap { $0.size?.exclusiveBytes.value }
+        guard !(c ?? []).isEmpty || !(f ?? []).isEmpty else { return nil }
+        return (total(c, items: cleanable?.count ?? 0), total(f, items: rebuildable?.count ?? 0))
+    }
+
+    /// The sum of the measured sizes; nil when the kind was never read, or has items and none is measured.
+    static func total(_ sizes: [UInt64]?, items: Int) -> UInt64? {
+        guard let sizes, !(sizes.isEmpty && items > 0) else { return nil }
+        return sizes.reduce(0, +)
+    }
+
+    /// A kind's bytes for the tooltip: a dash for a kind that was not measured.
+    static func part(_ bytes: UInt64?) -> String {
+        bytes.map { Format.diskBytes($0).text } ?? "—"
     }
 
     var body: some View {
         // In demo the same packages data the Packages area shows; otherwise what was last measured.
         let demo = DemoMode.isOn ? DemoFixtures.packagesUpdate(now: Date()) : nil
-        let parts = Self.reclaimable(caches: demo?.caches ?? model.packages.value?.caches ?? [], folders: demo?.folders ?? DiskHoldingsFeed.dependencyFolders)
+        // The live app reads caches and folders only in the Packages area: until it has, each is nil.
+        let parts = Self.reclaimable(caches: demo?.caches ?? model.packages.value?.caches,
+                                     folders: demo?.folders ?? (DiskHoldingsFeed.dependenciesMeasuredAt == nil ? nil : DiskHoldingsFeed.dependencyFolders))
         Button(action: open) {
             HStack(spacing: 8) {
                 Image(systemName: "shippingbox").foregroundStyle(Tokens.Palette.text2).accessibilityHidden(true)
                 Text("Developer space you can get back").foregroundStyle(Tokens.Palette.text1).lineLimit(1).layoutPriority(1)
                 if let parts {
-                    Text(Format.diskBytes(parts.caches + parts.folders).text).monospacedDigit().foregroundStyle(Tokens.Palette.text1)
-                        .help("Caches with a clean command \(Format.diskBytes(parts.caches).text) · rebuildable dependency folders \(Format.diskBytes(parts.folders).text)")
+                    Text(Format.diskBytes((parts.caches ?? 0) + (parts.folders ?? 0)).text).monospacedDigit().foregroundStyle(Tokens.Palette.text1)
+                        .help("Caches with a clean command \(Self.part(parts.caches)) · rebuildable dependency folders \(Self.part(parts.folders))")
                 } else {
                     Text("—").foregroundStyle(Tokens.Palette.text3).help("Not measured yet: open Packages to measure")
                 }

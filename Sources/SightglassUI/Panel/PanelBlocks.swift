@@ -194,7 +194,8 @@ private struct GraphBlockView: View {
     static func series(_ s: GraphSeries, history h: VitalsHistory, total: Double, cores: Double)
         -> ([Double?], Double?, Double, (Double) -> String) {
         let percent: (Double) -> String = { "\(Format.percent($0))%" }
-        let rate: (Double) -> String = { Format.rate(bytesPerSecond: $0).text + "/s" }
+        // `Format.rate` already carries the unit with its "/s".
+        let rate: (Double) -> String = { Format.rate(bytesPerSecond: $0).text }
         switch s {
         case .cpu: return (h.cpuTotal, 1, 1 / cores, percent)
         case .gpu: return (h.gpu, 1, 1, percent)
@@ -328,7 +329,9 @@ private struct FactsBlockView: View {
                 switch module {
                 case .cpu:
                     KeyValueRow(key: String(localized: "Load 1 · 5 · 15 min"),
-                                value: s.map { Shown(text: $0.cpu.loadAverage.map { String(format: "%.2f", $0) }.joined(separator: " · ")) } ?? .dash(""))
+                                value: s.map { $0.cpu.loadAverage.count == 3
+                                    ? Shown(text: $0.cpu.loadAverage.map { String(format: "%.2f", $0) }.joined(separator: " · "))
+                                    : .dash("Load average not reported") } ?? .dash(""))
                     KeyValueRow(key: String(localized: "Processes"), value: s?.attribution.map { Shown(text: Format.grouped($0.totalProcessCount)) } ?? .dash("Measuring"))
                     KeyValueRow(key: String(localized: "Uptime"), value: s?.uptimeSeconds.map { Shown(text: Format.duration(seconds: $0)) } ?? .dash("Boot time not reported"))
                 case .gpu:
@@ -382,7 +385,8 @@ private struct AIFacts: View {
     var body: some View {
         let a = model.ai.value
         Group {
-            KeyValueRow(key: String(localized: "Model servers"), value: a.map { Shown(text: "\($0.models?.servers.count ?? 0)") } ?? .dash("Reading"))
+            // The servers are nil until their first read: a dash until then, not "0".
+            KeyValueRow(key: String(localized: "Model servers"), value: a.flatMap { $0.models }.map { Shown(text: "\($0.servers.count)") } ?? .dash("Reading"))
             KeyValueRow(key: String(localized: "Coding tools"), value: a.map { Shown(text: "\($0.usage.filter(\.installed).count)") } ?? .dash("Reading"))
         }
         .onAppear { model.ai.activate() }

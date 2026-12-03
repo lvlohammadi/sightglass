@@ -69,6 +69,12 @@ public enum StatusItemMetrics {
         module == .overview || spec.metric.keepsOwnLabel ? spec.metric.label : module.menuLabel
     }
 
+    /// The label a cell draws inside a group: the metric's own, except the Developer figure,
+    /// which is the Developer item's label there too (DESIGN.md 6, "DEV 3"): one number, one name.
+    static func groupLabel(_ spec: CellSpec) -> String {
+        spec.metric == .agents ? Module.developer.menuLabel : spec.metric.label
+    }
+
     /// Width of the graphic a style draws, without text.
     static func graphicWidth(_ spec: CellSpec, coreCount: Int) -> CGFloat {
         let compact = spec.options.compact
@@ -216,8 +222,8 @@ struct StatusItemSpec: Equatable {
                 if layout.labels == .off { cell.options.showLabel = false }
                 cells.append(cell)
                 owners.append(part.module)
-                // In a group every module's cell carries the metric's own label.
-                labels.append(grouped ? cell.metric.label : StatusItemMetrics.label(cell, module: part.module))
+                // In a group every module's cell carries the metric's own label (`groupLabel`).
+                labels.append(grouped ? StatusItemMetrics.groupLabel(cell) : StatusItemMetrics.label(cell, module: part.module))
             }
         }
         let widths = zip(cells, labels).map {
