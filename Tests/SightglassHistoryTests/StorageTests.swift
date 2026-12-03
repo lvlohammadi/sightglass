@@ -454,4 +454,19 @@ struct StorageTests {
         while try plan.step() { detail += (plan.text(3) ?? "") + "\n" }
         #expect(detail.contains("owners_by_kind_seen"), "plan: \(detail)")
     }
+
+    /// A file found damaged while running is replaced by a fresh one, which needs the index too.
+    @Test func aFileReplacedWhileRunningHasTheIndex() async throws {
+        let folder = try TemporaryFolder()
+        let config = configuration(folder, tiers: false)
+        let store = try HistoryStore(configuration: config)
+        await store.record(VitalsSample(time: epoch, durationNanoseconds: 1_000_000_000, values: [SeriesValue(.cpuTotal, 1)]))
+        await store.flush()
+        await store.injectWriteError(HistoryDatabaseError(code: 11, message: "database disk image is malformed"))
+        await store.record(VitalsSample(time: epoch.addingTimeInterval(1), durationNanoseconds: 1_000_000_000, values: [SeriesValue(.cpuTotal, 1)]))
+        await store.flush()
+        #expect(await store.runtimeRecoveries == 1)
+        let db = try Connection(path: config.fileURL.path)
+        #expect(try db.text("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'owners_by_kind_seen'") == "owners_by_kind_seen")
+    }
 }

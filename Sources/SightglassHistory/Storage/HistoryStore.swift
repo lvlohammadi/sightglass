@@ -386,6 +386,9 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: configuration.fileURL.path)
         try Self.configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
+        // As when opening: without it the fresh file has no index for the minute's look-up of
+        // stale process instances until the next launch.
+        try Schema.ensureIndexes(connection)
         _ = try Self.reconcileWidths(connection, configuration)
         db = connection
         runtimeRecoveries += 1
