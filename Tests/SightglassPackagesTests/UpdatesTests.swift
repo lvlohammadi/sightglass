@@ -374,6 +374,40 @@ struct CommandStreamTests {
     }
 }
 
+@Suite("A command a person watches")
+struct CommandStreamRunTests {
+    @Test("Every line arrives in order before the status, the unfinished last line too")
+    func linesThenStatus() async {
+        let lines = Mutex<[String]>([])
+        let command = ToolCommand(executable: "/bin/sh", arguments: ["-c", "echo one; echo two 1>&2; printf three; exit 3"], effect: "Prints three lines")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        #expect(status == 3)
+        #expect(lines.withLock { $0 } == ["one", "two", "three"])
+    }
+
+    @Test("The status does not wait for a process the command left behind with the output open")
+    func outputHeldOpen() async {
+        let lines = Mutex<[String]>([])
+        let clock = ContinuousClock()
+        let start = clock.now
+        let command = ToolCommand(executable: "/bin/sh", arguments: ["-c", "/bin/sleep 20 & echo started"], effect: "Leaves a sleep behind")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        let seconds = (clock.now - start) / .seconds(1)
+        #expect(status == 0)
+        #expect(lines.withLock { $0 } == ["started"])
+        #expect(seconds < 10)
+    }
+
+    @Test("A command that cannot start says so and returns -1")
+    func cannotStart() async {
+        let lines = Mutex<[String]>([])
+        let command = ToolCommand(executable: "/definitely/not/here", arguments: [], effect: "Nothing")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        #expect(status == -1)
+        #expect(lines.withLock { $0 }.count == 1)
+    }
+}
+
 @Suite("Running tools")
 struct CommandRunnerTests {
     @Test("A timeout returns even when a process the tool left behind keeps the output open")
