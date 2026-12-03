@@ -149,6 +149,11 @@ import Testing
         #expect(Format.power(0.9996) == Format.Quantity(value: "1.0", unit: "W"))   // never "1000 mW"
         #expect(Format.power(0.9994) == Format.Quantity(value: "999", unit: "mW"))
         #expect(Format.power(123.6) == Format.Quantity(value: "124", unit: "W"))
+        #expect(Format.power(99.96) == Format.Quantity(value: "100", unit: "W"))    // never "100.0 W"
+        #expect(Format.power(99.94) == Format.Quantity(value: "99.9", unit: "W"))
+        #expect(Format.megabytesPerSecond(99_960_000) == "100")                     // never "100.0"
+        #expect(Format.megabytesPerSecond(99_940_000) == "99.9")
+        #expect(Format.megabytesPerSecond(4_204_019) == "4.2")
         #expect(Format.power(-1).value == "—")
         #expect(Format.power(.nan).value == "—")
     }

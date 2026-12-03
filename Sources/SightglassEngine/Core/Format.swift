@@ -75,7 +75,8 @@ public enum Format {
     /// Megabytes per second with one decimal, for fixed-width places.
     public static func megabytesPerSecond(_ bytesPerSecond: Double) -> String {
         let v = bytesPerSecond / 1e6
-        return v >= 100 ? String(Int(v.rounded())) : String(format: "%.1f", v)
+        // From 99.95 one decimal would print "100.0", one character wider than the place allows.
+        return v >= 99.95 ? String(Int(v.rounded())) : String(format: "%.1f", v)
     }
 
     /// 18_600 -> "5 h 10 m". Two units at most.
@@ -101,7 +102,7 @@ public enum Format {
     /// draws a few hundredths of a watt, which one decimal would round to a false 0.0 W).
     public static func power(_ watts: Double) -> Quantity {
         guard watts.isFinite, watts >= 0 else { return Quantity(value: "—", unit: "") }
-        if watts >= 100 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }
+        if watts >= 99.95 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }   // never "100.0 W"
         if watts >= 0.9995 { return Quantity(value: String(format: "%.1f", watts), unit: "W") }
         return Quantity(value: fixed(watts * 1000, decimals: 0), unit: "mW")
     }
