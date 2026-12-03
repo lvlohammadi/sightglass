@@ -150,6 +150,27 @@ struct CodexTests {
         #expect(CodexAdapter.responses(["f": reset], horizon: utc("2026-11-21T00:00:00Z")).count == 1)
     }
 
+    @Test("Compacting keeps the last total before the horizon as the baseline, not a limits-only event")
+    func compactBaseline() {
+        func event(_ time: String, total: Int?, limits: Bool = false) -> CodexAdapter.CodexEvent {
+            let window = CodexAdapter.CodexLimits.Window(usedPercent: 5, windowMinutes: 300, resetsAt: nil)
+            return CodexAdapter.CodexEvent(
+                time: utc(time), total: total.map { CodexAdapter.CodexTotals(input: $0, cachedInput: 0, cacheWrite: 0, output: $0 / 10) },
+                limits: limits ? CodexAdapter.CodexLimits(primary: window, secondary: nil, plan: nil) : nil)
+        }
+        // A session that began before the horizon: its last event before it has limits and no total.
+        let old = [event("2026-11-10T10:00:00Z", total: 1_000_000), event("2026-11-10T10:00:05Z", total: nil, limits: true)]
+        let recent = [event("2026-11-28T20:00:00Z", total: 1_010_000)]
+        let horizon = utc("2026-11-21T00:00:00Z")
+        let kept = CodexAdapter.compact(old + recent, horizon: horizon)
+        #expect(kept.count == 3)
+        #expect(kept.contains { $0.limits != nil })
+        #expect(CodexAdapter.responses(["f": kept], horizon: horizon).map(\.tokens.inputTokens) == [10_000])
+        // The same when the old session is compacted first and resumed later.
+        let resumed = CodexAdapter.compact(CodexAdapter.compact(old, horizon: horizon) + recent, horizon: horizon)
+        #expect(CodexAdapter.responses(["f": resumed], horizon: horizon).map(\.tokens.inputTokens) == [10_000])
+    }
+
     @Test("Adapter: limits measured while fresh, with a countdown; stale after the allowed age")
     func adapterLimits() async throws {
         let home = try TempHome()
