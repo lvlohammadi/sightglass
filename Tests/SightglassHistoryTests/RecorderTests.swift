@@ -124,6 +124,29 @@ struct RecorderTests {
         #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 35)
     }
 
+    @Test func pausingBeforeTheFirstSnapshotPauses() async throws {
+        let clock = FakeClock()
+        let memory = InMemoryHistory()
+        let recorder = HistoryRecorder(writer: memory, clock: clock)
+        await recorder.pause()
+        let pausedAt = clock.wallNow()
+        await tick(recorder, clock, count: 20)   // ignored while paused
+        #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 0)
+        #expect(await memory.gaps(in: everything).isEmpty)
+        await recorder.resume()
+        // Paused again before a snapshot arrived: still one pause, from the first instant.
+        await recorder.pause()
+        await tick(recorder, clock, count: 5)
+        await recorder.resume()
+        await tick(recorder, clock, count: 10)
+        await recorder.stop()
+
+        let gaps = await memory.gaps(in: everything)
+        #expect(gaps.map(\.reason) == [.paused])
+        #expect(gaps.first?.start == pausedAt)
+        #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 10)
+    }
+
     @Test func theQuietCadenceOfTenSecondsIsNotAStall() async throws {
         // Efficient mode with nothing on screen: one snapshot every 10 s, up to 12.5 s with the
         // timer's tolerance. Every second of it is recorded and nothing is a gap.
