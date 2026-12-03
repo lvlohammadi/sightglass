@@ -781,6 +781,14 @@ struct MoreOwnersRow: View {
     }
 }
 
+/// The owners a list leaves out: every owner of the sample that is not one of its rows. The
+/// model's ranked lists keep only the sixteen busiest, so what is left of those is not all of
+/// the rest; taken from the sample, rows, "more apps" and the remainder add up to the total.
+func ownersNotListed(_ rows: [OwnerUsage], in attribution: Attribution?) -> [OwnerUsage] {
+    let listed = Set(rows.map(\.id))
+    return (attribution?.owners ?? []).filter { !listed.contains($0.id) }
+}
+
 /// The short description under an owner's name in a panel.
 func ownerDetail(_ o: OwnerUsage) -> String? {
     switch o.owner.id.kind {

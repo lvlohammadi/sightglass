@@ -103,6 +103,14 @@ struct PowerPanel: View {
                                     .help("CPU energy of this owner's processes")
                             }
                         }
+                        // The apps below the listed rows as one row: the rest of the system is system
+                        // power minus every app, so without it the list would not add up.
+                        let rest = ownersNotListed(rows, in: model.snapshot?.attribution)
+                        if let more = Self.restEnergy(rest) {
+                            MoreOwnersRow(count: rest.count, value: .watts(more),
+                                          share: b?.systemPowerWatts.value.map { (more.value ?? 0) / max($0, 0.001) } ?? 0,
+                                          color: Tokens.Palette.power)
+                        }
                         if let r = model.snapshot?.attribution?.remainder, r.energyWatts.value != nil {
                             RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
                                          share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
@@ -163,6 +171,15 @@ struct PowerPanel: View {
 
     private func share(_ o: OwnerUsage, of systemPower: Double?) -> (String, Chip.Style)? {
         Self.share(o.energyWatts.value, ofSystemPower: systemPower).map { ($0, Chip.Style.plain) }
+    }
+
+    /// What the apps a list leaves out use together; nil when none of them reports energy or
+    /// they use none, so no row is drawn for them.
+    static func restEnergy(_ rest: [OwnerUsage]) -> Reading<Double>? {
+        let watts = rest.compactMap(\.energyWatts.value)
+        let sum = watts.reduce(0, +)
+        guard !watts.isEmpty, sum > 0 else { return nil }
+        return rest.contains { $0.energyWatts.isEstimated } ? .estimated(sum) : .measured(sum)
     }
 
     /// An owner's share of system power, "12%". None when system power is unavailable: a share
