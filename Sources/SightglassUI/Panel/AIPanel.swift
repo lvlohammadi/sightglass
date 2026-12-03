@@ -52,7 +52,7 @@ struct AIHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles").font(.system(size: 15, weight: .semibold)).foregroundStyle(Tokens.Palette.accentText)
-                .frame(width: 30, height: 30).background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .frame(width: 30, height: 30).background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 Text("AI").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                 Text(subtitle).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
@@ -325,7 +325,7 @@ struct AIProvidersSection: View {
                 }
                 .font(.system(size: 12))
                 .padding(.horizontal, 6).padding(.vertical, 3)
-                .background(p.needsAttention ? Tokens.Palette.warn.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(p.needsAttention ? Tokens.Palette.warn.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: Tokens.Radius.xs))
             }
         }
     }

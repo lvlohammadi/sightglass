@@ -820,7 +820,7 @@ struct SkeletonRows: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(0..<count, id: \.self) { i in
                 HStack(spacing: 9) {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Tokens.Palette.card2).frame(width: 22, height: 22)
+                    RoundedRectangle(cornerRadius: Tokens.Radius.xs, style: .continuous).fill(Tokens.Palette.card2).frame(width: 22, height: 22)
                     VStack(alignment: .leading, spacing: 5) {
                         Capsule().fill(Tokens.Palette.card2).frame(width: [140, 110, 160][i % 3], height: 8)
                         Capsule().fill(Tokens.Palette.card2.opacity(0.7)).frame(width: [80, 64, 96][i % 3], height: 6)
