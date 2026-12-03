@@ -112,6 +112,7 @@ struct PackagesAreaContent: View {
                         Text(t.ecosystem.displayName).foregroundStyle(Tokens.Palette.text3)
                         Spacer()
                         Text(DeveloperRows.shortPath(t.executablePath)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            .lineLimit(1).truncationMode(.middle)
                     }
                     .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)
                     Hairline()
