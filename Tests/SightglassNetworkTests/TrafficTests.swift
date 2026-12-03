@@ -190,6 +190,27 @@ import Testing
         #expect(report.interfaces.first?.remainderRx == 36_000)
     }
 
+    @Test func minutesThatAgeTogetherAllReachTheirHour() async {
+        // Recorded only while a view shows the network, then nothing for hours: every minute of
+        // the hour passes the limit in the same compaction, the hour's first minute among them.
+        let history = InMemoryTrafficHistory(fineSpan: 3600, maximumAge: 10 * 24 * 3600)
+        let app = AppRef(key: "app:a", name: "A", kind: .app)
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000) // on the hour
+        func batch(_ start: Date) -> TrafficBatch {
+            TrafficBatch(start: start, end: start.addingTimeInterval(5), slices: [
+                TrafficSlice(app: app, site: .notRecorded, interface: "en0", interfaceKind: .physical, transport: .tcp, isIPv6: false,
+                             amount: TrafficAmount(rxBytes: 1_000, txBytes: 1))],
+                interfaces: [InterfaceAmount(interface: "en0", displayName: "Wi-Fi", kind: .physical, rxBytes: 1_100, txBytes: 2)],
+                attributionAvailable: true)
+        }
+        for n in 0..<40 { await history.record(batch(t0.addingTimeInterval(Double(n) * 60))) }
+        await history.record(batch(t0.addingTimeInterval(5 * 3600)))
+        #expect(await history.bucketCount == 2)
+        let report = await history.report(TrafficQuery(range: DateInterval(start: t0.addingTimeInterval(-3600), end: t0.addingTimeInterval(6 * 3600))))
+        #expect(report.attributed.rxBytes == 41_000)
+        #expect(report.interfaces.first?.measuredRx == 45_100)
+    }
+
     @Test func privacyExclusionKeepsTotalsAndDropsSites() async {
         let privacy = PrivacySettings(siteHistory: .keep, excludedApps: ["Secret App"])
         let secret = AppRef(key: "app:secret", name: "Secret App", kind: .app)

@@ -75,6 +75,10 @@ public actor InMemoryTrafficHistory: TrafficHistory {
     private func compact(now: Date) {
         let oldest = now.addingTimeInterval(-maximumAge).timeIntervalSince1970
         let fineLimit = now.addingTimeInterval(-fineSpan).timeIntervalSince1970
+        // Every aged minute leaves the table before any hour is built: an hour bucket has the key
+        // of its first minute, so a minute merged while that first minute was still held went
+        // into it and was dropped with it.
+        var aged: [(key: Int, bucket: Bucket)] = []
         for (key, bucket) in buckets {
             if bucket.end.timeIntervalSince1970 <= oldest {
                 buckets[key] = nil
@@ -82,6 +86,9 @@ public actor InMemoryTrafficHistory: TrafficHistory {
             }
             guard bucket.seconds == fineSeconds, bucket.end.timeIntervalSince1970 <= fineLimit else { continue }
             buckets[key] = nil
+            aged.append((key, bucket))
+        }
+        for (key, bucket) in aged {
             let hourKey = Int(floor(Double(key) / Double(coarseSeconds))) * coarseSeconds
             var hour = buckets[hourKey] ?? Bucket(start: Date(timeIntervalSince1970: Double(hourKey)),
                                                   end: Date(timeIntervalSince1970: Double(hourKey + coarseSeconds)),
