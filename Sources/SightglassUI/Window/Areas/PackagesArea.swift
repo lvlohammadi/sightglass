@@ -152,8 +152,10 @@ struct PackagesAreaContent: View {
             if u.folders.isEmpty { EmptyLine(text: String(localized: "No dependency folders under the scanned folders.")) } else {
                 // Linked is a column only when some folder shares files with a store outside it.
                 let linked = PackagesRows.anyLinked(u.folders)
-                TableHeader(columns: [("", 20, .leading), (String(localized: "FOLDER"), nil, .leading), (String(localized: "OWN"), 80, .trailing)] + (linked ? [(String(localized: "LINKED"), 80, .trailing)] : [])
-                            + [(String(localized: "LAST USED"), 90, .trailing), (String(localized: "REBUILD"), 110, .trailing)])
+                let head: [(String, CGFloat?, Alignment)] = [("", 20, .leading), (String(localized: "FOLDER"), nil, .leading), (String(localized: "OWN"), 80, .trailing)]
+                let link: [(String, CGFloat?, Alignment)] = linked ? [(String(localized: "LINKED"), 80, .trailing)] : []
+                let tail: [(String, CGFloat?, Alignment)] = [(String(localized: "LAST USED"), 90, .trailing), (String(localized: "REBUILD"), 110, .trailing)]
+                TableHeader(columns: head + link + tail)
                 VStack(spacing: 0) {
                     ForEach(u.folders) { f in
                         HStack(spacing: 10) {
