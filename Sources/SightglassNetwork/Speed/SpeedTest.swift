@@ -1,5 +1,7 @@
+import Darwin
 import Foundation
 import SightglassEngine
+import Synchronization
 
 /// One run of the system's `networkQuality` tool.
 public struct SpeedTestResult: Sendable, Codable, Equatable {
@@ -42,6 +44,41 @@ public struct SpeedTestRunner: Sendable {
 
     /// Runs the test and parses its machine-readable output. Blocking.
     public func run(timeout: TimeInterval = 60) -> Reading<SpeedTestResult> {
+        execute(timeout: timeout, started: { _ in }, finished: {})
+    }
+
+    /// Runs the test off the calling task and stops the tool when that task is cancelled, so a
+    /// test nobody waits for no longer loads the connection.
+    public func runCancellable(timeout: TimeInterval = 60) async -> Reading<SpeedTestResult> {
+        // The tool's pid while it runs, and whether it was told to stop.
+        let child = Mutex<(pid: Int32?, stopped: Bool)>((nil, false))
+        let runner = self
+        let result = await withTaskCancellationHandler {
+            await Task.detached {
+                runner.execute(timeout: timeout, started: { pid in
+                    let stopNow = child.withLock { state -> Bool in
+                        state.pid = pid
+                        return state.stopped
+                    }
+                    if stopNow { kill(pid, SIGTERM) }             // cancelled before the tool started
+                }, finished: {
+                    child.withLock { $0.pid = nil }
+                })
+            }.value
+        } onCancel: {
+            child.withLock { state in
+                state.stopped = true
+                if let pid = state.pid { kill(pid, SIGTERM) }     // only ever the child started here
+            }
+        }
+        if child.withLock({ $0.stopped }) {
+            return .unavailable(String(localized: "The speed test was stopped", bundle: .sightglass))
+        }
+        return result
+    }
+
+    /// Runs the tool. `started` gets its pid once it runs; `finished` is called when it has exited.
+    private func execute(timeout: TimeInterval, started: (Int32) -> Void, finished: () -> Void) -> Reading<SpeedTestResult> {
         guard FileManager.default.isExecutableFile(atPath: Self.toolPath) else {
             return .unavailable(String(localized: "networkQuality is not on this Mac", bundle: .sightglass))
         }
@@ -56,8 +93,10 @@ public struct SpeedTestRunner: Sendable {
         process.standardOutput = out
         process.standardError = err
         do { try process.run() } catch { return .unavailable(String(localized: "networkQuality could not start: \(error.localizedDescription)", bundle: .sightglass)) }
+        started(process.processIdentifier)
         let data = out.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        finished()
         guard process.terminationStatus == 0 else {
             let message = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
