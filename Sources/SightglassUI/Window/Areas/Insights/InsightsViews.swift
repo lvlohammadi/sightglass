@@ -178,7 +178,7 @@ struct FindingCard: View {
 
     @ViewBuilder private var chips: some View {
         Chip(text: finding.rule.title, style: severityStyle)
-        if finding.isEstimate { Chip(text: "estimate", style: .outline) }
+        if finding.isEstimate { Chip(text: String(localized: "estimate"), style: .outline) }
     }
 
     private var status: some View { Chip(text: statusText, style: finding.status.isOpen ? .accent : .plain) }
@@ -187,16 +187,16 @@ struct FindingCard: View {
     static func title(_ f: Finding) -> String {
         switch f.entity {
         case .owner, .worktree: f.entity.name
-        case .volume(let mount): mount == "/" ? "Startup disk" : mount
+        case .volume(let mount): mount == "/" ? String(localized: "Startup disk") : mount
         case .series, .machine: String(localized: "This Mac")
         }
     }
 
     private var statusText: String {
         switch finding.status {
-        case .open(let since): "open since \(since.areaClock)"
-        case .resolved(let at): "resolved \(at.areaClock)"
-        case .dismissed: "dismissed"
+        case .open(let since): String(localized: "open since \(since.areaClock)")
+        case .resolved(let at): String(localized: "resolved \(at.areaClock)")
+        case .dismissed: String(localized: "dismissed")
         }
     }
 
