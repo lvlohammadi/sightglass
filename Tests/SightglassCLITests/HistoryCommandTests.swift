@@ -33,6 +33,14 @@ import Testing
         #expect(await HistoryCLI.run(["history", "--last", "2h", "--to", "2027-01-15T08:00:00Z"]) == 64)
     }
 
+    /// An average or a peak that was not recorded is a dash, never "0%" or "0 °C".
+    @Test func anUnrecordedAverageIsADash() {
+        let degrees: (Double) -> String = { "\(Int($0.rounded())) °C" }
+        #expect(HistoryCLI.recorded(nil, degrees) == "—")
+        #expect(HistoryCLI.recorded(41.6, degrees) == "42 °C")
+        #expect(HistoryCLI.recorded(0, degrees) == "0 °C")
+    }
+
     @Test func helpPrintsAndSucceeds() async {
         #expect(await HistoryCLI.run(["history", "--help"]) == 0)
         #expect(await HistoryCLI.run(["receipt", "-h"]) == 0)

@@ -201,6 +201,12 @@ enum HistoryCLI {
         return rows
     }
 
+    /// An average or a peak as text; a dash when it was not recorded, never a figure of zero.
+    static func recorded(_ value: Double?, _ text: (Double) -> String) -> String {
+        guard let value else { return "—" }
+        return text(value)
+    }
+
     static func history(_ reader: HistoryReader, _ o: Options) async throws {
         guard try await reader.hasHistory(in: o.range) else {
             if o.json { try Commands.printJSON(["range": o.range]) } else { print("No history recorded in \(span(o.range)).") }
@@ -231,15 +237,19 @@ enum HistoryCLI {
             print(label.padding(toLength: max(10, label.count + 1), withPad: " ", startingAt: 0) + (t.estimated ? "≈ " : "") + text(t))
         }
         print("History \(span(o.range)), from \(TopText.shortenHome(o.database.path))\n")
-        line("CPU", SeriesDescriptor.cpuTotal.key) {
-            "average \(Format.percent(($0.average ?? 0) / cores))%, peak \(Format.percent(($0.peak ?? 0) / cores))%"
-                + ($0.peakAt.map { " at \(clock.string(from: $0))" } ?? "") + ", \(Format.duration(seconds: Double($0.sum) / 1e9)) of core time"
+        func percent(_ value: Double?) -> String { recorded(value) { Format.percent($0 / cores) + "%" } }
+        func bytes(_ value: Double?) -> String { recorded(value) { Format.bytes(UInt64(max(0, $0))).text } }
+        func celsius(_ value: Double?) -> String { recorded(value) { "\(Int($0.rounded())) °C" } }
+        func power(_ value: Double?) -> String { recorded(value) { Format.power($0).text } }
+        line("CPU", SeriesDescriptor.cpuTotal.key) { t in
+            "average \(percent(t.average)), peak \(percent(t.peak))"
+                + (t.peakAt.map { " at \(clock.string(from: $0))" } ?? "") + ", \(Format.duration(seconds: Double(t.sum) / 1e9)) of core time"
         }
-        line("Memory", SeriesDescriptor.memoryUsed.key) {
-            "average \(Format.bytes(UInt64(max(0, $0.average ?? 0))).text), peak \(Format.bytes(UInt64(max(0, $0.peak ?? 0))).text)"
+        line("Memory", SeriesDescriptor.memoryUsed.key) { t in
+            "average \(bytes(t.average)), peak \(bytes(t.peak))"
         }
-        line("Power", SeriesDescriptor.systemEnergy.key) {
-            "average \(Format.power($0.average ?? 0).text), \(Format.trimmed(Double($0.sum) / 3.6e12)) Wh"
+        line("Power", SeriesDescriptor.systemEnergy.key) { t in
+            "average \(power(t.average)), \(Format.trimmed(Double(t.sum) / 3.6e12)) Wh"
         }
         line("Network", SeriesDescriptor.networkIn.key) { t in
             "in \(Format.diskBytes(UInt64(max(0, t.sum))).text)" + (totals[SeriesDescriptor.networkOut.key.rawValue].map {
@@ -249,8 +259,8 @@ enum HistoryCLI {
             "read \(Format.diskBytes(UInt64(max(0, t.sum))).text)" + (totals[SeriesDescriptor.diskWrite.key.rawValue].map {
                 ", written \(Format.diskBytes(UInt64(max(0, $0.sum))).text)" } ?? "")
         }
-        line("CPU temp", SeriesDescriptor.cpuTemperature.key) {
-            "average \(Int(($0.average ?? 0).rounded())) °C, peak \(Int(($0.peak ?? 0).rounded())) °C"
+        line("CPU temp", SeriesDescriptor.cpuTemperature.key) { t in
+            "average \(celsius(t.average)), peak \(celsius(t.peak))"
         }
         print("\nOwners by CPU time")
         var owners = TextTable(columns: [.init("OWNER", maxWidth: 32), .init("CORE TIME", align: .right), .init("SHARE", align: .right)])
