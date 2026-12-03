@@ -95,6 +95,7 @@ struct DiskDetailView: View {
                                 if row.boot { Chip(text: String(localized: "Startup"), style: .outline) }
                                 Spacer()
                                 Text("\(row.free) free of \(row.capacity)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                                    .lineLimit(1).layoutPriority(1)
                             }
                             UsageBar(fraction: row.usedFraction, color: Tokens.Palette.disk)
                             HStack {
