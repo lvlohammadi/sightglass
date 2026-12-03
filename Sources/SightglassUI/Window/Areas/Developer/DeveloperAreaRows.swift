@@ -95,4 +95,18 @@ struct DeveloperAreaRows {
         running = s.workUnits.filter { $0.kind != .agentSession && ok($0.label, $0.worktree) }
         receipts = finished.filter { ok($0.label, $0.worktree) }.map { Receipt($0, history: finished) }
     }
+
+    /// `selection` while a listed row still matches it, else nil: the detail of a worktree or
+    /// container that is gone (or that the search leaves out) is closed for good, and does not
+    /// open again by itself when the item comes back.
+    func kept(_ selection: DeveloperSelection?) -> DeveloperSelection? {
+        switch selection {
+        case .worktree(let path):
+            return worktrees.contains { $0.path == path } ? selection : nil
+        case .container(let id):
+            return groups.contains { group in group.containers.contains { $0.id == id } } ? selection : nil
+        case nil:
+            return nil
+        }
+    }
 }

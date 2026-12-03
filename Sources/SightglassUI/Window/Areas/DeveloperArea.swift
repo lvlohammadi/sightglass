@@ -85,6 +85,10 @@ struct DeveloperAreaContent: View {
         }
         .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
+        // A selection whose row is gone is dropped, so its detail does not come back with the row.
+        .onChange(of: rows.kept(selection)) { _, kept in
+            if kept != selection { selection = kept }
+        }
         // Runtime disk use: once the runtimes are known, then every minute while the area is open.
         .task(id: rows.runtimes.map(\.endpoint.resolvedPath)) {
             while !Task.isCancelled {

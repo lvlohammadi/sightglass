@@ -72,3 +72,25 @@ import Testing
                                   name: "developer-area-container")
     }
 }
+
+/// The detail beside the tables follows its row.
+@MainActor @Suite struct DeveloperSelectionTests {
+    @Test func aSelectionIsKeptOnlyWhileARowMatchesIt() throws {
+        let rows = DeveloperAreaRows(update: DeveloperPreviewData.update, finished: [], query: "")
+        let container = try #require(rows.groups.first?.containers.first)
+        #expect(rows.kept(.worktree("/Users/dev/shop-wt/checkout")) == .worktree("/Users/dev/shop-wt/checkout"))
+        #expect(rows.kept(.container(container.id)) == .container(container.id))
+        #expect(rows.kept(nil) == nil)
+        // The worktree was removed and the container is gone: nothing is selected any more,
+        // so the detail does not open by itself if they come back.
+        var update = DeveloperPreviewData.update
+        update.snapshot.worktrees = update.snapshot.worktrees.filter { !$0.path.hasSuffix("checkout") }
+        update.snapshot.runtimes = []
+        let later = DeveloperAreaRows(update: update, finished: [], query: "")
+        #expect(later.kept(.worktree("/Users/dev/shop-wt/checkout")) == nil)
+        #expect(later.kept(.container(container.id)) == nil)
+        // A row the search leaves out is not selected either; before the first scan nothing is.
+        #expect(DeveloperAreaRows(update: DeveloperPreviewData.update, finished: [], query: "infra").kept(.worktree("/Users/dev/shop-wt/checkout")) == nil)
+        #expect(DeveloperAreaRows(update: nil, finished: [], query: "").kept(.container(container.id)) == nil)
+    }
+}
