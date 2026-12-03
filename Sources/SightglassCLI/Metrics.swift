@@ -148,8 +148,20 @@ public final class MetricsServer: @unchecked Sendable {
 
     private func handle(_ connection: NWConnection) {
         connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { [body] data, _, _, _ in
-            let request = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+        MetricsServer.receive(connection, Data(), body: body)
+    }
+
+    /// Reads until the request line is whole, then answers: a client may send the line in more
+    /// than one segment, and half of it is not another path. Stops at 8 KB or when the client does.
+    private static func receive(_ connection: NWConnection, _ earlier: Data, body: @escaping @Sendable () async -> String) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { data, _, isComplete, error in
+            var received = earlier
+            if let data { received.append(data) }
+            if !received.contains(UInt8(10)), !isComplete, error == nil, data != nil, received.count < 8_192 {
+                MetricsServer.receive(connection, received, body: body)
+                return
+            }
+            let request = String(decoding: received, as: UTF8.self)
             let line = request.split(separator: "\r\n", maxSplits: 1).first.map(String.init) ?? ""
             Task {
                 let response: String
