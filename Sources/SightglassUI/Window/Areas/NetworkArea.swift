@@ -154,12 +154,15 @@ struct NetworkConnectionsTable: View {
                     HStack(spacing: 8) {
                         Text(c.app.name).foregroundStyle(Tokens.Palette.text1).frame(width: 150, alignment: .leading).lineLimit(1)
                         Text(c.transport.rawValue).foregroundStyle(Tokens.Palette.text3).frame(width: 30, alignment: .leading)
+                        // The site gives way first: at the narrowest window the fixed columns left the
+                        // totals too little room and they wrapped onto a second line.
                         Text((c.site.isEstimated ? "≈ " : "") + c.site.label).lineLimit(1).truncationMode(.middle)
-                            .frame(width: 240, alignment: .leading)
+                            .frame(minWidth: 150, maxWidth: 240, alignment: .leading)
                         Text(c.interface ?? "—").foregroundStyle(Tokens.Palette.text3).frame(width: 50, alignment: .leading)
                         Text(c.isClosed ? "closed" : (c.tcpState ?? "")).foregroundStyle(Tokens.Palette.text3).frame(width: 80, alignment: .leading)
                         Spacer()
                         Text("↓ \(Format.bytes(c.total.rxBytes).text)  ↑ \(Format.bytes(c.total.txBytes).text)").monospacedDigit()
+                            .lineLimit(1).frame(width: 150, alignment: .trailing)
                     }
                     .font(.system(size: 11.5))
                 }
