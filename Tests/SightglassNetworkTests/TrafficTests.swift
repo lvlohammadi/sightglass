@@ -244,7 +244,7 @@ import Testing
         }
         for n in 0..<40 { await history.record(batch(t0.addingTimeInterval(Double(n) * 60))) }
         await history.record(batch(t0.addingTimeInterval(5 * 3600)))
-        #expect(await history.bucketCount == 2)
+        #expect(await history.bucketCount == 4)                     // three quarter hours and the last minute
         let report = await history.report(TrafficQuery(range: DateInterval(start: t0.addingTimeInterval(-3600), end: t0.addingTimeInterval(6 * 3600))))
         #expect(report.attributed.rxBytes == 41_000)
         #expect(report.interfaces.first?.measuredRx == 45_100)
