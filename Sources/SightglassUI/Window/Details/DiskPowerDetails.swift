@@ -166,7 +166,7 @@ struct PowerDetailView: View {
                     }
                 }
                 DetailCard(title: String(localized: "Heat")) {
-                    FactRow(key: String(localized: "Thermal state"), value: Shown.from(t?.pressure ?? .unavailable(String(localized: "Not read yet"))) { $0.rawValue.capitalized })
+                    FactRow(key: String(localized: "Thermal state"), value: CPUDetailView.pressureShown(t?.pressure))
                     FactRow(key: String(localized: "Fans"), value: Shown.from(t?.fans ?? .unavailable(String(localized: "Not read yet"))) { fans in
                         fans.isEmpty ? String(localized: "None") : fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
                     })
