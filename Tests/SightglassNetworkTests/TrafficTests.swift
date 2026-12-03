@@ -31,6 +31,24 @@ import Testing
         #expect(book.count == 2)
     }
 
+    @Test func theFirstHostsLineForAnAddressNamesIt() {
+        // Development names added under the stock entry must not relabel every loopback flow.
+        let book = NameBook()
+        book.loadHosts("""
+        127.0.0.1	localhost
+        127.0.0.1	shop.example.test
+        127.0.0.1	api.example.test
+        ::1	localhost
+        """)
+        #expect(book.name(for: IPAddress("127.0.0.1")!)?.name == "localhost")
+        #expect(SiteResolver(names: book).site(for: meta(remote: "127.0.0.1", interface: "lo0")).label == "localhost")
+        // A name this Mac resolved still replaces an earlier one of the same kind.
+        let a = IPAddress("93.184.216.34")!
+        book.record("old.example", for: a, source: .observedOnThisMac)
+        book.record("new.example", for: a, source: .observedOnThisMac)
+        #expect(book.name(for: a)?.name == "new.example")
+    }
+
     @Test func siteFallsBackToTheAddressAndNeverGuesses() {
         let resolver = SiteResolver(names: NameBook())
         let site = resolver.site(for: meta(remote: "93.184.216.34"))
@@ -92,6 +110,27 @@ import Testing
         #expect(grouped.sites[0].site.isEstimated)
         #expect(grouped.sites[0].memberNames == ["img.example.com", "www.example.com"])
         #expect(grouped.sites[0].amount.rxBytes == 200)
+    }
+
+    @Test func aDomainsOwnHostGroupsWithItsSubdomains() {
+        let book = NameBook()
+        book.record("example.com", for: IPAddress("93.184.216.34")!, source: .observedOnThisMac)
+        book.record("www.example.com", for: IPAddress("93.184.216.35")!, source: .observedOnThisMac)
+        let r = SiteResolver(names: book)
+        let app = AppRef(key: "app:x", name: "X", kind: .app)
+        let slices = ["93.184.216.34", "93.184.216.35"].map { address in
+            TrafficSlice(app: app, site: r.site(for: meta(remote: address)), interface: "en0", interfaceKind: .physical,
+                         transport: .tcp, isIPv6: false, amount: TrafficAmount(rxBytes: 100, txBytes: 10))
+        }
+        let grouped = TrafficReport.build(range: DateInterval(start: .distantPast, end: .distantFuture), covered: nil, windowSeconds: nil,
+                                          slices: slices, interfaces: [], scope: .external, grouping: .registrableDomain, attributionAvailable: true)
+        #expect(grouped.sites.count == 1)
+        #expect(grouped.sites[0].site.key == "domain:example.com")
+        #expect(grouped.sites[0].memberNames == ["example.com", "www.example.com"])
+        #expect(grouped.sites[0].amount.rxBytes == 200)
+        #expect(grouped.apps[0].sites.count == 1)
+        let once = SiteGrouping.registrableDomain.group(slices[0].site)
+        #expect(SiteGrouping.registrableDomain.group(once) == once)
     }
 }
 
@@ -188,6 +227,27 @@ import Testing
         #expect(report.attributed.rxBytes == 360_000)
         #expect(report.interfaces.first?.measuredRx == 396_000)
         #expect(report.interfaces.first?.remainderRx == 36_000)
+    }
+
+    @Test func minutesThatAgeTogetherAllReachTheirHour() async {
+        // Recorded only while a view shows the network, then nothing for hours: every minute of
+        // the hour passes the limit in the same compaction, the hour's first minute among them.
+        let history = InMemoryTrafficHistory(fineSpan: 3600, maximumAge: 10 * 24 * 3600)
+        let app = AppRef(key: "app:a", name: "A", kind: .app)
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000) // on the hour
+        func batch(_ start: Date) -> TrafficBatch {
+            TrafficBatch(start: start, end: start.addingTimeInterval(5), slices: [
+                TrafficSlice(app: app, site: .notRecorded, interface: "en0", interfaceKind: .physical, transport: .tcp, isIPv6: false,
+                             amount: TrafficAmount(rxBytes: 1_000, txBytes: 1))],
+                interfaces: [InterfaceAmount(interface: "en0", displayName: "Wi-Fi", kind: .physical, rxBytes: 1_100, txBytes: 2)],
+                attributionAvailable: true)
+        }
+        for n in 0..<40 { await history.record(batch(t0.addingTimeInterval(Double(n) * 60))) }
+        await history.record(batch(t0.addingTimeInterval(5 * 3600)))
+        #expect(await history.bucketCount == 2)
+        let report = await history.report(TrafficQuery(range: DateInterval(start: t0.addingTimeInterval(-3600), end: t0.addingTimeInterval(6 * 3600))))
+        #expect(report.attributed.rxBytes == 41_000)
+        #expect(report.interfaces.first?.measuredRx == 45_100)
     }
 
     @Test func privacyExclusionKeepsTotalsAndDropsSites() async {

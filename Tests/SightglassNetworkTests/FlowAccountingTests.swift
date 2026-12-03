@@ -85,6 +85,19 @@ import Testing
         #expect(a.trackedFlows == 1)
     }
 
+    @Test func flowThatVanishesIsForgottenInABatchThatAlsoHasClosedFlows() {
+        var a = FlowAccountant()
+        _ = a.ingest([obs(1, meta(), rx: 1, tx: 1), obs(2, meta(), rx: 1, tx: 1)])
+        // Flow 2 is gone without a goodbye while two short flows opened and closed.
+        let d = a.ingest([obs(1, meta(), rx: 2, tx: 2), obs(3, meta(), rx: 5, tx: 5, closed: true), obs(4, meta(), rx: 7, tx: 7, closed: true)])
+        #expect(d.count == 3)
+        #expect(a.trackedFlows == 1)
+        // Forgotten means forgotten: seen again, it is a new flow, as the rules say.
+        let again = a.ingest([obs(1, meta(), rx: 2, tx: 2), obs(2, meta(), rx: 9, tx: 1)])
+        #expect(again.first { $0.id == FlowID(2) }?.isNew == true)
+        #expect(again.first { $0.id == FlowID(2) }?.delta.rxBytes == 9)
+    }
+
     @Test func sockaddrDecodingCoversEveryFamily() throws {
         // sockaddr_in for 192.168.50.35:54026, as the statistics interface hands it over.
         let v4: [UInt8] = [0x10, 0x02, 0xd3, 0x0a, 0xc0, 0xa8, 0x32, 0x23, 0, 0, 0, 0, 0, 0, 0, 0]

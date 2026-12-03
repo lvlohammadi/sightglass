@@ -58,6 +58,7 @@ public struct FlowAccountant: Sendable {
         deltas.reserveCapacity(observations.count)
         var seen = Set<FlowID>()
         seen.reserveCapacity(observations.count)
+        var stillOpen = 0
         for o in observations {
             seen.insert(o.id)
             let current = o.counters
@@ -77,12 +78,13 @@ public struct FlowAccountant: Sendable {
                 isNew = true
                 delta = current
             }
-            if o.isClosed { last[o.id] = nil } else { last[o.id] = current }
+            if o.isClosed { last[o.id] = nil } else { last[o.id] = current; stillOpen += 1 }
             deltas.append(FlowDelta(id: o.id, metadata: o.metadata, delta: delta, cumulative: current,
                                     isNew: isNew, isClosed: o.isClosed, counterReset: reset))
         }
-        // Flows that vanished without a goodbye: forget them.
-        if last.count > seen.count {
+        // Flows that vanished without a goodbye: forget them. Closed flows are in `seen` but no
+        // longer tracked, so the tracked flows are compared with the ones still open in this batch.
+        if last.count > stillOpen {
             for id in last.keys where !seen.contains(id) { last[id] = nil }
         }
         return deltas

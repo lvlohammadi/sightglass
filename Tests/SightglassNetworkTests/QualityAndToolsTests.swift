@@ -83,6 +83,31 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(ICMPProbe.matchReply(v6, identifier: 1, sequence: 3, v6: true).matched)
     }
 
+    @Test func statisticsCoverOnlyTheTargetProbedLast() {
+        // An hour of rounds to a near target, then the user names a far one.
+        func to(_ address: String, _ rtt: Double?) -> ProbeResult {
+            ProbeResult(target: IPAddress(address)!, sentAt: Date(), sequence: 0, roundTrip: rtt, ttl: 64, error: nil)
+        }
+        let kept = [to("192.0.2.1", 0.010), to("192.0.2.1", 0.011), to("192.0.2.1", nil), to("198.51.100.7", 0.200), to("198.51.100.7", 0.210)]
+        let current = QualityMonitor.toLatestTarget(kept)
+        #expect(current.count == 2)
+        #expect(current.allSatisfy { $0.target == IPAddress("198.51.100.7")! })
+        let stats = QualityStats(current)
+        #expect(stats.sent == 2 && stats.loss == 0)
+        #expect(stats.minimum == 0.200)
+        #expect(QualityMonitor.toLatestTarget([]).isEmpty)
+    }
+
+    @Test func dnsMedianOverAnEvenNumberOfLookupsIsTheMiddleOfTheTwo() {
+        // One uncached lookup and one cached: the median is between them, not the slower one.
+        let report = QualityReport(router: nil, routerStats: nil, publicTarget: nil, publicAddress: nil, publicStats: nil,
+                                   publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [0.040, 0.0004], drops: [],
+                                   paused: nil, rounds: 2)
+        let text = NetworkText.quality(report)
+        #expect(text.contains("DNS lookup: median 20.20 ms over 2 lookups"))
+        #expect(NetworkVerify.median([0.003, 0.001, 0.002]) == 0.002)
+    }
+
     @Test func probeRoundsArePausedInLowPowerMode() async {
         let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true), router: { nil }, route: { _ in nil }, lowPower: { true })
         let round = await monitor.runRound()

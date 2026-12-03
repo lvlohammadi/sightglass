@@ -234,10 +234,18 @@ public actor QualityMonitor {
         return round
     }
 
-    /// The report over every kept round.
+    /// The probes sent to the target probed last. After the router or the public target changes,
+    /// the kept rounds still hold the earlier target's round trips; they are not this one's.
+    static func toLatestTarget(_ probes: [ProbeResult]) -> [ProbeResult] {
+        guard let target = probes.last?.target else { return [] }
+        return probes.filter { $0.target == target }
+    }
+
+    /// The report over every kept round, for the targets probed last.
     public func report() -> QualityReport {
-        let routerProbes = rounds.compactMap(\.router)
-        let publicProbes = rounds.compactMap(\.publicTarget)
+        let routerProbes = Self.toLatestTarget(rounds.compactMap(\.router))
+        let publicProbes = Self.toLatestTarget(rounds.compactMap(\.publicTarget))
+        let lookups = rounds.compactMap(\.dns)
         let address = resolvedTarget?.address
         let path = address.flatMap { routeLookup($0) }
         return QualityReport(
@@ -245,7 +253,7 @@ public actor QualityMonitor {
             publicTarget: settings.publicTarget, publicAddress: address,
             publicStats: publicProbes.isEmpty ? nil : QualityStats(publicProbes),
             publicPathInterface: path?.interface, publicPathIsTunnel: path?.isTunnel ?? false,
-            dnsSeconds: rounds.compactMap { $0.dns?.seconds }, drops: detector.events, paused: pauseReason,
+            dnsSeconds: lookups.filter { $0.host == lookups.last?.host }.compactMap(\.seconds), drops: detector.events, paused: pauseReason,
             rounds: rounds.count)
     }
 }

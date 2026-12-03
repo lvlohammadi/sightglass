@@ -67,12 +67,14 @@ public final class NameBook: Sendable {
     public init() {}
 
     /// Remembers that `name` resolved to `address` here. A flow-reported name beats an observed
-    /// one, which beats the hosts file.
+    /// one, which beats the hosts file. Within the hosts file the first line for an address
+    /// names it, as the system's own lookup of an address does.
     public func record(_ name: String, for address: IPAddress, source: NameSource) {
         let cleaned = name.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         guard !cleaned.isEmpty else { return }
         names.withLock { book in
             if let existing = book[address.unmapped], Self.rank(existing.source) > Self.rank(source) { return }
+            if let existing = book[address.unmapped], existing.source == .hostsFile, source == .hostsFile { return }
             book[address.unmapped] = (cleaned, source)
         }
     }
@@ -182,10 +184,11 @@ public enum SiteGrouping: String, Sendable, Codable {
     /// The group label is marked estimated; the full names are kept inside the group.
     case registrableDomain
 
-    /// The site a full-name site falls under.
+    /// The site a full-name site falls under. A host that is its own registrable domain
+    /// ("example.com") falls under the same group as its subdomains, not on a row of its own.
     public func group(_ site: Site) -> Site {
         guard self == .registrableDomain, let host = site.hostName,
-              let domain = RegistrableDomain.of(host), domain != host else { return site }
+              let domain = RegistrableDomain.of(host) else { return site }
         return Site(key: "domain:\(domain)", label: domain, hostName: domain, address: nil, nameSource: site.nameSource,
                     role: nil, isEstimated: true)
     }
