@@ -33,24 +33,24 @@ import Testing
 
     @Test func aSlowerRunSaysSoAndAnEqualOneSaysSameTime() throws {
         let slower = WorkUnitRow.rows([unit("a", start: -500, seconds: 40), unit("b", start: -100, seconds: 48)])
-        #expect(try #require(slower.first).comparison == Shown(text: "8 s slower"))
+        #expect(slower.first?.comparison == Shown(text: "8 s slower"))
         let level = WorkUnitRow.rows([unit("a", start: -500, seconds: 40.2), unit("b", start: -100, seconds: 40.4)])
-        #expect(try #require(level.first).comparison == Shown(text: "same time"))
+        #expect(level.first?.comparison == Shown(text: "same time"))
         #expect(WorkUnitRow.comparison(.measured(200), previous: .measured(74)) == Shown(text: "2 m 6 s slower"))
     }
 
     @Test func onlyAnEarlierRunOfTheSameCommandInTheSameWorktreeIsCompared() throws {
         // Other flags, or another worktree: not the same unit.
         let flags = WorkUnitRow.rows([unit("a", start: -500, seconds: 40), unit("b", start: -100, seconds: 48, args: ["swift", "build", "-c", "release"])])
-        #expect(try #require(flags.first).comparison == nil)
+        #expect(flags.first?.id == "b" && flags.first?.comparison == nil)
         let elsewhere = WorkUnitRow.rows([unit("a", start: -500, seconds: 40, worktree: "/Users/dev/shop"), unit("b", start: -100, seconds: 48)])
-        #expect(try #require(elsewhere.first).comparison == nil)
+        #expect(elsewhere.first?.id == "b" && elsewhere.first?.comparison == nil)
         // A run that had not ended when this one started is not "before" it.
         let overlapping = WorkUnitRow.rows([unit("a", start: -500, seconds: 450), unit("b", start: -100, seconds: 48)])
-        #expect(overlapping.first { $0.id == "b" }?.comparison == nil)
+        #expect(overlapping.map(\.id) == ["a", "b"] && overlapping.last?.comparison == nil)
         // The nearest earlier run counts, not the first one.
         let three = WorkUnitRow.rows([unit("a", start: -900, seconds: 90), unit("b", start: -500, seconds: 60), unit("c", start: -100, seconds: 50)])
-        #expect(try #require(three.first).comparison == Shown(text: "10 s faster"))
+        #expect(three.first?.comparison == Shown(text: "10 s faster"))
     }
 
     @Test func anUnobservedExitIsNeitherSuccessNorFailure() throws {
@@ -93,7 +93,7 @@ import Testing
         // The search leaves rows out of the list, not out of the history a row is compared with.
         let builds = WorkUnitRow.rows(finished, query: " Swift Build ")
         #expect(builds.map(\.id) == ["u4", "u1"])
-        #expect(try #require(builds.first).comparison == Shown(text: "16 s faster"))
+        #expect(builds.first?.comparison == Shown(text: "16 s faster"))
         #expect(WorkUnitRow.rows(finished, query: "shop-wt").map(\.id) == ["u4", "u3", "u1"])
     }
 
