@@ -113,6 +113,7 @@ public struct Arguments: Equatable, Sendable {
     public static func parse(_ argv: [String]) throws -> Arguments {
         var args = Arguments()
         var sawCommand = false
+        var given: [String] = []
         var i = 0
 
         func value(for flag: String) throws -> String {
@@ -123,6 +124,7 @@ public struct Arguments: Equatable, Sendable {
 
         while i < argv.count {
             let a = argv[i]
+            if a.hasPrefix("-") { given.append(a) }
             switch a {
             case "-h", "--help", "help":
                 if sawCommand { args.helpFor = args.command }
@@ -167,6 +169,18 @@ public struct Arguments: Equatable, Sendable {
             }
             i += 1
         }
+        // An option another command takes is refused, never accepted and ignored.
+        let applicable: [String]
+        switch args.command {
+        case .vitals: applicable = ["--json", "--interval", "--sample"]
+        case .top: applicable = ["--json", "--interval", "--count", "--by", "--worktrees", "--processes", "--sample"]
+        case .ports: applicable = ["--json"]
+        case .help, .version: applicable = given
+        }
+        if let extra = given.first(where: { !applicable.contains($0) }) {
+            throw UsageError("\(extra) does not apply to \(args.command.rawValue)")
+        }
+        if args.worktrees, args.processes { throw UsageError("--worktrees and --processes cannot be combined") }
         return args
     }
 }

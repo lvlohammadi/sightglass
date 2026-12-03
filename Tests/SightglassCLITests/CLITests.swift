@@ -42,6 +42,18 @@ import Testing
         #expect(throws: UsageError.self) { try Arguments.parse(["top", "--by", "luck"]) }
     }
 
+    /// An option another command takes is refused, never accepted and ignored.
+    @Test func optionsOfAnotherCommandAreRefused() throws {
+        #expect(throws: UsageError("--count does not apply to vitals")) { try Arguments.parse(["vitals", "--count", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--worktrees"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["--by", "memory", "vitals"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["ports", "--interval", "2"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["ports", "--sample"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--worktrees", "--processes"]) }
+        #expect(try Arguments.parse(["ports", "--json"]).json)
+        #expect(try Arguments.parse(["top", "--worktrees", "--sample", "--interval", "1"]).worktrees)
+    }
+
     @Test func intervalIsBounded() throws {
         #expect(try Arguments.parse(["vitals", "--interval", "2.5"]).interval == 2.5)
         #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "600"]) }
