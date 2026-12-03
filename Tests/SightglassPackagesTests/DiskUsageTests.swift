@@ -179,6 +179,20 @@ struct DiskUsageTests {
         #expect(combined.parts[0].newBytes == outer.allocatedBlocks * 512)
         expectMatchesDu(f.path("a"))
     }
+
+    @Test("A root given twice is counted once, not left out as nested in itself")
+    func duplicateRoots() {
+        var a = RootMeasurement(path: "/tmp/sample/a")
+        a.singleBlocks = 40
+        var b = RootMeasurement(path: "/tmp/sample/b")
+        b.singleBlocks = 10
+        let combined = CombinedUsage([a, b, a])
+        #expect(combined.parts.map(\.path) == ["/tmp/sample/a", "/tmp/sample/b"])
+        #expect(combined.parts.allSatisfy { !$0.skippedAsNested })
+        #expect(combined.allocatedBytes == 50 * 512)
+        #expect(combined.kilobytes == 25)
+        #expect(CombinedUsage([a, a]) == CombinedUsage([a]))
+    }
 }
 
 @Suite("Scan roots, cache and invalidation")
