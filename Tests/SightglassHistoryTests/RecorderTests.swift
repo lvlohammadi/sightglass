@@ -316,4 +316,17 @@ struct RecorderTests {
         #expect(off["network.connected"] == 0)
         #expect(off["power.onBattery"] == 0)
     }
+
+    @Test func aFanSpeedThatIsNotANumberIsNotRecorded() {
+        func fan(_ speeds: [Double]) -> Int64? {
+            var s = snapshot(cpu: 0.1)
+            s.thermal.fans = .measured(speeds.enumerated().map { Fan(index: $0.offset, rpm: $0.element, minimumRPM: nil, maximumRPM: nil) })
+            return SnapshotBridge.vitals(s, time: epoch, durationNanoseconds: 1_000_000_000).values
+                .first { $0.descriptor.key == "thermal.fan" }?.value
+        }
+        #expect(fan([.nan]) == nil)
+        #expect(fan([.infinity]) == nil)
+        #expect(fan([.nan, 1_800.4]) == 1_800)
+        #expect(fan([1_200, 2_450.6]) == 2_451)
+    }
 }
