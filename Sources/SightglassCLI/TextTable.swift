@@ -20,8 +20,18 @@ public struct TextTable {
 
     public mutating func add(_ row: [String]) { rows.append(row) }
 
+    /// A cell on one line: a newline, tab, escape or other control character becomes a space
+    /// (a process can be named anything, and a line break in its name would break the row).
+    static func oneLine(_ text: String) -> String {
+        let characters: [Character] = text.map { character in
+            character.unicodeScalars.contains { $0.value < 0x20 || ($0.value >= 0x7F && $0.value < 0xA0) } ? " " : character
+        }
+        return String(characters)
+    }
+
     public func render() -> String {
-        func fit(_ text: String, _ column: Column) -> String {
+        func fit(_ cell: String, _ column: Column) -> String {
+            let text = TextTable.oneLine(cell)
             guard let limit = column.maxWidth, text.count > limit else { return text }
             return String(text.prefix(limit - 1)) + "…"
         }

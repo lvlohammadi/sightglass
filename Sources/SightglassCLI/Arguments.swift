@@ -47,7 +47,7 @@ public struct Arguments: Equatable, Sendable {
     /// Options shared by the core commands, as (flag, summary).
     static let optionTable: [(flag: String, summary: String)] = [
         ("--json", "Machine-readable output"),
-        ("--interval <s>", "Seconds between the two samples a rate needs (0.2 to 60)"),
+        ("--interval <s>", "Seconds between the two samples a rate needs (0.2 to 60); with --sample or top --processes"),
         ("--count <n>", "top: rows to show (default 12)"),
         ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
         ("--worktrees", "top: slice by git worktree instead of by owner"),
@@ -181,6 +181,11 @@ public struct Arguments: Equatable, Sendable {
             throw UsageError("\(extra) does not apply to \(args.command.rawValue)")
         }
         if args.worktrees, args.processes { throw UsageError("--worktrees and --processes cannot be combined") }
+        // Without --sample the running app's sample is read, and its window is the app's: an interval
+        // would be accepted and ignored. `top --processes` always samples here.
+        if args.interval != nil, !args.sample, !args.processes {
+            throw UsageError("--interval needs --sample: without it the running app's sample is read, over the app's own window")
+        }
         return args
     }
 }

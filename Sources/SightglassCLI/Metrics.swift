@@ -133,21 +133,39 @@ public final class MetricsServer: @unchecked Sendable {
                 default: break
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
+            // Not through self: a connection is answered for as long as the listener listens, whoever
+            // still holds the server.
+            listener.newConnectionHandler = { [queue, body] connection in
+                connection.start(queue: queue)
+                MetricsServer.receive(connection, Data(), body: body)
+            }
             listener.start(queue: queue)
         }
     }
 
     public func stop() { listener.cancel() }
 
-    private func handle(_ connection: NWConnection) {
-        connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { [body] data, _, _, _ in
-            let request = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+    /// Whether a request line asks for the metrics: `GET /metrics`, with or without a query string
+    /// (a scraper may add parameters; they are ignored).
+    static func asksForMetrics(_ line: String) -> Bool {
+        line.hasPrefix("GET /metrics ") || line.hasPrefix("GET /metrics?") || line == "GET /metrics"
+    }
+
+    /// Reads until the request line is whole, then answers: a client may send the line in more
+    /// than one segment, and half of it is not another path. Stops at 8 KB or when the client does.
+    private static func receive(_ connection: NWConnection, _ earlier: Data, body: @escaping @Sendable () async -> String) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { data, _, isComplete, error in
+            var received = earlier
+            if let data { received.append(data) }
+            if !received.contains(UInt8(10)), !isComplete, error == nil, data != nil, received.count < 8_192 {
+                MetricsServer.receive(connection, received, body: body)
+                return
+            }
+            let request = String(decoding: received, as: UTF8.self)
             let line = request.split(separator: "\r\n", maxSplits: 1).first.map(String.init) ?? ""
             Task {
                 let response: String
-                if line.hasPrefix("GET /metrics ") || line == "GET /metrics" {
+                if MetricsServer.asksForMetrics(line) {
                     let text = await body()
                     response = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n" + text
                 } else {
@@ -224,8 +242,10 @@ public enum MetricsCLI {
         let latest = LatestSnapshot()
         let plan = SamplingPlan(intervals: Dictionary(uniqueKeysWithValues: Feed.allCases.map { ($0, options.interval) }))
         let sampler = Sampler(sources: EngineSources.system(), plan: plan)
+        // Declared out here so it lives for the whole run, not only until it has started.
+        let server: MetricsServer
         do {
-            let server = try MetricsServer(port: options.port) { await latest.text() }
+            server = try MetricsServer(port: options.port) { await latest.text() }
             let port = try await server.start()
             print("Serving http://127.0.0.1:\(port)/metrics (loopback only). Ctrl-C stops.")
         } catch {

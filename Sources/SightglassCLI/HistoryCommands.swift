@@ -18,7 +18,8 @@ enum HistoryCLI {
           sightglass receipt (--worktree <path> | --owner <name or key> ...) [--last 1h | --from … --to …] [--json] [--db <path>]
 
         Both read the database the app records (default \(TopText.shortenHome(HistoryConfiguration.defaultFileURL.path))).
-        --last takes s, m, h or d (30m, 2h, 7d). Times are local in text output, ISO 8601 UTC in JSON.
+        --last takes s, m, h or d (30m, 2h, 7d) and ends now; --from alone ends now, --to alone is the hour before it.
+        Times are local in text output, ISO 8601 UTC in JSON.
         A dash (—) means not recorded; a leading ≈ marks an estimate.
         """
 
@@ -68,9 +69,11 @@ enum HistoryCLI {
     }
 
     static func open(_ url: URL) throws -> HistoryReader {
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             throw UsageError("No recorded history at \(TopText.shortenHome(url.path)). Sightglass records while it runs.")
         }
+        if isDirectory.boolValue { throw UsageError("--db: \(TopText.shortenHome(url.path)) is a folder, not a history file") }
         return try HistoryReader(configuration: HistoryConfiguration(fileURL: url, checkIntegrityOnOpen: false))
     }
 
@@ -91,7 +94,7 @@ enum HistoryCLI {
             case "--json": options.json = true
             case "--last":
                 let text = try value(a)
-                guard let seconds = duration(text), seconds > 0 else { throw UsageError("--last takes a length such as 30m, 2h or 7d, got \"\(text)\"") }
+                guard let seconds = duration(text), seconds > 0, seconds.isFinite else { throw UsageError("--last takes a length such as 30m, 2h or 7d, got \"\(text)\"") }
                 options.range = DateInterval(start: now.addingTimeInterval(-seconds), end: now)
             case "--from", "--to":
                 let text = try value(a)
@@ -114,7 +117,11 @@ enum HistoryCLI {
             i += 1
         }
         if from != nil || to != nil {
-            let start = from ?? options.range.start, end = to ?? now
+            // --last ends now; with an end or a start of its own it would be a range nobody asked for.
+            if options.given.contains("--last") { throw UsageError("--last cannot be combined with --from or --to") }
+            // --to alone is the hour before it, as no option at all is the hour before now.
+            let end = to ?? now
+            let start = from ?? end.addingTimeInterval(-3_600)
             guard end > start else { throw UsageError("--to must be after --from") }
             options.range = DateInterval(start: start, end: end)
         }
@@ -123,7 +130,8 @@ enum HistoryCLI {
 
     /// "90s", "30m", "2h", "7d" in seconds.
     static func duration(_ text: String) -> TimeInterval? {
-        guard let unit = text.last, let number = Double(text.dropLast()) else { return Double(text) }
+        // A bare number is seconds, whatever its length: the last digit of "90" is not a unit.
+        guard let unit = text.last, !unit.isNumber, let number = Double(text.dropLast()) else { return Double(text) }
         switch unit {
         case "s": return number
         case "m": return number * 60
@@ -196,6 +204,12 @@ enum HistoryCLI {
         return rows
     }
 
+    /// An average or a peak as text; a dash when it was not recorded, never a figure of zero.
+    static func recorded(_ value: Double?, _ text: (Double) -> String) -> String {
+        guard let value else { return "—" }
+        return text(value)
+    }
+
     static func history(_ reader: HistoryReader, _ o: Options) async throws {
         guard try await reader.hasHistory(in: o.range) else {
             if o.json { try Commands.printJSON(["range": o.range]) } else { print("No history recorded in \(span(o.range)).") }
@@ -226,15 +240,19 @@ enum HistoryCLI {
             print(label.padding(toLength: max(10, label.count + 1), withPad: " ", startingAt: 0) + (t.estimated ? "≈ " : "") + text(t))
         }
         print("History \(span(o.range)), from \(TopText.shortenHome(o.database.path))\n")
-        line("CPU", SeriesDescriptor.cpuTotal.key) {
-            "average \(Format.percent(($0.average ?? 0) / cores))%, peak \(Format.percent(($0.peak ?? 0) / cores))%"
-                + ($0.peakAt.map { " at \(clock.string(from: $0))" } ?? "") + ", \(Format.duration(seconds: Double($0.sum) / 1e9)) of core time"
+        func percent(_ value: Double?) -> String { recorded(value) { Format.percent($0 / cores) + "%" } }
+        func bytes(_ value: Double?) -> String { recorded(value) { Format.bytes(UInt64(max(0, $0))).text } }
+        func celsius(_ value: Double?) -> String { recorded(value) { "\(Int($0.rounded())) °C" } }
+        func power(_ value: Double?) -> String { recorded(value) { Format.power($0).text } }
+        line("CPU", SeriesDescriptor.cpuTotal.key) { t in
+            "average \(percent(t.average)), peak \(percent(t.peak))"
+                + (t.peakAt.map { " at \(clock.string(from: $0))" } ?? "") + ", \(Format.duration(seconds: Double(t.sum) / 1e9)) of core time"
         }
-        line("Memory", SeriesDescriptor.memoryUsed.key) {
-            "average \(Format.bytes(UInt64(max(0, $0.average ?? 0))).text), peak \(Format.bytes(UInt64(max(0, $0.peak ?? 0))).text)"
+        line("Memory", SeriesDescriptor.memoryUsed.key) { t in
+            "average \(bytes(t.average)), peak \(bytes(t.peak))"
         }
-        line("Power", SeriesDescriptor.systemEnergy.key) {
-            "average \(Format.power($0.average ?? 0).text), \(Format.trimmed(Double($0.sum) / 3.6e12)) Wh"
+        line("Power", SeriesDescriptor.systemEnergy.key) { t in
+            "average \(power(t.average)), \(Format.trimmed(Double(t.sum) / 3.6e12)) Wh"
         }
         line("Network", SeriesDescriptor.networkIn.key) { t in
             "in \(Format.diskBytes(UInt64(max(0, t.sum))).text)" + (totals[SeriesDescriptor.networkOut.key.rawValue].map {
@@ -244,8 +262,8 @@ enum HistoryCLI {
             "read \(Format.diskBytes(UInt64(max(0, t.sum))).text)" + (totals[SeriesDescriptor.diskWrite.key.rawValue].map {
                 ", written \(Format.diskBytes(UInt64(max(0, $0.sum))).text)" } ?? "")
         }
-        line("CPU temp", SeriesDescriptor.cpuTemperature.key) {
-            "average \(Int(($0.average ?? 0).rounded())) °C, peak \(Int(($0.peak ?? 0).rounded())) °C"
+        line("CPU temp", SeriesDescriptor.cpuTemperature.key) { t in
+            "average \(celsius(t.average)), peak \(celsius(t.peak))"
         }
         print("\nOwners by CPU time")
         var owners = TextTable(columns: [.init("OWNER", maxWidth: 32), .init("CORE TIME", align: .right), .init("SHARE", align: .right)])
@@ -295,6 +313,11 @@ enum HistoryCLI {
     /// Whether a receipt holds any recorded use at all.
     static func recordedAnything(_ r: Receipt) -> Bool {
         [r.cpuTime, r.energy, r.diskRead, r.diskWrite, r.networkIn, r.networkOut].contains { $0.sum > 0 }
+    }
+
+    /// A receipt cell: a leading ≈ when part of the amount may be in "other", so the sum is a lower bound.
+    static func marked(_ text: String, possiblyInOther: Int64) -> String {
+        (possiblyInOther > 0 ? "≈ " : "") + text
     }
 
     /// A folder as the recorder names it: absolute, symbolic links resolved, no trailing slash.
@@ -354,14 +377,17 @@ enum HistoryCLI {
         }
         guard comparison.current.coveredSeconds > 0 else { return print("No history recorded for \(TopText.shortenHome(title)) in \(span(o.range)).") }
         func cell(_ f: ReceiptFigure, _ text: (Int64) -> String) -> String {
-            f.available ? (f.possiblyInOther > 0 ? "≈ " : "") + text(f.sum) : "—"
+            f.available ? Self.marked(text(f.sum), possiblyInOther: f.possiblyInOther) : "—"
         }
         func column(_ r: Receipt) -> [String] {
             [Format.duration(seconds: r.duration),
              cell(r.cpuTime) { Format.duration(seconds: Double($0) / 1e9) },
              r.peakMemoryBytes.map { (r.peakMemoryExact ? "" : "≈ ") + Format.bytes(UInt64(max(0, $0))).text } ?? "—",
              cell(r.energy) { Format.trimmed(Double($0) / 3.6e12) + " Wh" },
-             r.networkIn.available && r.networkOut.available ? Format.diskBytes(UInt64(max(0, r.networkIn.sum + r.networkOut.sum))).text : "—",
+             r.networkIn.available && r.networkOut.available
+                 ? Self.marked(Format.diskBytes(UInt64(max(0, r.networkIn.sum + r.networkOut.sum))).text,
+                               possiblyInOther: max(r.networkIn.possiblyInOther, r.networkOut.possiblyInOther))
+                 : "—",
              cell(r.diskWrite) { Format.diskBytes(UInt64(max(0, $0))).text }]
         }
         print("Receipt for \(TopText.shortenHome(title)): \(span(comparison.current.range))\n")
