@@ -255,6 +255,8 @@ public enum MetricsCLI {
         while true {
             await latest.set(await sampler.sampleOnce(.all))
             try? await Task.sleep(for: .seconds(options.interval))
+            // A use in the loop: the listener the server owns lives as long as the loop runs.
+            withExtendedLifetime(server) {}
         }
     }
 }
