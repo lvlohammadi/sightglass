@@ -43,6 +43,10 @@ struct Confirmation: Equatable {
             Confirmation(title: String(localized: "Remove worktree with uncommitted changes?"),
                          lines: ["git worktree remove --force \(path)", "Its uncommitted changes are deleted with it", "Branch \(branch ?? "—") is kept"],
                          total: nil, verb: "Continue…", irreversible: true)
+        case .removeMissingWorktree(let path, let repositoryRoot):
+            Confirmation(title: String(localized: "Remove missing worktree?"),
+                         lines: ["git -C \(repositoryRoot) worktree remove \(path)", "Its folder is already gone; only git's record of it is removed"],
+                         total: nil, verb: "Remove", irreversible: true)
         case .prune(let kind, let runtime, let command, let reclaimable):
             Confirmation(title: String(localized: "Clean \(kind.title.lowercased()) in \(runtime.kind.displayName)?"),
                          lines: [command.displayString, "The runtime decides what is unused; its output is shown as it runs"],

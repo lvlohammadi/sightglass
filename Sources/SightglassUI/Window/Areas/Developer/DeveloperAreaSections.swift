@@ -25,6 +25,10 @@ struct EmptyLine: View {
 struct WorktreesTable: View {
     var worktrees: [Worktree]
     @Binding var selection: DeveloperSelection?
+    /// Running agent sessions: a worktree with one is in use and is not offered for removal.
+    var agents: [AgentSession] = []
+    /// Asks for an action from a row's menu (confirmed before it runs); nil leaves Remove out of the menu.
+    var request: ((DeveloperAction) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -48,9 +52,9 @@ struct WorktreesTable: View {
                                 Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 64, alignment: .trailing)
                                 InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
                                     .frame(width: 84, alignment: .trailing)
-                                InlineValue(shown: .bytes(w.size)).frame(width: 70, alignment: .trailing)
+                                InlineValue(shown: .diskBytes(w.size)).frame(width: 70, alignment: .trailing)
                                 if derived {
-                                    InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                    InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .diskBytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
                                 }
                                 Text(String(w.activity.processes.count)).foregroundStyle(Tokens.Palette.text2).frame(width: 44, alignment: .trailing)
                             }
@@ -60,7 +64,14 @@ struct WorktreesTable: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { WorktreeOpenButtons(path: w.path) }
+                        .contextMenu {
+                            WorktreeOpenButtons(path: w.path)
+                            if let request {
+                                let busy = !w.activity.processes.isEmpty || agents.contains { $0.worktree == w.path }
+                                WorktreeRemoveButtons(path: w.path, branch: w.branch, repositoryRoot: w.repositoryRoot,
+                                                      removal: WorktreeRemoval.of(w, busy: busy), request: request)
+                            }
+                        }
                         Hairline()
                     }
                 }

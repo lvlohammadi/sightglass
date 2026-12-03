@@ -108,6 +108,31 @@ struct WorktreeOpenButtons: View {
     }
 }
 
+/// Remove, in the worktree rows' menus: the removal the worktree allows (confirmed first), or the
+/// reason it is not offered.
+struct WorktreeRemoveButtons: View {
+    var path: String
+    var branch: String?
+    var repositoryRoot: String
+    var removal: WorktreeRemoval
+    var request: (DeveloperAction) -> Void
+    var body: some View {
+        Divider()
+        switch removal {
+        case .plain, .missing:
+            Button("Remove worktree…", role: .destructive, action: ask)
+        case .discardingChanges:
+            Button("Remove with uncommitted changes…", role: .destructive, action: ask)
+        case .blocked(let reason):
+            Button(String(localized: "Cannot remove: \(reason)")) {}.disabled(true)
+        }
+    }
+
+    private func ask() {
+        if let action = removal.action(path: path, branch: branch, repositoryRoot: repositoryRoot) { request(action) }
+    }
+}
+
 /// Start (stopped only), copy ID, open logs, restart and stop (running only, confirmed first).
 struct ContainerActionButtons: View {
     var id: String

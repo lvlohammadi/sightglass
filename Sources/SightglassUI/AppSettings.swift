@@ -51,11 +51,14 @@ final class AppSettings {
         var items = Self.defaultItems
         if let data = defaults.data(forKey: Self.itemsKey),
            let stored = try? JSONDecoder().decode([Item].self, from: data) {
-            // Keep the stored order, drop unknown modules, append new ones off.
+            // Keep the stored order and drop unknown modules.
             items = stored.filter { item in Module.allCases.contains(item.module) }
-            for module in Module.allCases where !items.contains(where: { $0.module == module }) {
-                items.append(Item(module: module, enabled: false))
-            }
+        }
+        // Modules missing from the list are appended, off: ones added since the list was stored,
+        // and on a first launch the ones `defaultItems` does not name (Developer and AI), which
+        // could otherwise not be turned on until something else had been saved and the app restarted.
+        for module in Module.allCases where !items.contains(where: { $0.module == module }) {
+            items.append(Item(module: module, enabled: false))
         }
         self.items = items
         if let raw = defaults.stringArray(forKey: Self.combinedKey) {

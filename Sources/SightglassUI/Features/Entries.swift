@@ -60,9 +60,12 @@ struct ReceiptShareButton: View {
 struct RecentReceipts: View {
     var model: AppModel
     var limit = 2
+    /// Finished units, oldest first, kept by the caller for as long as its view lives. Nil reads
+    /// the latest snapshot, which only carries the units that ended since the snapshot before it.
+    var finished: [WorkUnit]? = nil
 
     var body: some View {
-        let finished = model.developer.value?.finishedWorkUnits ?? []
+        let finished = self.finished ?? model.developer.value?.finishedWorkUnits ?? []
         let units: [ReceiptUnit] = finished.suffix(limit).reversed().compactMap { unit in
             let previous = finished.last { $0.kind == unit.kind && $0.id != unit.id && ($0.endedAt ?? .distantFuture) < unit.startedAt }
             return ReceiptUnit(unit, previous: previous)

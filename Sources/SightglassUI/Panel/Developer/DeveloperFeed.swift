@@ -20,6 +20,9 @@ enum DeveloperAction: Equatable, Identifiable {
     /// Removal with uncommitted changes, after an explicit override: `git worktree remove --force`.
     /// Confirmed twice; the second card names the number of changed files.
     case removeWorktreeDiscardingChanges(path: String, branch: String?, changedFiles: Int)
+    /// A worktree git still lists although its folder is gone: `git worktree remove` run from the
+    /// repository, which then only drops git's record of it.
+    case removeMissingWorktree(path: String, repositoryRoot: String)
     case quitProcess(pid: Int32, name: String, port: UInt16)
     /// The runtime's own prune command for one category; its output is streamed into the view.
     case prune(kind: PruneKind, runtime: ContainerRuntimeEndpoint, command: PruneCommand, reclaimable: String?)
@@ -39,6 +42,7 @@ enum DeveloperAction: Equatable, Identifiable {
         case .stopContainer(let id, _, _): "stop:\(id)"
         case .removeWorktree(let path, _): "remove:\(path)"
         case .removeWorktreeDiscardingChanges(let path, _, _): "remove-force:\(path)"
+        case .removeMissingWorktree(let path, _): "remove-missing:\(path)"
         case .quitProcess(let pid, _, _): "quit:\(pid)"
         case .prune(let kind, let runtime, _, _): "prune:\(kind.rawValue):\(runtime.resolvedPath)"
         }
@@ -176,6 +180,13 @@ enum DeveloperActions {
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
                                                        directory: nil, timeout: .seconds(30))
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
+        case .removeMissingWorktree(let path, let repositoryRoot):
+            // The worktree's own folder is gone, so git runs from the repository that lists it.
+            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            let result = try SystemCommandRunner().run(git, ["-C", repositoryRoot, "worktree", "remove", path],
+                                                       environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
+                                                       directory: nil, timeout: .seconds(30))
+            guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
         case .quitProcess(let pid, _, _):
             guard kill(pid, SIGTERM) == 0 else { throw CommandError(String(cString: strerror(errno))) }
         case .prune(_, _, let command, _):
@@ -238,7 +249,11 @@ final class DeveloperViewModel {
     /// Finished units, newest first, kept while the view model lives (the history store keeps them for good).
     private(set) var finishedUnits: [WorkUnit] = []
     var query = ""
-    var pending: DeveloperAction?
+    /// The action waiting for confirmation. A different action always starts at its first card:
+    /// an override accepted for one worktree never carries over to another.
+    var pending: DeveloperAction? {
+        didSet { if pending != oldValue { firstStepAccepted = false } }
+    }
     private(set) var lastError: String?
     private(set) var isActive = false
 

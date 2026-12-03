@@ -37,7 +37,9 @@ struct DeveloperPanel: View {
                              color: Tokens.Palette.cpu, model: model)
                 .padding(.horizontal, Look.current.panelPadding)
                 .padding(.bottom, 8)
-            RecentReceipts(model: model)
+            // The view model keeps the units finished while the panel is open; one snapshot only
+            // carries those of its own two seconds.
+            RecentReceipts(model: model, finished: Array(vm.finishedUnits.reversed()))
                 .padding([.horizontal, .bottom], Look.current.panelPadding)
         }
             .onAppear { vm.activate() }
@@ -153,8 +155,13 @@ struct DeveloperPanelContent: View {
                         }
                         if let reason = rows.gitUnavailable { QuietNote(text: reason) }
                         ForEach(rows.worktrees.prefix(6)) { w in
-                            WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
-                                .contextMenu { WorktreeOpenButtons(path: w.id) }
+                            WorktreeLine(row: w) {
+                                vm.pending = w.removal.action(path: w.id, branch: w.branch, repositoryRoot: w.repositoryRoot)
+                            }
+                                .contextMenu {
+                                    WorktreeOpenButtons(path: w.id)
+                                    WorktreeRemoveButtons(path: w.id, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: w.removal) { vm.pending = $0 }
+                                }
                         }
                     }
                 }
@@ -297,7 +304,8 @@ struct WorktreeLine: View {
             // A fixed slot keeps the columns aligned whether or not Remove is offered.
             // An icon, so the slot every row keeps is narrow and the names get the room.
             Group {
-                if row.removable {
+                // Offered for every worktree that can be removed; what it needs is listed before anything happens.
+                if row.removal.blockedReason == nil {
                     IconButton(symbol: "trash", label: String(localized: "Remove \(row.title)…"), action: onRemove)
                 } else {
                     Color.clear
@@ -349,10 +357,10 @@ struct StateDot: View {
         case .active: Tokens.Palette.ok
         case .changed: Tokens.Palette.warn
         case .missing: Tokens.Palette.crit
-        case .clean, .merged: Tokens.Palette.text3
+        case .clean, .merged, .unknown: Tokens.Palette.text3
         }
         Group {
-            if state == .clean || state == .merged { Circle().strokeBorder(color, lineWidth: 1.5) } else { Circle().fill(color) }
+            if state == .clean || state == .merged || state == .unknown { Circle().strokeBorder(color, lineWidth: 1.5) } else { Circle().fill(color) }
         }
         .frame(width: 7, height: 7)
         .accessibilityLabel(String(describing: state))

@@ -52,7 +52,7 @@ struct DeveloperAreaContent: View {
             case .ready, .stale:
                 HStack(alignment: .top, spacing: 18) {
                     VStack(alignment: .leading, spacing: 18) {
-                        WorktreesTable(worktrees: rows.worktrees, selection: $selection)
+                        WorktreesTable(worktrees: rows.worktrees, selection: $selection, agents: rows.agents) { vm.pending = $0 }
                         AgentCards(agents: rows.agents)
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)

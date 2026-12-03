@@ -91,21 +91,21 @@ struct WorktreeDiskRows: View {
 
     var body: some View {
         DetailFacts {
-            KeyValueRow(key: "Size", value: .bytes(worktree.size))
+            KeyValueRow(key: "Size", value: .diskBytes(worktree.size))
             if let b = breakdown ?? Self.measured[worktree.path] {
-                KeyValueRow(key: "Git data", value: b.git.isAvailable ? .bytes(b.git) : Shown(text: b.git.reason ?? "—"))
+                KeyValueRow(key: "Git data", value: b.git.isAvailable ? .diskBytes(b.git) : Shown(text: b.git.reason ?? "—"))
                 ForEach(b.dependencies.prefix(4)) { part in
-                    KeyValueRow(key: part.name, value: .bytes(.measured(part.bytes)))
+                    KeyValueRow(key: part.name, value: .diskBytes(.measured(part.bytes)))
                 }
                 if b.dependencies.count > 4 {
                     KeyValueRow(key: "\(b.dependencies.count - 4) more dependency folders",
-                                value: .bytes(.measured(b.dependencies.dropFirst(4).reduce(0) { $0 + $1.bytes })))
+                                value: .diskBytes(.measured(b.dependencies.dropFirst(4).reduce(0) { $0 + $1.bytes })))
                 }
-                if let rest = b.rest(of: worktree.size) { KeyValueRow(key: "Everything else", value: .bytes(.estimated(rest))) }
+                if let rest = b.rest(of: worktree.size) { KeyValueRow(key: "Everything else", value: .diskBytes(.estimated(rest))) }
             } else {
                 KeyValueRow(key: "Breakdown", value: Shown(text: String(localized: "Measuring…")))
             }
-            if !worktree.derivedData.isEmpty { KeyValueRow(key: "DerivedData (outside)", value: .bytes(worktree.derivedDataSize)) }
+            if !worktree.derivedData.isEmpty { KeyValueRow(key: "DerivedData (outside)", value: .diskBytes(worktree.derivedDataSize)) }
         }
         .task(id: worktree.path) {
             guard breakdown == nil, Self.measured[worktree.path] == nil else { return }
