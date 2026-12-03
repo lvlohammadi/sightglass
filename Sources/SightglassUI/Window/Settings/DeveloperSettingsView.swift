@@ -79,9 +79,11 @@ private struct DeveloperSectionRow: View {
             Button { move(-1) } label: { Image(systemName: "chevron.up") }
                 .disabled(isFirst)
                 .accessibilityLabel(String(localized: "Move \(title) up"))
+                .help(String(localized: "Move \(title) up"))
             Button { move(1) } label: { Image(systemName: "chevron.down") }
                 .disabled(isLast)
                 .accessibilityLabel(String(localized: "Move \(title) down"))
+                .help(String(localized: "Move \(title) down"))
         }
         .buttonStyle(.plain).controlSize(.small).font(Tokens.Typography.small)
         .padding(.horizontal, 12).padding(.vertical, 6)

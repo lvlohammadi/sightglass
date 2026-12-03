@@ -152,7 +152,7 @@ struct ContainerActionButtons: View {
     var body: some View {
         if running {
             Button("Restart…") { request(.restartContainer(id: id, name: name, runtime: runtime)) }
-            Button("Stop…") { request(.stopContainer(id: id, name: name, runtime: runtime)) }
+            Button("Stop…", role: .destructive) { request(.stopContainer(id: id, name: name, runtime: runtime)) }
         } else {
             Button("Start") { request(.startContainer(id: id, name: name, runtime: runtime)) }
         }

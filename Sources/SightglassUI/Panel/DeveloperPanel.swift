@@ -132,6 +132,10 @@ struct DeveloperPanelContent: View {
                 .foregroundStyle(Module.developer.color)
                 .frame(width: 26, height: 26)
                 .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+                // As every panel's header (`PanelHeader`): the module hue's soft glow behind the tile.
+                .background(RadialGradient(colors: [Module.developer.color.opacity(0.28), Module.developer.color.opacity(0)], center: .center,
+                                           startRadius: 2, endRadius: 26).frame(width: 52, height: 52))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Developer").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
@@ -139,7 +143,7 @@ struct DeveloperPanelContent: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            Spacer()
+            Spacer(minLength: 8)
             if let pin {
                 IconButton(symbol: pin.isPinned ? "pin.fill" : "pin",
                            label: pin.isPinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
@@ -182,7 +186,7 @@ struct DeveloperPanelContent: View {
         if !rows.agents.isEmpty {
             let agents = DeveloperRows.limited(rows.agents, to: vm.settings.rowLimit(.agents))
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(String(localized: "Agents"))
+                SectionTitle(title: DeveloperSection.agents.title) { SectionCount(shown: agents.shown.count, total: rows.agents.count) }
                 ForEach(agents.shown) { AgentLine(agent: $0) }
                 if agents.more > 0 { MoreLine(count: agents.more) { openArea(.developer) } }
             }
@@ -193,8 +197,13 @@ struct DeveloperPanelContent: View {
         if !rows.worktrees.isEmpty || rows.gitUnavailable != nil || rows.hiddenCleanWorktrees > 0 {
             let worktrees = DeveloperRows.limited(rows.worktrees, to: vm.settings.rowLimit(.worktrees))
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(title: String(localized: "Worktrees")) {
-                    Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                SectionTitle(title: DeveloperSection.worktrees.title) {
+                    HStack(spacing: 8) {
+                        // Of every worktree found: the ones behind "N more" and the hidden clean ones count too.
+                        SectionCount(shown: worktrees.shown.count, total: rows.worktreeCount)
+                        Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                            .help("Open the whole list in the Developer window")
+                    }
                 }
                 if let reason = rows.gitUnavailable { QuietNote(text: reason) }
                 ForEach(worktrees.shown) { w in
@@ -217,7 +226,7 @@ struct DeveloperPanelContent: View {
         if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
             let containers = DeveloperRows.limited(rows.containers, to: vm.settings.rowLimit(.containers))
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(String(localized: "Containers"))
+                SectionTitle(title: DeveloperSection.containers.title) { SectionCount(shown: containers.shown.count, total: rows.containers.count) }
                 ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
                 ForEach(containers.shown) { c in
                     ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
@@ -234,7 +243,9 @@ struct DeveloperPanelContent: View {
         if !rows.ports.isEmpty {
             let limit = vm.settings.rowLimit(.ports)
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle(String(localized: "Listening ports"))
+                SectionTitle(title: DeveloperSection.ports.title) {
+                    SectionCount(shown: limit > 0 ? min(limit, rows.ports.count) : rows.ports.count, total: rows.ports.count)
+                }
                 PortChips(ports: rows.ports, limit: limit > 0 ? limit : Int.max) { a in Task { await vm.request(a) } }
             }
         }
@@ -296,7 +307,9 @@ struct DeveloperWorkUnits: View {
         let recent = DeveloperRows.limited(vm.workUnitRows, to: vm.settings.rowLimit(.workUnits))
         if !recent.shown.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(DeveloperSection.workUnits.title)
+                SectionTitle(title: DeveloperSection.workUnits.title) {
+                    SectionCount(shown: recent.shown.count, total: recent.shown.count + recent.more)
+                }
                 ForEach(recent.shown) { WorkUnitLine(row: $0) }
                 if recent.more > 0 { MoreLine(count: recent.more, action: openArea) }
             }
@@ -306,6 +319,18 @@ struct DeveloperWorkUnits: View {
             // carries those of its own two seconds.
             RecentReceipts(model: appModel, finished: Array(vm.finishedUnits.reversed()))
         }
+    }
+}
+
+/// A section's count beside its title, in the type the other panels give a title's note: "3",
+/// or "6 of 14" when the list is cut at its row limit.
+struct SectionCount: View {
+    var shown: Int
+    var total: Int
+    var body: some View {
+        Text(DeveloperRows.countText(shown: shown, total: total))
+            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+            .fontDesign(Look.current.fontDesign)
     }
 }
 
@@ -368,6 +393,8 @@ struct AgentLine: View {
             InlineValue(shown: agent.memory).frame(width: 60, alignment: .trailing)
         }
         .font(Tokens.Typography.small)
+        // As tall as the rows of the other lists, which hold an icon button.
+        .frame(minHeight: 28)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
     }
@@ -559,7 +586,9 @@ struct PortChips: View {
                     .help(p.reachable ? String(localized: "Reachable from the network") : String(localized: "This Mac only"))
                     .contextMenu { if let port = p.source { PortActionButtons(port: port, request: request) } }
             }
-            if ordered.count > limit { Chip(text: "+\(ordered.count - limit)", style: .plain) }
+            if ordered.count > limit {
+                Chip(text: "+\(ordered.count - limit)", style: .plain).help("The other ports are listed in the Developer window")
+            }
         }
     }
 }

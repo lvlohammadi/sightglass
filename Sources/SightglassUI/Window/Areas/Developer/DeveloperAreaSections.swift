@@ -36,7 +36,7 @@ struct WorktreesTable: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(String(localized: "Worktrees"))
+            SectionTitle(title: DeveloperSection.worktrees.title) { SectionCount(shown: worktrees.count, total: worktrees.count) }
             if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
                 // DerivedData is a column only when most worktrees have it; otherwise it is in the detail.
                 let derived = WorktreesTable.showsDerived(worktrees)
@@ -121,7 +121,7 @@ struct AgentCards: View {
     var states: [String: DeveloperRows.AgentState] = [:]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle(String(localized: "Agent sessions"))
+            SectionTitle(title: String(localized: "Agent sessions")) { SectionCount(shown: agents.count, total: agents.count) }
             if agents.isEmpty { EmptyLine(text: String(localized: "No coding agents running.")) } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10) {
                     ForEach(agents) { a in
@@ -317,7 +317,7 @@ struct PortsTable: View {
     var onQuit: (ListeningPort) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle(String(localized: "Listening ports"))
+            SectionTitle(title: DeveloperSection.ports.title) { SectionCount(shown: ports.count, total: ports.count) }
             if ports.isEmpty { EmptyLine(text: String(localized: "No listening ports visible. Other users' ports need elevated access.")) } else {
                 VStack(spacing: 0) {
                     ForEach(ports) { p in
@@ -334,7 +334,8 @@ struct PortsTable: View {
                             IconButton(symbol: "xmark.circle", label: String(localized: "Quit \(p.processName)…")) { onQuit(p) }
                         }
                         .font(Tokens.Typography.small)
-                        .padding(.horizontal, 10).padding(.vertical, 2)
+                        // The same height as a container row, which holds the same icon button.
+                        .padding(.horizontal, 10).padding(.vertical, 3)
                         Hairline()
                     }
                 }

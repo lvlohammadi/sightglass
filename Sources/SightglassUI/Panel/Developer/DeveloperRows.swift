@@ -179,6 +179,11 @@ struct DeveloperRows {
         return (Array(rows.prefix(limit)), rows.count - limit)
     }
 
+    /// A section's count beside its title: "14", or "6 of 14" when the list is cut short.
+    static func countText(shown: Int, total: Int) -> String {
+        shown < total ? String(localized: "\(shown) of \(total)") : String(total)
+    }
+
     /// "1 clean worktree hidden", "4 clean worktrees hidden".
     static func hiddenCleanText(_ count: Int) -> String {
         count == 1 ? String(localized: "1 clean worktree hidden") : String(localized: "\(count) clean worktrees hidden")
