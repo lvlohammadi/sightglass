@@ -21,6 +21,18 @@ import Testing
         #expect(try Arguments.parse(["vitals", "--sample"]).sample)
     }
 
+    /// `--last` ends now, so it cannot be given with a start or an end; `--to` alone is the hour before it.
+    @Test func lastIsNotCombinedWithFromOrToAndToAloneIsTheHourBefore() async throws {
+        #expect(throws: UsageError.self) { try HistoryCLI.parse(["--last", "2h", "--to", "2027-01-15T08:00:00Z"], now: now) }
+        #expect(throws: UsageError.self) { try HistoryCLI.parse(["--from", "2027-01-15T07:00:00Z", "--last", "2h"], now: now) }
+        let end = Date(timeIntervalSince1970: 1_700_000_000)
+        let to = try HistoryCLI.parse(["--to", "2023-11-14T22:13:20Z"], now: now)
+        #expect(to.range == DateInterval(start: end.addingTimeInterval(-3_600), end: end))
+        let from = try HistoryCLI.parse(["--from", "2023-11-14T22:13:20Z"], now: now)
+        #expect(from.range == DateInterval(start: end, end: now))
+        #expect(await HistoryCLI.run(["history", "--last", "2h", "--to", "2027-01-15T08:00:00Z"]) == 64)
+    }
+
     @Test func helpPrintsAndSucceeds() async {
         #expect(await HistoryCLI.run(["history", "--help"]) == 0)
         #expect(await HistoryCLI.run(["receipt", "-h"]) == 0)

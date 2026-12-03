@@ -18,7 +18,8 @@ enum HistoryCLI {
           sightglass receipt (--worktree <path> | --owner <name or key> ...) [--last 1h | --from … --to …] [--json] [--db <path>]
 
         Both read the database the app records (default \(TopText.shortenHome(HistoryConfiguration.defaultFileURL.path))).
-        --last takes s, m, h or d (30m, 2h, 7d). Times are local in text output, ISO 8601 UTC in JSON.
+        --last takes s, m, h or d (30m, 2h, 7d) and ends now; --from alone ends now, --to alone is the hour before it.
+        Times are local in text output, ISO 8601 UTC in JSON.
         A dash (—) means not recorded; a leading ≈ marks an estimate.
         """
 
@@ -114,7 +115,11 @@ enum HistoryCLI {
             i += 1
         }
         if from != nil || to != nil {
-            let start = from ?? options.range.start, end = to ?? now
+            // --last ends now; with an end or a start of its own it would be a range nobody asked for.
+            if options.given.contains("--last") { throw UsageError("--last cannot be combined with --from or --to") }
+            // --to alone is the hour before it, as no option at all is the hour before now.
+            let end = to ?? now
+            let start = from ?? end.addingTimeInterval(-3_600)
             guard end > start else { throw UsageError("--to must be after --from") }
             options.range = DateInterval(start: start, end: end)
         }
