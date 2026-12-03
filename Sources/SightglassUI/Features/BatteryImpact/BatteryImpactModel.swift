@@ -37,13 +37,13 @@ enum BatteryImpact {
     }
 
     static func compute(_ input: BatteryImpactInput, limit: Int = 8) -> Result {
-        guard let onBattery = input.onBattery.value else { return .hidden(reason: input.onBattery.reason ?? "Power source unknown") }
-        guard onBattery else { return .hidden(reason: "On mains power") }
+        guard let onBattery = input.onBattery.value else { return .hidden(reason: input.onBattery.reason ?? String(localized: "Power source unknown")) }
+        guard onBattery else { return .hidden(reason: String(localized: "On mains power")) }
         guard let power = input.systemWatts.value, power > 0 else {
-            return .hidden(reason: input.systemWatts.reason ?? "System power is not reported")
+            return .hidden(reason: input.systemWatts.reason ?? String(localized: "System power is not reported"))
         }
         guard let remaining = input.timeRemainingSeconds.value, remaining > 0 else {
-            return .hidden(reason: input.timeRemainingSeconds.reason ?? "The battery has not estimated its time yet")
+            return .hidden(reason: input.timeRemainingSeconds.reason ?? String(localized: "The battery has not estimated its time yet"))
         }
         let rows = input.owners.compactMap { owner -> BatteryImpactRow? in
             guard let watts = owner.watts.value, watts > 0, watts < power else { return nil }
@@ -82,7 +82,7 @@ final class BatteryImpactModel {
     init(source: any BatteryImpactSource) { self.source = source }
 
     var result: BatteryImpact.Result {
-        guard let input = source.batteryImpactInput else { return .hidden(reason: "Waiting for the first sample") }
+        guard let input = source.batteryImpactInput else { return .hidden(reason: String(localized: "Waiting for the first sample")) }
         return BatteryImpact.compute(input, limit: limit)
     }
 

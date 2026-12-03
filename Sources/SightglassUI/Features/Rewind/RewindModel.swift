@@ -126,7 +126,7 @@ final class RewindModel {
             publish()
             phase = .paused
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 
@@ -238,7 +238,7 @@ final class RewindModel {
         do {
             try await load(through: min(range.end, clamped.addingTimeInterval(page / 2)))
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
             pause()
             return
         }

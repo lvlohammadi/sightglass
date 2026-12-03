@@ -18,20 +18,20 @@ struct HistoryReceiptSource: ReceiptSource {
 
     static func figures(_ r: SightglassHistory.Receipt, span: DateInterval) -> ReceiptFigures {
         func reading(_ figure: ReceiptFigure, _ what: String) -> Reading<Int64> {
-            guard figure.available else { return .unavailable("\(what) is not recorded for this") }
+            guard figure.available else { return .unavailable(String(localized: "\(what) is not recorded for this")) }
             // What may sit in "other" makes the figure a lower bound: an estimate.
             return figure.possiblyInOther > 0 ? .estimated(figure.sum) : .measured(figure.sum)
         }
-        let cpu = reading(r.cpuTime, "CPU time").map { Double($0) / 1e9 }
-        let energy = reading(r.energy, "Energy").map { Double($0) / 3.6e12 }
-        let written = reading(r.diskWrite, "Disk writing").map { UInt64(max(0, $0)) }
-        let transferred = reading(r.networkIn, "Network use").combined(with: reading(r.networkOut, "Network use")) {
+        let cpu = reading(r.cpuTime, String(localized: "CPU time")).map { Double($0) / 1e9 }
+        let energy = reading(r.energy, String(localized: "Energy")).map { Double($0) / 3.6e12 }
+        let written = reading(r.diskWrite, String(localized: "Disk writing")).map { UInt64(max(0, $0)) }
+        let transferred = reading(r.networkIn, String(localized: "Network use")).combined(with: reading(r.networkOut, String(localized: "Network use"))) {
             UInt64(max(0, $0 + $1))
         }
         let peak: Reading<UInt64> = r.peakMemoryBytes.map {
             let bytes = UInt64(max(0, $0.rounded()))
             return r.peakMemoryExact ? .measured(bytes) : .estimated(bytes)
-        } ?? .unavailable("Memory is not recorded for this")
+        } ?? .unavailable(String(localized: "Memory is not recorded for this"))
         return ReceiptFigures(duration: span.duration, coveredSeconds: r.coveredSeconds, coreSeconds: cpu, peakMemoryBytes: peak,
                               energyWattHours: energy, transferredBytes: transferred, writtenBytes: written)
     }
@@ -73,7 +73,7 @@ extension ReceiptModel {
     static func recorded(_ unit: ReceiptUnit, model: AppModel) -> ReceiptModel {
         model.historyStore.open()
         guard let reader = model.historyStore.reader else {
-            return ReceiptModel(unit: unit, source: UnavailableReceiptSource(reason: "No recorded history yet"))
+            return ReceiptModel(unit: unit, source: UnavailableReceiptSource(reason: String(localized: "No recorded history yet")))
         }
         return ReceiptModel(unit: unit, source: HistoryReceiptSource(reader: reader))
     }

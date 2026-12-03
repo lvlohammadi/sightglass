@@ -79,11 +79,11 @@ struct AppUpdatesSection: View {
                     AppUpdateIcon(update: u).frame(width: 22, height: 22)
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 6) {
-                            Text(u.name).font(Tokens.Typography.bodyMedium)
+                            Text(u.name).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail)
                             if u.isRunning { Chip(text: String(localized: "running"), style: .warn) }
                         }
                         Text(AppUpdatesRows.sourceName(u.source) + " · " + AppUpdatesRows.checked(u))
-                            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     InlineValue(shown: Shown.from(u.installed) { $0 }).frame(width: 90, alignment: .trailing)

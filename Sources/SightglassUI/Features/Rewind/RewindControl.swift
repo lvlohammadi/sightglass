@@ -78,7 +78,7 @@ struct RewindControl: View {
         if let position = model.position, let end = model.range?.end {
             text = Self.clock.string(from: position) + "  −" + Format.duration(seconds: end.timeIntervalSince(position))
         } else {
-            text = "Last hour"
+            text = String(localized: "Last hour")
         }
         return Text(text)
             .font(Tokens.Typography.smallSemibold).monospacedDigit()

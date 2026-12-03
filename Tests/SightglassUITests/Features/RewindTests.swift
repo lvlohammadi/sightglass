@@ -140,5 +140,7 @@ final class RewindCountingSource: RewindSource, @unchecked Sendable {
             return
         }
         #expect(reason.contains("No recorded history yet"))
+        // The reason as a person reads it, not the error's type and fields.
+        #expect(reason == "No recorded history yet")
     }
 }

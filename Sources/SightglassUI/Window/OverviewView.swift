@@ -12,21 +12,23 @@ struct OverviewView: View {
 
     var body: some View {
         let s = model.snapshot
+        let load = s?.cpu.loadAverage.first.map { String(format: "%.2f", $0) }
+        let pressure = s?.memory.pressure.value?.rawValue ?? "—"
         VStack(alignment: .leading, spacing: 18) {
             // Three columns: the six cards make two full rows instead of four and two.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 165), spacing: 12), count: 3), spacing: 12) {
-                card(String(localized: "CPU"), s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
+                card(String(localized: "CPU"), load.map { String(localized: "load \($0)") } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
                      model.history.cpuTotal, 1, Tokens.Palette.cpu, .cpu)
                 card(String(localized: "GPU"), s?.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } ?? "", .percent(s?.gpu.utilization ?? .unavailable("")), nil,
                      model.history.gpu, 1, Tokens.Palette.gpu, .cpu)
-                card(String(localized: "Memory"), "pressure \(s?.memory.pressure.value?.rawValue ?? "—")", .percent(s?.memory.usedFraction ?? .unavailable("")),
-                     s?.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)" },
+                card(String(localized: "Memory"), String(localized: "pressure \(pressure)"), .percent(s?.memory.usedFraction ?? .unavailable("")),
+                     s?.memory.usedBytes.value.map { String(localized: "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)") },
                      model.history.memoryUsedFraction, 1, Tokens.Palette.memory, .memory)
-                card(String(localized: "Disk"), s?.disk.bootVolume.map { "\(Format.diskBytes($0.shownFreeBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
+                card(String(localized: "Disk"), s?.disk.bootVolume.map { String(localized: "\(Format.diskBytes($0.shownFreeBytes).text) free") } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), String(localized: "write"),
                      model.history.diskWrite, nil, Tokens.Palette.disk, .disk)
-                card(String(localized: "Network"), s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), "down",
+                card(String(localized: "Network"), s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), String(localized: "down"),
                      model.history.networkDown, nil, Tokens.Palette.network, .network)
-                card(String(localized: "Power"), Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), "system",
+                card(String(localized: "Power"), Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), String(localized: "system"),
                      model.history.systemPowerWatts, nil, Tokens.Palette.power, .power)
             }
             if let note = ResolutionNote.text(model.history, feed: .cpu, points: 120, mode: model.settings.performanceMode) {
@@ -83,7 +85,7 @@ struct OverviewView: View {
             HStack {
                 Text("Using your Mac now").font(Tokens.Typography.h3)
                 Spacer()
-                Segmented(options: [(Slice.owner, "By owner", true), (Slice.worktree, "By worktree", true)], selection: $slice, label: String(localized: "Slice"))
+                Segmented(options: [(Slice.owner, String(localized: "By owner"), true), (Slice.worktree, String(localized: "By worktree"), true)], selection: $slice, label: String(localized: "Slice"))
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
             if slice == .owner {
@@ -107,9 +109,9 @@ struct OverviewView: View {
     }
 
     private func coverageText(_ a: Attribution?) -> String {
-        guard let a else { return "Waiting for two process samples" }
-        let busy = a.busyCores.value.map { "\(Format.fixed($0, decimals: 1)) cores busy · " } ?? ""
-        return busy + "\(a.unreadableProcessCount) of \(a.totalProcessCount) processes not readable"
+        guard let a else { return String(localized: "Waiting for two process samples") }
+        let busy = a.busyCores.value.map { String(localized: "\(Format.fixed($0, decimals: 1)) cores busy") + " · " } ?? ""
+        return busy + String(localized: "\(a.unreadableProcessCount) of \(a.totalProcessCount) processes not readable")
     }
 
     private func cores(_ s: Snapshot?) -> some View {
@@ -117,7 +119,8 @@ struct OverviewView: View {
             HStack {
                 Text("Cores").font(Tokens.Typography.h3)
                 Spacer()
-                Text("\(s?.machine.performanceCores ?? 0) performance · \(s?.machine.efficiencyCores ?? 0) efficiency")
+                // The machine is known before the first sample: never "0 performance · 0 efficiency".
+                Text("\(s?.machine.performanceCores ?? model.machine.performanceCores) performance · \(s?.machine.efficiencyCores ?? model.machine.efficiencyCores) efficiency")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             }
             CoreBars(cores: s?.cpu.cores ?? [], height: 64)
@@ -259,7 +262,7 @@ struct OwnersTable: View, Equatable {
             }
         }
         .padding(.horizontal, 16)
-        .font(.system(size: 13))
+        .font(Tokens.Typography.body)
         .monospacedDigit()
     }
 
@@ -277,7 +280,7 @@ struct OwnersTable: View, Equatable {
     }
 
     private func header(_ text: String, right: Bool = false) -> some View {
-        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Tokens.Palette.text3)
+        Text(text).font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
             .gridColumnAlignment(right ? .trailing : .leading)
     }
 
@@ -323,7 +326,7 @@ struct WorktreeTable: View, Equatable {
                 Text("Worktree"); Text("Running").gridColumnAlignment(.leading)
                 Text("CPU").gridColumnAlignment(.trailing); Text("Memory").gridColumnAlignment(.trailing)
             }
-            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Tokens.Palette.text3)
+            .font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
             .padding(.vertical, 8)
             Divider().gridCellUnsizedAxes(.horizontal)
             if worktrees.isEmpty {
@@ -332,12 +335,12 @@ struct WorktreeTable: View, Equatable {
             ForEach(worktrees) { w in
                 GridRow {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(w.title).font(Tokens.Typography.h3).foregroundStyle(w.path == nil ? Tokens.Palette.text2 : Tokens.Palette.text1)
+                        Text(w.title).font(Tokens.Typography.h3).foregroundStyle(w.path == nil ? Tokens.Palette.text2 : Tokens.Palette.text1).lineLimit(1)
                         if let path = w.path {
                             Text(path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                         }
                     }
-                    Text(w.path == nil ? "\(w.processCount) processes" : w.ownerNames.prefix(3).joined(separator: ", "))
+                    Text(w.path == nil ? String(localized: "\(w.processCount) processes") : w.ownerNames.prefix(3).joined(separator: ", "))
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
                     InlineValue(shown: Shown.from(w.cpu, unit: "%") { Format.cpuPercent($0) })
                     Text(Format.bytes(w.memoryBytes).panel.text)
@@ -348,7 +351,7 @@ struct WorktreeTable: View, Equatable {
             }
         }
         .padding(.horizontal, 16)
-        .font(.system(size: 13))
+        .font(Tokens.Typography.body)
         .monospacedDigit()
     }
 }

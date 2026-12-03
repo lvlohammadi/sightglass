@@ -152,7 +152,7 @@ private struct TitleBar: View {
                 }
                 .layoutPriority(-1)
             }
-            IconButton(symbol: model.isPaused ? "play.fill" : "pause.fill", label: model.isPaused ? "Resume recording" : "Pause recording") {
+            IconButton(symbol: model.isPaused ? "play.fill" : "pause.fill", label: model.isPaused ? String(localized: "Resume recording") : String(localized: "Pause recording")) {
                 model.setPaused(!model.isPaused)
             }
         }

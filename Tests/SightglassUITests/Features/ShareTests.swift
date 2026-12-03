@@ -50,7 +50,9 @@ private struct FixedShareSource: ShareSource {
         #expect(throws: (any Error).self) { try none.data(.json) }
         let broken = ShareMomentModel(range: range, source: UnavailableShareSource(reason: "No recorded history yet"))
         await broken.load()
-        guard case .unavailable = broken.phase else { Issue.record("expected unavailable"); return }
+        guard case .unavailable(let reason) = broken.phase else { Issue.record("expected unavailable"); return }
+        // The reason as a person reads it, not the error's type and fields.
+        #expect(reason == "No recorded history yet")
     }
 
     @Test func historyMomentTracesToStoredSums() async throws {

@@ -75,7 +75,18 @@ struct TimelineLanes: View {
 
     private var lanes: [Lane] {
         vm.data?.lanes ?? [Lane.Kind.cpu, .memory, .energy, .network, .temperature].map {
-            Lane(kind: $0, title: $0 == .cpu ? "CPU" : $0.rawValue.capitalized, unit: .count, points: [], secondary: [], stack: [], compare: [], ceiling: 1, coarsestStep: 0)
+            Lane(kind: $0, title: Self.title($0), unit: .count, points: [], secondary: [], stack: [], compare: [], ceiling: 1, coarsestStep: 0)
+        }
+    }
+
+    /// The lane's name while nothing is loaded yet, as the loaded lanes word it.
+    static func title(_ kind: Lane.Kind) -> String {
+        switch kind {
+        case .cpu: String(localized: "CPU")
+        case .memory: String(localized: "Memory")
+        case .energy: String(localized: "Energy")
+        case .network: String(localized: "Network")
+        case .temperature: String(localized: "Temperature")
         }
     }
 
@@ -90,7 +101,7 @@ struct TimelineLanes: View {
             HStack {
                 Text(vm.data?.range.start.areaClock ?? "")
                 Spacer()
-                Text(vm.data.map { _ in "now" } ?? "")
+                Text(vm.data.map { _ in String(localized: "now") } ?? "")
             }
             .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             .padding(.leading, LaneRow.labelWidth)
@@ -286,7 +297,7 @@ extension StretchCard {
     /// "89 core-minutes" (DESIGN 7.1.1), "<1 core-minute" for a trace.
     static func coreMinutes(_ seconds: Double) -> String {
         let minutes = seconds / 60
-        return Format.fixed(minutes, decimals: minutes < 10 ? 1 : 0) + (minutes >= 0.95 && minutes < 1.05 ? " core-minute" : " core-minutes")
+        return Format.fixed(minutes, decimals: minutes < 10 ? 1 : 0) + (minutes >= 0.95 && minutes < 1.05 ? String(localized: " core-minute") : String(localized: " core-minutes"))
     }
 }
 
@@ -297,7 +308,7 @@ struct TimelineEvents: View {
         let events = vm.data?.events ?? []
         AreaSection(title: String(localized: "Events in range"), trailing: events.isEmpty ? nil : "\(events.count)") {
             if events.isEmpty {
-                QuietNote(text: vm.data == nil ? "—" : "No events in this range.")
+                QuietNote(text: vm.data == nil ? "—" : String(localized: "No events in this range."))
             } else {
                 ForEach(Array(events.prefix(12).enumerated()), id: \.offset) { _, e in
                     Button {
@@ -318,13 +329,15 @@ struct TimelineEvents: View {
     static func label(_ m: Marker) -> String {
         let who = m.owner?.name
         switch m.kind {
-        case .launch: return "\(who ?? "An app") launched"
-        case .thermalChange: return m.detail.isEmpty ? "Thermal state changed" : m.detail
-        case .finding: return m.detail.isEmpty ? "Finding" : m.detail
-        case .clockChange: return "Clock changed"
+        case .launch:
+            let app = who ?? String(localized: "An app")
+            return String(localized: "\(app) launched")
+        case .thermalChange: return m.detail.isEmpty ? String(localized: "Thermal state changed") : m.detail
+        case .finding: return m.detail.isEmpty ? String(localized: "Finding") : m.detail
+        case .clockChange: return String(localized: "Clock changed")
         case .alert: return m.detail.isEmpty ? String(localized: "Alert") : m.detail
         case .drop: return m.detail.isEmpty ? String(localized: "Internet dropped") : m.detail
-        case .spike: return m.detail.isEmpty ? "CPU spike\(who.map { " · \($0)" } ?? "")" : m.detail
+        case .spike: return m.detail.isEmpty ? String(localized: "CPU spike") + (who.map { " · \($0)" } ?? "") : m.detail
         }
     }
 }
