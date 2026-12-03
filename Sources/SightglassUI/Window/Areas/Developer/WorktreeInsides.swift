@@ -44,7 +44,7 @@ struct WorktreeDiskBreakdown: Sendable, Equatable {
     /// A breakdown for renders: a third of the worktree in dependency folders, a tenth in git data.
     static func sample(for w: Worktree) -> WorktreeDiskBreakdown {
         let total = w.size.value ?? 0
-        return WorktreeDiskBreakdown(git: w.isMain ? .measured(total / 10) : .unavailable("Kept in the main worktree"),
+        return WorktreeDiskBreakdown(git: w.isMain ? .measured(total / 10) : .unavailable(String(localized: "Kept in the main worktree")),
                                      dependencies: [Part(name: "node_modules", bytes: total / 3)])
     }
 
@@ -62,10 +62,10 @@ struct WorktreeDiskBreakdown: Sendable, Equatable {
         let git: Reading<UInt64>
         if FileManager.default.fileExists(atPath: gitPath, isDirectory: &isDirectory), isDirectory.boolValue {
             git = await Task.detached(priority: .utility) {
-                (try? WorktreeSizeCache().measureNow(gitPath)).map { .measured($0.allocatedBytes) } ?? .unavailable("Not readable")
+                (try? WorktreeSizeCache().measureNow(gitPath)).map { .measured($0.allocatedBytes) } ?? .unavailable(String(localized: "Not readable"))
             }.value
         } else {
-            git = .unavailable("Kept in the main worktree")
+            git = .unavailable(String(localized: "Kept in the main worktree"))
         }
         let report = await PackagesScanner().dependencies(roots: [path], measure: true)
         let parts = report.folders.compactMap { f -> Part? in
@@ -91,21 +91,21 @@ struct WorktreeDiskRows: View {
 
     var body: some View {
         DetailFacts {
-            KeyValueRow(key: "Size", value: .diskBytes(worktree.size))
+            KeyValueRow(key: String(localized: "Size"), value: .diskBytes(worktree.size))
             if let b = breakdown ?? Self.measured[worktree.path] {
-                KeyValueRow(key: "Git data", value: b.git.isAvailable ? .diskBytes(b.git) : Shown(text: b.git.reason ?? "—"))
+                KeyValueRow(key: String(localized: "Git data"), value: b.git.isAvailable ? .diskBytes(b.git) : Shown(text: b.git.reason ?? "—"))
                 ForEach(b.dependencies.prefix(4)) { part in
                     KeyValueRow(key: part.name, value: .diskBytes(.measured(part.bytes)))
                 }
                 if b.dependencies.count > 4 {
-                    KeyValueRow(key: "\(b.dependencies.count - 4) more dependency folders",
+                    KeyValueRow(key: String(localized: "\(b.dependencies.count - 4) more dependency folders"),
                                 value: .diskBytes(.measured(b.dependencies.dropFirst(4).reduce(0) { $0 + $1.bytes })))
                 }
-                if let rest = b.rest(of: worktree.size) { KeyValueRow(key: "Everything else", value: .diskBytes(.estimated(rest))) }
+                if let rest = b.rest(of: worktree.size) { KeyValueRow(key: String(localized: "Everything else"), value: .diskBytes(.estimated(rest))) }
             } else {
-                KeyValueRow(key: "Breakdown", value: Shown(text: String(localized: "Measuring…")))
+                KeyValueRow(key: String(localized: "Breakdown"), value: Shown(text: String(localized: "Measuring…")))
             }
-            if !worktree.derivedData.isEmpty { KeyValueRow(key: "DerivedData (outside)", value: .diskBytes(worktree.derivedDataSize)) }
+            if !worktree.derivedData.isEmpty { KeyValueRow(key: String(localized: "DerivedData (outside)"), value: .diskBytes(worktree.derivedDataSize)) }
         }
         .task(id: worktree.path) {
             guard breakdown == nil, Self.measured[worktree.path] == nil else { return }

@@ -142,7 +142,8 @@ struct DeveloperPanelContent: View {
             Spacer()
             if let pin {
                 IconButton(symbol: pin.isPinned ? "pin.fill" : "pin",
-                           label: pin.isPinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window",
+                           label: pin.isPinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
+                                             : String(localized: "Keep this panel open as a floating window"),
                            action: pin.toggle)
             }
             IconButton(symbol: "macwindow", label: String(localized: "Open Developer in the main window")) { openArea(.developer) }
@@ -152,7 +153,8 @@ struct DeveloperPanelContent: View {
     /// Counts only once the first scan returned: an unknown count is never shown as zero.
     private func subtitle(_ rows: DeveloperRows) -> String {
         guard vm.update != nil else { return "—" }
-        return "\(rows.agents.count) agents · \(rows.worktreeCount) worktrees · \(rows.containers.filter(\.running).count) containers"
+        let agents = rows.agents.count, worktrees = rows.worktreeCount, containers = rows.containers.filter(\.running).count
+        return String(localized: "\(agents) agents · \(worktrees) worktrees · \(containers) containers")
     }
 
     /// The sections drawn here, in order.
@@ -162,7 +164,7 @@ struct DeveloperPanelContent: View {
 
     @ViewBuilder private func sections(_ rows: DeveloperRows) -> some View {
         if rows.isEmpty {
-            QuietNote(text: vm.query.isEmpty ? "No agents, worktrees or containers." : "Nothing matches “\(vm.query)”.")
+            QuietNote(text: vm.query.isEmpty ? String(localized: "No agents, worktrees or containers.") : String(localized: "Nothing matches “\(vm.query)”."))
         }
         if let finding = rows.agentFinding { DeveloperFindingLine(text: finding) }
         ForEach(shownSections) { section in
@@ -180,7 +182,7 @@ struct DeveloperPanelContent: View {
         if !rows.agents.isEmpty {
             let agents = DeveloperRows.limited(rows.agents, to: vm.settings.rowLimit(.agents))
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle("Agents")
+                SectionTitle(String(localized: "Agents"))
                 ForEach(agents.shown) { AgentLine(agent: $0) }
                 if agents.more > 0 { MoreLine(count: agents.more) { openArea(.developer) } }
             }
@@ -215,7 +217,7 @@ struct DeveloperPanelContent: View {
         if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
             let containers = DeveloperRows.limited(rows.containers, to: vm.settings.rowLimit(.containers))
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle("Containers")
+                SectionTitle(String(localized: "Containers"))
                 ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
                 ForEach(containers.shown) { c in
                     ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
@@ -232,7 +234,7 @@ struct DeveloperPanelContent: View {
         if !rows.ports.isEmpty {
             let limit = vm.settings.rowLimit(.ports)
             VStack(alignment: .leading, spacing: 6) {
-                SectionTitle("Listening ports")
+                SectionTitle(String(localized: "Listening ports"))
                 PortChips(ports: rows.ports, limit: limit > 0 ? limit : Int.max) { a in Task { await vm.request(a) } }
             }
         }
@@ -330,7 +332,7 @@ struct SearchField: View {
             Image(systemName: "magnifyingglass").foregroundStyle(Tokens.Palette.text3)
             // An AppKit text field cannot be drawn into an image; renders show the placeholder.
             if snapshot {
-                Text(text.isEmpty ? "Search" : text).foregroundStyle(text.isEmpty ? Tokens.Palette.text3 : Tokens.Palette.text1)
+                Text(text.isEmpty ? String(localized: "Search") : text).foregroundStyle(text.isEmpty ? Tokens.Palette.text3 : Tokens.Palette.text1)
                 Spacer()
             } else {
                 TextField("Search", text: $text).textFieldStyle(.plain)
@@ -496,7 +498,19 @@ struct StateDot: View {
             if state == .clean || state == .merged || state == .unknown { Circle().strokeBorder(color, lineWidth: 1.5) } else { Circle().fill(color) }
         }
         .frame(width: 7, height: 7)
-        .accessibilityLabel(String(describing: state))
+        .accessibilityLabel(Self.label(state))
+    }
+
+    /// The state in words, for VoiceOver: the dot alone is colour and shape.
+    static func label(_ state: DeveloperRows.WorktreeRow.State) -> String {
+        switch state {
+        case .active: String(localized: "active")
+        case .changed: String(localized: "changed")
+        case .clean: String(localized: "clean")
+        case .merged: String(localized: "merged")
+        case .missing: String(localized: "missing")
+        case .unknown: String(localized: "not read yet")
+        }
     }
 }
 
@@ -542,7 +556,7 @@ struct PortChips: View {
         FlowRows(spacing: 6) {
             ForEach(ordered.prefix(limit)) { p in
                 Chip(text: "\(p.port) \(p.process)", style: p.reachable ? .warn : .outline)
-                    .help(p.reachable ? "Reachable from the network" : "This Mac only")
+                    .help(p.reachable ? String(localized: "Reachable from the network") : String(localized: "This Mac only"))
                     .contextMenu { if let port = p.source { PortActionButtons(port: port, request: request) } }
             }
             if ordered.count > limit { Chip(text: "+\(ordered.count - limit)", style: .plain) }

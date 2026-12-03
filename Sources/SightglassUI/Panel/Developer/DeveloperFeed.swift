@@ -85,7 +85,7 @@ extension DeveloperFeed {
     }
 
     func containerProcesses(containerID: String, runtime: ContainerRuntimeEndpoint) async throws -> [ContainerProcess] {
-        if runtime.kind == .appleContainer { throw CommandError("Apple container does not list the processes inside a container") }
+        if runtime.kind == .appleContainer { throw CommandError(String(localized: "Apple container does not list the processes inside a container")) }
         return try await Task.detached(priority: .utility) {
             try DockerClient(socketPath: runtime.socketPath, timeout: .seconds(5)).processes(containerID)
         }.value
@@ -107,7 +107,7 @@ extension DeveloperFeed {
         await Task.detached(priority: .utility) {
             runtimes.map { r in
                 if r.kind == .appleContainer {
-                    return RuntimeDiskRow(runtime: r, disk: .unavailable("Apple container does not report its disk use"))
+                    return RuntimeDiskRow(runtime: r, disk: .unavailable(String(localized: "Apple container does not report its disk use")))
                 }
                 do { return RuntimeDiskRow(runtime: r, disk: .measured(try DockerClient(socketPath: r.socketPath, timeout: .seconds(60)).diskUsage())) }
                 catch { return RuntimeDiskRow(runtime: r, disk: .unavailable("\(error)")) }
@@ -181,7 +181,7 @@ enum DeveloperActions {
         case .removeWorktree(let path, _), .removeWorktreeDiscardingChanges(let path, _, _):
             // Forced only after the two confirmations of the override; otherwise git refuses a
             // worktree with changes, and that refusal is shown.
-            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            guard let git = GitLocator.locate() else { throw CommandError(String(localized: "git is not installed")) }
             let force = action.needsSecondConfirmation ? ["--force"] : []
             let result = try SystemCommandRunner().run(git, ["-C", path, "worktree", "remove"] + force + [path],
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
@@ -189,20 +189,20 @@ enum DeveloperActions {
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
         case .removeMissingWorktree(let path, let repositoryRoot):
             // The worktree's own folder is gone, so git runs from the repository that lists it.
-            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            guard let git = GitLocator.locate() else { throw CommandError(String(localized: "git is not installed")) }
             let result = try SystemCommandRunner().run(git, ["-C", repositoryRoot, "worktree", "remove", path],
                                                        environment: ["PATH": "/usr/bin:/bin", "HOME": NSHomeDirectory()],
                                                        directory: nil, timeout: .seconds(30))
             guard result.status == 0 else { throw CommandError(String(decoding: result.stderr, as: UTF8.self)) }
         case .removeWorktreeAndBranch(let path, let branch, let repositoryRoot):
-            guard let git = GitLocator.locate() else { throw CommandError("git is not installed") }
+            guard let git = GitLocator.locate() else { throw CommandError(String(localized: "git is not installed")) }
             try removeWorktreeAndBranch(path: path, branch: branch, repositoryRoot: repositoryRoot, git: git, runner: SystemCommandRunner())
         case .quitProcess(let pid, _, _):
             guard kill(pid, SIGTERM) == 0 else { throw CommandError(String(cString: strerror(errno))) }
         case .prune(_, _, let command, _):
             // The views run prunes through the feed, to stream the output; this path only reports.
             let status = try await StreamingCommand.run(command.executable, command.arguments) { _ in }
-            guard status == 0 else { throw CommandError("\(command.displayString) exited with status \(status)") }
+            guard status == 0 else { throw CommandError(String(localized: "\(command.displayString) exited with status \(String(status))")) }
         }
     }
 }
@@ -226,7 +226,7 @@ extension DeveloperActions {
         let deleted = try runner.run(git, steps[1], environment: environment, directory: nil, timeout: .seconds(30))
         guard deleted.status == 0 else {
             let said = String(decoding: deleted.stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            let message = said.isEmpty ? "git branch -d exited with status \(deleted.status)" : said
+            let message = said.isEmpty ? String(localized: "git branch -d exited with status \(String(deleted.status))") : said
             throw CommandError(String(localized: "The worktree was removed; git kept branch \(branch): \(message)"))
         }
     }
@@ -496,7 +496,7 @@ final class DeveloperViewModel {
                 let status = try await feed.prune(command) { [weak self] line in Task { @MainActor in self?.pruneOutput.append(line) } }
                 // Lines are appended on the main actor; let them land before the status line.
                 await Task.yield()
-                pruneOutput.append(status == 0 ? "Done." : "Exited with status \(status).")
+                pruneOutput.append(status == 0 ? String(localized: "Done.") : String(localized: "Exited with status \(String(status))."))
                 lastError = nil
             } catch { lastError = "\(error)"; pruneOutput.append("\(error)") }
             await refreshDisk()

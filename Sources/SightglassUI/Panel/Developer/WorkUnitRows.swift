@@ -40,7 +40,7 @@ struct WorkUnitRow: Identifiable, Equatable {
     var outcomeHelp: String {
         switch outcome {
         case .succeeded: return String(localized: "Succeeded: exit status 0")
-        case .failed(let status): return String(localized: "Failed: exit status \(Int(status))")
+        case .failed(let status): return String(localized: "Failed: exit status \(String(status))")
         case .unknown: return String(localized: "The exit status was not observed")
         }
     }

@@ -48,7 +48,7 @@ struct DeveloperAreaContent: View {
             HStack {
                 SearchField(text: $vm.query).frame(maxWidth: 280)
                 Spacer()
-                if case .stale(let since) = vm.phase { Chip(text: "stale since \(since.formatted(date: .omitted, time: .shortened))", style: .warn) }
+                if case .stale(let since) = vm.phase { Chip(text: String(localized: "stale since \(since.formatted(date: .omitted, time: .shortened))"), style: .warn) }
             }
             if let confirmation = vm.pendingConfirmation {
                 ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } },

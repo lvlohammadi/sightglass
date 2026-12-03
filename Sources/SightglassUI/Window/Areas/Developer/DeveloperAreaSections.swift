@@ -36,13 +36,11 @@ struct WorktreesTable: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Worktrees")
+            SectionTitle(String(localized: "Worktrees"))
             if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
                 // DerivedData is a column only when most worktrees have it; otherwise it is in the detail.
                 let derived = WorktreesTable.showsDerived(worktrees)
-                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 64, .trailing),
-                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing)]
-                            + (derived ? [("DERIVED", 70, .trailing)] : []) + [("PROCS", 44, .trailing)])
+                TableHeader(columns: Self.columns(derived: derived))
                 VStack(spacing: 0) {
                     ForEach(worktrees) { w in
                         let selected = selection == .worktree(w.path)
@@ -98,6 +96,17 @@ struct WorktreesTable: View {
         !worktrees.isEmpty && worktrees.filter { !$0.derivedData.isEmpty }.count * 2 >= worktrees.count
     }
 
+    /// The table's columns; DerivedData has one only when enough worktrees have a folder there.
+    static func columns(derived: Bool) -> [(String, CGFloat?, Alignment)] {
+        var columns: [(String, CGFloat?, Alignment)] = [
+            (String(localized: "WORKTREE"), nil, .leading), (String(localized: "CHANGED"), 64, .trailing), ("↑ ↓", 64, .trailing),
+            (String(localized: "LAST COMMIT"), 84, .trailing), (String(localized: "SIZE"), 70, .trailing),
+        ]
+        if derived { columns.append((String(localized: "DERIVED"), 70, .trailing)) }
+        columns.append((String(localized: "PROCS"), 44, .trailing))
+        return columns
+    }
+
     static func aheadBehind(_ w: Worktree) -> String {
         guard let a = w.ahead.value, let b = w.behind.value else { return "—" }
         return "↑\(a) ↓\(b)"
@@ -112,7 +121,7 @@ struct AgentCards: View {
     var states: [String: DeveloperRows.AgentState] = [:]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Agent sessions")
+            SectionTitle(String(localized: "Agent sessions"))
             if agents.isEmpty { EmptyLine(text: String(localized: "No coding agents running.")) } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10) {
                     ForEach(agents) { a in
@@ -178,7 +187,7 @@ struct ContainersTable: View {
                 }
             }
             if groups.isEmpty {
-                EmptyLine(text: runtimes.isEmpty ? "No container runtime found." : runtimes.compactMap(\.error).first ?? "No containers.")
+                EmptyLine(text: runtimes.isEmpty ? String(localized: "No container runtime found.") : runtimes.compactMap(\.error).first ?? String(localized: "No containers."))
             }
             ForEach(groups) { g in
                 Text(g.title).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4).padding(.top, 4)
@@ -272,10 +281,15 @@ struct KubernetesSection: View {
         }
     }
 
+    static func podColumns() -> [(String, CGFloat?, Alignment)] {
+        [(String(localized: "POD"), nil, .leading), (String(localized: "NAMESPACE"), 100, .leading), (String(localized: "STATE"), 130, .leading),
+         (String(localized: "READY"), 50, .trailing), (String(localized: "RESTARTS"), 70, .trailing), (String(localized: "CPU"), 60, .trailing),
+         (String(localized: "MEMORY"), 70, .trailing)]
+    }
+
     private func table(_ pods: [KubernetesPod]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
-                                  ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
+            TableHeader(columns: Self.podColumns())
             VStack(spacing: 0) {
                 ForEach(pods) { p in
                     HStack(spacing: 10) {
@@ -303,7 +317,7 @@ struct PortsTable: View {
     var onQuit: (ListeningPort) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Listening ports")
+            SectionTitle(String(localized: "Listening ports"))
             if ports.isEmpty { EmptyLine(text: String(localized: "No listening ports visible. Other users' ports need elevated access.")) } else {
                 VStack(spacing: 0) {
                     ForEach(ports) { p in
@@ -314,7 +328,7 @@ struct PortsTable: View {
                             Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
                                 .frame(width: 140, alignment: .trailing)
                                 .help(p.addresses.joined(separator: "\n"))
-                            Chip(text: p.isLocalOnly ? "this Mac" : "network", style: p.isLocalOnly ? .outline : .warn)
+                            Chip(text: p.isLocalOnly ? String(localized: "this Mac") : String(localized: "network"), style: p.isLocalOnly ? .outline : .warn)
                             IconButton(symbol: "safari", label: String(localized: "Open \(DeveloperOpener.url(for: p).absoluteString) in the browser")) { DeveloperOpener.run(.openInBrowser(port: p)) }
                             IconButton(symbol: "doc.on.doc", label: String(localized: "Copy \(DeveloperOpener.url(for: p).absoluteString)")) { DeveloperOpener.run(.copyURL(port: p)) }
                             IconButton(symbol: "xmark.circle", label: String(localized: "Quit \(p.processName)…")) { onQuit(p) }
@@ -342,7 +356,7 @@ struct WorkUnitsSection: View {
     var recent: [WorkUnitRow] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Builds, tests and installs")
+            SectionTitle(String(localized: "Builds, tests and installs"))
             ForEach(running) { u in
                 HStack {
                     PulseDot(color: Tokens.Palette.accent)
@@ -396,7 +410,7 @@ struct ReceiptCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(receipt.label).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
-                if receipt.failed { Chip(text: "failed", style: .crit) }
+                if receipt.failed { Chip(text: String(localized: "failed"), style: .crit) }
                 Spacer()
                 Text(receipt.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             }
@@ -419,7 +433,7 @@ struct ReceiptCard: View {
         GridRow {
             Text(label).foregroundStyle(Tokens.Palette.text2)
             InlineValue(shown: now)
-            InlineValue(shown: before ?? .dash(receipt.previousDuration == nil ? "No earlier similar run" : Receipt.needsHistory), color: Tokens.Palette.text2)
+            InlineValue(shown: before ?? .dash(receipt.previousDuration == nil ? String(localized: "No earlier similar run") : Receipt.needsHistory), color: Tokens.Palette.text2)
         }
     }
 }
@@ -434,6 +448,16 @@ struct RuntimeDiskSection: View {
     /// Asks for a prune (it is confirmed first); nil offers none.
     var prune: ((PruneKind, ContainerRuntimeEndpoint, String?) -> Void)? = nil
 
+    /// The table's columns; the last one holds the Clean buttons when a prune is offered.
+    static func columns(offered: Bool) -> [(String, CGFloat?, Alignment)] {
+        var columns: [(String, CGFloat?, Alignment)] = [
+            ("", nil, .leading), (String(localized: "ITEMS"), 60, .trailing), (String(localized: "IN USE"), 60, .trailing),
+            (String(localized: "SIZE"), 90, .trailing), (String(localized: "RECLAIMABLE"), 100, .trailing),
+        ]
+        if offered { columns.append(("", 64, .trailing)) }
+        return columns
+    }
+
     /// The docker command line, when installed; prunes run through it.
     static func docker(exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         DeveloperOpener.dockerPaths.first(where: exists)
@@ -441,15 +465,14 @@ struct RuntimeDiskSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Runtime disk")
+            SectionTitle(String(localized: "Runtime disk"))
             if !loaded && rows.isEmpty { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
             else if rows.isEmpty { EmptyLine(text: String(localized: "No container runtime found.")) }
             ForEach(rows) { row in
                 Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
                 if let disk = row.disk.value {
                     let offered = prune != nil && row.runtime.kind != .appleContainer
-                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)]
-                                + (offered ? [("", 64, .trailing)] : []))
+                    TableHeader(columns: Self.columns(offered: offered))
                     VStack(spacing: 0) {
                         ForEach(disk.categories, id: \.name) { c in
                             HStack(spacing: 10) {
@@ -465,7 +488,7 @@ struct RuntimeDiskSection: View {
                                         .buttonStyle(.plain).foregroundStyle(Tokens.Palette.accentText)
                                         .disabled(kind == nil || free == 0 || running || Self.docker() == nil)
                                         .opacity(kind == nil || free == 0 ? 0.35 : 1)
-                                        .help(Self.docker() == nil ? "The docker command line is not installed" : "Shows the exact prune command first")
+                                        .help(Self.docker() == nil ? String(localized: "The docker command line is not installed") : String(localized: "Shows the exact prune command first"))
                                         .frame(width: 64, alignment: .trailing)
                                 }
                             }

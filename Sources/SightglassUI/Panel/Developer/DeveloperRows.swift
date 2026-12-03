@@ -132,7 +132,7 @@ struct DeveloperRows {
             let removal = WorktreeRemoval.of(w, busy: busy)
             return WorktreeRow(id: w.path, title: w.title, branch: w.branch, repositoryRoot: w.repositoryRoot,
                                state: state, status: Self.status(w),
-                               cpu: .dash("Per-worktree CPU comes from the attribution"),
+                               cpu: .dash(String(localized: "Per-worktree CPU comes from the attribution")),
                                memory: w.size.isAvailable ? Shown.diskBytes(w.size) : .dash(w.size.reason ?? ""),
                                removable: !w.isMain && !busy && w.merged.value == true && knownClean && !w.isLocked,
                                removal: removal,
@@ -155,7 +155,7 @@ struct DeveloperRows {
                 let fraction = used.value.flatMap { u in limit.value.map { Double(u) / Double(max($0, 1)) } }
                 containers.append(ContainerRow(id: c.id, name: c.name, running: c.state == "running", memory: Shown.bytes(used),
                                                limit: Shown.bytes(limit), fraction: fraction,
-                                               cpu: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? "Not running"),
+                                               cpu: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? String(localized: "Not running")),
                                                                unit: "%") { Format.fixed($0, decimals: 1) },
                                                runtime: r.endpoint))
             }
@@ -235,15 +235,15 @@ struct DeveloperRows {
 
     /// "3 changed · ↑2 ↓1", "clean", "merged".
     static func status(_ w: Worktree) -> String {
-        if w.isPrunable { return "missing" }
+        if w.isPrunable { return String(localized: "missing") }
         var parts: [String] = []
-        if let n = w.changedFiles.value, n > 0 { parts.append("\(n) changed") }
+        if let n = w.changedFiles.value, n > 0 { parts.append(String(localized: "\(n) changed")) }
         if let a = w.ahead.value, a > 0 { parts.append("↑\(a)") }
         if let b = w.behind.value, b > 0 { parts.append("↓\(b)") }
         if parts.isEmpty {
             // Nothing read yet is a dash, not "clean".
             guard w.changedFiles.isAvailable else { return "—" }
-            parts.append(w.merged.value == true ? "merged" : w.isDefaultBranch ? "default" : "clean")
+            parts.append(w.merged.value == true ? String(localized: "merged") : w.isDefaultBranch ? String(localized: "default") : String(localized: "clean"))
         }
         return parts.joined(separator: " · ")
     }

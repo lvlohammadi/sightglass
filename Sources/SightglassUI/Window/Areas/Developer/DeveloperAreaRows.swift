@@ -28,7 +28,7 @@ struct Receipt: Identifiable, Equatable {
     var similarity: WorkUnitHistory.Similarity?
     var failed: Bool
 
-    static let needsHistory = "Totalled by the history store from this unit's processes"
+    static let needsHistory = String(localized: "Totalled by the history store from this unit's processes")
 
     init(_ unit: WorkUnit, history: [WorkUnit]) {
         id = unit.id; kind = unit.kind; label = unit.label; endedAt = unit.endedAt
@@ -89,7 +89,7 @@ struct DeveloperAreaRows {
                 let ra = a.state == "running", rb = b.state == "running"
                 return ra != rb ? ra : a.name < b.name
             }
-            return ContainerGroup(id: key, title: key.isEmpty ? "No Compose project" : key, containers: members)
+            return ContainerGroup(id: key, title: key.isEmpty ? String(localized: "No Compose project") : key, containers: members)
         }
         ports = update.ports.filter { ok(String($0.port), $0.processName) }
         running = s.workUnits.filter { $0.kind != .agentSession && ok($0.label, $0.worktree) }
