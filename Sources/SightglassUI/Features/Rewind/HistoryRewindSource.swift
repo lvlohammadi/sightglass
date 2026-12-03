@@ -21,7 +21,7 @@ struct HistoryRewindSource: RewindSource {
 
     static func frame(_ replay: ReplayFrame, cores: Int) -> RewindFrame {
         func reading<T>(_ key: SeriesKey, _ map: (Double) -> T) -> Reading<T> {
-            guard let point = replay.values[key] else { return .unavailable("Not recorded at this moment") }
+            guard let point = replay.values[key] else { return .unavailable(String(localized: "Not recorded at this moment")) }
             return point.estimated ? .estimated(map(point.average)) : .measured(map(point.average))
         }
         let owners = (replay.rankings[.cpuTime]?.owners ?? []).map {
@@ -49,7 +49,7 @@ extension RewindModel {
         model.historyStore.open()
         let cores = model.snapshot?.machine.coreCount ?? ProcessInfo.processInfo.activeProcessorCount
         guard let reader = model.historyStore.reader else {
-            return RewindModel(source: UnavailableRewindSource(reason: "No recorded history yet"))
+            return RewindModel(source: UnavailableRewindSource(reason: String(localized: "No recorded history yet")))
         }
         return RewindModel(source: HistoryRewindSource(reader: reader, cores: cores))
     }

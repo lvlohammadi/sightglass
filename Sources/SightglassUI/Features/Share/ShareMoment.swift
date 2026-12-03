@@ -99,11 +99,11 @@ final class ShareMomentModel {
 
     /// The file's bytes.
     func data(_ format: Format, scheme: ColorScheme = .light) throws -> Data {
-        guard let moment = shown else { throw StoreError.unavailable("Nothing to export") }
+        guard let moment = shown else { throw StoreError.unavailable(String(localized: "Nothing to export")) }
         switch format {
         case .json: return try moment.json()
         case .image:
-            guard let png = Self.png(moment, scheme: scheme) else { throw StoreError.unavailable("The image could not be drawn") }
+            guard let png = Self.png(moment, scheme: scheme) else { throw StoreError.unavailable(String(localized: "The image could not be drawn")) }
             return png
         }
     }

@@ -129,7 +129,7 @@ final class ReceiptModel {
 
     func shownFigures(_ figures: ReceiptFigures?) -> [(label: String, shown: Shown)] {
         guard let f = figures else {
-            return Self.labels.map { ($0, Shown.dash("Not recorded")) }
+            return Self.labels.map { ($0, Shown.dash(String(localized: "Not recorded"))) }
         }
         let wider = unit.scopeIsWider
         func mark<T>(_ r: Reading<T>) -> Reading<T> {
@@ -137,13 +137,13 @@ final class ReceiptModel {
             return .estimated(v)
         }
         return [
-            ("Duration", Shown(text: Self.duration(f.duration))),
-            ("Core time", Shown.from(mark(f.coreSeconds)) { Self.duration($0) }),
-            ("Peak memory", .bytes(mark(f.peakMemoryBytes))),
+            (String(localized: "Duration"), Shown(text: Self.duration(f.duration))),
+            (String(localized: "Core time"), Shown.from(mark(f.coreSeconds)) { Self.duration($0) }),
+            (String(localized: "Peak memory"), .bytes(mark(f.peakMemoryBytes))),
             // One decimal always, so two energies side by side read alike ("2.0 Wh" beside "2.3 Wh").
-            ("Energy", Shown.from(mark(f.energyWattHours), unit: "Wh") { Format.fixed($0, decimals: 1) }),
-            ("Transferred", Self.transferred(mark(f.transferredBytes), recording: HistorySettings.shared.recordNetworkInBackground)),
-            ("Written", Self.decimal(mark(f.writtenBytes))),
+            (String(localized: "Energy"), Shown.from(mark(f.energyWattHours), unit: "Wh") { Format.fixed($0, decimals: 1) }),
+            (String(localized: "Transferred"), Self.transferred(mark(f.transferredBytes), recording: HistorySettings.shared.recordNetworkInBackground)),
+            (String(localized: "Written"), Self.decimal(mark(f.writtenBytes))),
         ]
     }
 
@@ -172,5 +172,6 @@ final class ReceiptModel {
         }
     }
 
-    static let labels = ["Duration", "Core time", "Peak memory", "Energy", "Transferred", "Written"]
+    static let labels = [String(localized: "Duration"), String(localized: "Core time"), String(localized: "Peak memory"),
+                         String(localized: "Energy"), String(localized: "Transferred"), String(localized: "Written")]
 }

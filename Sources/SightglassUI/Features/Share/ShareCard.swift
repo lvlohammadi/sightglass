@@ -34,7 +34,7 @@ struct ShareCard: View {
                     Text("Who used the CPU").capStyle()
                     ForEach(Array(moment.owners.enumerated()), id: \.offset) { index, owner in
                         HStack(spacing: 8) {
-                            Text(owner.name ?? "Owner \(index + 1)")
+                            Text(owner.name ?? String(localized: "Owner \(index + 1)"))
                                 .font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
                                 .frame(width: 150, alignment: .leading)
                             UsageBar(fraction: owner.share, color: Tokens.Palette.cpu)
