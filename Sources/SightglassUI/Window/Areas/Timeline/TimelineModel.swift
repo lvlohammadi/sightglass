@@ -203,7 +203,7 @@ enum TimelineMath {
             out.append(layer(owner, name: owner.name) { index < $0.values.count ? $0.values[index] : 0 })
         }
         let shown = names.count
-        out.append(layer(nil, name: "Other") { p in p.total - p.values.prefix(shown).reduce(0, +) })
+        out.append(layer(nil, name: String(localized: "Other")) { p in p.total - p.values.prefix(shown).reduce(0, +) })
         return out
     }
 
@@ -247,7 +247,7 @@ enum TimelineLoader {
         // CPU: owners stacked, as cores; the ceiling covers the busiest step of the total.
         let cpuValues = cpuTotal.points.map(\.maximum) + owners.points.map(\.total) + [BaselineBands.top(cpuBand)]
         let cpuCeiling = TimelineMath.ceiling(cpuValues, floor: 1)
-        var cpu = Lane(kind: .cpu, title: "CPU", unit: .cores, points: TimelineMath.place(cpuTotal.points, range: range, ceiling: cpuCeiling),
+        var cpu = Lane(kind: .cpu, title: String(localized: "CPU"), unit: .cores, points: TimelineMath.place(cpuTotal.points, range: range, ceiling: cpuCeiling),
                        secondary: [], stack: owners.points.isEmpty ? [] : TimelineMath.stack(owners, range: range, ceiling: cpuCeiling, layers: 4),
                        compare: compare.map { TimelineMath.place($0.points, range: range, ceiling: cpuCeiling) } ?? [],
                        ceiling: cpuCeiling, coarsestStep: max(coarsest(cpuTotal.points), owners.points.map(\.width).max() ?? step))
@@ -256,22 +256,22 @@ enum TimelineLoader {
 
         let memCeiling = TimelineMath.ceiling(memory.points.map(\.maximum) + swap.points.map(\.maximum) + [BaselineBands.top(memoryBand)],
                                               floor: 1_073_741_824)
-        var mem = Lane(kind: .memory, title: "Memory", unit: .bytes,
+        var mem = Lane(kind: .memory, title: String(localized: "Memory"), unit: .bytes,
                        points: TimelineMath.place(memory.points, range: range, ceiling: memCeiling),
                        secondary: TimelineMath.place(swap.points, range: range, ceiling: memCeiling), stack: [], compare: [],
                        ceiling: memCeiling, coarsestStep: coarsest(memory.points))
         mem.band = BaselineBands.place(memoryBand, range: range, ceiling: memCeiling)
         let powerCeiling = TimelineMath.ceiling(power.points.map(\.maximum), floor: 5)
-        let energy = Lane(kind: .energy, title: "Energy", unit: .watts, points: TimelineMath.place(power.points, range: range, ceiling: powerCeiling),
+        let energy = Lane(kind: .energy, title: String(localized: "Energy"), unit: .watts, points: TimelineMath.place(power.points, range: range, ceiling: powerCeiling),
                           secondary: [], stack: [], compare: [], ceiling: powerCeiling, coarsestStep: coarsest(power.points))
         let net = TimelineMath.sum(netIn.points, netOut.points)
         let netCeiling = TimelineMath.ceiling(net.map(\.maximum), floor: 10_000)
-        let network = Lane(kind: .network, title: "Network", unit: .transferBytes,
+        let network = Lane(kind: .network, title: String(localized: "Network"), unit: .transferBytes,
                            points: TimelineMath.place(net, range: range, ceiling: netCeiling),
                            secondary: TimelineMath.place(netOut.points, range: range, ceiling: netCeiling), stack: [], compare: [],
                            ceiling: netCeiling, coarsestStep: coarsest(net))
         let tempCeiling = TimelineMath.ceiling(temperature.points.map(\.maximum), floor: 60)
-        let temp = Lane(kind: .temperature, title: "Temperature", unit: .celsius,
+        let temp = Lane(kind: .temperature, title: String(localized: "Temperature"), unit: .celsius,
                         points: TimelineMath.place(temperature.points, range: range, ceiling: tempCeiling),
                         secondary: [], stack: [], compare: [], ceiling: tempCeiling, coarsestStep: coarsest(temperature.points))
 
@@ -397,7 +397,7 @@ final class TimelineViewModel {
     /// One read of the visible range.
     func load() async {
         guard let history = source() else {
-            phase = .unavailable("Recorded history could not be opened")
+            phase = .unavailable(String(localized: "Recorded history could not be opened"))
             return
         }
         if data == nil { phase = .loading }
@@ -408,7 +408,7 @@ final class TimelineViewModel {
             // A playhead the range no longer holds (a shorter range was chosen, or the range moved
             // on) would be drawn clamped to an edge, at a moment it is not: it goes back to now.
             if let playhead, playhead < loaded.range.start || playhead > loaded.range.end { releasePlayhead() }
-            phase = loaded.isEmpty ? .empty("No history recorded in the last \(range.rawValue)") : .ready
+            phase = loaded.isEmpty ? .empty(String(localized: "No history recorded in the last \(range.rawValue)")) : .ready
             applyFocus()
         } catch {
             phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
@@ -458,7 +458,7 @@ final class TimelineViewModel {
             guard i < point.values.count, point.values[i] > 0 else { return nil }
             return PlayheadRow(name: o.name, cores: point.values[i], share: point.values[i] / point.total)
         }
-        if point.other > 0 { rows.append(PlayheadRow(name: "Other", cores: point.other, share: point.other / point.total)) }
+        if point.other > 0 { rows.append(PlayheadRow(name: String(localized: "Other"), cores: point.other, share: point.other / point.total)) }
         return rows.sorted { $0.cores != $1.cores ? $0.cores > $1.cores : $0.name < $1.name }
     }
 
