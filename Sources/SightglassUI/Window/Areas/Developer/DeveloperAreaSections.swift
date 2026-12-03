@@ -187,7 +187,9 @@ struct ContainersTable: View {
                         let runtime = runtimes.first { $0.containers.contains { $0.id == c.id } }
                         HStack(spacing: 10) {
                             Circle().fill(c.state == "running" ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
-                            Text(c.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
+                            // One line: the ports cell beside it keeps its width, so a long name shortens instead of wrapping.
+                            Text(c.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             InlineValue(shown: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? ""), unit: "%") { Format.fixed($0, decimals: 1) })
                                 .frame(width: 54, alignment: .trailing)
                             InlineValue(shown: .bytes(c.figures?.memoryUsedBytes ?? .unavailable(c.figuresUnavailableReason ?? ""))).frame(width: 70, alignment: .trailing)
@@ -307,8 +309,11 @@ struct PortsTable: View {
                     ForEach(ports) { p in
                         HStack(spacing: 10) {
                             Text(String(p.port)).font(Tokens.Typography.bodyMedium).monospacedDigit().frame(width: 56, alignment: .leading)
-                            Text(p.processName).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).frame(width: 140, alignment: .trailing)
+                            Text(p.processName).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
+                                .frame(width: 140, alignment: .trailing)
+                                .help(p.addresses.joined(separator: "\n"))
                             Chip(text: p.isLocalOnly ? "this Mac" : "network", style: p.isLocalOnly ? .outline : .warn)
                             IconButton(symbol: "safari", label: String(localized: "Open \(DeveloperOpener.url(for: p).absoluteString) in the browser")) { DeveloperOpener.run(.openInBrowser(port: p)) }
                             IconButton(symbol: "doc.on.doc", label: String(localized: "Copy \(DeveloperOpener.url(for: p).absoluteString)")) { DeveloperOpener.run(.copyURL(port: p)) }
@@ -341,8 +346,8 @@ struct WorkUnitsSection: View {
             ForEach(running) { u in
                 HStack {
                     PulseDot(color: Tokens.Palette.accent)
-                    Text(u.label).font(Tokens.Typography.bodyMedium)
-                    Text(DeveloperRows.folderName(u.worktree ?? u.workingDirectory)).foregroundStyle(Tokens.Palette.text3)
+                    Text(u.label).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle)
+                    Text(DeveloperRows.folderName(u.worktree ?? u.workingDirectory)).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(Format.duration(seconds: u.duration())).monospacedDigit().foregroundStyle(Tokens.Palette.text2)
                 }
