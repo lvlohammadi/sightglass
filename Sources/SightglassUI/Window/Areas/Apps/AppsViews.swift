@@ -14,7 +14,7 @@ struct AppsContent: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 12) {
-                Segmented(options: AppsViewModel.Mode.allCases.map { ($0, $0.rawValue, true) }, selection: $vm.mode, label: String(localized: "View"))
+                Segmented(options: AppsViewModel.Mode.allCases.map { ($0, $0.label, true) }, selection: $vm.mode, label: String(localized: "View"))
                     .frame(width: 200)
                 SearchField(text: $vm.filter).frame(maxWidth: 260)
                 Spacer()
@@ -218,7 +218,7 @@ struct AppInspector: View {
                     Text("Processes").capStyle()
                     let own = (vm.processes ?? []).filter { $0.ownerKey == vm.selection }
                     if own.isEmpty {
-                        Text(usage.processCount == 1 ? "1 process" : "\(usage.processCount) processes" + (usage.topProcessName.isEmpty ? "" : " · busiest \(usage.topProcessName)"))
+                        Text(usage.processCount == 1 ? String(localized: "1 process") : String(localized: "\(usage.processCount) processes") + (usage.topProcessName.isEmpty ? "" : String(localized: " · busiest \(usage.topProcessName)")))
                             .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                     } else {
                         ForEach(own.prefix(8)) { p in

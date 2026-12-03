@@ -31,7 +31,7 @@ struct AppRow: Identifiable, Equatable {
 
 /// Pure table arithmetic, tested without views.
 enum AppsTable {
-    static let gpuReason = "Per-app GPU use is not available on this Mac; the total is the GPU's own figure"
+    static let gpuReason = String(localized: "Per-app GPU use is not available on this Mac; the total is the GPU's own figure")
 
     static func row(_ o: OwnerUsage) -> AppRow {
         let disk = o.diskReadBytesPerSecond.combined(with: o.diskWriteBytesPerSecond, +)
@@ -70,17 +70,17 @@ enum AppsTable {
     /// The remainder row: what no row accounts for (always an estimate, or unavailable).
     static func remainder(_ attribution: Attribution?) -> AppRow? {
         guard let r = attribution?.remainder else { return nil }
-        return AppRow(id: "remainder", owner: nil, name: "System (not readable)", kind: "Other users, the kernel, hardware",
+        return AppRow(id: "remainder", owner: nil, name: String(localized: "System (not readable)"), kind: String(localized: "Other users, the kernel, hardware"),
                       cpu: .from(r.cpu, unit: "%") { Format.cpuPercent($0) }, memory: .bytes(r.memoryBytes), energy: .watts(r.energyWatts),
-                      disk: .dash("Not attributed"), network: .dash("Not attributed"), gpu: .dash(gpuReason),
+                      disk: .dash(String(localized: "Not attributed")), network: .dash(String(localized: "Not attributed")), gpu: .dash(gpuReason),
                       cpuValue: r.cpu.value, memoryValue: r.memoryBytes.value.map { Double($0) }, energyValue: r.energyWatts.value, diskValue: nil)
     }
 
     /// The totals row: the machine's measured totals the rows plus the remainder add up to.
     static func totals(_ s: Snapshot?) -> AppRow? {
         guard let s else { return nil }
-        let busy = s.attribution?.busyCores ?? .unavailable("Not measured")
-        return AppRow(id: "total", owner: nil, name: "Total", kind: totalKind(processes: s.attribution?.totalProcessCount ?? 0, gpu: s.gpu.utilization),
+        let busy = s.attribution?.busyCores ?? .unavailable(String(localized: "Not measured"))
+        return AppRow(id: "total", owner: nil, name: String(localized: "Total"), kind: totalKind(processes: s.attribution?.totalProcessCount ?? 0, gpu: s.gpu.utilization),
                       cpu: .from(busy, unit: "%") { Format.cpuPercent($0) }, memory: .bytes(s.memory.usedBytes),
                       energy: .watts(s.battery.systemPowerWatts),
                       disk: .rate(s.disk.readBytesPerSecond.combined(with: s.disk.writeBytesPerSecond, +)),
@@ -92,21 +92,21 @@ enum AppsTable {
     /// The Total row's second line: the process count, and the GPU's own busy figure when read
     /// (the only GPU figure there is; macOS gives none per app).
     static func totalKind(processes: Int, gpu: Reading<Double>) -> String {
-        guard let busy = gpu.value else { return "\(processes) processes" }
-        return "\(processes) processes · GPU \(Shown.percent(.measured(busy)).inline)"
+        guard let busy = gpu.value else { return String(localized: "\(processes) processes") }
+        return String(localized: "\(processes) processes · GPU \(Shown.percent(.measured(busy)).inline)")
     }
 
     /// Worktrees whose processes include this owner.
     static func belongsTo(_ owner: Owner, in attribution: Attribution?) -> [String] {
         var out: [String] = []
         switch owner.id.kind {
-        case .containerRuntime: out.append("Container runtime")
-        case .agentSession: out.append("Coding agent session")
-        case .modelServer: out.append("Local model server")
+        case .containerRuntime: out.append(String(localized: "Container runtime"))
+        case .agentSession: out.append(String(localized: "Coding agent session"))
+        case .modelServer: out.append(String(localized: "Local model server"))
         default: break
         }
         for w in attribution?.worktrees ?? [] where w.path != nil && w.ownerNames.contains(owner.name) {
-            out.append("Worktree \(w.title)")
+            out.append(String(localized: "Worktree \(w.title)"))
         }
         return out
     }
@@ -190,7 +190,17 @@ enum OwnerHistoryLoader {
 /// The Apps area's state.
 @MainActor @Observable
 final class AppsViewModel {
-    enum Mode: String, CaseIterable { case apps = "Apps", processes = "Processes" }
+    enum Mode: String, CaseIterable {
+        case apps = "Apps", processes = "Processes"
+
+        /// The name the switch shows.
+        var label: String {
+            switch self {
+            case .apps: String(localized: "Apps")
+            case .processes: String(localized: "Processes")
+            }
+        }
+    }
     var mode: Mode = .apps { didSet { if mode != oldValue { modeChanged() } } }
     var sort: AppsSort = .cpu
     var filter = ""
@@ -279,14 +289,14 @@ final class AppsViewModel {
     func loadInspectorNow() async {
         inspector = nil
         guard let owner = selectedOwner?.owner else { return }
-        guard let reader = history() else { inspectorPhase = .unavailable("Recorded history could not be opened"); return }
+        guard let reader = history() else { inspectorPhase = .unavailable(String(localized: "Recorded history could not be opened")); return }
         inspectorPhase = .loading
         do {
             let h = try await OwnerHistoryLoader.load(reader, owner: owner, now: now())
             guard selectedOwner?.owner.id == owner.id else { return }
             inspector = h
             inspectorPhase = h.cpu.allSatisfy({ $0 == nil }) && h.memory.allSatisfy({ $0 == nil })
-                ? .empty("No recorded history for \(owner.name) in the last hour") : .ready
+                ? .empty(String(localized: "No recorded history for \(owner.name) in the last hour")) : .ready
         } catch {
             inspectorPhase = .unavailable(String(describing: error))
         }
@@ -303,11 +313,11 @@ final class AppsViewModel {
     func confirmQuit() {
         guard let owner = pendingQuit else { return }
         pendingQuit = nil
-        if let app = Self.runningApp(owner), app.terminate() { lastError = nil } else { lastError = "\(owner.name) did not accept the request to quit" }
+        if let app = Self.runningApp(owner), app.terminate() { lastError = nil } else { lastError = String(localized: "\(owner.name) did not accept the request to quit") }
     }
 
     static func quitConfirmation(_ owner: Owner) -> Confirmation {
-        Confirmation(title: String(localized: "Quit \(owner.name)?"), lines: ["Asks \(owner.name) to quit, as the Dock does", "Unsaved work prompts as usual"],
-                     total: nil, verb: "Quit", irreversible: false)
+        Confirmation(title: String(localized: "Quit \(owner.name)?"), lines: [String(localized: "Asks \(owner.name) to quit, as the Dock does"), String(localized: "Unsaved work prompts as usual")],
+                     total: nil, verb: String(localized: "Quit"), irreversible: false)
     }
 }
