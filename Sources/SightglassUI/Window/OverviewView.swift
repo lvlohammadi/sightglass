@@ -260,7 +260,7 @@ struct OwnersTable: View, Equatable {
             }
         }
         .padding(.horizontal, 16)
-        .font(.system(size: 13))
+        .font(Tokens.Typography.body)
         .monospacedDigit()
     }
 
@@ -278,7 +278,7 @@ struct OwnersTable: View, Equatable {
     }
 
     private func header(_ text: String, right: Bool = false) -> some View {
-        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(Tokens.Palette.text3)
+        Text(text).font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
             .gridColumnAlignment(right ? .trailing : .leading)
     }
 
@@ -324,7 +324,7 @@ struct WorktreeTable: View, Equatable {
                 Text("Worktree"); Text("Running").gridColumnAlignment(.leading)
                 Text("CPU").gridColumnAlignment(.trailing); Text("Memory").gridColumnAlignment(.trailing)
             }
-            .font(.system(size: 11, weight: .semibold)).foregroundStyle(Tokens.Palette.text3)
+            .font(Tokens.Typography.caption).foregroundStyle(Tokens.Palette.text3)
             .padding(.vertical, 8)
             Divider().gridCellUnsizedAxes(.horizontal)
             if worktrees.isEmpty {
@@ -349,7 +349,7 @@ struct WorktreeTable: View, Equatable {
             }
         }
         .padding(.horizontal, 16)
-        .font(.system(size: 13))
+        .font(Tokens.Typography.body)
         .monospacedDigit()
     }
 }

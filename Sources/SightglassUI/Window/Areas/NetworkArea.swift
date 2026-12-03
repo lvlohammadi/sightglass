@@ -68,7 +68,7 @@ struct NetworkArea: View {
             }
         }
         .padding(12)
-        .card(radius: 14)
+        .card(radius: Tokens.Radius.md)
     }
 
     private var interfacesCard: some View {
@@ -165,7 +165,7 @@ struct NetworkConnectionsTable: View {
                         Text("↓ \(Format.bytes(c.total.rxBytes).text)  ↑ \(Format.bytes(c.total.txBytes).text)").monospacedDigit()
                             .lineLimit(1).frame(width: 150, alignment: .trailing)
                     }
-                    .font(.system(size: 11.5))
+                    .font(Tokens.Typography.small)
                 }
             }
         } else {

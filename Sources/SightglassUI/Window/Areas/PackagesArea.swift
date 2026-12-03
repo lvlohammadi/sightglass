@@ -95,7 +95,7 @@ struct PackagesAreaContent: View {
                 }
             }
         }
-        .padding(14).card(radius: 14)
+        .padding(14).card(radius: Tokens.Radius.md)
     }
 
     // MARK: Caches
