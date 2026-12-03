@@ -36,6 +36,8 @@ public enum HelperSocket {
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         while data.count <= limit {
             let n = recv(fd, &buffer, buffer.count, 0)
+            // A signal that arrives during the read is not the end of the request.
+            if n < 0, errno == EINTR { continue }
             guard n > 0 else { return nil }
             if let newline = buffer[0..<n].firstIndex(of: 0x0A) {
                 data.append(contentsOf: buffer[0..<newline])
@@ -51,6 +53,7 @@ public enum HelperSocket {
             var offset = 0
             while offset < raw.count {
                 let n = send(fd, raw.baseAddress! + offset, raw.count - offset, 0)
+                if n < 0, errno == EINTR { continue }
                 guard n > 0 else { return false }
                 offset += n
             }
