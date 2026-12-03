@@ -99,7 +99,8 @@ public actor HistoryStore: HistoryWriting {
     private var pendingGaps: [Gap] = []
     private var pendingMarkers: [Marker] = []
     private var newestMs: Int64?
-    private var newestUsageMs: Int64?
+    /// Time of the usage sample recorded last; not the newest one ever after the clock is set back.
+    private var latestUsageMs: Int64?
     private var lastFlushMs: Int64?
     private var closed = false
     /// Tests set this to make the next write fail as if SQLite had returned the error.
@@ -519,7 +520,7 @@ public actor HistoryStore: HistoryWriting {
                                             processSlot: { slot(for: SubjectInfo($0), at: time) }) else { return }
         let start = TimeMath.alignDown(resolved.timeMilliseconds, configuration.ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
-        newestUsageMs = max(newestUsageMs ?? .min, resolved.timeMilliseconds)
+        latestUsageMs = resolved.timeMilliseconds
         noteSample(resolved.timeMilliseconds)
     }
 
@@ -604,7 +605,11 @@ public actor HistoryStore: HistoryWriting {
         }
         let db = try connection()
         let base = configuration.ownerTiers.baseWidthMilliseconds
-        let closedIntervals = pendingUsage.keys.filter { force || $0 + base <= (newestUsageMs ?? .min) }.sorted()
+        // Every interval is closed except the one the last sweep fell into. Judged by the newest
+        // sweep ever recorded, every interval after the clock was set back counted as closed while
+        // it was still filling, and was written, merged and trimmed again at each flush.
+        let open = latestUsageMs.map { TimeMath.alignDown($0, base) }
+        let closedIntervals = pendingUsage.keys.filter { force || $0 != open }.sorted()
         guard !pendingVitals.isEmpty || !closedIntervals.isEmpty || !pendingGaps.isEmpty || !pendingMarkers.isEmpty
             || !unsavedOwners.isEmpty || !unsavedSeries.isEmpty else { return }
         // `saveRegistry` forgets what it has written; when the transaction is rolled back those

@@ -16,7 +16,7 @@ struct MemoryTables: RowSource {
     private var hourlyThrough: Int64?
     private var nextSlot: Int64 = 1
     private var pendingUsage: [Int64: [ResolvedUsageSample]] = [:]
-    private var newestUsage: Int64?
+    private var latestUsage: Int64?
     private(set) var newest: Int64?
     private var gapList: [Gap] = []
     private var markerList: [Marker] = []
@@ -61,14 +61,15 @@ struct MemoryTables: RowSource {
         self = resolve
         let start = TimeMath.alignDown(resolved.timeMilliseconds, ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
-        newestUsage = max(newestUsage ?? .min, resolved.timeMilliseconds)
+        latestUsage = resolved.timeMilliseconds
         newest = max(newest ?? .min, resolved.timeMilliseconds)
         closeUsage(force: false)
     }
 
     mutating func closeUsage(force: Bool) {
-        let base = ownerTiers.baseWidthMilliseconds
-        for t in pendingUsage.keys.sorted() where force || t + base <= (newestUsage ?? .min) {
+        // Every interval but the one the last sweep fell into, as in `HistoryStore.writePending`.
+        let open = latestUsage.map { TimeMath.alignDown($0, ownerTiers.baseWidthMilliseconds) }
+        for t in pendingUsage.keys.sorted() where force || t != open {
             for key in UsageKey.all {
                 guard let rows = Rollup.close(pendingUsage[t] ?? [], key: key, topN: topN) else { continue }
                 put(rows, key: key, level: 0, t: t)

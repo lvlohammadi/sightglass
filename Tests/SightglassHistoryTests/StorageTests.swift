@@ -252,6 +252,26 @@ struct StorageTests {
         #expect(try db.integer("SELECT max(sum) FROM hourly WHERE hour = \(hour)") == 7)
     }
 
+    @Test func aClockSetBackLeavesTheOpenUsageIntervalOpen() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder))
+        func sweep(_ seconds: Double) -> UsageSample {
+            UsageSample(time: epoch.addingTimeInterval(seconds), durationNanoseconds: 1_000_000_000,
+                        owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(1)])])
+        }
+        for second in 1...20 { await store.record(sweep(Double(second))) }
+        // The clock is set back ten minutes. The flush at the sixth sweep after it writes the
+        // 5-second interval that is over (four sweeps), not the one still filling (two so far).
+        for second in 1...6 { await store.record(sweep(Double(second) - 600)) }
+        let reader = try await store.makeReader()
+        let earlier = DateInterval(start: epoch.addingTimeInterval(-600), duration: 60)
+        #expect(try await reader.ownerTotals(.cpuTime, in: earlier, limit: 5).total == 4)
+        await store.flush()
+        #expect(try await reader.ownerTotals(.cpuTime, in: earlier, limit: 5).total == 6)
+        #expect(try await reader.ownerTotals(.cpuTime, in: everything, limit: 5).total == 26)
+        #expect(try await store.verify().isEmpty)
+    }
+
     @Test func aCrashKeepsEverythingUpToTheLastFlush() async throws {
         let folder = try TemporaryFolder()
         let store = try HistoryStore(configuration: configuration(folder))
