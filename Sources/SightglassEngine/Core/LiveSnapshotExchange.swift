@@ -45,8 +45,19 @@ public struct LiveSnapshotExchange: Sendable {
     public func write(_ answer: Answer) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(answer)
-        try data.write(to: fileURL, options: [.atomic])
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        // Created with mode 0600 and then renamed into place: the answer is never on disk, even
+        // for a moment, with the default permissions.
+        let temporary = fileURL.path + ".\(getpid()).tmp"
+        unlink(temporary)
+        let fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+        let written = data.withUnsafeBytes { pwrite(fd, $0.baseAddress, $0.count, 0) }
+        close(fd)
+        guard written == data.count, rename(temporary, fileURL.path) == 0 else {
+            let code = errno
+            unlink(temporary)
+            throw POSIXError(.init(rawValue: code) ?? .EIO)
+        }
     }
 
     /// The answer on disk, when it was written at or after `notBefore`.

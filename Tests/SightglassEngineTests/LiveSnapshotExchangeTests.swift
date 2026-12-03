@@ -21,6 +21,11 @@ import Testing
         #expect(read.appPid == 42 && read.snapshot.sequence == s.sequence && read.snapshot.cpu == s.cpu && read.snapshot.timestamp == s.timestamp)
         let mode = try FileManager.default.attributesOfItem(atPath: x.fileURL.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
+        // A second answer replaces the first and leaves nothing else in the folder.
+        try x.write(.init(writtenAt: at, appPid: 43, appVersion: "1.0", snapshot: s))
+        #expect(x.read(notBefore: at)?.appPid == 43)
+        let files = try FileManager.default.contentsOfDirectory(atPath: x.directory.path)
+        #expect(files == [x.fileURL.lastPathComponent])
         // An answer written before the request is not this request's answer.
         #expect(x.read(notBefore: at.addingTimeInterval(1)) == nil)
     }
