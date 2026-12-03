@@ -109,6 +109,27 @@ struct ProviderStatusTests {
         #expect(await monitor.poll().isEmpty)
     }
 
+    @Test("Turning a provider off drops its status at once, without contacting anything")
+    func disabledProviderIsDropped() async throws {
+        let server = try MockHTTPServer()
+        defer { server.stop() }
+        server.route("/a", body: try Fixture.data("status-operational.json"))
+        server.route("/b", body: try Fixture.data("status-incident.json"))
+        let a = provider(server, "a", "/a")
+        let monitor = ProviderStatusMonitor(configuration: ProviderStatusConfiguration(enabled: [a, provider(server, "b", "/b")], timeout: 1))
+        #expect(await monitor.poll().map(\.id) == ["a", "b"])
+        let hits = server.hits.count
+        await monitor.setEnabled([a])
+        #expect(server.hits.count == hits)
+        var first: [ProviderStatus] = []
+        for await statuses in await monitor.statuses() {
+            first = statuses
+            break
+        }
+        #expect(first.map(\.id) == ["a"])
+        await monitor.setEnabled([])
+    }
+
     @Test("The client may only reach the enabled pages' hosts")
     func hostLimit() {
         let client = RestrictedHTTPClient(allowedHosts: ["status.claude.com"])
