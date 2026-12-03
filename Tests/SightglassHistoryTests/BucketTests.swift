@@ -82,6 +82,24 @@ struct BucketTests {
         #expect(overlapping[0].members.sorted() == [0, 1])
     }
 
+    @Test func anOwnerWithoutANameRowCountsInOther() {
+        // Three owners in one interval; the busiest has no name row, so two are asked for and one is listed.
+        func bucket(_ sum: Int64, peak: Double, at t: Int64) -> UsageBucket {
+            UsageBucket(sum: sum, durationNanoseconds: 5_000_000_000, count: 1, estimatedCount: 0, maximum: peak, maximumAtMilliseconds: t)
+        }
+        let rows = [UsageRow(t: 0, width: 5_000, slot: OwnerSlot.total, bucket: bucket(60, peak: 12, at: 4_000)),
+                    UsageRow(t: 0, width: 5_000, slot: 1, bucket: bucket(30, peak: 9, at: 1_000)),
+                    UsageRow(t: 0, width: 5_000, slot: 2, bucket: bucket(20, peak: 5, at: 2_000)),
+                    UsageRow(t: 0, width: 5_000, slot: 3, bucket: bucket(10, peak: 1, at: 3_000))]
+        let totals = QueryEngine.ownerTotals(rows, measure: .cpuTime, range: DateInterval(start: epoch, duration: 5), limit: 2,
+                                             owner: { $0 == 1 ? nil : owner(Int($0)) })
+        #expect(totals.owners.map(\.owner?.name) == ["Owner 2"])
+        #expect(totals.other?.sum == 40)
+        // The peak of "other" is the unnamed owner's, not the listed owner's.
+        #expect(totals.other?.peak == 9 / OwnerMeasure.cpuTime.unit.displayDivisor)
+        #expect(totals.other?.peakAt == TimeMath.date(1_000))
+    }
+
     @Test func tierLaddersMustNest() {
         #expect(TierLadder([Tier(widthSeconds: 2, retentionSeconds: 60), Tier(widthSeconds: 7, retentionSeconds: 600)]) == nil)
         #expect(TierLadder([Tier(widthSeconds: 10, retentionSeconds: 60), Tier(widthSeconds: 5, retentionSeconds: 600)]) == nil)
