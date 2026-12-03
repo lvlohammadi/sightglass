@@ -32,7 +32,8 @@ import Testing
         let remainder = Remainder.compute(owners: owners, busyCores: .unavailable(""), memoryUsed: .unavailable(""), systemPower: .measured(system))
         let listed = owners.prefix(2).compactMap(\.energyWatts.value).reduce(0, +)
         let more = PowerPanel.restEnergy(Array(owners.dropFirst(2)))
-        #expect(more == .measured(2))
+        #expect(more?.value == 2)
+        #expect(more?.isEstimated == false)
         #expect(abs(listed + (more?.value ?? 0) + (remainder.energyWatts.value ?? 0) - system) < 1e-9)
     }
 
@@ -55,6 +56,8 @@ import Testing
         #expect(PowerPanel.restEnergy([]) == nil)
         #expect(PowerPanel.restEnergy([owner("A", .unavailable("")), owner("B", .unavailable(""))]) == nil)
         #expect(PowerPanel.restEnergy([owner("A", .measured(0))]) == nil)
-        #expect(PowerPanel.restEnergy([owner("A", .measured(1)), owner("B", .estimated(0.5))]) == .estimated(1.5))
+        let mixed = PowerPanel.restEnergy([owner("A", .measured(1)), owner("B", .estimated(0.5))])
+        #expect(mixed?.value == 1.5)
+        #expect(mixed?.isEstimated == true)
     }
 }
