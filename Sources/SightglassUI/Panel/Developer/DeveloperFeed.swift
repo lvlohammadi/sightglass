@@ -294,6 +294,8 @@ final class DeveloperViewModel {
     /// After this long without an update the values are marked stale.
     @ObservationIgnored var staleAfter: TimeInterval = 10
     @ObservationIgnored private var lastUpdate: Date?
+    /// When each agent session was first seen in its state, from the snapshots received.
+    @ObservationIgnored private(set) var agentClock = AgentStateClock()
 
     init(feed: any DeveloperFeed) { self.feed = feed }
 
@@ -325,6 +327,8 @@ final class DeveloperViewModel {
     }
 
     func receive(_ update: DeveloperUpdate, at now: Date = Date()) {
+        // Before `update` is set, so the rows drawn for it already have this snapshot's times.
+        agentClock.record(update.snapshot.agents, at: update.snapshot.takenAt)
         self.update = update
         lastUpdate = now
         // A snapshot can arrive twice (what the store already held, then the stream's first
@@ -352,7 +356,7 @@ final class DeveloperViewModel {
     /// and keeps them current; the panel and the area read them here, never from the defaults.
     var settings = DeveloperSettings()
 
-    var rows: DeveloperRows { DeveloperRows(update: update, query: query, settings: settings) }
+    var rows: DeveloperRows { DeveloperRows(update: update, query: query, settings: settings, clock: agentClock) }
 
     /// The finished builds, tests and installs as the recent list shows them, newest first.
     var workUnitRows: [WorkUnitRow] { WorkUnitRow.rows(finishedUnits, query: query) }

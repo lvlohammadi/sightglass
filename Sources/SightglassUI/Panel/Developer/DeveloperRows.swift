@@ -13,6 +13,21 @@ struct DeveloperRows {
         var stateKnown: Bool
         var cpu: Shown
         var memory: Shown
+        /// The state in words with the time in it, and whether it has waited too long; nil while the state is unknown.
+        var state: AgentState? = nil
+    }
+
+    /// An agent's state as its row says it.
+    struct AgentState: Equatable {
+        /// "working 4 m", "waiting ≥ 12 m"; the state alone while the time in it is unknown.
+        var text: String
+        /// What the state and its time rest on, for the tooltip.
+        var help: String
+        var waiting: Bool
+        /// How long it has been in the state; nil while unknown.
+        var time: AgentStateTime?
+        /// Waiting longer than the time set in Settings › Developer.
+        var needsAttention: Bool
     }
 
     struct WorktreeRow: Identifiable, Equatable {
@@ -77,8 +92,12 @@ struct DeveloperRows {
     var runtimeErrors: [String] = []
     /// Clean, idle worktrees left out of `worktrees` because Settings › Developer hides them.
     var hiddenCleanWorktrees = 0
+    /// The panel's one sentence: the agents that have waited longer than the time set in
+    /// Settings › Developer, whatever the search shows. Nil when none has.
+    var agentFinding: String?
 
-    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings(), now: Date = Date()) {
+    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings(), now: Date = Date(),
+         clock: AgentStateClock = AgentStateClock()) {
         guard let update else { return }
         let s = update.snapshot
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -90,8 +109,13 @@ struct DeveloperRows {
             Agent(id: a.id, tool: a.tool, place: Self.folderName(a.worktree ?? a.workingDirectory),
                   waiting: a.activity.value == .waiting, stateKnown: a.activity.isAvailable,
                   cpu: Shown.from(a.cpu, unit: "%") { Format.cpuPercent($0) },
-                  memory: Shown.bytes(.measured(a.memoryBytes)))
+                  memory: Shown.bytes(.measured(a.memoryBytes)),
+                  // As of the snapshot: the time in a state is read off the poll that saw it.
+                  state: Self.agentState(a, clock: clock, now: s.takenAt, waitingAfter: settings.agentWaitingThreshold))
         }
+        agentFinding = Self.waitingFinding(s.agents.compactMap { a in
+            Self.agentState(a, clock: clock, now: s.takenAt, waitingAfter: settings.agentWaitingThreshold)
+        })
 
         let byPath = Dictionary(s.agents.compactMap { a in a.worktree.map { ($0, a) } }, uniquingKeysWith: { a, _ in a })
         // From every worktree, not only the ones the search leaves: a branch stays protected while its row is filtered out.
@@ -158,6 +182,55 @@ struct DeveloperRows {
     /// "1 clean worktree hidden", "4 clean worktrees hidden".
     static func hiddenCleanText(_ count: Int) -> String {
         count == 1 ? String(localized: "1 clean worktree hidden") : String(localized: "\(count) clean worktrees hidden")
+    }
+
+    /// The state of `agent` in words with the time in it as of `now`, and whether it has waited
+    /// longer than `threshold`. Nil while the state is unknown: neither word is claimed then.
+    static func agentState(_ agent: AgentSession, clock: AgentStateClock = AgentStateClock(), now: Date,
+                           waitingAfter threshold: TimeInterval) -> AgentState? {
+        guard let activity = agent.activity.value else { return nil }
+        let waiting = activity == .waiting
+        let time = clock.time(of: agent, now: now)
+        let late = waiting && (time.map { $0.seconds > threshold } ?? false)
+        var help = [waiting ? String(localized: "Waiting for you (inferred from the session and its CPU)")
+                            : String(localized: "Working (inferred from the session and its CPU)")]
+        if let time, !time.exact {
+            help.append(String(localized: "It was already in this state when this view opened; the time is a minimum"))
+        }
+        if late {
+            let limit = age(threshold)
+            help.append(String(localized: "Waiting longer than the \(limit) set in Settings › Developer"))
+        }
+        return AgentState(text: stateText(waiting: waiting, time: time), help: help.joined(separator: "\n"), waiting: waiting,
+                          time: time, needsAttention: late)
+    }
+
+    /// "working", "working 4 m", "waiting ≥ 12 m". A minimum under a minute says nothing yet,
+    /// so the state stands alone until then.
+    static func stateText(waiting: Bool, time: AgentStateTime?) -> String {
+        guard let time, time.exact || time.seconds >= 60 else {
+            return waiting ? String(localized: "waiting") : String(localized: "working")
+        }
+        let length = age(time.seconds)
+        if time.exact {
+            return waiting ? String(localized: "waiting \(length)") : String(localized: "working \(length)")
+        }
+        return waiting ? String(localized: "waiting ≥ \(length)") : String(localized: "working ≥ \(length)")
+    }
+
+    /// "1 agent has been waiting 12 m", "3 agents have been waiting, the longest 31 m"; "at least"
+    /// when the longest time is a minimum. Nil when no agent needs attention.
+    static func waitingFinding(_ states: [AgentState]) -> String? {
+        let late = states.filter(\.needsAttention)
+        guard let longest = late.compactMap(\.time).max(by: { $0.seconds < $1.seconds }) else { return nil }
+        let length = age(longest.seconds)
+        let count = late.count
+        if count == 1 {
+            return longest.exact ? String(localized: "1 agent has been waiting \(length)")
+                                 : String(localized: "1 agent has been waiting at least \(length)")
+        }
+        return longest.exact ? String(localized: "\(count) agents have been waiting, the longest \(length)")
+                             : String(localized: "\(count) agents have been waiting, the longest at least \(length)")
     }
 
     /// "3 changed · ↑2 ↓1", "clean", "merged".

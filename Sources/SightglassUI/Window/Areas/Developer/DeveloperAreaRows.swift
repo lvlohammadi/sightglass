@@ -54,13 +54,16 @@ struct DeveloperAreaRows {
     /// the ones the search leaves): such a branch is never offered for deletion.
     var mainBranches: [String: String] = [:]
     var agents: [AgentSession] = []
+    /// Each listed agent's state in words with the time in it, by session id; a session whose state is unknown has none.
+    var agentStates: [String: DeveloperRows.AgentState] = [:]
     var groups: [ContainerGroup] = []
     var runtimes: [RuntimeState] = []
     var ports: [ListeningPort] = []
     var running: [WorkUnit] = []
     var receipts: [Receipt] = []
 
-    init(update: DeveloperUpdate?, finished: [WorkUnit], query: String, settings: DeveloperSettings = DeveloperSettings()) {
+    init(update: DeveloperUpdate?, finished: [WorkUnit], query: String, settings: DeveloperSettings = DeveloperSettings(),
+         clock: AgentStateClock = AgentStateClock()) {
         guard let update else { return }
         let s = update.snapshot
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -69,6 +72,9 @@ struct DeveloperAreaRows {
         worktrees = settings.worktreeOrder.sorted(s.worktrees, busy: busy).filter { ok($0.repository, $0.branch, $0.path) }
         mainBranches = WorktreeRemoval.mainBranches(s.worktrees)
         agents = s.agents.filter { ok($0.tool, $0.worktree) }
+        for agent in agents {
+            agentStates[agent.id] = DeveloperRows.agentState(agent, clock: clock, now: s.takenAt, waitingAfter: settings.agentWaitingThreshold)
+        }
         runtimes = s.runtimes
         var byProject: [String: [ContainerInfo]] = [:]
         for c in s.runtimes.flatMap(\.containers) where ok(c.name, c.image, c.compose?.project) {

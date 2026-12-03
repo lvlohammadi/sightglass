@@ -159,6 +159,7 @@ struct DeveloperPanelContent: View {
         if rows.isEmpty {
             QuietNote(text: vm.query.isEmpty ? "No agents, worktrees or containers." : "Nothing matches “\(vm.query)”.")
         }
+        if let finding = rows.agentFinding { DeveloperFindingLine(text: finding) }
         ForEach(shownSections) { section in
             switch section {
             case .agents: agentsSection(rows)
@@ -350,9 +351,11 @@ struct AgentLine: View {
             .layoutPriority(1)
             Spacer(minLength: 6)
             if agent.stateKnown {
+                if agent.state?.needsAttention == true { AgentAttentionMark() }
                 // A status, not a figure: no ≈. The help says it is inferred.
-                Chip(text: agent.waiting ? "waiting" : "working", style: agent.waiting ? .warn : .plain).fixedSize()
-                    .help(agent.waiting ? "Waiting for you (inferred from the session and its CPU)" : "Working (inferred from the session and its CPU)")
+                Chip(text: agent.state?.text ?? (agent.waiting ? String(localized: "waiting") : String(localized: "working")),
+                     style: agent.waiting ? .warn : .plain).fixedSize()
+                    .help(agent.state?.help ?? "")
             }
             InlineValue(shown: agent.cpu).frame(width: 52, alignment: .trailing)
             InlineValue(shown: agent.memory).frame(width: 60, alignment: .trailing)
@@ -360,6 +363,29 @@ struct AgentLine: View {
         .font(Tokens.Typography.small)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Beside an agent that has waited longer than the time set in Settings › Developer.
+struct AgentAttentionMark: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(Tokens.Palette.warn)
+            .help("Waiting longer than the time set in Settings › Developer")
+            .accessibilityLabel(String(localized: "Needs attention"))
+    }
+}
+
+/// The panel's one sentence (DESIGN 12): what needs the owner's attention.
+struct DeveloperFindingLine: View {
+    var text: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Tokens.Palette.warn).accessibilityHidden(true)
+            Text(Format.unbreakable(text)).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 4)
     }
 }
 

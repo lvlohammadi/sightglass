@@ -35,7 +35,7 @@ struct DeveloperAreaContent: View {
     @State private var diskLoaded = false
 
     var body: some View {
-        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query, settings: vm.settings)
+        let rows = DeveloperAreaRows(update: vm.update, finished: vm.finishedUnits, query: vm.query, settings: vm.settings, clock: vm.agentClock)
         VStack(alignment: .leading, spacing: 18) {
             HStack {
                 SearchField(text: $vm.query).frame(maxWidth: 280)
@@ -56,7 +56,7 @@ struct DeveloperAreaContent: View {
                     VStack(alignment: .leading, spacing: 18) {
                         WorktreesTable(worktrees: rows.worktrees, selection: $selection, agents: rows.agents, mainBranches: rows.mainBranches,
                                        staleAge: vm.settings.staleWorktreeAge) { vm.pending = $0 }
-                        AgentCards(agents: rows.agents)
+                        AgentCards(agents: rows.agents, states: rows.agentStates)
                         ContainersTable(groups: rows.groups, runtimes: rows.runtimes, selection: $selection) { c, runtime in
                             vm.pending = .restartContainer(id: c.id, name: c.name, runtime: runtime)
                         } request: { a in Task { await vm.request(a) } }

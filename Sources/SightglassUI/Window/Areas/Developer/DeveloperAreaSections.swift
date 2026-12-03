@@ -108,6 +108,8 @@ struct WorktreesTable: View {
 
 struct AgentCards: View {
     var agents: [AgentSession]
+    /// Each session's state in words with the time in it (`DeveloperAreaRows.agentStates`).
+    var states: [String: DeveloperRows.AgentState] = [:]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle("Agent sessions")
@@ -119,7 +121,9 @@ struct AgentCards: View {
                                 Text(a.tool).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                                 Spacer()
                                 if let state = a.activity.value {
-                                    Chip(text: state == .waiting ? "waiting" : "working", style: state == .waiting ? .warn : .plain)
+                                    if states[a.id]?.needsAttention == true { AgentAttentionMark() }
+                                    Chip(text: states[a.id]?.text ?? (state == .waiting ? String(localized: "waiting") : String(localized: "working")),
+                                         style: state == .waiting ? .warn : .plain)
                                         .help("Inferred: \(a.activityBasis)")
                                 }
                             }
