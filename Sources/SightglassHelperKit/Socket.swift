@@ -97,13 +97,23 @@ public struct HelperServer: Sendable {
         self.policy = policy; self.signingIdentifier = signingIdentifier; self.handle = handle
     }
 
+    /// Whether a failed `accept` ends the server. Only a listener that is closed or is no longer
+    /// a listening socket does; a connection that went away or a full descriptor table passes.
+    static func acceptFailureIsFinal(_ code: Int32) -> Bool {
+        code == EBADF || code == EINVAL
+    }
+
     /// Accepts and answers connections one at a time; returns when `listener` is closed.
     public func run(listener: Int32) {
         while true {
             let fd = accept(listener, nil, nil)
             if fd < 0 {
-                if errno == EINTR { continue }
-                return
+                let code = errno
+                if code == EINTR { continue }
+                if Self.acceptFailureIsFinal(code) { return }
+                // Out of descriptors (EMFILE, ENFILE) lasts a while: wait instead of spinning.
+                if code != ECONNABORTED { usleep(100_000) }
+                continue
             }
             serve(fd)
             close(fd)
