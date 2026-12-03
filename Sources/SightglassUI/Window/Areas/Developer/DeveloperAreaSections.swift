@@ -187,6 +187,8 @@ struct ContainersTable: View {
                         .background(selection == .container(c.id) ? Tokens.Palette.accent.opacity(0.14) : .clear)
                         .contentShape(Rectangle())
                         .onTapGesture { selection = selection == .container(c.id) ? nil : .container(c.id) }
+                        // Tab reaches the row; Return or Space opens its detail, as a click does.
+                        .focusRing { selection = selection == .container(c.id) ? nil : .container(c.id) }
                         .contextMenu {
                             if let runtime { ContainerActionButtons(id: c.id, name: c.name, running: c.state == "running", runtime: runtime.endpoint, request: request) }
                         }
