@@ -363,7 +363,7 @@ struct WorktreeLine: View {
                 HStack(spacing: 8) {
                     WorktreeTitle(title: row.title, whole: true)
                     Spacer(minLength: 6)
-                    status
+                    status.fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     WorktreeTitle(title: row.title)
@@ -390,8 +390,28 @@ struct WorktreeLine: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The state in words, ahead and behind, the last commit's age, and the stale mark.
     private var status: some View {
-        Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
+        HStack(spacing: 5) {
+            Text(row.changes).foregroundStyle(Tokens.Palette.text2)
+            if let sync = row.sync {
+                separator
+                InlineValue(shown: sync, color: Tokens.Palette.text2)
+            }
+            if row.state != .missing {
+                separator
+                InlineValue(shown: row.age, color: Tokens.Palette.text2)
+            }
+            if row.stale {
+                Chip(text: String(localized: "stale"), style: .warn, height: 16)
+                    .help("Clean and idle, and its last commit is older than the age set in Settings › Developer")
+            }
+        }
+        .font(Tokens.Typography.small).lineLimit(1)
+    }
+
+    private var separator: some View {
+        Text(verbatim: "·").foregroundStyle(Tokens.Palette.text3).accessibilityHidden(true)
     }
 }
 

@@ -29,6 +29,8 @@ struct WorktreesTable: View {
     var agents: [AgentSession] = []
     /// Each repository's main worktree branch (`WorktreeRemoval.mainBranches`), which is never deleted.
     var mainBranches: [String: String] = [:]
+    /// A clean, idle worktree whose last commit is older than this is marked stale (Settings › Developer).
+    var staleAge: TimeInterval = DeveloperSettings().staleWorktreeAge
     /// Asks for an action from a row's menu (confirmed before it runs); nil leaves Remove out of the menu.
     var request: ((DeveloperAction) -> Void)? = nil
 
@@ -44,14 +46,22 @@ struct WorktreesTable: View {
                 VStack(spacing: 0) {
                     ForEach(worktrees) { w in
                         let selected = selection == .worktree(w.path)
+                        let busy = !w.activity.processes.isEmpty || agents.contains { $0.worktree == w.path }
+                        let stale = DeveloperRows.isStale(w, busy: busy, now: Date(), after: staleAge)
                         // A second click on the selected row closes the detail.
                         Button { selection = selected ? nil : .worktree(w.path) } label: {
                             HStack(spacing: 10) {
                                 // One line: Changed and ↑ ↓ have their own columns.
-                                Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
-                                    .truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(spacing: 6) {
+                                    Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
+                                        .truncationMode(.middle)
+                                    if stale { Chip(text: String(localized: "stale"), style: .warn, height: 16) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 InlineValue(shown: Shown.from(w.changedFiles) { String($0) }).frame(width: 64, alignment: .trailing)
-                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 64, alignment: .trailing)
+                                // An unread count is a dash that says why; level with the upstream reads "↑0 ↓0".
+                                InlineValue(shown: DeveloperRows.sync(w) ?? Shown(text: aheadBehind(w)), color: Tokens.Palette.text2)
+                                    .frame(width: 64, alignment: .trailing)
                                 InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
                                     .frame(width: 84, alignment: .trailing)
                                 InlineValue(shown: .diskBytes(w.size)).frame(width: 70, alignment: .trailing)
@@ -69,7 +79,6 @@ struct WorktreesTable: View {
                         .contextMenu {
                             WorktreeOpenButtons(path: w.path)
                             if let request {
-                                let busy = !w.activity.processes.isEmpty || agents.contains { $0.worktree == w.path }
                                 let removal = WorktreeRemoval.of(w, busy: busy)
                                 WorktreeRemoveButtons(path: w.path, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: removal,
                                                       branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]),

@@ -34,6 +34,14 @@ struct DeveloperRows {
         var removal: WorktreeRemoval = .blocked("")
         /// The branch "Remove worktree and branch…" would delete too; nil when that is not offered.
         var branchToRemove: String? = nil
+        /// "3 changed", "clean", "merged": the state in words, without the arrows `status` has.
+        var changes = "—"
+        /// Ahead of and behind the upstream ("↑2 ↓1"), a dash while unread; nil when level with it.
+        var sync: Shown? = nil
+        /// How long ago the last commit was made ("5 d ago"); a dash when it was not read.
+        var age: Shown = .dash("")
+        /// Clean, idle, and its last commit older than the age set in Settings › Developer.
+        var stale = false
 
         /// Nothing running in it and no changes, as measured: what "Hide clean worktrees" leaves out.
         var isCleanAndIdle: Bool { state == .clean || state == .merged }
@@ -70,7 +78,7 @@ struct DeveloperRows {
     /// Clean, idle worktrees left out of `worktrees` because Settings › Developer hides them.
     var hiddenCleanWorktrees = 0
 
-    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings()) {
+    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings(), now: Date = Date()) {
         guard let update else { return }
         let s = update.snapshot
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -104,7 +112,9 @@ struct DeveloperRows {
                                memory: w.size.isAvailable ? Shown.diskBytes(w.size) : .dash(w.size.reason ?? ""),
                                removable: !w.isMain && !busy && w.merged.value == true && knownClean && !w.isLocked,
                                removal: removal,
-                               branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]))
+                               branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]),
+                               changes: Self.changesText(w), sync: Self.sync(w), age: Self.commitAge(w, now: now),
+                               stale: Self.isStale(w, busy: busy, now: now, after: settings.staleWorktreeAge))
         }
         // A search looks through every worktree; without one, the clean idle ones can be left out and counted.
         if settings.hidesCleanWorktrees, q.isEmpty {
@@ -163,6 +173,50 @@ struct DeveloperRows {
             parts.append(w.merged.value == true ? "merged" : w.isDefaultBranch ? "default" : "clean")
         }
         return parts.joined(separator: " · ")
+    }
+
+    /// The state in words: "3 changed", "clean", "merged", "default", "missing"; a dash while git's
+    /// status is unread, which is not "clean".
+    static func changesText(_ w: Worktree) -> String {
+        if w.isPrunable { return String(localized: "missing") }
+        guard let changed = w.changedFiles.value else { return "—" }
+        if changed > 0 { return String(localized: "\(changed) changed") }
+        if w.merged.value == true { return String(localized: "merged") }
+        return w.isDefaultBranch ? String(localized: "default") : String(localized: "clean")
+    }
+
+    /// Commits ahead of and behind the upstream as "↑2 ↓1". A dash with the reason while either
+    /// count is unread (or there is no upstream); nil when the branch is level with its upstream,
+    /// which needs no mark.
+    static func sync(_ w: Worktree) -> Shown? {
+        if w.ahead.value == 0, w.behind.value == 0 { return nil }
+        return Shown.from(w.ahead.combined(with: w.behind) { "↑\($0) ↓\($1)" }) { $0 }
+    }
+
+    /// An age in its largest whole unit: "45 s", "12 m", "5 h", "3 d". Whole units that have
+    /// passed, so "29 d" is not yet 30 days old.
+    static func age(_ seconds: TimeInterval) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "—" }
+        let total = Int(min(seconds, 1e15))
+        if total >= 86_400 { return "\(total / 86_400) d" }
+        if total >= 3_600 { return "\(total / 3_600) h" }
+        if total >= 60 { return "\(total / 60) m" }
+        return "\(total) s"
+    }
+
+    /// The last commit's age as "5 d ago"; a dash with the reason when the commit time was not read.
+    static func commitAge(_ w: Worktree, now: Date) -> Shown {
+        Shown.from(w.lastCommit) { commit in
+            let passed = Self.age(max(0, now.timeIntervalSince(commit)))
+            return String(localized: "\(passed) ago")
+        }
+    }
+
+    /// A linked worktree with nothing running, no changes as measured or cached, and a last
+    /// commit older than `age`. An unread status or commit time never makes a worktree stale.
+    static func isStale(_ w: Worktree, busy: Bool, now: Date, after age: TimeInterval) -> Bool {
+        guard !w.isMain, !w.isPrunable, !busy, w.changedFiles.value == 0, let last = w.lastCommit.value else { return false }
+        return now.timeIntervalSince(last) > age
     }
 
     /// The last folder of a path: agents are told apart by their worktree's name.
