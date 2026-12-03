@@ -133,7 +133,12 @@ public final class MetricsServer: @unchecked Sendable {
                 default: break
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
+            // Not through self: a connection is answered for as long as the listener listens, whoever
+            // still holds the server.
+            listener.newConnectionHandler = { [queue, body] connection in
+                connection.start(queue: queue)
+                MetricsServer.receive(connection, Data(), body: body)
+            }
             listener.start(queue: queue)
         }
     }
@@ -144,11 +149,6 @@ public final class MetricsServer: @unchecked Sendable {
     /// (a scraper may add parameters; they are ignored).
     static func asksForMetrics(_ line: String) -> Bool {
         line.hasPrefix("GET /metrics ") || line.hasPrefix("GET /metrics?") || line == "GET /metrics"
-    }
-
-    private func handle(_ connection: NWConnection) {
-        connection.start(queue: queue)
-        MetricsServer.receive(connection, Data(), body: body)
     }
 
     /// Reads until the request line is whole, then answers: a client may send the line in more
@@ -242,8 +242,10 @@ public enum MetricsCLI {
         let latest = LatestSnapshot()
         let plan = SamplingPlan(intervals: Dictionary(uniqueKeysWithValues: Feed.allCases.map { ($0, options.interval) }))
         let sampler = Sampler(sources: EngineSources.system(), plan: plan)
+        // Declared out here so it lives for the whole run, not only until it has started.
+        let server: MetricsServer
         do {
-            let server = try MetricsServer(port: options.port) { await latest.text() }
+            server = try MetricsServer(port: options.port) { await latest.text() }
             let port = try await server.start()
             print("Serving http://127.0.0.1:\(port)/metrics (loopback only). Ctrl-C stops.")
         } catch {
