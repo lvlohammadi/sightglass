@@ -306,6 +306,18 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
     @Test func sleepSplitsDrainIntoShortPieces() async throws {
         #expect(try await run(.batteryDrain, synth(from: 0, to: 0, sleepSplit: true), now: at(48)).findings.isEmpty)
     }
+
+    @Test func aFlatLeadInOnPowerIsNotDrainTime() async throws {
+        // Fifty minutes at full charge on power, then 100% to 94% in ten minutes.
+        var s = Synth()
+        s.gauge(.batteryCharge, from: epoch, seconds: 3_000, every: 10) { _ in 1 }
+        s.gauge(.batteryCharge, from: at(50), seconds: 600, every: 10) { i in 1 - 0.06 * Double(i) / 600 }
+        let f = try #require(try await run(.batteryDrain, s, now: at(60)).findings.first)
+        // The stretch starts with the last full minute, not with the first recorded one.
+        #expect(f.episode.start == at(49))
+        #expect(abs((f.fact("for")?.value ?? 0) - 660) < 1e-6)
+        #expect((f.fact("rate")?.value ?? 0) < -0.2)
+    }
 }
 
 @Suite struct DiskFillingTests {

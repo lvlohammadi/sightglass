@@ -293,7 +293,12 @@ enum Rules {
             }
         }
         if current.count > 1 { episodes.append(current) }
-        for episode in episodes {
+        for whole in episodes {
+            // The stretch starts with the last step before the charge first falls: a flat lead-in
+            // (on power at full charge, say) is not time spent draining.
+            var flat = 0
+            while flat + 1 < whole.count, whole[flat + 1].level >= whole[flat].level - 1e-9 { flat += 1 }
+            let episode = Array(whole[flat...])
             guard let first = episode.first, let last = episode.last else { continue }
             let drop = first.level - last.level
             let range = TimeRange(start: first.start, end: last.end)
