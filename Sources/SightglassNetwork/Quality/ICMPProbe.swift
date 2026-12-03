@@ -136,7 +136,10 @@ public final class ICMPProbe: Sendable {
             guard nowNs < deadline else { break }
             var pfd = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             let waitMs = Int32(max(1, (deadline - nowNs) / 1_000_000))
-            guard poll(&pfd, 1, waitMs) > 0 else { break }
+            let ready = poll(&pfd, 1, waitMs)
+            // A signal ends the wait early; the reply may still come, so wait out the time left.
+            if ready < 0 && errno == EINTR { continue }
+            guard ready > 0 else { break }
             let got = recv(fd, &buffer, buffer.count, 0)
             guard got > 0 else { break }
             let end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
