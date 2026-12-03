@@ -466,13 +466,19 @@ enum Rules {
             var facts = [Fact("disk held", holding.bytes, .diskBytes, at: holding.measuredAt)]
             if let path = holding.worktreePath {
                 let receipt = try await c.history.receipt(.worktree(path), in: window)
-                let share = Double(receipt.cpuTime.sum) / 1e9 / covered
-                // The most it could have used, counting CPU that may sit in "other".
-                let bound = share + Double(receipt.cpuTime.possiblyInOther) / 1e9 / covered
-                guard bound <= t.idleCPUShare else { continue }
-                facts.append(Fact("CPU of processes there", share, .shareOfCore, range: range))
-                if let peak = receipt.peakMemoryBytes, peak > 0 {
-                    facts.append(Fact("memory of processes there", peak, .bytes, at: receipt.peakMemoryAt))
+                if receipt.cpuTime.available {
+                    let share = Double(receipt.cpuTime.sum) / 1e9 / covered
+                    // The most it could have used, counting CPU that may sit in "other".
+                    let bound = share + Double(receipt.cpuTime.possiblyInOther) / 1e9 / covered
+                    guard bound <= t.idleCPUShare else { continue }
+                    facts.append(Fact("CPU of processes there", share, .shareOfCore, range: range))
+                    if let peak = receipt.peakMemoryBytes, peak > 0 {
+                        facts.append(Fact("memory of processes there", peak, .bytes, at: receipt.peakMemoryAt))
+                    }
+                } else if holding.lastActivity == nil {
+                    // No CPU was recorded per worktree in the window: what ran there is unknown,
+                    // not zero, and nothing else says the folder is idle.
+                    continue
                 }
             } else if holding.lastActivity == nil {
                 continue

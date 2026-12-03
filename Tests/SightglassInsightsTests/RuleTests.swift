@@ -416,6 +416,21 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(result.findings.first?.fact("disk held")?.value == 5e9)
     }
 
+    @Test func worktreeWithoutRecordedWorktreeCPUIsNotCalledIdle() async throws {
+        // Owners were recorded, CPU per worktree was not: what ran in the worktree is unknown.
+        var s = Synth()
+        s.owners(from: epoch, seconds: 1_860) { _ in [(finder, [.cpuTime: 0.05, .memory: 0.3 * gib])] }
+        let unknown = DiskHolding(entity: .worktree(path: "/repo/idle", title: "repo / idle"), bytes: 5e9, measuredAt: at(30),
+                                  worktreePath: "/repo/idle")
+        #expect(try await run(.idleCost, s, now: at(31), holdings: [unknown]).findings.isEmpty)
+        // With a last commit long ago it is judged by that alone, and no CPU figure is stated.
+        let stale = DiskHolding(entity: .worktree(path: "/repo/idle", title: "repo / idle"), bytes: 5e9, measuredAt: at(30),
+                                worktreePath: "/repo/idle", lastActivity: at(-600))
+        let finding = try #require(try await run(.idleCost, s, now: at(31), holdings: [stale]).findings.first)
+        #expect(finding.fact("CPU of processes there") == nil)
+        #expect(finding.fact("last activity") != nil)
+    }
+
     @Test func dependencyFolderHoldingDisk() async throws {
         // Outside any worktree: judged by its own last use alone.
         let stale = DiskHolding.dependencyFolder(path: "/code/shop/node_modules", title: "node_modules in shop", bytes: 3_000_000_000,
