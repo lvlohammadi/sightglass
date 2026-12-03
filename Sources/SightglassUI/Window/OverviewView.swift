@@ -117,7 +117,8 @@ struct OverviewView: View {
             HStack {
                 Text("Cores").font(Tokens.Typography.h3)
                 Spacer()
-                Text("\(s?.machine.performanceCores ?? 0) performance · \(s?.machine.efficiencyCores ?? 0) efficiency")
+                // The machine is known before the first sample: never "0 performance · 0 efficiency".
+                Text("\(s?.machine.performanceCores ?? model.machine.performanceCores) performance · \(s?.machine.efficiencyCores ?? model.machine.efficiencyCores) efficiency")
                     .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             }
             CoreBars(cores: s?.cpu.cores ?? [], height: 64)

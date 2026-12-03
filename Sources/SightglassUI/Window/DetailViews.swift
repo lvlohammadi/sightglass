@@ -42,7 +42,7 @@ struct CPUDetailView: View {
                 HStack {
                     RangeControl(range: $range)
                     Spacer()
-                    Text("Sampled every second over the true elapsed time · 100% means all \(s?.machine.coreCount ?? 0) cores busy")
+                    Text("Sampled every second over the true elapsed time · 100% means all \(s?.machine.coreCount ?? model.machine.coreCount) cores busy")
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
