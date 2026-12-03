@@ -167,6 +167,21 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(NetworkVerify.median([0.003, 0.001, 0.002]) == 0.002)
     }
 
+    @Test func aTargetThatDoesNotResolveKeepsItsRowWithTheReason() {
+        let failed = DNSTiming(host: "nowhere.example.com", seconds: nil, addresses: [], error: "nodename nor servname provided, or not known")
+        let reason = QualityMonitor.lookupFailure("nowhere.example.com", failed)
+        #expect(reason == "nowhere.example.com could not be looked up (nodename nor servname provided, or not known)")
+        let router = ProbeResult(target: IPAddress("192.168.1.1")!, sentAt: Date(), sequence: 1, roundTrip: 0.004, ttl: 64, error: nil)
+        let report = QualityReport(router: router.target, routerStats: QualityStats([router]), publicTarget: "nowhere.example.com",
+                                   publicAddress: nil, publicStats: nil, publicPathInterface: nil, publicPathIsTunnel: false,
+                                   dnsSeconds: [], drops: [], paused: nil, rounds: 1, publicTargetError: reason)
+        let lines = NetworkText.quality(report).split(separator: "\n").map(String.init)
+        #expect(lines.count == 5)                                   // header, router, target, reason, drops
+        #expect(lines[2].hasPrefix("nowhere.example.com"))
+        #expect(lines[2].contains(NetworkText.dash) && !lines[2].contains("0"))
+        #expect(lines[3] == "\(NetworkText.dash) \(reason)")
+    }
+
     @Test func probeRoundsArePausedInLowPowerMode() async {
         let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true), router: { nil }, route: { _ in nil }, lowPower: { true })
         let round = await monitor.runRound()

@@ -158,6 +158,8 @@ public struct QualityReport: Sendable, Codable, Equatable {
     /// Why rounds were skipped, if they were.
     public var paused: String?
     public var rounds: Int
+    /// Why the public target has no figures: its name could not be looked up. Nil otherwise.
+    public var publicTargetError: String?
 }
 
 /// Runs the probe rounds and keeps the last hour.
@@ -172,6 +174,7 @@ public actor QualityMonitor {
     private let lowPower: @Sendable () -> Bool
     private var resolvedTarget: (name: String, address: IPAddress)?
     private var pauseReason: String?
+    private var lookupError: String?
     private let names: NameBook?
 
     /// Creates a monitor.
@@ -198,6 +201,7 @@ public actor QualityMonitor {
         if settings.publicTarget != self.settings.publicTarget { detector = DropDetector() }
         self.settings = settings
         resolvedTarget = nil
+        lookupError = nil
     }
 
     /// Runs one round now (router, public target, DNS), unless paused. Blocking work runs off the actor.
@@ -222,6 +226,7 @@ public actor QualityMonitor {
                 if let first = lookup.addresses.first(where: { $0.family == .v4 }) ?? lookup.addresses.first {
                     resolvedTarget = (target, first)
                 }
+                lookupError = resolvedTarget == nil ? Self.lookupFailure(target, lookup) : nil
             }
         }
         let target = resolvedTarget?.address
@@ -246,6 +251,11 @@ public actor QualityMonitor {
         }
     }
 
+    /// Why a target that is a name gave no address to probe.
+    static func lookupFailure(_ target: String, _ lookup: DNSTiming) -> String {
+        "\(target) could not be looked up (\(lookup.error ?? "no address"))"
+    }
+
     /// The probes sent to the target probed last. After the router or the public target changes,
     /// the kept rounds still hold the earlier target's round trips; they are not this one's.
     static func toLatestTarget(_ probes: [ProbeResult]) -> [ProbeResult] {
@@ -256,7 +266,9 @@ public actor QualityMonitor {
     /// The report over every kept round, for the targets probed last.
     public func report() -> QualityReport {
         let routerProbes = Self.toLatestTarget(rounds.compactMap(\.router))
-        let publicProbes = Self.toLatestTarget(rounds.compactMap(\.publicTarget))
+        // A name that does not resolve now has no figures: an earlier target's are not its.
+        let unresolved = settings.publicTarget != nil && resolvedTarget == nil && lookupError != nil
+        let publicProbes = unresolved ? [] : Self.toLatestTarget(rounds.compactMap(\.publicTarget))
         let lookups = rounds.compactMap(\.dns)
         let address = resolvedTarget?.address
         let path = address.flatMap { routeLookup($0) }
@@ -266,6 +278,6 @@ public actor QualityMonitor {
             publicStats: publicProbes.isEmpty ? nil : QualityStats(publicProbes),
             publicPathInterface: path?.interface, publicPathIsTunnel: path?.isTunnel ?? false,
             dnsSeconds: lookups.filter { $0.host == lookups.last?.host }.compactMap(\.seconds), drops: detector.events, paused: pauseReason,
-            rounds: rounds.count)
+            rounds: rounds.count, publicTargetError: unresolved ? lookupError : nil)
     }
 }

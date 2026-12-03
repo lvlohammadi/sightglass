@@ -174,7 +174,12 @@ enum NetworkText {
         }
         add("router \(r.router?.description ?? "")", r.routerStats)
         add("\(r.publicTarget ?? "") \(r.publicAddress.map { "(\($0))" } ?? "")", r.publicStats)
+        // A target whose name did not resolve keeps its row: a dash, and the reason below the table.
+        if r.publicStats == nil, let target = r.publicTarget, r.publicTargetError != nil {
+            table.add([target] + [String](repeating: dash, count: 8))
+        }
         var lines = [table.render()]
+        if let reason = r.publicTargetError { lines.append("\(dash) \(reason)") }
         if r.publicStats != nil, let path = r.publicPathInterface {
             lines.append(r.publicPathIsTunnel
                 ? "The target is routed through the tunnel \(path): the tunnel app may answer itself, so this is not internet latency."
