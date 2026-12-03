@@ -107,7 +107,7 @@ struct LensCard: View {
                         figure(String(localized: "Energy"), usage.energyWatts.map { Format.power($0).text })
                         // Live: the network monitor runs while the card is open, and its first rate
                         // arrives a couple of seconds after the card does.
-                        let network = OwnerNetwork.merge([usage], sample: OwnerNetworkFeed.shared.latest).first?.networkBytesPerSecond
+                        let network = OwnerNetwork.merge([usage], sample: OwnerNetworkFeed.shared.latest, privacy: OwnerNetworkFeed.shared.privacy).first?.networkBytesPerSecond
                             ?? usage.networkBytesPerSecond
                         figure(String(localized: "Network"), network.map { Format.rate(bytesPerSecond: $0).text })
                     }
