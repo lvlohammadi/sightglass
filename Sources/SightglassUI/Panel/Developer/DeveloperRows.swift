@@ -96,7 +96,7 @@ struct DeveloperRows {
     /// Settings › Developer, whatever the search shows. Nil when none has.
     var agentFinding: String?
 
-    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings(), now: Date = Date(),
+    init(update: DeveloperUpdate?, query: String, settings: DeveloperSettings = DeveloperSettings(), now: Date = DeveloperRows.now(),
          clock: AgentStateClock = AgentStateClock()) {
         guard let update else { return }
         let s = update.snapshot
@@ -306,6 +306,10 @@ struct DeveloperRows {
     /// The folder written as `~` in paths. Renders set it to the fixtures' home, so their
     /// paths read as this Mac's would; set once at launch, before any view reads it.
     nonisolated(unsafe) static var displayHome = NSHomeDirectory()
+
+    /// The time the Developer rows are drawn at: ages, "stale" and agent clocks. Renders set it to
+    /// the fixtures' date, so their images do not drift with the calendar; set once at launch.
+    nonisolated(unsafe) static var now: () -> Date = { Date() }
 
     static func shortPath(_ path: String?) -> String {
         guard let path else { return "—" }
