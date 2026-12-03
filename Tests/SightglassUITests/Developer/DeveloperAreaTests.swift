@@ -46,7 +46,8 @@ import Testing
             WorktreeDetail(worktree: try #require(rows.worktrees.first { $0.path.hasSuffix(suffix) }), agents: rows.agents, onRemove: {}).removalBlocked
         }
         #expect(try blocked("/shop") == "The main worktree holds the repository")
-        #expect(try blocked("search") == "Has uncommitted changes")
+        // The search worktree has changes and an agent working in it: the agent is what blocks it.
+        #expect(try blocked("search") == "Something is running in it")
         #expect(try blocked("checkout") == nil)
         // An unread change count never reads as clean.
         var unread = try #require(rows.worktrees.first { $0.path.hasSuffix("checkout") })

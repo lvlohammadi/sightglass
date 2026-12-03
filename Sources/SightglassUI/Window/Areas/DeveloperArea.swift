@@ -116,8 +116,11 @@ struct DeveloperAreaContent: View {
         case .worktree(let path):
             if let w = rows.worktrees.first(where: { $0.path == path }) {
                 let busy = !w.activity.processes.isEmpty || rows.agents.contains { $0.worktree == w.path }
-                let branch = WorktreeRemoval.branchRemoved(with: w, removal: WorktreeRemoval.of(w, busy: busy), mainBranch: rows.mainBranches[w.repositoryRoot])
-                WorktreeDetail(worktree: w, agents: rows.agents, onRemove: { vm.pending = .removeWorktree(path: w.path, branch: w.branch) },
+                let removal = WorktreeRemoval.of(w, busy: busy)
+                let branch = WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: rows.mainBranches[w.repositoryRoot])
+                // The action follows the decision: a worktree whose folder is gone has only git's record removed.
+                WorktreeDetail(worktree: w, agents: rows.agents,
+                               onRemove: { vm.pending = removal.action(path: w.path, branch: w.branch, repositoryRoot: w.repositoryRoot) },
                                onRemoveDiscardingChanges: { vm.pending = .removeWorktreeDiscardingChanges(path: w.path, branch: w.branch,
                                                                                                          changedFiles: w.changedFiles.value ?? 0) },
                                branchToRemove: branch,

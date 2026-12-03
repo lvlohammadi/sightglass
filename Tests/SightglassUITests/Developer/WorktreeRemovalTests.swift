@@ -30,6 +30,24 @@ import Testing
         #expect(WorktreeRemoval.of(missing, busy: false) == .missing)
     }
 
+    /// The Developer window's detail uses the same decision: a busy worktree with changes is
+    /// blocked because something runs in it (removing with changes is offered once it is idle),
+    /// and a worktree whose folder is gone is offered plain removal of git's record.
+    @Test func detailFollowsTheSameDecision() {
+        func detail(_ w: Worktree) -> WorktreeDetail { WorktreeDetail(worktree: w, agents: [], onRemove: {}) }
+        let busy = detail(worktree(changed: 3, processes: [WorktreeActivity.Process(pid: 1001, name: "node", owner: "Claude Code")]))
+        #expect(busy.removalBlocked == "Something is running in it")
+        #expect(!busy.overridable)
+        let changed = detail(worktree(changed: 3))
+        #expect(changed.removalBlocked == "Has uncommitted changes")
+        #expect(changed.overridable)
+        var gone = worktree(changed: 2)
+        gone.isPrunable = true
+        #expect(detail(gone).removalBlocked == nil)
+        #expect(detail(gone).removal == .missing)
+        #expect(detail(worktree()).removalBlocked == nil && !detail(worktree()).overridable)
+    }
+
     @Test func eachRemovalAsksForItsOwnAction() {
         let path = "/Users/dev/shop-wt/old", root = "/Users/dev/shop"
         #expect(WorktreeRemoval.plain.action(path: path, branch: "feat/old", repositoryRoot: root) == .removeWorktree(path: path, branch: "feat/old"))

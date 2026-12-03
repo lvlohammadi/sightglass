@@ -79,21 +79,24 @@ struct WorktreeDetail: View {
         .detailContainer(carded)
     }
 
-    /// Uncommitted changes are the only reason removal is blocked, so the override is offered.
-    var overridable: Bool {
-        guard !worktree.isMain, !worktree.isLocked, let changed = worktree.changedFiles.value, !worktree.changedFiles.isEstimated, changed > 0
-        else { return false }
-        return worktree.activity.processes.isEmpty && !agents.contains { $0.worktree == worktree.path }
+    /// The same decision the panel rows and the table use (`WorktreeRemoval`), so a busy worktree
+    /// with changes says that something runs in it, not that it has changes.
+    var removal: WorktreeRemoval {
+        WorktreeRemoval.of(worktree, busy: !worktree.activity.processes.isEmpty || agents.contains { $0.worktree == worktree.path })
     }
 
-    /// Why removal is not offered, or nil when it is.
+    /// Uncommitted changes are the only reason removal is blocked, so the override is offered.
+    var overridable: Bool {
+        if case .discardingChanges = removal { true } else { false }
+    }
+
+    /// Why plain removal is not offered, or nil when it is.
     var removalBlocked: String? {
-        if worktree.isMain { return String(localized: "The main worktree holds the repository") }
-        guard let changed = worktree.changedFiles.value, !worktree.changedFiles.isEstimated else { return String(localized: "Changes not read yet") }
-        if changed > 0 { return String(localized: "Has uncommitted changes") }
-        if !worktree.activity.processes.isEmpty || agents.contains(where: { $0.worktree == worktree.path }) { return String(localized: "Something is running in it") }
-        if worktree.isLocked { return String(localized: "Locked") }
-        return nil
+        switch removal {
+        case .plain, .missing: nil
+        case .discardingChanges: String(localized: "Has uncommitted changes")
+        case .blocked(let reason): reason
+        }
     }
 }
 
