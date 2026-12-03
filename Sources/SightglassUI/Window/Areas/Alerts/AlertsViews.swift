@@ -22,7 +22,6 @@ struct AlertsContent: View {
                 .frame(width: 440)
             }
         }
-        .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

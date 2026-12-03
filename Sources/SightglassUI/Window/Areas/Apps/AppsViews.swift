@@ -39,7 +39,6 @@ struct AppsContent: View {
                 }
             }
         }
-        .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 

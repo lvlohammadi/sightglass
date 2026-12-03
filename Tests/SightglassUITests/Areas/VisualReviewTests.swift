@@ -31,7 +31,7 @@ import Testing
 
     @Test func appsTableNeverSqueezesTheNameColumn() {
         // The narrowest table fits the main window's narrowest content column (980 − sidebar − padding).
-        let narrowestContent: CGFloat = 980 - Tokens.Space.sidebarWidth - 1 - 4 * Tokens.Space.windowPad
+        let narrowestContent: CGFloat = 980 - Tokens.Space.sidebarWidth - 1 - 2 * Tokens.Space.windowPad
         #expect(OwnerTable.minimumWidth <= narrowestContent)
         #expect(OwnerTable.nameMinimum >= 150)
     }
