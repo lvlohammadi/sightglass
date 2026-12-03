@@ -45,7 +45,7 @@ struct PowerPanel: View {
                     // on macOS 27, so they get no row at all, and GPU power only once it is read.
                     if let gpu = s?.gpu.powerWatts, gpu.value != nil {
                         KeyValueCard {
-                            KeyValueRow(key: "GPU power", value: .watts(gpu))
+                            KeyValueRow(key: String(localized: "GPU power"), value: .watts(gpu))
                         }
                     }
                 }
@@ -107,7 +107,7 @@ struct PowerPanel: View {
                         if let r = model.snapshot?.attribution?.remainder, r.energyWatts.value != nil {
                             RemainderRow(title: String(localized: "Rest of the system"), value: .watts(r.energyWatts),
                                          share: (r.energyWatts.value ?? 0) / max(b?.systemPowerWatts.value ?? 0, 0.001), color: Tokens.Palette.power,
-                                         help: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read.")
+                                         help: String(localized: "System power that no row above accounts for: display, GPU, memory, and processes Sightglass cannot read."))
                         }
                         BatteryImpactEntry(model: model)
                     }
@@ -216,9 +216,9 @@ struct PowerPanel: View {
                             .font(Tokens.Typography.h3)
                     }
                 }
-                KeyValueRow(key: "Health · cycles",
+                KeyValueRow(key: String(localized: "Health · cycles"),
                             value: Shown(text: "\(Shown.percent(b.healthFraction).inline) · \(b.cycleCount.value.map(String.init) ?? "—")"))
-                KeyValueRow(key: "Adapter",
+                KeyValueRow(key: String(localized: "Adapter"),
                             value: adapterText(b))
                     .help(b.adapterName ?? "")
             }

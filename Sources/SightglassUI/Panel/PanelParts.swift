@@ -174,7 +174,8 @@ struct PanelHeader: View, Equatable {
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             IconButton(symbol: pinned ? "pin.fill" : "pin",
-                       label: pinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window") {
+                       label: pinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
+                           : String(localized: "Keep this panel open as a floating window")) {
                 coordinator.setPinned(module, !pinned)
             }
             IconButton(symbol: "macwindow", label: String(localized: "Open \(module.title) in the main window")) {
@@ -705,7 +706,7 @@ private struct OwnerRowContent: View, Equatable {
 /// accounts), so it sits apart from the rows: under a hairline, its bar a thin track showing
 /// its share of the machine's total, not on the rows' scale.
 struct RemainderRow: View {
-    var title: String = "Kernel and other accounts"
+    var title: String = String(localized: "Kernel and other accounts")
     var value: Shown
     /// Share of the machine's measured total, 0...1.
     var share: Double

@@ -62,9 +62,9 @@ struct MemoryPanel: View {
             }
             let sec_facts = Group {
                 KeyValueCard {
-                    KeyValueRow(key: "Swap used", value: swapText(m))
-                    KeyValueRow(key: "Compression", value: compressionText(m))
-                    KeyValueRow(key: "Page-ins · page-outs", value: pagingText(m), note: "per second")
+                    KeyValueRow(key: String(localized: "Swap used"), value: swapText(m))
+                    KeyValueRow(key: String(localized: "Compression"), value: compressionText(m))
+                    KeyValueRow(key: String(localized: "Page-ins · page-outs"), value: pagingText(m), note: String(localized: "per second"))
                 }
             }
             let sec_owners = Group {
@@ -301,7 +301,7 @@ struct MemoryPanel: View {
             RemainderRow(value: .bytes(r.memoryBytes),
                          share: Double(r.memoryBytes.value ?? 0) / Double(max(s.memory.usedBytes.value ?? 1, 1)),
                          color: Tokens.Palette.memory,
-                         help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
+                         help: String(localized: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access."))
         }
     }
 

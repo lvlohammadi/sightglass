@@ -63,19 +63,20 @@ struct NetworkPanel: View {
             }
             let sec_facts = Group {
                 KeyValueCard {
-                    KeyValueRow(key: "Interface", value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? "No default route"))
+                    KeyValueRow(key: String(localized: "Interface"),
+                                value: Shown(text: n?.primaryDisplayName.map { "\($0) (\(n?.primaryName ?? ""))" } ?? String(localized: "No default route")))
                     PermissionPrompt(kind: .location, center: .shared)
                     if let w = feed.link?.wifi {
-                        KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) },
+                        KeyValueRow(key: String(localized: "Signal"), value: Shown.from(w.rssi, unit: "dBm") { String($0) },
                                     note: w.noise.value.map { "noise \($0)" })
-                        KeyValueRow(key: "Channel", value: Shown.from(w.channel) { String($0) }, note: w.band.value)
+                        KeyValueRow(key: String(localized: "Channel"), value: Shown.from(w.channel) { String($0) }, note: w.band.value)
                     }
-                    KeyValueRow(key: "Router", value: n?.router.map { Shown(text: $0) } ?? .dash("No router reported"))
-                    KeyValueRow(key: "DNS", value: (n?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers reported") : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
+                    KeyValueRow(key: String(localized: "Router"), value: n?.router.map { Shown(text: $0) } ?? .dash(String(localized: "No router reported")))
+                    KeyValueRow(key: String(localized: "DNS"), value: (n?.dnsServers.isEmpty ?? true) ? .dash(String(localized: "No DNS servers reported")) : Shown(text: n!.dnsServers.prefix(2).joined(separator: " · ")))
                     // Offline, a tunnel answer beside dashes says nothing: it is a dash too.
-                    KeyValueRow(key: "Tunnel", value: n?.primaryName == nil ? .dash(String(localized: "No network connection")) : tunnelShown(feed.tunnel))
+                    KeyValueRow(key: String(localized: "Tunnel"), value: n?.primaryName == nil ? .dash(String(localized: "No network connection")) : tunnelShown(feed.tunnel))
                     if explorer.publicSettings.enabled {
-                        KeyValueRow(key: "Public IP", value: Shown.from(explorer.publicAddress) { $0.address.description },
+                        KeyValueRow(key: String(localized: "Public IP"), value: Shown.from(explorer.publicAddress) { $0.address.description },
                                     note: explorer.publicAddress.value?.network)
                     }
                 }
