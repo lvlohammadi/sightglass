@@ -22,6 +22,11 @@ enum StatusContentBuilder {
     static func group(_ spec: StatusItemSpec, _ s: Snapshot?, health: Health, open: Set<Module>,
                       history: MenuBarHistory? = nil) -> StatusContent {
         var content = item(.overview, s, cells: spec.cells, health: health, isOpen: false, history: history)
+        // The Developer figure is drawn with the label its width was measured with: the same in
+        // a group as in its own item. A label switched off stays off.
+        for index in content.cells.indices where index < spec.cells.count && index < spec.labels.count {
+            if spec.cells[index].metric == .agents, !content.cells[index].label.isEmpty { content.cells[index].label = spec.labels[index] }
+        }
         content.openModules = open.intersection(spec.owners)
         return content
     }
