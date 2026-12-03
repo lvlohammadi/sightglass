@@ -7,6 +7,7 @@ import SwiftUI
 struct DeveloperArea: View {
     var model: AppModel
     @State private var vm: DeveloperViewModel
+    @Environment(\.isSnapshot) private var isSnapshot
 
     init(model: AppModel, feed: (any DeveloperFeed)? = nil) {
         self.model = model
@@ -16,7 +17,11 @@ struct DeveloperArea: View {
     var body: some View {
         DeveloperAreaContent(vm: vm, appModel: model)
             .onChange(of: model.settings.developer, initial: true) { _, settings in vm.settings = settings }
-            .onAppear { vm.activate() }
+            .onAppear {
+                // A render's fixed data never updates; it is not stale for that.
+                vm.watchesForStale = !isSnapshot
+                vm.activate()
+            }
             .onDisappear { vm.deactivate() }
     }
 }

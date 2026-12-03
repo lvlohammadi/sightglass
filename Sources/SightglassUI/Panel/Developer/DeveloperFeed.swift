@@ -120,6 +120,9 @@ extension DeveloperFeed {
 enum DeveloperEvent: Sendable {
     case update(DeveloperUpdate)
     case unavailable(String)
+    /// Nothing new as of this moment, from a feed that is still checking: the view model uses
+    /// it to notice that its values have stopped updating.
+    case idle(Date)
 }
 
 /// One update: the module's snapshot plus every listening port.
@@ -294,6 +297,14 @@ final class DeveloperViewModel {
     /// After this long without an update the values are marked stale.
     @ObservationIgnored var staleAfter: TimeInterval = 10
     @ObservationIgnored private var lastUpdate: Date?
+    /// When the feed was last started: the wait for an update is counted from then at the
+    /// earliest, so values kept from an earlier opening are not stale the moment a view reopens.
+    @ObservationIgnored private var activatedAt: Date?
+    /// The last update of this activation, and the time between its last few updates.
+    @ObservationIgnored private var previousUpdate: Date?
+    @ObservationIgnored private var recentGaps: [TimeInterval] = []
+    /// False in renders, whose fixed data never updates and is not stale for that.
+    @ObservationIgnored var watchesForStale = true
     /// When each agent session was first seen in its state, from the snapshots received.
     @ObservationIgnored private(set) var agentClock = AgentStateClock()
 
@@ -302,12 +313,16 @@ final class DeveloperViewModel {
     func activate() {
         guard task == nil else { return }
         isActive = true
+        activatedAt = Date()
+        previousUpdate = nil
+        recentGaps = []
         let stream = feed.snapshots()
         task = Task { [weak self] in
             for await event in stream {
                 switch event {
                 case .update(let update): self?.receive(update)
                 case .unavailable(let reason): self?.markUnavailable(reason)
+                case .idle(let now): self?.feedIsIdle(at: now)
                 }
             }
         }
@@ -330,6 +345,10 @@ final class DeveloperViewModel {
         // Before `update` is set, so the rows drawn for it already have this snapshot's times.
         agentClock.record(update.snapshot.agents, at: update.snapshot.takenAt)
         self.update = update
+        if let previous = previousUpdate, now > previous {
+            recentGaps = Array((recentGaps + [now.timeIntervalSince(previous)]).suffix(5))
+        }
+        previousUpdate = now
         lastUpdate = now
         // A snapshot can arrive twice (what the store already held, then the stream's first
         // delivery of it): a unit already kept is not listed again.
@@ -341,10 +360,23 @@ final class DeveloperViewModel {
         phase = .ready
     }
 
-    /// Marks the values stale when no update came for `staleAfter` seconds.
+    /// How long without an update before the values are stale: `staleAfter`, or three times the
+    /// slowest of the last few reads where that is longer, so a Mac whose reads are slow is not
+    /// marked stale between two of them.
+    var staleThreshold: TimeInterval { max(staleAfter, 3 * (recentGaps.max() ?? 0)) }
+
+    /// Marks the values stale when no update came for `staleThreshold` seconds. The next
+    /// update makes them current again.
     func checkStale(now: Date = Date()) {
-        guard let last = lastUpdate, phase == .ready, now.timeIntervalSince(last) > staleAfter else { return }
+        guard let last = lastUpdate, phase == .ready else { return }
+        let waitingSince = max(last, activatedAt ?? last)
+        guard now.timeIntervalSince(waitingSince) > staleThreshold else { return }
         phase = .stale(since: last)
+    }
+
+    /// The feed looked and had nothing new: the moment to check how old the values are.
+    func feedIsIdle(at now: Date) {
+        if watchesForStale { checkStale(now: now) }
     }
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }
@@ -490,13 +522,20 @@ final class StoreDeveloperFeed: DeveloperFeed {
             let task = Task { @MainActor in
                 store.activate()
                 var delivered: Date?
+                var idleChecks = 0
                 while !Task.isCancelled {
                     if case .unavailable(let reason) = store.state { continuation.yield(.unavailable(reason)) }
                     if let value = store.value, let at = store.updatedAt, at != delivered {
                         delivered = at
+                        idleChecks = 0
                         let open = await Task.detached(priority: .utility) { ports.listeningPorts(includeUDP: false) }.value
                         DeveloperPortCache.latest = open
                         continuation.yield(.update(DeveloperUpdate(snapshot: value, ports: open)))
+                    } else {
+                        // This loop already looks twice a second; every fourth look without
+                        // news tells the view model, which then notices a read that hangs.
+                        idleChecks += 1
+                        if idleChecks % 4 == 0 { continuation.yield(.idle(Date())) }
                     }
                     // Checks the store's own timestamp; the store itself reads every 2 s.
                     try? await Task.sleep(for: .milliseconds(500))

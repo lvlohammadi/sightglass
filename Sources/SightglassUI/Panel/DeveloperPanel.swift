@@ -7,6 +7,7 @@ struct DeveloperPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator? = nil
     @State private var vm: DeveloperViewModel
+    @Environment(\.isSnapshot) private var isSnapshot
 
     init(model: AppModel, coordinator: PanelCoordinator? = nil, feed: (any DeveloperFeed)? = nil) {
         self.model = model
@@ -47,7 +48,11 @@ struct DeveloperPanel: View {
                     .padding([.horizontal, .bottom], Look.current.panelPadding)
             }
         }
-            .onAppear { vm.activate() }
+            .onAppear {
+                // A render's fixed data never updates; it is not stale for that.
+                vm.watchesForStale = !isSnapshot
+                vm.activate()
+            }
             .onDisappear { vm.deactivate() }
             // Disk use once per opening, after the first snapshot names the runtimes.
             .task(id: vm.update?.snapshot.runtimes.map(\.endpoint.resolvedPath) ?? []) { await vm.refreshDisk() }
