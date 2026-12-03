@@ -20,8 +20,11 @@ import Testing
         let lost = try #require(QualityRecorder.sample(QualityRound(at: at, router: probe(nil), publicTarget: probe(nil), dns: nil), interval: 30))
         #expect(lost.values.map(\.descriptor.key) == ["quality.loss"])        // no latency for a lost probe
         #expect(lost.values.first?.value == 1_000_000)
-        // A probe that could not be sent is neither latency nor loss; the router alone off gives nothing.
-        #expect(QualityRecorder.sample(QualityRound(at: at, router: nil, publicTarget: probe(nil, error: "no route"), dns: nil), interval: 30) == nil)
+        // A probe that could not be made at all is neither latency nor loss.
+        #expect(QualityRecorder.sample(QualityRound(at: at, router: nil, publicTarget: probe(nil, error: "Unprivileged ICMP is not available (denied)"), dns: nil), interval: 30) == nil)
+        // A request the network would not carry is lost, as the quality report counts it.
+        let down = try #require(QualityRecorder.sample(QualityRound(at: at, router: nil, publicTarget: probe(nil, error: "no route"), dns: nil), interval: 30))
+        #expect(down.values.map(\.descriptor.key) == ["quality.loss"] && down.values.first?.value == 1_000_000)
     }
 
     @Test func rateFollowsThePerformanceModeAndOnlyAllowedProbesRun() {
