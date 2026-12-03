@@ -272,6 +272,28 @@ struct StorageTests {
         #expect(try await store.verify().isEmpty)
     }
 
+    @Test func findingOwnersTakesTheTextAsWritten() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder))
+        let memory = InMemoryHistory()
+        let names = ["build_tool", "buildXtool", "50% done", "plain"]
+        let owners = names.enumerated().map { Owner(id: OwnerID(kind: .app, key: "k\($0.offset)"), name: $0.element) }
+        let sample = UsageSample(time: epoch.addingTimeInterval(4), durationNanoseconds: 4_000_000_000,
+                                 owners: owners.map { OwnerReading(owner: $0, values: [.cpuTime: OwnerValue(7)]) })
+        await store.record(sample); await memory.record(sample)
+        await store.flush(); await memory.flush()
+        let reader = try await store.makeReader()
+        // `_` and `%` are characters of the name, not wildcards.
+        #expect(try await reader.findOwners(matching: "d_t").map(\.name) == ["build_tool"])
+        #expect(try await reader.findOwners(matching: "%").map(\.name) == ["50% done"])
+        #expect(try await reader.findOwners(matching: "0% D").map(\.name) == ["50% done"])
+        #expect(try await reader.findOwners(matching: "\\").isEmpty)
+        #expect(Set(try await reader.findOwners(matching: "build").map(\.name)) == ["build_tool", "buildXtool"])
+        for text in ["d_t", "%", "build", "plain"] {
+            #expect(Set(try await reader.findOwners(matching: text).map(\.name)) == Set(try await memory.findOwners(matching: text).map(\.name)))
+        }
+    }
+
     @Test func aCrashKeepsEverythingUpToTheLastFlush() async throws {
         let folder = try TemporaryFolder()
         let store = try HistoryStore(configuration: configuration(folder))
