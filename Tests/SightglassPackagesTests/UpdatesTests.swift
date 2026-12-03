@@ -116,6 +116,30 @@ struct UpdateParserTests {
         #expect(UpdateParsers.appcast(Data("<rss><channel><item>".utf8)) == nil)
     }
 
+    @Test("Sparkle appcast: the size is the full download's, not a delta patch's")
+    func appcastDeltas() throws {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+          <channel>
+            <item><title>2.1</title>
+              <enclosure url="https://example.com/full.zip" length="50000000" sparkle:version="210" sparkle:shortVersionString="2.1"/>
+              <sparkle:deltas>
+                <enclosure url="https://example.com/200-210.delta" length="3000000" sparkle:version="210" sparkle:deltaFrom="200"/>
+                <enclosure url="https://example.com/190-210.delta" length="7000000" sparkle:version="210" sparkle:deltaFrom="190"/>
+              </sparkle:deltas>
+            </item>
+            <item><title>2.0</title>
+              <enclosure url="https://example.com/old.zip" length="48000000" sparkle:version="200" sparkle:shortVersionString="2.0"/>
+            </item>
+          </channel>
+        </rss>
+        """
+        let items = try #require(UpdateParsers.appcast(Data(xml.utf8)))
+        #expect(items.map(\.length) == [50_000_000, 48_000_000])
+        #expect(items.map(\.version) == ["210", "200"])
+    }
+
     @Test("softwareupdate --list")
     func softwareUpdate() {
         let text = """
