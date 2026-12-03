@@ -150,6 +150,36 @@ struct ModelServerMonitorTests {
         #expect(s.process?.cpu.value == nil)                // one sample: no rate yet
     }
 
+    @Test("A server whose listener the port source cannot see is one row: the answer on the default port, with the process's cost")
+    func listenerNotSeen() async throws {
+        let http = FakeHTTP()
+        http.set("127.0.0.1:11434/api/ps", body: try Fixture.data("ollama-ps.json"))
+        let clock = TestClock(utc("2026-11-29T06:30:00Z"))
+        let server = process(pid: 200, path: Self.ollamaPath, footprint: 100 << 20)
+        let (m, _) = monitor(processes: [server], ports: [], http: http, clock: clock)
+        let report = await m.poll()
+        #expect(report.servers.count == 1)
+        let s = try #require(report.servers.first)
+        #expect(s.reachable)
+        #expect(s.endpoint.port == 11434)
+        #expect(s.process?.pids == [200])
+        #expect(s.process?.footprintBytes == .measured(100 << 20))
+    }
+
+    @Test("Two servers of one kind with no port seen have different ids")
+    func noPortSeenIDs() async throws {
+        let http = FakeHTTP()
+        let clock = TestClock(utc("2026-11-29T06:30:00Z"))
+        let cpp = process(pid: 300, path: "/opt/homebrew/bin/llama-server", footprint: 50 << 20)
+        let mlx = process(pid: 310, path: "/opt/homebrew/bin/mlx_lm.server", footprint: 60 << 20)
+        let (m, _) = monitor(processes: [cpp, mlx], ports: [], http: http, clock: clock, config: ModelServerConfiguration(probeDefaultPorts: false))
+        let report = await m.poll()
+        #expect(report.servers.count == 2)
+        #expect(report.servers.allSatisfy { !$0.reachable && $0.endpoint.port == 0 })
+        #expect(Set(report.servers.map(\.id)).count == 2)
+        #expect(report.servers.allSatisfy { $0.unreachableReason?.contains("not listening") == true })
+    }
+
     @Test("A server started from a coding agent is charged its own process tree, not the whole agent")
     func serverInsideAgent() async throws {
         let http = FakeHTTP()
