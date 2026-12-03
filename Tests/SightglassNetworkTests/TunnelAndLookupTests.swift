@@ -154,6 +154,12 @@ import Testing
         #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["--count"]) }
     }
 
+    @Test func unknownSpeedTestInterfaceIsAUsageError() throws {
+        #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["speedtest", "--interface", "bogus"]) }
+        #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["speedtest", "--interface"]) }
+        #expect(try NetworkCLI.parse(["speedtest", "--interface", "lo0"]).interface == "lo0")
+    }
+
     @Test func qualityWithNothingToProbeIsAUsageError() throws {
         #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["quality", "--no-router"]) }
         #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["--no-router", "quality", "--json"]) }

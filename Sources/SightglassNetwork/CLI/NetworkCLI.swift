@@ -106,7 +106,13 @@ public enum NetworkCLI {
                 }
             case "--target": o.target = try value(a)
             case "--dns": o.dns = try value(a)
-            case "--interface": o.interface = try value(a)
+            case "--interface":
+                let t = try value(a)
+                // Like --scope: it must be an interface of this Mac, or the test fails after its start.
+                guard if_nametoindex(t) != 0 else {
+                    throw UsageFailure(message: "--interface must be an interface name (en0…), got \"\(t)\"")
+                }
+                o.interface = t
             default:
                 if a.hasPrefix("-") { throw UsageFailure(message: "Unknown option \(a)") }
                 guard !sawCommand, subcommands.contains(a) else {
