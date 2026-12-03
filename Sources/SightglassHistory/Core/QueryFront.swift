@@ -225,12 +225,13 @@ extension QueryFront {
         }
 
         let cpu = try figure(.cpuTime)
-        let receipt = Receipt(subject: subject, range: range, summed: nil, coveredSeconds: covered, cpuTime: cpu,
+        let receipt = Receipt(subject: subject, range: range, summed: nil, coveredSeconds: 0, cpuTime: cpu,
                               energy: try figure(.energy), diskRead: try figure(.diskRead), diskWrite: try figure(.diskWrite),
                               networkIn: try figure(.networkIn), networkOut: try figure(.networkOut),
                               peakMemoryBytes: nil, peakMemoryAt: nil, peakMemoryExact: wanted == 1)
         _ = try figure(.memory)
         var result = receipt
+        result.coveredSeconds = covered
         result.peakMemoryBytes = peak?.value
         result.peakMemoryAt = peak.map { TimeMath.date($0.at) }
         result.summed = first <= last ? DateInterval(start: TimeMath.date(first), end: TimeMath.date(last)) : nil
