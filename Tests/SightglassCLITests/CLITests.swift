@@ -89,6 +89,15 @@ import Testing
         #expect(table.render() == "NAME      N\nA very …  1")
     }
 
+    /// A process may be named anything: a line break or an escape in a cell does not break the row.
+    @Test func controlCharactersInACellBecomeSpaces() {
+        var table = TextTable(columns: [.init("PROCESS"), .init("CPU", align: .right)])
+        table.add(["a\nb", "1%"])
+        table.add(["c\r\nd\te\u{1B}f", "22%"])
+        #expect(table.render() == "PROCESS  CPU\na b       1%\nc d e f  22%")
+        #expect(TextTable.oneLine("Xcode — beta é") == "Xcode — beta é")
+    }
+
     @Test func noTrailingSpaces() {
         var table = TextTable(columns: [.init("A"), .init("B")])
         table.add(["long value", "x"])
