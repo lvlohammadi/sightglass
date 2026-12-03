@@ -15,23 +15,23 @@ struct AlertTarget: Identifiable, Hashable, Sendable {
     var factor: Double
 
     static let series: [AlertTarget] = [
-        AlertTarget(id: "cpu.total", title: String(localized: "CPU"), subject: .series(.cpuTotal), unit: "cores busy", factor: 1),
-        AlertTarget(id: "memory.used", title: "memory used", subject: .series(.memoryUsed), unit: "GB", factor: 1_073_741_824),
-        AlertTarget(id: "memory.swap", title: "swap", subject: .series(.swapUsed), unit: "GB", factor: 1_073_741_824),
-        AlertTarget(id: "memory.pressure", title: "memory pressure", subject: .series(.memoryPressure), unit: "(1 warning, 2 critical)", factor: 1),
-        AlertTarget(id: "thermal.pressure", title: "thermal state", subject: .series(.thermalPressure), unit: "(1 fair, 2 serious, 3 critical)", factor: 1),
+        AlertTarget(id: "cpu.total", title: String(localized: "CPU"), subject: .series(.cpuTotal), unit: String(localized: "cores busy"), factor: 1),
+        AlertTarget(id: "memory.used", title: String(localized: "memory used"), subject: .series(.memoryUsed), unit: "GB", factor: 1_073_741_824),
+        AlertTarget(id: "memory.swap", title: String(localized: "swap"), subject: .series(.swapUsed), unit: "GB", factor: 1_073_741_824),
+        AlertTarget(id: "memory.pressure", title: String(localized: "memory pressure"), subject: .series(.memoryPressure), unit: String(localized: "(1 warning, 2 critical)"), factor: 1),
+        AlertTarget(id: "thermal.pressure", title: String(localized: "thermal state"), subject: .series(.thermalPressure), unit: String(localized: "(1 fair, 2 serious, 3 critical)"), factor: 1),
         AlertTarget(id: "thermal.cpu", title: String(localized: "CPU temperature"), subject: .series(.cpuTemperature), unit: "°C", factor: 1),
-        AlertTarget(id: "power.system", title: "system power", subject: .series(.systemEnergy), unit: "W", factor: 1),
-        AlertTarget(id: "network.in", title: "download", subject: .series(.networkIn), unit: "MB/s", factor: 1e6),
-        AlertTarget(id: "disk.write", title: "disk writes", subject: .series(.diskWrite), unit: "MB/s", factor: 1e6),
+        AlertTarget(id: "power.system", title: String(localized: "system power"), subject: .series(.systemEnergy), unit: "W", factor: 1),
+        AlertTarget(id: "network.in", title: String(localized: "download"), subject: .series(.networkIn), unit: "MB/s", factor: 1e6),
+        AlertTarget(id: "disk.write", title: String(localized: "disk writes"), subject: .series(.diskWrite), unit: "MB/s", factor: 1e6),
     ]
 
     /// An owner's CPU, memory or energy.
     static func owner(_ owner: Owner, _ measure: OwnerMeasure) -> AlertTarget {
         let (what, unit, factor): (String, String, Double) = switch measure {
-        case .memory: ("memory", "GB", 1_073_741_824)
-        case .energy: ("power", "W", 1)
-        default: ("CPU", "% of a core", 0.01)
+        case .memory: (String(localized: "memory"), "GB", 1_073_741_824)
+        case .energy: (String(localized: "power"), "W", 1)
+        default: (String(localized: "CPU"), String(localized: "% of a core"), 0.01)
         }
         return AlertTarget(id: "owner:\(owner.id.kind.rawValue):\(owner.id.key):\(measure.rawValue)", title: "\(owner.name) \(what)",
                            subject: .owner(owner.id, measure), unit: unit, factor: factor)
@@ -63,17 +63,17 @@ enum AlertText {
     /// "When CPU is above 80% of all cores for at least 5 m; but not 22:00–07:00, at most once every 1 h."
     /// States are named ("memory pressure is warning or worse"), CPU is a share of the Mac.
     static func sentence(_ rule: AlertRule, target: AlertTarget, cores: Int = ProcessInfo.processInfo.activeProcessorCount) -> String {
-        var s = "When \(condition(rule, target: target, cores: cores)) for at least \(duration(rule.duration))"
-        if let q = rule.quietHours { s += "; but not \(clock(q.startMinute))–\(clock(q.endMinute))" }
-        s += ", at most once every \(duration(rule.minimumInterval))."
+        var s = String(localized: "When \(condition(rule, target: target, cores: cores)) for at least \(duration(rule.duration))")
+        if let q = rule.quietHours { s += String(localized: "; but not \(clock(q.startMinute))–\(clock(q.endMinute))") }
+        s += String(localized: ", at most once every \(duration(rule.minimumInterval)).")
         return s
     }
 
     /// The states a state series steps through, from 0.
     static func states(_ target: AlertTarget) -> [String]? {
         switch target.id {
-        case "memory.pressure": ["normal", "warning", "critical"]
-        case "thermal.pressure": ["nominal", "fair", "serious", "critical"]
+        case "memory.pressure": [String(localized: "normal"), String(localized: "warning"), String(localized: "critical")]
+        case "thermal.pressure": [String(localized: "nominal"), String(localized: "fair"), String(localized: "serious"), String(localized: "critical")]
         default: nil
         }
     }
@@ -83,30 +83,36 @@ enum AlertText {
         if let names = states(target) {
             let level = rule.comparison == .above ? Int(rule.threshold.rounded(.down)) + 1 : Int(rule.threshold.rounded(.up)) - 1
             let index = min(max(level, 0), names.count - 1)
-            let tail = rule.comparison == .above ? (index == names.count - 1 ? "" : " or worse") : (index == 0 ? "" : " or better")
-            return "\(target.title) is \(names[index])\(tail)"
+            let tail = rule.comparison == .above ? (index == names.count - 1 ? "" : String(localized: " or worse")) : (index == 0 ? "" : String(localized: " or better"))
+            return String(localized: "\(target.title) is \(names[index])\(tail)")
         }
         if target.id == "cpu.total" {
             let share = rule.threshold / Double(max(cores, 1))
-            return "\(target.title) is \(rule.comparison.rawValue) \(Format.percent(share))% of all cores"
+            return String(localized: "\(target.title) is \(comparison(rule)) \(Format.percent(share))% of all cores")
         }
-        return "\(target.title) is \(rule.comparison.rawValue) \(Format.trimmed(rule.threshold / target.factor)) \(target.unit)"
+        return String(localized: "\(target.title) is \(comparison(rule)) \(Format.trimmed(rule.threshold / target.factor)) \(target.unit)")
+    }
+
+    /// "above" or "below", as the editor's picker words them.
+    static func comparison(_ rule: AlertRule) -> String {
+        rule.comparison == .above ? String(localized: "above") : String(localized: "below")
     }
 
     /// What the notification says: the rule, and the numbers of the firing (or of the threshold).
     static func notification(_ rule: AlertRule, firing: AlertFiring?) -> (title: String, body: String) {
-        guard let f = firing else { return (rule.name, "Held for \(duration(rule.duration)) or more") }
+        guard let f = firing else { return (rule.name, String(localized: "Held for \(duration(rule.duration)) or more")) }
         return (rule.name, f.facts.map { "\($0.label) \($0.text)" }.joined(separator: " · "))
     }
 
     /// "would have fired 3 times in the last 7 days".
     static func backtest(_ b: AlertBacktest?) -> String {
         guard let b else { return "—" }
-        if b.coveredSeconds == 0 { return "no history recorded in the last 7 days" }
+        if b.coveredSeconds == 0 { return String(localized: "no history recorded in the last 7 days") }
         let n = b.firings.count
-        let recorded = b.coveredSeconds < 7 * 86_400 * 0.9 ? " (\(duration(b.coveredSeconds)) recorded)" : ""
-        if n == 0 { return "would not have fired in the last 7 days\(recorded)" }
-        return "would have fired \(n == 1 ? "once" : "\(n) times") in the last 7 days\(recorded)"
+        let recorded = b.coveredSeconds < 7 * 86_400 * 0.9 ? String(localized: " (\(duration(b.coveredSeconds)) recorded)") : ""
+        if n == 0 { return String(localized: "would not have fired in the last 7 days\(recorded)") }
+        let times = n == 1 ? String(localized: "once") : String(localized: "\(n) times")
+        return String(localized: "would have fired \(times) in the last 7 days\(recorded)")
     }
 }
 
@@ -172,13 +178,13 @@ final class AlertsViewModel {
 
     /// Replays every enabled rule over the last 7 days, with the module's own evaluator.
     func refreshBacktests() async {
-        guard let reader = history() else { phase = .unavailable("Recorded history could not be opened"); return }
+        guard let reader = history() else { phase = .unavailable(String(localized: "Recorded history could not be opened")); return }
         let end = now()
         let range = DateInterval(start: end.addingTimeInterval(-7 * 86_400), end: end)
         for rule in rules where rule.enabled {
             if let b = try? await AlertEvaluator.backtest(rule, history: reader, in: range) { backtests[rule.id] = b }
         }
-        phase = backtests.values.allSatisfy({ $0.coveredSeconds == 0 }) && !backtests.isEmpty ? .empty("No history recorded yet") : .ready
+        phase = backtests.values.allSatisfy({ $0.coveredSeconds == 0 }) && !backtests.isEmpty ? .empty(String(localized: "No history recorded yet")) : .ready
     }
 
     func edit(_ rule: AlertRule) {
@@ -188,7 +194,7 @@ final class AlertsViewModel {
     }
 
     func newRule() {
-        let rule = AlertRule(id: UUID().uuidString, name: "New rule", subject: .series(.cpuTotal), threshold: 4, duration: 300)
+        let rule = AlertRule(id: UUID().uuidString, name: String(localized: "New rule"), subject: .series(.cpuTotal), threshold: 4, duration: 300)
         draft = rule
         draftThreshold = 4
         selection = rule.id
