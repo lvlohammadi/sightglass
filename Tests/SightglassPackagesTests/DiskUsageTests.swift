@@ -331,6 +331,26 @@ struct ScanTests {
         #expect(reused.metrics.rootsReused == 1)
     }
 
+    @Test("Measuring again (--refresh) walks what is asked for and keeps the saved entries of everything else")
+    func refreshKeepsOtherEntries() async {
+        let f = Fixture()
+        f.file("deps/x", bytes: 5_000)
+        f.file("cache/y", bytes: 7_000)
+        let first = SizeScanner(useEventLog: false)
+        _ = await first.measure([f.path("deps"), f.path("cache")])
+        let saved = await first.cache
+        #expect(saved.entries.count == 2)
+
+        let refreshing = SizeScanner(cache: saved, useEventLog: false, reuseSaved: false)
+        let again = await refreshing.measure([f.path("deps")])
+        #expect(again.metrics.rootsWalked == 1)
+        #expect(again.metrics.rootsReused == 0)
+        #expect(again.reused.isEmpty)
+        let after = await refreshing.cache
+        #expect(after.entries[f.path("cache")] == saved.entries[f.path("cache")])
+        #expect(after.entries[f.path("deps")] != nil)
+    }
+
     @Test("Refused roots are reported and not walked")
     func refusedRoots() async {
         let result = await SizeScanner(useEventLog: false).measure(["/", "/definitely/not/here"])
