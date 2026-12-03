@@ -153,6 +153,15 @@ import Testing
         #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["--interval", "0"]) }
         #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["--count"]) }
     }
+
+    @Test func qualityWithNothingToProbeIsAUsageError() throws {
+        #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["quality", "--no-router"]) }
+        #expect(throws: NetworkCLI.UsageFailure.self) { try NetworkCLI.parse(["--no-router", "quality", "--json"]) }
+        #expect(try NetworkCLI.parse(["quality", "--no-router", "--dns", "example.com"]).dns == "example.com")
+        #expect(try NetworkCLI.parse(["quality"]).probeRouter)
+        // The flag means nothing to the other commands; they are not refused for it.
+        #expect(try NetworkCLI.parse(["apps", "--no-router"]).command == "apps")
+    }
 }
 
 /// A one-shot HTTP server on 127.0.0.1 for the lookup client test. No outside network is touched.
