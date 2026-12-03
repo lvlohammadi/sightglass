@@ -194,6 +194,29 @@ struct StorageTests {
         #expect(try await store.verify().isEmpty)
     }
 
+    @Test func aWriteRolledBackKeepsItsNewSeriesAndOwners() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder))
+        // The series and owner rows are written first; the vitals insert then fails, as it does on
+        // a full disk, and the whole transaction is rolled back.
+        try await store.execute("CREATE TRIGGER refuse BEFORE INSERT ON vitals BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        await store.record(cpuSample(1))
+        await store.record(UsageSample(time: epoch.addingTimeInterval(4), durationNanoseconds: 4_000_000_000,
+                                       owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(7)])]))
+        await store.flush()
+        #expect(await store.lastError != nil)
+        try await store.execute("DROP TRIGGER refuse")
+        await store.flush()
+        #expect(await store.lastError == nil)
+        // The next write brings the samples, and the rows that name them.
+        #expect(try await store.orphanUsageRows() == 0)
+        let reader = try await store.makeReader()
+        #expect(try await reader.totals(.cpuTotal, in: everything).sum == 1_000_000_000)
+        let owners = try await reader.ownerTotals(.cpuTime, in: everything, limit: 5)
+        #expect(owners.owners.first?.owner?.name == "Owner 1")
+        #expect(owners.total == 7)
+    }
+
     @Test func aCrashKeepsEverythingUpToTheLastFlush() async throws {
         let folder = try TemporaryFolder()
         let store = try HistoryStore(configuration: configuration(folder))
