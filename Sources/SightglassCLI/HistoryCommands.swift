@@ -312,6 +312,11 @@ enum HistoryCLI {
         [r.cpuTime, r.energy, r.diskRead, r.diskWrite, r.networkIn, r.networkOut].contains { $0.sum > 0 }
     }
 
+    /// A receipt cell: a leading ≈ when part of the amount may be in "other", so the sum is a lower bound.
+    static func marked(_ text: String, possiblyInOther: Int64) -> String {
+        (possiblyInOther > 0 ? "≈ " : "") + text
+    }
+
     /// A folder as the recorder names it: absolute, symbolic links resolved, no trailing slash.
     /// The input when it does not exist.
     static func canonical(_ path: String) -> String {
@@ -369,14 +374,17 @@ enum HistoryCLI {
         }
         guard comparison.current.coveredSeconds > 0 else { return print("No history recorded for \(TopText.shortenHome(title)) in \(span(o.range)).") }
         func cell(_ f: ReceiptFigure, _ text: (Int64) -> String) -> String {
-            f.available ? (f.possiblyInOther > 0 ? "≈ " : "") + text(f.sum) : "—"
+            f.available ? Self.marked(text(f.sum), possiblyInOther: f.possiblyInOther) : "—"
         }
         func column(_ r: Receipt) -> [String] {
             [Format.duration(seconds: r.duration),
              cell(r.cpuTime) { Format.duration(seconds: Double($0) / 1e9) },
              r.peakMemoryBytes.map { (r.peakMemoryExact ? "" : "≈ ") + Format.bytes(UInt64(max(0, $0))).text } ?? "—",
              cell(r.energy) { Format.trimmed(Double($0) / 3.6e12) + " Wh" },
-             r.networkIn.available && r.networkOut.available ? Format.diskBytes(UInt64(max(0, r.networkIn.sum + r.networkOut.sum))).text : "—",
+             r.networkIn.available && r.networkOut.available
+                 ? Self.marked(Format.diskBytes(UInt64(max(0, r.networkIn.sum + r.networkOut.sum))).text,
+                               possiblyInOther: max(r.networkIn.possiblyInOther, r.networkOut.possiblyInOther))
+                 : "—",
              cell(r.diskWrite) { Format.diskBytes(UInt64(max(0, $0))).text }]
         }
         print("Receipt for \(TopText.shortenHome(title)): \(span(comparison.current.range))\n")

@@ -41,6 +41,12 @@ import Testing
         #expect(HistoryCLI.recorded(0, degrees) == "0 °C")
     }
 
+    /// Every receipt cell whose amount may be partly in "other" carries the ≈, Transferred too.
+    @Test func aReceiptCellThatMayMissSomeIsMarked() {
+        #expect(HistoryCLI.marked("1.2 GB", possiblyInOther: 4_096) == "≈ 1.2 GB")
+        #expect(HistoryCLI.marked("1.2 GB", possiblyInOther: 0) == "1.2 GB")
+    }
+
     @Test func helpPrintsAndSucceeds() async {
         #expect(await HistoryCLI.run(["history", "--help"]) == 0)
         #expect(await HistoryCLI.run(["receipt", "-h"]) == 0)
