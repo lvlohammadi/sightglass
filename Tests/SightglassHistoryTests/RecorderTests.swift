@@ -163,7 +163,8 @@ struct RecorderTests {
         #expect(totals.sampleCount == 30)
         // The first sample has no window to measure (one nominal second); the other 29 cover
         // 14 windows of 10 s and 15 of 12.5 s.
-        #expect(totals.coveredSeconds == 1 + 14 * 10 + 15 * 12.5)
+        let expectedSeconds: Double = 1 + 14 * 10 + 15 * 12.5
+        #expect(totals.coveredSeconds == expectedSeconds)
         #expect(totals.average == 2.75)
     }
 
