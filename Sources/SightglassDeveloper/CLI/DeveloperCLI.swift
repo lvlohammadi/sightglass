@@ -62,8 +62,17 @@ public enum DeveloperCLI {
           --json           Machine-readable output
         """
 
+        /// The options each command takes; any other is refused, not ignored.
+        static let applicable: [String: Set<String>] = [
+            "worktrees": ["--folder", "--exclude", "--size", "--json"],
+            "agents": ["--interval", "--json"],
+            "containers": ["--interval", "--json"],
+            "units": ["--duration", "--json"],
+        ]
+
         static func parse(_ argv: [String]) throws -> Options {
             var o = Options()
+            var given: [String] = []
             var i = 0
             func value(_ flag: String) throws -> String {
                 i += 1
@@ -72,6 +81,7 @@ public enum DeveloperCLI {
             }
             while i < argv.count {
                 let a = argv[i]
+                if a.hasPrefix("-") { given.append(a) }
                 switch a {
                 case "--json": o.json = true
                 case "--size": o.size = true
@@ -107,6 +117,9 @@ public enum DeveloperCLI {
                 i += 1
             }
             guard !o.command.isEmpty else { throw Problem(message: "No command") }
+            if let allowed = applicable[o.command], let extra = given.first(where: { !allowed.contains($0) }) {
+                throw Problem(message: "\(extra) does not apply to \(o.command)")
+            }
             return o
         }
     }

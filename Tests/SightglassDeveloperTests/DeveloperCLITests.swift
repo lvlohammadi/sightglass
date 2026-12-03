@@ -22,4 +22,17 @@ import Testing
         #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["worktrees", "--exclude", ""]) }
         #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["worktrees", "--exclude"]) }
     }
+
+    /// An option another command takes is refused, never accepted and ignored.
+    @Test func optionsOfAnotherCommandAreRefused() throws {
+        #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["agents", "--duration", "5"]) }
+        #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["units", "--interval", "1"]) }
+        #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["containers", "--size"]) }
+        #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["--size", "agents"]) }
+        #expect(throws: DeveloperCLI.Options.Problem.self) { try DeveloperCLI.Options.parse(["worktrees", "--interval", "1"]) }
+        #expect(try DeveloperCLI.Options.parse(["worktrees", "--size", "--json"]).size)
+        #expect(try DeveloperCLI.Options.parse(["agents", "--interval", "1", "--json"]).interval == 1)
+        #expect(try DeveloperCLI.Options.parse(["containers", "--interval", "0.5"]).interval == 0.5)
+        #expect(try DeveloperCLI.Options.parse(["units", "--duration", "5"]).duration == 5)
+    }
 }
