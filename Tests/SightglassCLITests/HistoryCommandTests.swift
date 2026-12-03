@@ -47,6 +47,12 @@ import Testing
         #expect(HistoryCLI.marked("1.2 GB", possiblyInOther: 0) == "1.2 GB")
     }
 
+    /// `--db` naming a folder is a bad value: one line and exit 64, not a database error.
+    @Test func aFolderAsTheDatabaseIsRefused() async {
+        #expect(throws: UsageError.self) { try HistoryCLI.open(URL(fileURLWithPath: NSTemporaryDirectory())) }
+        #expect(await HistoryCLI.run(["history", "--db", NSTemporaryDirectory()]) == 64)
+    }
+
     @Test func helpPrintsAndSucceeds() async {
         #expect(await HistoryCLI.run(["history", "--help"]) == 0)
         #expect(await HistoryCLI.run(["receipt", "-h"]) == 0)

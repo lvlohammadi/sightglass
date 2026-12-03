@@ -69,9 +69,11 @@ enum HistoryCLI {
     }
 
     static func open(_ url: URL) throws -> HistoryReader {
-        guard FileManager.default.fileExists(atPath: url.path) else {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             throw UsageError("No recorded history at \(TopText.shortenHome(url.path)). Sightglass records while it runs.")
         }
+        if isDirectory.boolValue { throw UsageError("--db: \(TopText.shortenHome(url.path)) is a folder, not a history file") }
         return try HistoryReader(configuration: HistoryConfiguration(fileURL: url, checkIntegrityOnOpen: false))
     }
 

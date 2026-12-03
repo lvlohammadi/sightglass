@@ -261,4 +261,14 @@ import Testing
         #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "--interval", "0.1"]) }
         #expect(try CaptureCLI.parse(["--help"]) == nil)
     }
+
+    /// A file that cannot be written is refused before sampling, with exit 64.
+    @Test func captureRefusesAFileItCannotWrite() async {
+        let missing = "/nonexistent-\(UUID().uuidString)/x.json"
+        #expect(CaptureCLI.fileProblem(missing)?.contains("no folder") == true)
+        #expect(CaptureCLI.fileProblem(NSTemporaryDirectory())?.contains("is a folder") == true)
+        #expect(CaptureCLI.fileProblem(NSTemporaryDirectory() + "capture-\(UUID().uuidString).json") == nil)
+        #expect(CaptureCLI.fileProblem("out.json") == nil)
+        #expect(await CaptureCLI.run([missing]) == 64)
+    }
 }
