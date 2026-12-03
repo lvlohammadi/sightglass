@@ -352,6 +352,28 @@ struct AppUpdatesCheckerTests {
     }
 }
 
+@Suite("Command output as lines")
+struct CommandStreamTests {
+    @Test("A character cut in two by a read is decoded whole; the unfinished last line waits")
+    func linesAcrossReads() {
+        let bytes = Array("==> Pouring café\n🍺 done\nrest".utf8)
+        // Every possible place a read can end, including inside the two-byte é and the four-byte 🍺.
+        for cut in 0...bytes.count {
+            var buffer = Data()
+            var lines: [String] = []
+            buffer.append(Data(bytes[..<cut]))
+            lines += CommandStream.takeLines(&buffer)
+            buffer.append(Data(bytes[cut...]))
+            lines += CommandStream.takeLines(&buffer)
+            #expect(lines == ["==> Pouring café", "🍺 done"], "cut at \(cut)")
+            #expect(String(decoding: buffer, as: UTF8.self) == "rest")
+        }
+        var blank = Data("a\n\nb\n".utf8)
+        #expect(CommandStream.takeLines(&blank) == ["a", "", "b"])
+        #expect(blank.isEmpty)
+    }
+}
+
 @Suite("sightglass updates")
 struct UpdatesCLITests {
     @Test("Without --online only Homebrew is checked; --source narrows")
