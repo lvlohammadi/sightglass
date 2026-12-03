@@ -41,7 +41,6 @@ final class PerformanceController {
             let settings = model.settings
             _ = settings.performanceMode
             _ = settings.items
-            _ = settings.combinedValues
             _ = settings.glyphOnly
             _ = ScreenDemand.styleFeeds(settings)   // menu bar styles (DESIGN.md 16.2)
             _ = settings.menuBarRefresh
@@ -64,10 +63,7 @@ final class PerformanceController {
         power = PowerConditions(onBattery: model.onBattery, lowPowerMode: info.isLowPowerModeEnabled,
                                 thermalPressure: info.thermalState == .serious || info.thermalState == .critical)
         let settings = model.settings
-        var demand = ScreenDemand.demand(enabled: settings.enabledModules, combined: settings.combinedValues,
-                                         glyphOnly: settings.glyphOnly, menuBarRefresh: settings.effectiveMenuBarRefresh,
-                                         openPanels: openPanels(), windowShowing: model.windowShowing)
-        demand.menuBar.formUnion(ScreenDemand.styleFeeds(settings))
+        var demand = ScreenDemand.demand(settings, openPanels: openPanels(), windowShowing: model.windowShowing)
         // Views that just closed keep their feeds live a little longer.
         let dropped = lastVisible.subtracting(demand.visible)
         lastVisible = demand.visible
@@ -91,5 +87,18 @@ final class PerformanceController {
     /// The mode in effect, after stepping toward Efficient for battery, Low Power Mode or heat.
     var effectiveMode: PerformanceMode {
         PerformancePolicy.effectiveMode(model.settings.performanceMode, power: power)
+    }
+}
+
+extension ScreenDemand {
+    /// The demand for these settings. The combined item's values are its styled cells
+    /// (`styleFeeds`), not the older three-value setting: that one can no longer be edited, so
+    /// its stored default (CPU, memory, download) kept the network feed demanded after the
+    /// network cell was removed from the item.
+    @MainActor static func demand(_ settings: AppSettings, openPanels: Set<Module>, windowShowing: Bool) -> Demand {
+        var out = Self.demand(enabled: settings.enabledModules, combined: [], glyphOnly: settings.glyphOnly,
+                              menuBarRefresh: settings.effectiveMenuBarRefresh, openPanels: openPanels, windowShowing: windowShowing)
+        out.menuBar.formUnion(Self.styleFeeds(settings))
+        return out
     }
 }

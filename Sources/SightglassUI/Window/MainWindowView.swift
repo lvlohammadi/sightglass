@@ -51,6 +51,10 @@ struct MainWindowView: View {
     @Bindable var state: WindowState
 
     var body: some View {
+        // A change of look rebuilds the window's content, as `PanelRoot` does for a panel:
+        // tokens are plain reads, so the sidebar, the title bar and areas that do not change
+        // every second would otherwise keep the old palette, density and figures until reopened.
+        let look = Look.observed
         HStack(spacing: 0) {
             Sidebar(model: model, coordinator: coordinator, state: state)
                 .frame(width: Tokens.Space.sidebarWidth)
@@ -69,6 +73,7 @@ struct MainWindowView: View {
             }
             .background(Tokens.Palette.surface)
         }
+        .id(look)
         .frame(minWidth: 980, minHeight: 640)
         // ⌘K inside the window opens search, whatever has focus.
         .background {

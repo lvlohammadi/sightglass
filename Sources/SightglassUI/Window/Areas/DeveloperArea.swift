@@ -59,7 +59,7 @@ struct DeveloperAreaContent: View {
                         } request: { a in Task { await vm.request(a) } }
                         KubernetesSection(state: vm.kubernetes)
                         PortsTable(ports: rows.ports) { p in vm.pending = .quitProcess(pid: p.pid, name: p.processName, port: p.port) }
-                        RuntimeDiskSection(rows: vm.disk, loaded: diskLoaded, output: vm.pruneOutput, running: vm.pruneRunning) { kind, runtime, reclaimable in
+                        RuntimeDiskSection(rows: vm.disk, loaded: Self.diskRead(read: diskLoaded, hasSnapshot: vm.update != nil, runtimes: rows.runtimes.count), output: vm.pruneOutput, running: vm.pruneRunning) { kind, runtime, reclaimable in
                             guard let docker = RuntimeDiskSection.docker() else { return }
                             vm.pending = .prune(kind: kind, runtime: runtime, command: PruneCommand.make(kind, socketPath: runtime.socketPath, docker: docker),
                                                 reclaimable: reclaimable)
@@ -85,6 +85,14 @@ struct DeveloperAreaContent: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
+    }
+
+    /// Whether the runtime disk section has its answer. The read above runs when the area
+    /// opens, usually before the first snapshot, and again only when the runtimes change: with
+    /// no runtime that never happens, so a snapshot without one is the answer by itself and the
+    /// section does not wait a minute on "Reading…".
+    static func diskRead(read: Bool, hasSnapshot: Bool, runtimes: Int) -> Bool {
+        read || (hasSnapshot && runtimes == 0)
     }
 
     @ViewBuilder private func detail(_ rows: DeveloperAreaRows) -> some View {

@@ -24,6 +24,9 @@ enum SettingsTransfer {
     static let localPrefixes = [
         "NSWindow Frame", "NSSplitView", "NSNavPanel", "NSNavLast", "NSTableView", "NSToolbar", "NSOSPLastRootDirectory",
         "pinnedPanel", "permission.", "firstRun.", "updates.lastCheck", "selfUpdate.lastCheck", "appUpdates.lastCheck", "sightglass.render", "sync.",
+        // Caches, ledgers and "already notified" markers: what this Mac found and announced.
+        "updates.lastReport", "updates.notified", "ai.providerIncidents.posted", "insights.ledger", "insights.notifierLedger", "insights.posted",
+        "menuBarGuide.shown",
     ]
 
     static func isLocal(_ key: String) -> Bool { localPrefixes.contains { key.hasPrefix($0) } }
