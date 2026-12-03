@@ -37,6 +37,19 @@ import Testing
         #expect(!empty.answer(now: t0))
     }
 
+    /// A request that could not be answered does not use up the limit: the one right after
+    /// the first sample is answered.
+    @Test func anUnansweredRequestDoesNotSpendTheLimit() async {
+        let s = await snapshot()
+        let shown = Scripted<Snapshot?>(nil)
+        let responder = LiveSnapshotResponder(exchange: exchange(), version: "1.0") { shown.value }
+        let t0 = Date(timeIntervalSince1970: 2_000_000_000)
+        #expect(!responder.answer(now: t0))
+        shown.value = s
+        #expect(responder.answer(now: t0.addingTimeInterval(0.1)))
+        #expect(!responder.answer(now: t0.addingTimeInterval(0.2)))
+    }
+
     @Test func eachBundleHasItsOwnExchange() {
         let app = LiveSnapshotExchange(bundleIdentifier: "io.github.lvlohammadi.sightglass")
         let copy = LiveSnapshotExchange(bundleIdentifier: "io.github.lvlohammadi.sightglass.perf")

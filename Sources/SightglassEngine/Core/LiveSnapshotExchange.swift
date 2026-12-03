@@ -89,11 +89,14 @@ public final class LiveSnapshotResponder: @unchecked Sendable {
     public func answer(now: Date) -> Bool {
         let allowed: Bool = lock.withLock {
             if let last = lastAnswer, now.timeIntervalSince(last) < minimumGap { return false }
-            lastAnswer = now
             return true
         }
         guard allowed, let snapshot = current() else { return false }
-        return (try? exchange.write(.init(writtenAt: now, appPid: getpid(), appVersion: version, snapshot: snapshot))) != nil
+        // Only an answer that was written counts against the limit: a request before the first
+        // sample, or a write that failed, must not make the next request go unanswered.
+        guard (try? exchange.write(.init(writtenAt: now, appPid: getpid(), appVersion: version, snapshot: snapshot))) != nil else { return false }
+        lock.withLock { lastAnswer = now }
+        return true
     }
 }
 
