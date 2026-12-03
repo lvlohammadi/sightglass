@@ -33,7 +33,10 @@ public struct BandedRanking<Key: Hashable & Sendable>: Sendable {
         var nextBands: [Key: Int] = [:]
         nextBands.reserveCapacity(rows.count)
         for row in rows {
-            let t = scaled(row.value.isFinite ? row.value : 0) / width
+            // log2(0) with a floor of 0 is minus infinity, and a width of 0 divides by zero:
+            // neither converts to a band, so both sit in the lowest one.
+            let raw = scaled(row.value.isFinite ? row.value : 0) / width
+            let t = raw.isFinite ? min(max(raw, -1_000_000), 1_000_000) : -1_000_000
             let fresh = Int(t.rounded(.down))
             if let band = bands[row.key], t >= Double(band) - 0.25, t < Double(band) + 1.25 {
                 nextBands[row.key] = band
@@ -53,7 +56,8 @@ public struct BandedRanking<Key: Hashable & Sendable>: Sendable {
             }
         }
         bands = nextBands
-        previous = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        // A key listed twice keeps its first place instead of stopping the app.
+        previous = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         return order
     }
 }

@@ -427,6 +427,16 @@ final class CountingFiles: FileProbing, @unchecked Sendable {
         #expect(r.order([("a", 0.1), ("b", 1.2), ("c", 0.4)]) == ["b", "c", "a"])
     }
 
+    /// Neither a key listed twice nor a zero value with no floor may stop the app.
+    @Test func aRepeatedKeyAndAZeroWithNoFloorAreOrdered() {
+        var r = BandedRanking<String>(floor: 0.02)
+        #expect(r.order([("a", 0.1), ("b", 1.2), ("a", 0.1)]) == ["b", "a", "a"])
+        #expect(r.order([("a", 0.1), ("b", 1.2), ("a", 0.1)]) == ["b", "a", "a"])
+        var bare = BandedRanking<String>(floor: 0)
+        #expect(bare.order([("idle", 0), ("busy", 1.2)]) == ["busy", "idle"])
+        #expect(bare.order([("idle", 0), ("busy", 1.2)]) == ["busy", "idle"])
+    }
+
     @Test func smallChangesKeepTheOrder() {
         var r = BandedRanking<String>(floor: 0.02)
         _ = r.order([("a", 1.00), ("b", 0.95)])
