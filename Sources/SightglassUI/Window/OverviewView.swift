@@ -15,18 +15,18 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: 18) {
             // Three columns: the six cards make two full rows instead of four and two.
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 165), spacing: 12), count: 3), spacing: 12) {
-                card(String(localized: "CPU"), s?.cpu.loadAverage.first.map { String(format: "load %.2f", $0) } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
+                card(String(localized: "CPU"), s?.cpu.loadAverage.first.map { String(localized: "load \(String(format: "%.2f", $0))") } ?? "", .percent(s?.cpu.total ?? .unavailable("")), nil,
                      model.history.cpuTotal, 1, Tokens.Palette.cpu, .cpu)
                 card(String(localized: "GPU"), s?.gpu.memoryInUseBytes.value.map { Format.bytes($0).text } ?? "", .percent(s?.gpu.utilization ?? .unavailable("")), nil,
                      model.history.gpu, 1, Tokens.Palette.gpu, .cpu)
-                card(String(localized: "Memory"), "pressure \(s?.memory.pressure.value?.rawValue ?? "—")", .percent(s?.memory.usedFraction ?? .unavailable("")),
-                     s?.memory.usedBytes.value.map { "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)" },
+                card(String(localized: "Memory"), String(localized: "pressure \(s?.memory.pressure.value?.rawValue ?? "—")"), .percent(s?.memory.usedFraction ?? .unavailable("")),
+                     s?.memory.usedBytes.value.map { String(localized: "\(Format.bytes($0).text) of \(Format.bytes(s!.memory.totalBytes).text)") },
                      model.history.memoryUsedFraction, 1, Tokens.Palette.memory, .memory)
-                card(String(localized: "Disk"), s?.disk.bootVolume.map { "\(Format.diskBytes($0.shownFreeBytes).text) free" } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), "write",
+                card(String(localized: "Disk"), s?.disk.bootVolume.map { String(localized: "\(Format.diskBytes($0.shownFreeBytes).text) free") } ?? "", .rate(s?.disk.writeBytesPerSecond ?? .unavailable("")), String(localized: "write"),
                      model.history.diskWrite, nil, Tokens.Palette.disk, .disk)
-                card(String(localized: "Network"), s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), "down",
+                card(String(localized: "Network"), s?.network.primaryDisplayName ?? "", .rate(s?.network.downBytesPerSecond ?? .unavailable("")), String(localized: "down"),
                      model.history.networkDown, nil, Tokens.Palette.network, .network)
-                card(String(localized: "Power"), Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), "system",
+                card(String(localized: "Power"), Shown.celsius(s?.thermal.cpuTemperatureCelsius ?? .unavailable("")).inline, .watts(s?.battery.systemPowerWatts ?? .unavailable("")), String(localized: "system"),
                      model.history.systemPowerWatts, nil, Tokens.Palette.power, .power)
             }
             if let note = ResolutionNote.text(model.history, feed: .cpu, points: 120, mode: model.settings.performanceMode) {
@@ -83,7 +83,7 @@ struct OverviewView: View {
             HStack {
                 Text("Using your Mac now").font(Tokens.Typography.h3)
                 Spacer()
-                Segmented(options: [(Slice.owner, "By owner", true), (Slice.worktree, "By worktree", true)], selection: $slice, label: String(localized: "Slice"))
+                Segmented(options: [(Slice.owner, String(localized: "By owner"), true), (Slice.worktree, String(localized: "By worktree"), true)], selection: $slice, label: String(localized: "Slice"))
             }
             .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
             if slice == .owner {
@@ -107,9 +107,9 @@ struct OverviewView: View {
     }
 
     private func coverageText(_ a: Attribution?) -> String {
-        guard let a else { return "Waiting for two process samples" }
-        let busy = a.busyCores.value.map { "\(Format.fixed($0, decimals: 1)) cores busy · " } ?? ""
-        return busy + "\(a.unreadableProcessCount) of \(a.totalProcessCount) processes not readable"
+        guard let a else { return String(localized: "Waiting for two process samples") }
+        let busy = a.busyCores.value.map { String(localized: "\(Format.fixed($0, decimals: 1)) cores busy") + " · " } ?? ""
+        return busy + String(localized: "\(a.unreadableProcessCount) of \(a.totalProcessCount) processes not readable")
     }
 
     private func cores(_ s: Snapshot?) -> some View {
@@ -338,7 +338,7 @@ struct WorktreeTable: View, Equatable {
                             Text(path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                         }
                     }
-                    Text(w.path == nil ? "\(w.processCount) processes" : w.ownerNames.prefix(3).joined(separator: ", "))
+                    Text(w.path == nil ? String(localized: "\(w.processCount) processes") : w.ownerNames.prefix(3).joined(separator: ", "))
                         .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
                     InlineValue(shown: Shown.from(w.cpu, unit: "%") { Format.cpuPercent($0) })
                     Text(Format.bytes(w.memoryBytes).panel.text)
