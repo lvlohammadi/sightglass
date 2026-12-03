@@ -129,13 +129,16 @@ struct VolumeCard: View, Equatable {
                 Image(systemName: volume.isBoot ? "internaldrive" : "externaldrive")
                     .symbolRenderingMode(.hierarchical).foregroundStyle(Tokens.Palette.disk)
                     .font(.system(size: 12, weight: .medium))
-                Text(volume.name).font(Tokens.Typography.h3).lineLimit(1)
+                // A long name gives way: it truncates, and the figures beside it stay whole on one line.
+                Text(volume.name).font(Tokens.Typography.h3).lineLimit(1).truncationMode(.tail)
                 if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
-                Spacer()
+                Spacer(minLength: 6)
                 // Free now, as `df` reports it; the purgeable estimate is its own legend entry below.
                 Text(Format.diskBytes(volume.shownFreeBytes).text).font(Tokens.Typography.h3).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
+                    .lineLimit(1).fixedSize()
                 Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    .lineLimit(1).fixedSize()
             }
             // The meniscus leans a little differently each time the level changes (space is read
             // every 30 s), so it moves with the liquid and the card does not redraw every second.
