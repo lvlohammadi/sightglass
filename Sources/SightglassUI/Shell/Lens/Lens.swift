@@ -109,7 +109,7 @@ struct LensCard: View {
                         // arrives a couple of seconds after the card does.
                         let network = OwnerNetwork.merge([usage], sample: OwnerNetworkFeed.shared.latest).first?.networkBytesPerSecond
                             ?? usage.networkBytesPerSecond
-                        figure(String(localized: "Network"), network.map { Format.rate(bytesPerSecond: $0).text + "/s" })
+                        figure(String(localized: "Network"), network.map { Format.rate(bytesPerSecond: $0).text })
                     }
                 }
                 HourLine(values: summary.hour, recorded: summary.recorded)

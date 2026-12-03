@@ -120,7 +120,7 @@ final class PackagesViewModel {
         self.update = update
         phase = .ready
         // Only measured folders feed the insights; preview data never does.
-        if feed is LivePackagesFeed { DiskHoldingsFeed.record(update.folders) }
+        if feed is LivePackagesFeed { DiskHoldingsFeed.record(update.folders, caches: update.caches) }
     }
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }

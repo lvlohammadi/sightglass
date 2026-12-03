@@ -90,7 +90,7 @@ struct DiskDeveloperSpace: View {
         // In demo the same packages data the Packages area shows; otherwise what was last measured.
         let demo = DemoMode.isOn ? DemoFixtures.packagesUpdate(now: Date()) : nil
         // The live app reads caches and folders only in the Packages area: until it has, each is nil.
-        let parts = Self.reclaimable(caches: demo?.caches ?? model.packages.value?.caches,
+        let parts = Self.reclaimable(caches: demo?.caches ?? model.packages.value?.caches ?? DiskHoldingsFeed.sharedCaches,
                                      folders: demo?.folders ?? (DiskHoldingsFeed.dependenciesMeasuredAt == nil ? nil : DiskHoldingsFeed.dependencyFolders))
         Button(action: open) {
             HStack(spacing: 8) {
