@@ -374,6 +374,9 @@ enum TopText {
 
     static func shortenHome(_ path: String) -> String {
         let home = NSHomeDirectory()
-        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
+        // On a path-component boundary only: another account's "/Users/dev2" is not "~2".
+        guard home.count > 1 else { return path }
+        if path == home { return "~" }
+        return path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
     }
 }

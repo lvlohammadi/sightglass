@@ -199,6 +199,14 @@ import Testing
         #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
         #expect(Format.power(0.0002).text == "<1 mW")
     }
+
+    /// `~` stands for the home folder itself, never for a folder whose name only starts like it.
+    @Test func homeIsShortenedOnAPathComponentBoundary() {
+        let home = NSHomeDirectory()
+        #expect(TopText.shortenHome(home) == "~")
+        #expect(TopText.shortenHome(home + "/code/app") == "~/code/app")
+        #expect(TopText.shortenHome(home + "2/code/app") == home + "2/code/app")
+    }
 }
 
 @Suite struct CaptureCommandTests {
