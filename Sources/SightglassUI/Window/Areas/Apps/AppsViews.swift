@@ -160,6 +160,7 @@ struct ProcessTable: View {
             if vm.processes == nil {
                 QuietNote(text: String(localized: "Measuring processes over two seconds…")).padding(.vertical, 12)
             } else {
+                if vm.processRows.isEmpty { QuietNote(text: String(localized: "No process matches.")).padding(.vertical, 12) }
                 LazyVStack(spacing: 0) {
                     ForEach(vm.processRows.prefix(200)) { p in
                         HStack(spacing: 8) {
