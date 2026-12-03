@@ -217,8 +217,11 @@ struct MemoryTables: RowSource {
     /// Stores hour values for hours completed since the last pass, before roll-up can trim
     /// owners out of them; keeps 31 days. Same steps as `HistoryStore`.
     private mutating func updateHourly(newest: Int64) {
-        let complete = TimeMath.alignDown(newest, Hourly.width)
-        let keep = complete - Hourly.keep
+        // An hour whose last usage interval is still open is not complete yet; it is held back
+        // by one hour at most, as in `HistoryStore`.
+        let newestHour = TimeMath.alignDown(newest, Hourly.width)
+        let complete = max(TimeMath.alignDown(min(newest, pendingUsage.keys.min() ?? newest), Hourly.width), newestHour - Hourly.width)
+        let keep = newestHour - Hourly.keep
         let start = max(hourlyThrough ?? keep, keep)
         if start < complete {
             for (key, descriptor) in descriptors {

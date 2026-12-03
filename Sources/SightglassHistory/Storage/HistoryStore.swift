@@ -796,8 +796,17 @@ public actor HistoryStore: HistoryWriting {
     /// Stores exact hour values for every hour completed since the last pass (at most 31 days
     /// back), before roll-up can trim owners out of coarse intervals; drops those past 31 days.
     private func updateHourly(_ db: Connection, newest: Int64) throws {
-        let complete = TimeMath.alignDown(newest, Hourly.width)
-        let keep = complete - Hourly.keep
+        let newestHour = TimeMath.alignDown(newest, Hourly.width)
+        // An hour is complete once nothing of it is still held in memory: the last usage interval
+        // of an hour stays open until the next sweep, a few seconds into the next hour, and an
+        // hour value written before that would miss it for good.
+        var oldestHeld = newest
+        if let usage = pendingUsage.keys.min() { oldestHeld = min(oldestHeld, usage) }
+        if let vitals = pendingVitals.keys.map(\.t).min() { oldestHeld = min(oldestHeld, vitals) }
+        // Held back by one hour at most: an interval left open for longer (no sweeps at all) does
+        // not stop the hours after it.
+        let complete = max(TimeMath.alignDown(oldestHeld, Hourly.width), newestHour - Hourly.width)
+        let keep = newestHour - Hourly.keep
         let done = Int64(try db.text("SELECT value FROM meta WHERE key = 'hourly_done'") ?? "") ?? keep
         let start = max(done, keep)
         if start < complete {

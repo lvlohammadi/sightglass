@@ -233,6 +233,25 @@ struct StorageTests {
         #expect(try await reader.totals(.cpuTotal, in: everything).sampleCount == 26)
     }
 
+    @Test func anHourValueWaitsForTheHoursLastUsageInterval() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder, tiers: false))
+        func sweep(_ seconds: Double, _ value: Int64) -> UsageSample {
+            UsageSample(time: epoch.addingTimeInterval(seconds), durationNanoseconds: 4_000_000_000,
+                        owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(value)])])
+        }
+        await store.record(sweep(3_594, 3))
+        await store.record(sweep(3_598, 4))   // its 5-second interval stays open until the next sweep
+        await store.record(cpuSample(3_601))  // the vitals are already in the next hour
+        await store.maintain()
+        await store.record(sweep(3_602, 5))
+        await store.flush()
+        await store.maintain()
+        let db = try Connection(path: folder.database.path)
+        let hour = TimeMath.milliseconds(epoch)
+        #expect(try db.integer("SELECT max(sum) FROM hourly WHERE hour = \(hour)") == 7)
+    }
+
     @Test func aCrashKeepsEverythingUpToTheLastFlush() async throws {
         let folder = try TemporaryFolder()
         let store = try HistoryStore(configuration: configuration(folder))
