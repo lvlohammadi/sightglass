@@ -152,7 +152,7 @@ struct ShareMomentButton: View {
             try model.export(format)
             error = nil
         } catch {
-            self.error = String(describing: error)
+            self.error = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
         }
     }
 }

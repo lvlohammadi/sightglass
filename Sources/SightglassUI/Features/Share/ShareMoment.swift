@@ -90,7 +90,7 @@ final class ShareMomentModel {
             moment = try await source.moment(for: range)
             phase = moment == nil ? .noHistory : .ready
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 

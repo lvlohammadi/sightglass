@@ -110,7 +110,7 @@ final class ReceiptModel {
             previous = before.coveredSeconds > 0 ? before : nil
             phase = now.coveredSeconds > 0 ? .ready : .noHistory
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 
