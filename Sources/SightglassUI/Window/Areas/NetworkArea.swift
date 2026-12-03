@@ -149,6 +149,7 @@ struct NetworkConnectionsTable: View {
     var body: some View {
         if let list = connections?.value {
             VStack(alignment: .leading, spacing: 2) {
+                if list.isEmpty { QuietNote(text: String(localized: "No connections right now")) }
                 ForEach(list.prefix(60)) { c in
                     HStack(spacing: 8) {
                         Text(c.app.name).foregroundStyle(Tokens.Palette.text1).frame(width: 150, alignment: .leading).lineLimit(1)
