@@ -62,7 +62,7 @@ struct PowerPanel: View {
                     }
                     let sensors = t?.sensors ?? []
                     if sensors.isEmpty {
-                        QuietNote(text: t?.cpuTemperatureCelsius.reason ?? "Reading the sensors…")
+                        QuietNote(text: t?.cpuTemperatureCelsius.reason ?? String(localized: "Reading the sensors…"))
                     } else {
                         ForEach(sensors) { sensor in
                             HStack(spacing: 10) {
@@ -191,15 +191,16 @@ struct PowerPanel: View {
 
     private func subtitle(_ b: BatteryVitals?, _ t: ThermalVitals?) -> String {
         var parts: [String] = []
-        if let b, b.isPresent { parts.append(b.isOnACPower.value == true ? "On power adapter" : "On battery") }
-        if let p = t?.pressure.value { parts.append("thermal state \(p.rawValue)") }
+        if let b, b.isPresent { parts.append(b.isOnACPower.value == true ? String(localized: "On power adapter") : String(localized: "On battery")) }
+        if let p = t?.pressure.value { parts.append(String(localized: "thermal state \(p.rawValue)")) }
         return parts.joined(separator: " · ")
     }
 
     private func fanText(_ t: ThermalVitals?) -> String {
         switch t?.fans {
         case .measured(let fans), .estimated(let fans):
-            return fans.isEmpty ? "No fans" : "Fans " + fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
+            let speeds = fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ")
+            return fans.isEmpty ? String(localized: "No fans") : String(localized: "Fans \(speeds) rpm")
         default:
             return ""
         }

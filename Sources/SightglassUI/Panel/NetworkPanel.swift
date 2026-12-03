@@ -116,7 +116,7 @@ struct NetworkPanel: View {
 
     private func subtitle(_ n: NetworkVitals?) -> String {
         guard let n else { return "" }
-        return n.primaryDisplayName ?? "Offline"
+        return n.primaryDisplayName ?? String(localized: "Offline")
     }
 
     private func rate(_ arrow: String, _ reading: Reading<Double>?, color: Color?) -> some View {

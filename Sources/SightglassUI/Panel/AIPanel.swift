@@ -63,7 +63,7 @@ struct AIHeader: View {
 
     var subtitle: String {
         switch state {
-        case .idle, .loading: takenAt.map { "Read at \(AIRows.stamp($0, now: Date()))" } ?? "Reading"
+        case .idle, .loading: takenAt.map { String(localized: "Read at \(AIRows.stamp($0, now: Date()))") } ?? String(localized: "Reading")
         case .ready: String(localized: "Live")
         case .stale(let since): String(localized: "Stale since \(AIRows.stamp(since, now: Date()))")
         case .unavailable: String(localized: "Not available")
@@ -219,12 +219,12 @@ struct AIModelsSection: View {
             if report == nil {
                 QuietNote(text: String(localized: "Looking"))
             } else if servers.isEmpty {
-                QuietNote(text: report?.noneFoundReason ?? "No model server running")
+                QuietNote(text: report?.noneFoundReason ?? String(localized: "No model server running"))
             }
             ForEach(servers) { server in
                 ForEach(server.models) { m in row(server, m) }
                 if server.models.isEmpty {
-                    QuietNote(text: "\(server.name): no model")
+                    QuietNote(text: String(localized: "\(server.name): no model"))
                 }
             }
             if let note = feed.actionNote { QuietNote(text: note) }

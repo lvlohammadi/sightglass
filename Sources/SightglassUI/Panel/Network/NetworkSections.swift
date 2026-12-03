@@ -188,7 +188,7 @@ struct NetworkTrafficList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionTitle(title: String(localized: "Who is using it")) {
-                Segmented(options: [(.apps, "Apps", true), (.sites, "Sites", true)], selection: $mode, label: String(localized: "List"))
+                Segmented(options: [(.apps, String(localized: "Apps"), true), (.sites, String(localized: "Sites"), true)], selection: $mode, label: String(localized: "List"))
             }
             if let note = model.tunnelNote, mode == .sites || open != nil {
                 Text("≈ \(note)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)

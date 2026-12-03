@@ -107,8 +107,8 @@ struct DiskPanel: View {
 
     private func subtitle(_ d: DiskVitals?) -> String {
         guard let d, !d.volumes.isEmpty else { return "" }
-        let count = d.volumes.count == 1 ? "1 volume" : "\(d.volumes.count) volumes"
-        return d.bootVolume.map { "\(count) · startup disk \(Format.diskBytes($0.totalBytes).text)" } ?? count
+        let count = d.volumes.count == 1 ? String(localized: "1 volume") : String(localized: "\(d.volumes.count) volumes")
+        return d.bootVolume.map { String(localized: "\(count) · startup disk \(Format.diskBytes($0.totalBytes).text)") } ?? count
     }
 }
 
@@ -131,7 +131,7 @@ struct VolumeCard: View, Equatable {
                     .font(.system(size: 12, weight: .medium))
                 // A long name gives way: it truncates, and the figures beside it stay whole on one line.
                 Text(volume.name).font(Tokens.Typography.h3).lineLimit(1).truncationMode(.tail)
-                if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
+                if !volume.isBoot { Chip(text: String(localized: "external"), style: .outline, height: 18) }
                 Spacer(minLength: 6)
                 // Free now, as `df` reports it; the purgeable estimate is its own legend entry below.
                 Text(Format.diskBytes(volume.shownFreeBytes).text).font(Tokens.Typography.h3).monospacedDigit()
