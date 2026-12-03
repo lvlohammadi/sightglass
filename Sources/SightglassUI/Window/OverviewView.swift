@@ -333,7 +333,7 @@ struct WorktreeTable: View, Equatable {
             ForEach(worktrees) { w in
                 GridRow {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(w.title).font(Tokens.Typography.h3).foregroundStyle(w.path == nil ? Tokens.Palette.text2 : Tokens.Palette.text1)
+                        Text(w.title).font(Tokens.Typography.h3).foregroundStyle(w.path == nil ? Tokens.Palette.text2 : Tokens.Palette.text1).lineLimit(1)
                         if let path = w.path {
                             Text(path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
                         }
