@@ -6,7 +6,11 @@ public struct RecorderConfiguration: Sendable {
     /// The engine's vitals interval in seconds; used as a sample's window when the previous
     /// sample is too far back to measure one.
     public var vitalsInterval: Double
-    /// A silence longer than this (seconds of monotonic time) is recorded as a gap.
+    /// A silence longer than this (seconds of monotonic time) is recorded as a gap. It must stay
+    /// above the engine's slowest cadence: with nothing on screen the Efficient mode reads every
+    /// 10 s and lets each wake-up slip by a quarter (12.5 s), and a 5-second menu bar refresh
+    /// wakes every 5 to 6.25 s. At 5 s every one of those samples was a "stalled" gap whose
+    /// window was cut to `vitalsInterval`, so a quiet Mac recorded a tenth of its time.
     public var gapThreshold: Double
     /// A disagreement between the wall clock and the monotonic clock larger than this
     /// (seconds) is a clock change.
@@ -22,7 +26,7 @@ public struct RecorderConfiguration: Sendable {
     public var usageBucketMilliseconds: Int64 = TierLadder.owners.baseWidthMilliseconds
 
     /// Creates a configuration with defaults matching the engine's 1-second vitals tier.
-    public init(vitalsInterval: Double = 1, gapThreshold: Double = 5, clockChangeTolerance: Double = 2,
+    public init(vitalsInterval: Double = 1, gapThreshold: Double = 20, clockChangeTolerance: Double = 2,
                 maintenanceInterval: Double = 60, spikeLevel: Double = 0.8, spikeRise: Double = 0.4) {
         self.vitalsInterval = vitalsInterval; self.gapThreshold = gapThreshold
         self.clockChangeTolerance = clockChangeTolerance; self.maintenanceInterval = maintenanceInterval
