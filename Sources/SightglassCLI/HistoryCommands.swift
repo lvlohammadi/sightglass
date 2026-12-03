@@ -30,6 +30,17 @@ enum HistoryCLI {
         var database = HistoryConfiguration.defaultFileURL
         var worktree: String??
         var owners: [String] = []
+        /// The options as typed, so one the command does not take can be refused.
+        var given: [String] = []
+    }
+
+    /// The one-line problem when `options` holds an option `command` does not take, or two that
+    /// cannot both apply; nil when they fit. Nothing is accepted and then ignored.
+    static func problem(for command: String, _ options: Options) -> String? {
+        let others = command == "history" ? ["--worktree", "--no-worktree", "--owner"] : ["--step", "--count"]
+        if let extra = options.given.first(where: { others.contains($0) }) { return "\(extra) does not apply to \(command)" }
+        if options.worktree != nil, !options.owners.isEmpty { return "--worktree and --owner cannot be combined" }
+        return nil
     }
 
     static func run(_ argv: [String]) async -> Int32 {
@@ -40,6 +51,7 @@ enum HistoryCLI {
         }
         do {
             let options = try parse(Array(argv.dropFirst()))
+            if let mismatch = problem(for: command, options) { throw UsageError(mismatch) }
             let reader = try open(options.database)
             switch command {
             case "history": try await history(reader, options)
@@ -74,6 +86,7 @@ enum HistoryCLI {
         let iso = ISO8601DateFormatter()
         while i < argv.count {
             let a = argv[i]
+            if a.hasPrefix("-") { options.given.append(a) }
             switch a {
             case "--json": options.json = true
             case "--last":

@@ -27,6 +27,18 @@ import Testing
         #expect(await HistoryCLI.run(["receipt", "--bogus", "x"]) == 64)
     }
 
+    /// An option the other command takes is refused with exit 64, never accepted and ignored.
+    @Test func optionsOfTheOtherCommandAreRefused() async throws {
+        #expect(try HistoryCLI.problem(for: "history", HistoryCLI.parse(["--owner", "Xcode"], now: now)) == "--owner does not apply to history")
+        #expect(try HistoryCLI.problem(for: "history", HistoryCLI.parse(["--no-worktree"], now: now)) != nil)
+        #expect(try HistoryCLI.problem(for: "receipt", HistoryCLI.parse(["--worktree", "/w/api", "--step", "30"], now: now)) == "--step does not apply to receipt")
+        #expect(try HistoryCLI.problem(for: "receipt", HistoryCLI.parse(["--worktree", "/w/api", "--owner", "Xcode"], now: now)) != nil)
+        #expect(try HistoryCLI.problem(for: "history", HistoryCLI.parse(["--last", "2h", "--step", "30", "--count", "3"], now: now)) == nil)
+        #expect(try HistoryCLI.problem(for: "receipt", HistoryCLI.parse(["--owner", "Xcode", "--owner", "swift", "--json"], now: now)) == nil)
+        #expect(await HistoryCLI.run(["history", "--owner", "Xcode"]) == 64)
+        #expect(await HistoryCLI.run(["receipt", "--owner", "Xcode", "--count", "3"]) == 64)
+    }
+
     /// Owner rows plus the remainder add up to the machine's core time (no 92 min under 3 h 41 min).
     @Test func ownerRowsAddUpWithTheRemainder() {
         let rows = HistoryCLI.ownerShares([(name: "Xcode", coreSeconds: 3_600), (name: "Everything else", coreSeconds: 1_920)],
