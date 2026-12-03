@@ -139,8 +139,9 @@ public enum PackagesCLI {
 
     struct DepsOutput: Encodable {
         var report: DependencyReport
-        var totalAllocatedBytes: UInt64
-        var totalExclusiveBytes: UInt64
+        /// Left out when sizes were not measured (`--no-size`): a total that was not taken is not 0.
+        var totalAllocatedBytes: UInt64?
+        var totalExclusiveBytes: UInt64?
         var refusedRoots: [String]
     }
 
@@ -154,7 +155,8 @@ public enum PackagesCLI {
         let total = report.folders.reduce(UInt64(0)) { $0 + ($1.size?.allocatedBytes ?? 0) }
         let exclusive = report.folders.reduce(UInt64(0)) { $0 + ($1.size?.exclusiveBytes.value ?? 0) }
         if o.json {
-            return try printJSON(DepsOutput(report: report, totalAllocatedBytes: total, totalExclusiveBytes: exclusive, refusedRoots: refused))
+            return try printJSON(DepsOutput(report: report, totalAllocatedBytes: o.measure ? total : nil,
+                                            totalExclusiveBytes: o.measure ? exclusive : nil, refusedRoots: refused))
         }
         if isatty(STDERR_FILENO) != 0 { FileHandle.standardError.write(Data("\r\u{1B}[K".utf8)) }
         for line in refused { print("Refused \(line)") }
@@ -217,13 +219,19 @@ public enum PackagesCLI {
         }
         print(table.render())
         let total = PackagesScanner.outermost(caches).reduce(UInt64(0)) { $0 + ($1.size?.allocatedBytes ?? 0) }
-        print("\n\(caches.count) caches, \(Format.diskBytes(total).text) in total. Clean-up commands are shown, never run, by this command.")
+        print("\n" + cachesSummaryLine(count: caches.count, total: o.measure ? total : nil))
         if o.measure {
             print("By ecosystem: " + summary.filter { $0.cacheBytes > 0 }.sorted { $0.cacheBytes > $1.cacheBytes }
                 .map { "\($0.ecosystem.displayName) \(Format.diskBytes($0.cacheBytes).text)" }.joined(separator: ", "))
         }
         if !jobs.isEmpty { print("Running now: " + jobs.map { "\($0.toolID) \($0.action) (pid \($0.pid))" }.joined(separator: ", ")) }
         if let metrics { print(metricsLine(metrics, validation: nil)); if let note = reuseNote(metrics, savedSince: o.savedSince) { print(note) } }
+    }
+
+    /// The line under the caches table. `total` is nil when sizes were not measured, and then no total is named.
+    static func cachesSummaryLine(count: Int, total: UInt64?) -> String {
+        let size = total.map { ", \(Format.diskBytes($0).text) in total" } ?? ", sizes not measured"
+        return "\(count) caches\(size). Clean-up commands are shown, never run, by this command."
     }
 
     // MARK: toolchains
