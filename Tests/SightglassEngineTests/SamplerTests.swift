@@ -222,6 +222,49 @@ let testMachine = MachineInfo(modelIdentifier: "Test1,1", modelName: "Test Mac",
         #expect(first.attribution?.windowStart == nil)
     }
 
+    /// A tick read that fails once drops the baseline: the sweep after it has no busy cores
+    /// rather than the busy cores of two windows next to rows of one.
+    @Test func aFailedTickReadStartsANewBusyCoresWindow() async {
+        struct FlakyCPU: CPUSource {
+            let ticks: Scripted<[CoreTicks]>
+            let failing: Scripted<Bool>
+            var coreKinds: [CoreKind] { [.performance, .efficiency] }
+            func readCoreTicks() throws -> [CoreTicks] {
+                if failing.value { throw SourceError("host_processor_info failed") }
+                return ticks.value
+            }
+            func loadAverage() -> [Double] { [1.5, 1.2, 1.0] }
+        }
+        let failing = Scripted(false)
+        let procs = Scripted([proc(4_242, name: "sightglass", path: "/opt/sightglass", cpu: 1_000_000_000, mem: 40 << 20)])
+        let wall = Scripted<UInt64>(50_000_000)
+        var sources = EngineSources(machine: testMachine)
+        sources.cpu = FlakyCPU(ticks: ticks, failing: failing)
+        sources.processes = StubProcesses(processes: procs, wallClock: wall)
+        let sampler = Sampler(sources: sources, clock: clock, plan: .default)
+        func sweep(user: UInt64, idle: UInt64) async -> Attribution? {
+            clock.advance(2)
+            wall.value += 2_000_000
+            burn(user: user, idle: idle)
+            return await sampler.sampleOnce(feeds: [.processes]).attribution
+        }
+        _ = await sampler.sampleOnce(feeds: [.processes])
+        let steady = await sweep(user: 100, idle: 100)
+        #expect(steady?.busyCores == .measured(0.5))
+
+        failing.value = true
+        let failed = await sweep(user: 100, idle: 100)
+        #expect(failed != nil && failed?.busyCores.isAvailable == false)
+
+        failing.value = false
+        // With the old baseline kept, this read 0.375: 150 busy ticks of 400 over two windows.
+        let after = await sweep(user: 50, idle: 150)
+        #expect(after != nil && after?.busyCores.isAvailable == false)
+        #expect(after?.windowStart == nil)
+        let next = await sweep(user: 100, idle: 100)
+        #expect(next?.busyCores == .measured(0.5))
+    }
+
     @Test func streamDeliversIncreasingSnapshots() async {
         var plan = SamplingPlan.default
         plan.vitalsInterval = 0.02

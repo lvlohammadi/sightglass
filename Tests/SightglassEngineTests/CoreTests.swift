@@ -172,6 +172,11 @@ import Testing
         #expect(Format.duration(seconds: 275_000) == "3 d 4 h")
         #expect(Format.duration(seconds: 125) == "2 m")
         #expect(Format.duration(seconds: 40) == "40 s")
+        // A huge finite value is a very long time, not a trap; what is not a time is a dash.
+        #expect(Format.duration(seconds: 1e300) == Format.duration(seconds: 1e15))
+        #expect(Format.duration(seconds: .greatestFiniteMagnitude).hasSuffix(" h"))
+        #expect(Format.duration(seconds: .infinity) == "—")
+        #expect(Format.duration(seconds: -1) == "—")
     }
 }
 

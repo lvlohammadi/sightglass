@@ -113,8 +113,10 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
         IOReportIterate(delta) { channel in
             guard IOReportChannelGetFormat(channel) == 2 else { return 0 }
             let name = (IOReportChannelGetChannelName(channel) as String?) ?? ""
-            let count = IOReportStateGetCount(channel)
-            var states = [Int64](repeating: 0, count: Int(max(0, count)))
+            // A negative count (a channel that is not a state channel after all) has no states;
+            // a range down to it would trap.
+            let count = max(0, IOReportStateGetCount(channel))
+            var states = [Int64](repeating: 0, count: Int(count))
             for i in 0..<count { states[Int(i)] = IOReportStateGetResidency(channel, i) }
             channels.append((name, states))
             return 0
