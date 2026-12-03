@@ -111,6 +111,7 @@ struct NetworkExplorerRow: View {
                     Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold)).frame(width: 10)
                 }
                 .buttonStyle(.plain).foregroundStyle(Tokens.Palette.text3)
+                .accessibilityLabel(open ? String(localized: "Hide what \(row.name) is made of") : String(localized: "Show what \(row.name) is made of"))
                 if let kind = row.kind {
                     OwnerIcon(owner: Owner(id: OwnerID(kind: kind, key: row.id), name: row.name, bundlePath: row.bundlePath), size: 18)
                 }
