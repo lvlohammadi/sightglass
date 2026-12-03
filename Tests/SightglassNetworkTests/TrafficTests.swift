@@ -31,6 +31,24 @@ import Testing
         #expect(book.count == 2)
     }
 
+    @Test func theFirstHostsLineForAnAddressNamesIt() {
+        // Development names added under the stock entry must not relabel every loopback flow.
+        let book = NameBook()
+        book.loadHosts("""
+        127.0.0.1	localhost
+        127.0.0.1	shop.example.test
+        127.0.0.1	api.example.test
+        ::1	localhost
+        """)
+        #expect(book.name(for: IPAddress("127.0.0.1")!)?.name == "localhost")
+        #expect(SiteResolver(names: book).site(for: meta(remote: "127.0.0.1", interface: "lo0")).label == "localhost")
+        // A name this Mac resolved still replaces an earlier one of the same kind.
+        let a = IPAddress("93.184.216.34")!
+        book.record("old.example", for: a, source: .observedOnThisMac)
+        book.record("new.example", for: a, source: .observedOnThisMac)
+        #expect(book.name(for: a)?.name == "new.example")
+    }
+
     @Test func siteFallsBackToTheAddressAndNeverGuesses() {
         let resolver = SiteResolver(names: NameBook())
         let site = resolver.site(for: meta(remote: "93.184.216.34"))

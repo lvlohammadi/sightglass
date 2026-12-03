@@ -67,12 +67,14 @@ public final class NameBook: Sendable {
     public init() {}
 
     /// Remembers that `name` resolved to `address` here. A flow-reported name beats an observed
-    /// one, which beats the hosts file.
+    /// one, which beats the hosts file. Within the hosts file the first line for an address
+    /// names it, as the system's own lookup of an address does.
     public func record(_ name: String, for address: IPAddress, source: NameSource) {
         let cleaned = name.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         guard !cleaned.isEmpty else { return }
         names.withLock { book in
             if let existing = book[address.unmapped], Self.rank(existing.source) > Self.rank(source) { return }
+            if let existing = book[address.unmapped], existing.source == .hostsFile, source == .hostsFile { return }
             book[address.unmapped] = (cleaned, source)
         }
     }
