@@ -194,6 +194,45 @@ struct StorageTests {
         #expect(try await store.verify().isEmpty)
     }
 
+    @Test func aWriteRolledBackKeepsItsNewSeriesAndOwners() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder))
+        // The series and owner rows are written first; the vitals insert then fails, as it does on
+        // a full disk, and the whole transaction is rolled back.
+        try await store.execute("CREATE TRIGGER refuse BEFORE INSERT ON vitals BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        await store.record(cpuSample(1))
+        await store.record(UsageSample(time: epoch.addingTimeInterval(4), durationNanoseconds: 4_000_000_000,
+                                       owners: [OwnerReading(owner: owner(1), values: [.cpuTime: OwnerValue(7)])]))
+        await store.flush()
+        #expect(await store.lastError != nil)
+        try await store.execute("DROP TRIGGER refuse")
+        await store.flush()
+        #expect(await store.lastError == nil)
+        // The next write brings the samples, and the rows that name them.
+        #expect(try await store.orphanUsageRows() == 0)
+        let reader = try await store.makeReader()
+        #expect(try await reader.totals(.cpuTotal, in: everything).sum == 1_000_000_000)
+        let owners = try await reader.ownerTotals(.cpuTime, in: everything, limit: 5)
+        #expect(owners.owners.first?.owner?.name == "Owner 1")
+        #expect(owners.total == 7)
+    }
+
+    @Test func aClockSetBackDoesNotWriteEverySampleOnItsOwn() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder))
+        for second in 0..<20 { await store.record(cpuSample(Double(second))) }
+        // The clock is set back ten minutes. The first sample after it is written at once with
+        // what was held; the next ones wait for the flush interval (5 s) like any others.
+        for second in 0..<3 { await store.record(cpuSample(Double(second) - 600)) }
+        let reader = try await store.makeReader()
+        let earlier = DateInterval(start: epoch.addingTimeInterval(-600), duration: 60)
+        #expect(try await reader.totals(.cpuTotal, in: earlier).sampleCount == 1)
+        for second in 3..<6 { await store.record(cpuSample(Double(second) - 600)) }
+        #expect(try await reader.totals(.cpuTotal, in: earlier).sampleCount == 6)
+        await store.flush()
+        #expect(try await reader.totals(.cpuTotal, in: everything).sampleCount == 26)
+    }
+
     @Test func aCrashKeepsEverythingUpToTheLastFlush() async throws {
         let folder = try TemporaryFolder()
         let store = try HistoryStore(configuration: configuration(folder))
@@ -414,5 +453,20 @@ struct StorageTests {
         var detail = ""
         while try plan.step() { detail += (plan.text(3) ?? "") + "\n" }
         #expect(detail.contains("owners_by_kind_seen"), "plan: \(detail)")
+    }
+
+    /// A file found damaged while running is replaced by a fresh one, which needs the index too.
+    @Test func aFileReplacedWhileRunningHasTheIndex() async throws {
+        let folder = try TemporaryFolder()
+        let config = configuration(folder, tiers: false)
+        let store = try HistoryStore(configuration: config)
+        await store.record(VitalsSample(time: epoch, durationNanoseconds: 1_000_000_000, values: [SeriesValue(.cpuTotal, 1)]))
+        await store.flush()
+        await store.injectWriteError(HistoryDatabaseError(code: 11, message: "database disk image is malformed"))
+        await store.record(VitalsSample(time: epoch.addingTimeInterval(1), durationNanoseconds: 1_000_000_000, values: [SeriesValue(.cpuTotal, 1)]))
+        await store.flush()
+        #expect(await store.runtimeRecoveries == 1)
+        let db = try Connection(path: config.fileURL.path)
+        #expect(try db.text("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'owners_by_kind_seen'") == "owners_by_kind_seen")
     }
 }

@@ -124,6 +124,26 @@ struct RecorderTests {
         #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 35)
     }
 
+    @Test func theQuietCadenceOfTenSecondsIsNotAStall() async throws {
+        // Efficient mode with nothing on screen: one snapshot every 10 s, up to 12.5 s with the
+        // timer's tolerance. Every second of it is recorded and nothing is a gap.
+        let clock = FakeClock()
+        let memory = InMemoryHistory()
+        let recorder = HistoryRecorder(writer: memory, clock: clock)
+        for index in 0..<30 {
+            clock.advance(index % 2 == 0 ? 10 : 12.5)
+            await recorder.ingest(snapshot(cpu: 0.25))
+        }
+        await recorder.stop()
+        #expect(await memory.gaps(in: everything).isEmpty)
+        let totals = try await memory.totals(.cpuTotal, in: everything)
+        #expect(totals.sampleCount == 30)
+        // The first sample has no window to measure (one nominal second); the other 29 cover
+        // 14 windows of 10 s and 15 of 12.5 s.
+        #expect(totals.coveredSeconds == 1 + 14 * 10 + 15 * 12.5)
+        #expect(totals.average == 2.75)
+    }
+
     @Test func thermalLaunchAndSpikeMarkers() async throws {
         let clock = FakeClock()
         let memory = InMemoryHistory()

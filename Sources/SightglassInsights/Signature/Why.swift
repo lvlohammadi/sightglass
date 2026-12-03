@@ -184,8 +184,10 @@ public enum Why {
                                  evidence: Evidence(range: w, series: [SeriesDescriptor.cpuTemperature.key, SeriesDescriptor.thermalPressure.key]))
         chain.links.append(tempLink)
         guard hottest >= s.hotCelsius || state >= 1 else {
+            // A thermal state that was not recorded is unknown, not nominal.
+            let thermalText = pressure.sampleCount > 0 ? " and the thermal state stayed nominal" : "; the thermal state was not recorded"
             chain.stop = ChainStop(kind: .noProblem,
-                                   text: "Not hot: the CPU reached \(facts[1].text) at most and the thermal state stayed nominal.",
+                                   text: "Not hot: the CPU reached \(facts[1].text) at most\(thermalText).",
                                    facts: facts)
             return chain
         }
@@ -264,9 +266,10 @@ public enum Why {
         var facts = [Fact("busy CPU", busyShare, .fraction, range: w)]
         if thermal.sampleCount > 0 { facts.append(Fact("highest thermal level", thermal.peak ?? 0, .level, range: w)) }
         let pressureText = pressure.points.isEmpty ? "memory pressure not recorded" : "memory pressure normal"
+        let thermalText = thermal.sampleCount > 0 ? "no throttling" : "thermal state not recorded"
         chain.stop = ChainStop(kind: .noProblem,
                                text: "No measured cause in the last \(Format.duration(seconds: w.duration)): CPU \(facts[0].text) busy, "
-                                   + "\(pressureText), no throttling.",
+                                   + "\(pressureText), \(thermalText).",
                                facts: facts)
         return chain
     }

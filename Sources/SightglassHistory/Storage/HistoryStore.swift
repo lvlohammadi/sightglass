@@ -386,6 +386,9 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: configuration.fileURL.path)
         try Self.configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
+        // As when opening: without it the fresh file has no index for the minute's look-up of
+        // stale process instances until the next launch.
+        try Schema.ensureIndexes(connection)
         _ = try Self.reconcileWidths(connection, configuration)
         db = connection
         runtimeRecoveries += 1
@@ -544,6 +547,9 @@ public actor HistoryStore: HistoryWriting {
         let interval = Int64(configuration.flushIntervalSeconds * 1_000)
         if time - last >= interval || time < last - interval {
             flushPending(force: false)
+            // Counted from this sample, not from the newest one ever stored: after the clock is
+            // set back, every sample lies before the newest and each would be written on its own.
+            lastFlushMs = time
         }
     }
 
@@ -601,37 +607,50 @@ public actor HistoryStore: HistoryWriting {
         let closedIntervals = pendingUsage.keys.filter { force || $0 + base <= (newestUsageMs ?? .min) }.sorted()
         guard !pendingVitals.isEmpty || !closedIntervals.isEmpty || !pendingGaps.isEmpty || !pendingMarkers.isEmpty
             || !unsavedOwners.isEmpty || !unsavedSeries.isEmpty else { return }
-        try db.transaction {
-            try saveRegistry(db)
-            let upsert = try db.statement(Self.upsertVitals)
-            for (key, b) in pendingVitals {
-                try bindVitals(upsert, series: key.series, level: 0, t: key.t, b).run()
-            }
-            for t in closedIntervals {
-                for key in UsageKey.all {
-                    guard let slots = Rollup.close(pendingUsage[t] ?? [], key: key, topN: configuration.topOwners) else { continue }
-                    try replaceUsage(db, key: key, level: 0, t: t, adding: slots)
+        // `saveRegistry` forgets what it has written; when the transaction is rolled back those
+        // rows are not in the file, so they are marked unsaved again. Without this a write that
+        // failed once (a full disk) left its new series and owners without a row for good: the
+        // reader could not find the series or name the owner.
+        let registrySeries = unsavedSeries
+        var registryOwners = unsavedOwners
+        do {
+            try db.transaction {
+                try saveRegistry(db)
+                let upsert = try db.statement(Self.upsertVitals)
+                for (key, b) in pendingVitals {
+                    try bindVitals(upsert, series: key.series, level: 0, t: key.t, b).run()
+                }
+                for t in closedIntervals {
+                    for key in UsageKey.all {
+                        guard let slots = Rollup.close(pendingUsage[t] ?? [], key: key, topN: configuration.topOwners) else { continue }
+                        try replaceUsage(db, key: key, level: 0, t: t, adding: slots)
+                    }
+                }
+                let gap = try db.statement("INSERT OR IGNORE INTO gaps(start, \"end\", reason) VALUES (?, ?, ?)")
+                for g in pendingGaps {
+                    gap.bind(1, TimeMath.milliseconds(g.start)).bind(2, TimeMath.milliseconds(g.end)).bind(3, g.reason.rawValue)
+                    try gap.run()
+                }
+                let marker = try db.statement("INSERT INTO markers(t, kind, series, owner, value, detail) VALUES (?, ?, ?, ?, ?, ?)")
+                for m in pendingMarkers {
+                    let owner = m.owner.map { slot(for: $0, at: TimeMath.milliseconds(m.time)) }
+                    marker.bind(1, TimeMath.milliseconds(m.time)).bind(2, m.kind.rawValue).bind(3, m.series?.rawValue)
+                        .bind(4, owner).bind(5, m.value).bind(6, m.detail)
+                    try marker.run()
+                }
+                // Owners named only by markers are saved too.
+                registryOwners.formUnion(unsavedOwners)
+                try saveRegistry(db)
+                if let newestMs {
+                    let meta = try db.statement("INSERT INTO meta(key, value) VALUES ('newest', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+                    meta.bind(1, String(newestMs))
+                    try meta.run()
                 }
             }
-            let gap = try db.statement("INSERT OR IGNORE INTO gaps(start, \"end\", reason) VALUES (?, ?, ?)")
-            for g in pendingGaps {
-                gap.bind(1, TimeMath.milliseconds(g.start)).bind(2, TimeMath.milliseconds(g.end)).bind(3, g.reason.rawValue)
-                try gap.run()
-            }
-            let marker = try db.statement("INSERT INTO markers(t, kind, series, owner, value, detail) VALUES (?, ?, ?, ?, ?, ?)")
-            for m in pendingMarkers {
-                let owner = m.owner.map { slot(for: $0, at: TimeMath.milliseconds(m.time)) }
-                marker.bind(1, TimeMath.milliseconds(m.time)).bind(2, m.kind.rawValue).bind(3, m.series?.rawValue)
-                    .bind(4, owner).bind(5, m.value).bind(6, m.detail)
-                try marker.run()
-            }
-            // Owners named only by markers are saved too.
-            try saveRegistry(db)
-            if let newestMs {
-                let meta = try db.statement("INSERT INTO meta(key, value) VALUES ('newest', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-                meta.bind(1, String(newestMs))
-                try meta.run()
-            }
+        } catch {
+            unsavedSeries.formUnion(registrySeries)
+            unsavedOwners.formUnion(registryOwners)
+            throw error
         }
         pendingVitals.removeAll(keepingCapacity: true)
         for t in closedIntervals { pendingUsage[t] = nil }

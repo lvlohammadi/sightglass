@@ -83,6 +83,23 @@ import SightglassHistory
         #expect(chain.stop?.text == "No measured cause in the last 10 m: CPU 10% busy, memory pressure normal, no throttling.")
     }
 
+    @Test func anUnrecordedThermalStateIsNotCalledNominal() async throws {
+        // Temperature and CPU were recorded, the thermal state was not: unknown, never "nominal".
+        var s = Synth()
+        s.series(from: epoch, seconds: 600, every: 5) { _ in
+            [Synth.gauge(.cpuTemperature, 55), Synth.gauge(.memoryPressure, 0), Synth.counter(.cpuTotal, rate: 1.1, seconds: 5)]
+        }
+        let hot = try await ask(.hot, s, now: at(10))
+        #expect(hot.stop?.kind == .noProblem)
+        #expect(hot.stop?.text == "Not hot: the CPU reached 55 °C at most; the thermal state was not recorded.")
+        #expect(hot.stop?.facts.contains { $0.label == "highest thermal level" } == false)
+        let slow = try await ask(.slow, s, now: at(10))
+        #expect(slow.stop?.text == "No measured cause in the last 10 m: CPU 10% busy, memory pressure normal, thermal state not recorded.")
+        // Recorded and nominal, it is said as before.
+        let cool = try await ask(.hot, heat(celsius: 55, fans: nil, owners: [(spotify, 0.1)]), now: at(10))
+        #expect(cool.stop?.text == "Not hot: the CPU reached 55 °C at most and the thermal state stayed nominal.")
+    }
+
     @Test func slowWithSaturatedCPU() async throws {
         var s = Synth()
         s.series(from: epoch, seconds: 600, every: 5) { _ in [Synth.gauge(.memoryPressure, 0), Synth.counter(.cpuTotal, rate: 9.9, seconds: 5)] }
