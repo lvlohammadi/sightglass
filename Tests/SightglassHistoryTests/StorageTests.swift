@@ -217,6 +217,22 @@ struct StorageTests {
         #expect(owners.total == 7)
     }
 
+    @Test func aClockSetBackDoesNotWriteEverySampleOnItsOwn() async throws {
+        let folder = try TemporaryFolder()
+        let store = try HistoryStore(configuration: configuration(folder))
+        for second in 0..<20 { await store.record(cpuSample(Double(second))) }
+        // The clock is set back ten minutes. The first sample after it is written at once with
+        // what was held; the next ones wait for the flush interval (5 s) like any others.
+        for second in 0..<3 { await store.record(cpuSample(Double(second) - 600)) }
+        let reader = try await store.makeReader()
+        let earlier = DateInterval(start: epoch.addingTimeInterval(-600), duration: 60)
+        #expect(try await reader.totals(.cpuTotal, in: earlier).sampleCount == 1)
+        for second in 3..<6 { await store.record(cpuSample(Double(second) - 600)) }
+        #expect(try await reader.totals(.cpuTotal, in: earlier).sampleCount == 6)
+        await store.flush()
+        #expect(try await reader.totals(.cpuTotal, in: everything).sampleCount == 26)
+    }
+
     @Test func aCrashKeepsEverythingUpToTheLastFlush() async throws {
         let folder = try TemporaryFolder()
         let store = try HistoryStore(configuration: configuration(folder))

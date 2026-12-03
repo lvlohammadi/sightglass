@@ -544,6 +544,9 @@ public actor HistoryStore: HistoryWriting {
         let interval = Int64(configuration.flushIntervalSeconds * 1_000)
         if time - last >= interval || time < last - interval {
             flushPending(force: false)
+            // Counted from this sample, not from the newest one ever stored: after the clock is
+            // set back, every sample lies before the newest and each would be written on its own.
+            lastFlushMs = time
         }
     }
 
