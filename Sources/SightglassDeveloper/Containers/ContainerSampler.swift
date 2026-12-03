@@ -241,6 +241,7 @@ public final class ContainerSampler: Sendable {
         var previous: [String: Previous] = [:]
         var inspected: [String: Inspected] = [:]
         var meta: [String: Meta] = [:]
+        var seenByEndpoint: [String: Set<String>] = [:]
     }
 
     private let state = Mutex(State())
@@ -287,8 +288,12 @@ public final class ContainerSampler: Sendable {
             runtime.containers.append(read(summary, client: client, now: now))
         }
         state.withLock { s in
-            s.previous = s.previous.filter { live.contains($0.key) }
-            s.inspected = s.inspected.filter { live.contains($0.key) }
+            let gone = (s.seenByEndpoint[endpoint.resolvedPath] ?? []).subtracting(live)
+            for id in gone {
+                s.previous[id] = nil
+                s.inspected[id] = nil
+            }
+            s.seenByEndpoint[endpoint.resolvedPath] = live
         }
         return runtime
     }
