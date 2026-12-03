@@ -82,6 +82,16 @@ import Testing
         #expect(h.count <= 301)
     }
 
+    @Test func anUnknownRemainderDoesNotDropTheOwnersBeyondTheKeptOnes() throws {
+        var h = OwnerHistory()
+        // 14 owners, two more than a frame keeps by name; the remainder's power is not known.
+        let cpus = (1...14).map { ("O\($0)", Double($0)) }
+        h.record(attribution(cpus, remainder: 1), at: t0)
+        let w = h.window(.energy, length: 60, end: t0.addingTimeInterval(60), buckets: 6)
+        // Every owner's power is in the total (2 W per unit of CPU in this fixture): 2 × (1 + … + 14).
+        #expect(abs(try #require(w.total[0]) - 210) < 1e-9)
+    }
+
     @Test func unknownCPUIsNotCountedAsZero() {
         var h = OwnerHistory()
         var a = attribution([("A", 1)])

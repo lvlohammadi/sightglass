@@ -119,9 +119,10 @@ public struct OwnerHistory: Sendable {
             rest.energyWatts = (rest.energyWatts ?? 0) + (o.energyWatts.value ?? 0)
         }
         if let r = attribution.remainder {
-            rest.cpu = r.cpu.value.map { (rest.cpu ?? 0) + $0 }
+            // An unknown remainder leaves out only itself: the owners summed above were measured.
+            if let c = r.cpu.value { rest.cpu = (rest.cpu ?? 0) + c }
             if let m = r.memoryBytes.value { rest.memoryBytes += Double(m) }
-            rest.energyWatts = r.energyWatts.value.map { (rest.energyWatts ?? 0) + $0 }
+            if let e = r.energyWatts.value { rest.energyWatts = (rest.energyWatts ?? 0) + e }
         }
         // Times only move forward: a clock set back starts a fresh history rather than
         // interleaving two timelines.
