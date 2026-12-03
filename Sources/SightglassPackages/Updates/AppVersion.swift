@@ -4,7 +4,8 @@ import Foundation
 ///
 /// A version is split into numbers and words ("2.10.1b3" → 2, 10, 1, b, 3). Numbers compare by
 /// value, so 2.10 is newer than 2.9. Words that mark a pre-release (dev, alpha, a, beta, b, pre,
-/// preview, rc) sort below the release they lead to, so 1.0 beta 2 is older than 1.0. Missing
+/// preview, rc) sort below the release they lead to, so 1.0 beta 2 is older than 1.0. A single "a"
+/// or "b" marks one only when a number follows it (1.2b3); 1.2b is a revision of 1.2, and newer. Missing
 /// trailing parts count as zero, so 1.0 and 1.0.0 are equal. A version that carries a build after a
 /// comma or in parentheses (Homebrew's "1.2.3,456", "1.2 (456)") compares the build only when the
 /// versions before it are equal.
@@ -80,6 +81,16 @@ public enum AppVersion {
 
     static func rank(_ word: String) -> Int? { preRelease.firstIndex(of: word) }
 
+    /// The pre-release rank of the word at `index`; nil when it is not a pre-release word. A single
+    /// "a" or "b" is alpha or beta only with a number after it ("1.2b3"): "1.2b" is a revision letter.
+    static func rank(_ tokens: [Token], at index: Int) -> Int? {
+        guard index < tokens.count, case .word(let word) = tokens[index] else { return nil }
+        if word == "a" || word == "b" {
+            guard index + 1 < tokens.count, case .number = tokens[index + 1] else { return nil }
+        }
+        return rank(word)
+    }
+
     static func compareTokens(_ a: [Token], _ b: [Token]) -> ComparisonResult {
         let count = max(a.count, b.count)
         for i in 0..<count {
@@ -89,12 +100,12 @@ public enum AppVersion {
             case (.number(let m)?, .number(let n)?):
                 if m != n { return m < n ? .orderedAscending : .orderedDescending }
             case (.word(let m)?, .word(let n)?):
-                if m == n { continue }
-                switch (rank(m), rank(n)) {
+                // The ranks are compared for equal words too: "b" is a beta in 1.2b3 and a revision in 1.2b.
+                switch (rank(a, at: i), rank(b, at: i)) {
                 case (let r?, let s?): if r != s { return r < s ? .orderedAscending : .orderedDescending }
                 case (_?, nil): return .orderedAscending   // a pre-release word is older than any other word
                 case (nil, _?): return .orderedDescending
-                case (nil, nil): return m < n ? .orderedAscending : .orderedDescending
+                case (nil, nil): if m != n { return m < n ? .orderedAscending : .orderedDescending }
                 }
             case (.number?, .word(let w)?):
                 // 1.0.1 against 1.0.beta: the number is newer; against a non-pre-release word, too.
@@ -106,11 +117,11 @@ public enum AppVersion {
                 if n != 0 { return .orderedDescending }
             case (nil, .number(let n)?):
                 if n != 0 { return .orderedAscending }
-            case (.word(let w)?, nil):
+            case (.word?, nil):
                 // 1.0beta against 1.0: the pre-release is older; any other suffix ("1.0a" as a revision) is newer.
-                return rank(w) != nil ? .orderedAscending : .orderedDescending
-            case (nil, .word(let w)?):
-                return rank(w) != nil ? .orderedDescending : .orderedAscending
+                return rank(a, at: i) != nil ? .orderedAscending : .orderedDescending
+            case (nil, .word?):
+                return rank(b, at: i) != nil ? .orderedDescending : .orderedAscending
             case (nil, nil):
                 return .orderedSame
             }
