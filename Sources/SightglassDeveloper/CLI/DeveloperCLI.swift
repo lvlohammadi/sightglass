@@ -78,8 +78,13 @@ public enum DeveloperCLI {
                 case "--folder":
                     let path = try value(a)
                     if let problem = CLIUsage.folderProblem(a, path) { throw Problem(message: problem) }
-                    o.folders.append(path)
-                case "--exclude": o.excluded.append(Paths.real(try value(a)))
+                    // Stored as validated: "~/x" is not a folder name the scan can open.
+                    o.folders.append((path as NSString).expandingTildeInPath)
+                case "--exclude":
+                    let path = try value(a)
+                    // An empty folder would contain every path and hide every worktree.
+                    guard !path.isEmpty else { throw Problem(message: "--exclude needs a folder, got an empty value") }
+                    o.excluded.append(Paths.real((path as NSString).expandingTildeInPath))
                 case "--duration":
                     let text = try value(a)
                     guard let d = Double(text), d >= 1, d <= 3600 else {
