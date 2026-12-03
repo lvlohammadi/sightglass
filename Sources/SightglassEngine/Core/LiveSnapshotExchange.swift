@@ -52,9 +52,11 @@ public struct LiveSnapshotExchange: Sendable {
         let fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
         let written = data.withUnsafeBytes { pwrite(fd, $0.baseAddress, $0.count, 0) }
+        // A short write that is not an error leaves no code of its own.
+        let writeCode = written < 0 ? errno : EIO
         close(fd)
         guard written == data.count, rename(temporary, fileURL.path) == 0 else {
-            let code = errno
+            let code = written == data.count ? errno : writeCode
             unlink(temporary)
             throw POSIXError(.init(rawValue: code) ?? .EIO)
         }

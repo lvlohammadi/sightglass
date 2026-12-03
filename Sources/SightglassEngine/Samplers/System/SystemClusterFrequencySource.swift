@@ -99,7 +99,7 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
         guard let subscription, let subscribed, let current = IOReportCreateSamples(subscription, subscribed, nil) else {
             return (.unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)), .unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)))
         }
-        let before = lock.withLock {
+        let before: (sample: CFDictionary, time: UInt64)? = lock.withLock {
             defer { previous = (current, now) }
             return previous
         }
