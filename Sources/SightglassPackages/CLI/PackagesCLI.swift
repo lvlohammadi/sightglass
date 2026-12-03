@@ -126,7 +126,8 @@ public enum PackagesCLI {
             case "updates": try await updates(options)
             default: try await toolchains(scanner, options)
             }
-            if options.measure { try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // `updates` measures nothing: saving after it would write the empty set of `--refresh` over the saved sizes.
+            if options.measure, ["deps", "caches", "toolchains"].contains(options.command) { try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try await scanner.sizeScanner.cache.save(to: cacheURL) }
             return 0
         } catch {
