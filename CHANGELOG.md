@@ -17,6 +17,14 @@ Built and checked on a Mac (M3 Pro, macOS 27.2.1): `swift build` with no warning
 test suite passing, and the String Catalog complete. Own cost was not re-measured; the 1.0.2
 figures stand.
 
+### Measured
+
+- **Verifier, load phase** (30 rounds, 2026-12-04 14:50–15:28, a Mac in use, load 3.6 at the
+  start and 11.5 at the end): the two checks that failed at 1.0.3 for missing values pass:
+  the memory child's footprint 30 of 30, loopback per app 29 of 30. The efficiency cores'
+  frequency was inside ±5% in 25 of 30 rounds (27 needed). The history checks were not run
+  in this pass (no recording copy).
+
 ### Fixed
 
 - **Settings are kept across updates, downgrades and reinstalls.** A stored setting was read
