@@ -74,9 +74,20 @@ extension Verifier {
         // among the three largest (it holds 1 GiB); counting it twice gave it more rounds than there are.
         var pids = byFootprint.sorted { $0.bytes > $1.bytes }.map(\.pid).filter { $0 != load?.memoryPid }.prefix(3).map { $0 }
         if let m = load?.memoryPid { pids.append(m) }
+        // `top` lists at most 500 processes, by CPU; on a Mac with more, the idle memory child can
+        // be left out. Its row then comes from the same listing sorted by memory, read right after.
+        var memoryRow: JSONValue?
+        if let m = load?.memoryPid, !rows.contains(where: { $0["pid"].double == Double(m) }) {
+            let byMemory = sh(options.sightglass, "top", "--sample", "--processes", "--json", "--count", "500", "--by", "memory", "--interval", "0.5")
+            memoryRow = JSONValue.parse(byMemory.output)?.array.first { $0["pid"].double == Double(m) }
+            if let owner = memoryRow?["owner"].string { ownerOfPid[m] = owner }
+        }
         for pid in pids {
             let f = Footprint.parse(sh("/usr/bin/footprint", "-p", String(pid)).output)
-            let sgBytes = rows.first { $0["pid"].double == Double(pid) }?["footprintBytes"].double
+            let sgBytes = (rows.first { $0["pid"].double == Double(pid) } ?? (pid == load?.memoryPid ? memoryRow : nil))?["footprintBytes"].double
+            if pid == load?.memoryPid, sgBytes == nil || f == nil {
+                note("memory child \(pid): sightglass \(sgBytes.map { String($0) } ?? "none") (in rows: \(rows.contains { $0["pid"].double == Double(pid) }), by memory: \(memoryRow != nil)), footprint \(f.map { String($0) } ?? "none"); \(rows.count) rows")
+            }
             add(Observation(pid == load?.memoryPid ? "process footprintBytes (memory child)" : "process footprintBytes (3 largest)",
                             reference: "footprint -p (read after)", unit: .bytes, sightglass: sgBytes, ref: f,
                             tolerance: max((f ?? 0) * 0.05, 1_048_576), toleranceText: "±5% (PRD §9)"))

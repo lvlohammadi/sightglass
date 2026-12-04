@@ -24,8 +24,9 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
     private let start = DeveloperPreviewData.now
 
     @Test func aFeedThatStopsUpdatingIsMarkedStaleFromItsOwnTick() async throws {
-        // One update, then the feed only reports, a minute on, that it has nothing new.
-        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(Date().addingTimeInterval(60))]))
+        // One update, then the feed only reports, long after, that it has nothing new. Far ahead, not
+        // a minute on: on a busy runner the events can reach the model more than a minute after this line.
+        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(.distantFuture)]))
         vm.activate()
         // The feed's events reach the model on the main actor, which other tests can hold for many
         // seconds on a busy runner; the rule itself is checked without that wait below.

@@ -7,12 +7,29 @@ version being released into the release notes.
 
 ## [Unreleased]
 
-Built and checked on a Mac (M3 Pro, macOS 27.2.1): `swift build` with no warnings, 1,438
+## [1.0.3] - 2026-12-04
+
+A Developer release: remove a worktree from the panel, Settings › Developer, richer worktree,
+build and agent rows, and fixes found by checking every panel and command on a Mac.
+
+Built and checked on a Mac (M3 Pro, macOS 27.2.1): `swift build` with no warnings, 1,439
 tests passing, the String Catalog complete, every panel rendered (window-framed images drawn
 without glass, as Screen Recording was not granted), the command-line tool run against real
 data, and worktree removal run on a throwaway repository with the confirmation card's exact
 command lines. The verifier result is under Measured. Own cost was not measured: the Mac was
 busy for the whole session, so the 1.0.2 figures stand.
+
+### Measured
+
+- **Accuracy**: one full run of `sightglass-verify` (default rounds), 2026-12-04 09:42–10:57,
+  on a Mac in use (load 6.6 at the start, 2.4 at the end), the measured copy recording its own
+  history file: **270 of 273 checks pass**, as at 1.0.2. Failing, all under load:
+  `cpu.efficiencyFrequencyHz` (17 of 23 rounds inside ±5%), `process footprintBytes (memory
+  child)` (23 of 30) and the loopback rate of the app holding the load child (21 of 30). In the
+  last two, every round that was compared is inside the tolerance (worst +0.1 MiB and
+  +27 KB/s); the others are rounds without one of the two values, which the verifier now
+  notes. The checks that failed at 1.0.2 (GPU utilisation, recorded core-seconds) pass.
+- **Own cost**: not re-measured; the 1.0.2 figures stand.
 
 ### Added
 

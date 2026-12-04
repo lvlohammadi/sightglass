@@ -4,7 +4,7 @@
 class Sightglass < Formula
   desc "Menu bar system monitor that shows what is using your Mac, and why"
   homepage "https://github.com/lvlohammadi/sightglass"
-  url "https://github.com/lvlohammadi/sightglass/archive/refs/tags/v1.0.2.tar.gz"
+  url "https://github.com/lvlohammadi/sightglass/archive/refs/tags/v1.0.3.tar.gz"
   sha256 "d142d7b8cd818a7de929aa5139b4af19e644e34a246b7a24b16c4d1254977acd"
   license "MIT"
   head "https://github.com/lvlohammadi/sightglass.git", branch: "main"

@@ -100,7 +100,8 @@ extension Verifier {
         let lo = placements.compactMap { p in recorder.interfaceRateRange("lo0", from: p.start, to: p.end, received: true) }
         guard let low = lo.map(\.lowerBound).min(), let high = lo.map(\.upperBound).max() else { return }
         // Rows carry the app (owner) name, not pids; the child's owner comes from this round's process sweep.
-        let owner = ownerOfPid[child]
+        // The child may be left out of that sweep (500 rows by CPU); it belongs to the same app as this tool.
+        let owner = ownerOfPid[child] ?? ownerOfPid[getpid()]
         let row = rows.first { owner != nil && $0["app"]["name"].string == owner }
         let down = row?["rate"]["rxBytesPerSecond"].double
         add(Observation("net apps: loopback receive rate of the app holding the load child", reference: "lo0 interface counter over the command's span (bracket)",
