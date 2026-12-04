@@ -52,14 +52,13 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
         #expect(since == at)
     }
 
-    @Test func aTickSoonAfterAnUpdateLeavesTheValuesCurrent() async throws {
-        // The tick is five seconds after the update as the model received it, however late that is.
-        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update)], ends: true))
-        vm.activate()
-        await vm.task?.value
-        vm.feedIsIdle(at: Date().addingTimeInterval(5))
+    @Test func aTickSoonAfterAnUpdateLeavesTheValuesCurrent() {
+        // Times given, not read from the clock: on a busy runner the test can resume a minute
+        // after the model handled an event.
+        let vm = DeveloperViewModel(feed: PreviewDeveloperFeed(nil))
+        vm.receive(update, at: start)
+        vm.feedIsIdle(at: start.addingTimeInterval(5))
         #expect(vm.phase == .ready)
-        vm.deactivate()
     }
 
     @Test func staleComesAfterTenSecondsWithoutAnUpdate() {
