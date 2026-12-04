@@ -7,9 +7,12 @@ version being released into the release notes.
 
 ## [Unreleased]
 
-Not yet built, tested or measured: this section was written with the changes, on a machine
-without a Swift toolchain. No figure is claimed until `swift test`, the renders and the
-verifier have run on a Mac.
+Built and checked on a Mac (M3 Pro, macOS 27.2.1): `swift build` with no warnings, 1,438
+tests passing, the String Catalog complete, every panel rendered (window-framed images drawn
+without glass, as Screen Recording was not granted), the command-line tool run against real
+data, and worktree removal run on a throwaway repository with the confirmation card's exact
+command lines. The verifier result is under Measured. Own cost was not measured: the Mac was
+busy for the whole session, so the 1.0.2 figures stand.
 
 ### Added
 
@@ -65,6 +68,9 @@ verifier have run on a Mac.
   panel's decision. The subtitle and the Overview note say "1 agent", not "1 agents".
 - **Insights.** A rule that cannot judge names the reading in words ("No free disk space
   recorded in the range"), not its series key ("disk.available").
+- **Package tools.** A tool's output could be left unread when many tools ran at once: each
+  pipe is now read on a thread of its own, not on a shared queue whose threads blocked reads
+  can use up.
 - **Right to left.** The dot between the GPU's use and its memory in the CPU panel stays
   between them.
 

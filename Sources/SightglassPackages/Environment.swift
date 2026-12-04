@@ -76,7 +76,9 @@ public struct SystemCommandRunner: CommandRunning {
         let readers = DispatchGroup()
         for (index, pipe) in [out, err].enumerated() {
             readers.enter()
-            DispatchQueue.global(qos: .utility).async {
+            // A thread of its own: the read blocks, and blocked reads on a shared queue can use up its
+            // threads when many tools run at once, leaving output unread when the wait below gives up.
+            let reader = Thread {
                 // Piece by piece, so what was read is kept when the wait for the end gives up below.
                 while true {
                     let data = pipe.fileHandleForReading.availableData
@@ -85,6 +87,8 @@ public struct SystemCommandRunner: CommandRunning {
                 }
                 readers.leave()
             }
+            reader.qualityOfService = .utility
+            reader.start()
         }
         let finished = DispatchSemaphore(value: 0)
         process.terminationHandler = { _ in finished.signal() }

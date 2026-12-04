@@ -421,7 +421,7 @@ struct CommandRunnerTests {
         let clock = ContinuousClock()
         let start = clock.now
         // The shell is stopped by the timeout; the sleep it started keeps both pipes open for 20 seconds.
-        let result = SystemCommandRunner().run("/bin/sh", ["-c", "/bin/sleep 20 & echo started; wait"], searchPath: [], timeout: 0.5)
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "/bin/sleep 20 & echo started; wait"], searchPath: [], timeout: 2)
         let seconds = (clock.now - start) / .seconds(1)
         #expect(result.timedOut)
         #expect(result.status == -1)

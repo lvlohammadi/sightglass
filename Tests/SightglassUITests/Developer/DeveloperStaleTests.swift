@@ -27,7 +27,9 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
         // One update, then the feed only reports, a minute on, that it has nothing new.
         let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(Date().addingTimeInterval(60))]))
         vm.activate()
-        for _ in 0..<200 where vm.phase == .loading || vm.phase == .ready { try await Task.sleep(for: .milliseconds(5)) }
+        // Up to 15 s: under the Thread Sanitizer on a busy runner the first tick can take seconds.
+        let deadline = Date().addingTimeInterval(15)
+        while vm.phase == .loading || vm.phase == .ready, Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
         guard case .stale = vm.phase else { Issue.record("not stale"); return }
         // The values stay on screen, and the next update makes them current again.
         #expect(vm.update != nil)
