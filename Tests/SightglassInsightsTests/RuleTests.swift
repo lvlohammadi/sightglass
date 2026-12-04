@@ -349,7 +349,7 @@ func cpuSynth(rate: Double, busy: [ClosedRange<Double>], span: Double, skip: [Ra
         #expect(try await run(.diskFilling, synth(loss: 2.0e9), now: at(360)).findings.isEmpty)
         #expect(try await run(.diskFilling, synth(loss: 2.1e9), now: at(360)).findings.first?.severity == .info)
         #expect(try await run(.diskFilling, synth(loss: 0), now: at(360)).findings.isEmpty)
-        #expect(try await run(.diskFilling, Synth(), now: at(360)).notes.first?.text.contains("disk.available") == true)
+        #expect(try await run(.diskFilling, Synth(), now: at(360)).notes.first?.text.contains("free disk space") == true)
     }
 }
 
