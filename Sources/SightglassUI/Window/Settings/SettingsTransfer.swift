@@ -26,7 +26,7 @@ enum SettingsTransfer {
         "pinnedPanel", "permission.", "firstRun.", "updates.lastCheck", "selfUpdate.lastCheck", "appUpdates.lastCheck", "sightglass.render", "sync.",
         // Caches, ledgers and "already notified" markers: what this Mac found and announced.
         "updates.lastReport", "updates.notified", "ai.providerIncidents.posted", "insights.ledger", "insights.notifierLedger", "insights.posted",
-        "menuBarGuide.shown",
+        "menuBarGuide.shown", SettingsMigrations.lastAppVersionKey,
     ]
 
     static func isLocal(_ key: String) -> Bool { localPrefixes.contains { key.hasPrefix($0) } }
@@ -42,7 +42,11 @@ enum SettingsTransfer {
         guard file["format"] as? String == marker, let settings = file["settings"] as? [String: Any] else { throw Failure.notSettings }
         let version = file["version"] as? Int ?? 0
         guard version <= formatVersion else { throw Failure.newerFormat(version) }
-        return settings.filter { !isLocal($0.key) }
+        var chosen = settings.filter { !isLocal($0.key) }
+        // The stored forms the file was written in, so the launch after the import migrates them:
+        // a file from before migrations (1.0.3 and earlier) is in the baseline forms.
+        chosen[SettingsMigrations.versionKey] = settings[SettingsMigrations.versionKey] as? Int ?? 1
+        return chosen
     }
 
     static var domainName: String { Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName }

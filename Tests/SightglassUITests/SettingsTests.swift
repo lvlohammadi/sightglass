@@ -123,7 +123,7 @@ private func freshDefaults() -> UserDefaults {
     @Test func aHandEditedFileCannotOverwriteLocalState() throws {
         let file: [String: Any] = ["format": SettingsTransfer.marker, "version": 1,
                                    "settings": ["firstRun.completed": false, "menuBarRefresh": 1.0]]
-        #expect(Set(try SettingsTransfer.settings(from: file).keys) == ["menuBarRefresh"])
+        #expect(Set(try SettingsTransfer.settings(from: file).keys) == ["menuBarRefresh", SettingsMigrations.versionKey])
     }
 }
 

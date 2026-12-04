@@ -148,9 +148,7 @@ final class GlobalShortcut {
 
     /// The stored combination, or the default.
     static func combo(_ name: Name, defaults: UserDefaults = .standard) -> KeyCombo {
-        guard let data = defaults.data(forKey: name.defaultsKey),
-              let combo = try? JSONDecoder().decode(KeyCombo.self, from: data) else { return name.defaultCombo }
-        return combo
+        StoredSettings.value(name.defaultsKey, in: defaults, over: name.defaultCombo)
     }
 
     static func store(_ combo: KeyCombo, for name: Name, defaults: UserDefaults = .standard) {

@@ -137,10 +137,10 @@ enum AlertStore {
     }
 
     static func load() -> [AlertRule] {
-        guard let data = UserDefaults.standard.data(forKey: key), let rules = try? JSONDecoder().decode([AlertRule].self, from: data) else {
-            return defaults()
-        }
-        return rules
+        // Rule by rule, fields added since filled from a default rule; a rule this version cannot
+        // read is left out (and the stored list kept), not every rule replaced by the defaults.
+        let template = defaults()[0]
+        return StoredSettings.list(key, in: .standard, element: template) ?? defaults()
     }
 
     static func save(_ rules: [AlertRule]) { UserDefaults.standard.set(try? JSONEncoder().encode(rules), forKey: key) }

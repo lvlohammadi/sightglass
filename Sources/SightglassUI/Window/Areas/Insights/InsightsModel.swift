@@ -40,9 +40,7 @@ enum InsightsPreferences {
 
     static var notifierLedger: FindingLedger {
         get {
-            guard let data = UserDefaults.standard.data(forKey: notifierLedgerKey),
-                  let ledger = try? JSONDecoder().decode(FindingLedger.self, from: data) else { return FindingLedger() }
-            return ledger
+            StoredSettings.value(notifierLedgerKey, in: .standard, over: FindingLedger())
         }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: notifierLedgerKey) }
     }
@@ -59,9 +57,7 @@ enum InsightsPreferences {
 
     static var ledger: FindingLedger {
         get {
-            guard let data = UserDefaults.standard.data(forKey: ledgerKey),
-                  let ledger = try? JSONDecoder().decode(FindingLedger.self, from: data) else { return FindingLedger() }
-            return ledger
+            StoredSettings.value(ledgerKey, in: .standard, over: FindingLedger())
         }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: ledgerKey) }
     }
