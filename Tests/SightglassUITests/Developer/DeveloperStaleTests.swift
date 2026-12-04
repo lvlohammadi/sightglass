@@ -27,8 +27,9 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
         // One update, then the feed only reports, a minute on, that it has nothing new.
         let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(Date().addingTimeInterval(60))]))
         vm.activate()
-        // Up to 15 s: under the Thread Sanitizer on a busy runner the first tick can take seconds.
-        let deadline = Date().addingTimeInterval(15)
+        // The feed's events reach the model on the main actor, which other tests can hold for many
+        // seconds on a busy runner; the rule itself is checked without that wait below.
+        let deadline = Date().addingTimeInterval(60)
         while vm.phase == .loading || vm.phase == .ready, Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
         guard case .stale = vm.phase else { Issue.record("not stale"); return }
         // The values stay on screen, and the next update makes them current again.
@@ -36,6 +37,17 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
         vm.receive(update)
         #expect(vm.phase == .ready)
         vm.deactivate()
+    }
+
+    @Test func anIdleTickPastTheThresholdMarksTheValuesStale() {
+        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([]))
+        let at = Date()
+        vm.receive(update, at: at)
+        vm.feedIsIdle(at: at.addingTimeInterval(5))
+        #expect(vm.phase == .ready)
+        vm.feedIsIdle(at: at.addingTimeInterval(60))
+        guard case .stale(let since) = vm.phase else { Issue.record("not stale: \(vm.phase)"); return }
+        #expect(since == at)
     }
 
     @Test func aTickSoonAfterAnUpdateLeavesTheValuesCurrent() async throws {
