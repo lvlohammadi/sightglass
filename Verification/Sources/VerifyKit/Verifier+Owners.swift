@@ -70,7 +70,9 @@ extension Verifier {
         _ = (loadBefore, loadAfter)
 
         // Footprint of the three largest of this user's processes, and of the memory child.
-        var pids = byFootprint.sorted { $0.bytes > $1.bytes }.prefix(3).map(\.pid)
+        // The memory child is checked once per round, under its own name, even when it is also
+        // among the three largest (it holds 1 GiB); counting it twice gave it more rounds than there are.
+        var pids = byFootprint.sorted { $0.bytes > $1.bytes }.map(\.pid).filter { $0 != load?.memoryPid }.prefix(3).map { $0 }
         if let m = load?.memoryPid { pids.append(m) }
         for pid in pids {
             let f = Footprint.parse(sh("/usr/bin/footprint", "-p", String(pid)).output)
