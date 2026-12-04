@@ -41,10 +41,11 @@ final class StyleSettings {
     /// `legacy` seeds the combined item from the older three-column setting the first time.
     init(defaults: UserDefaults, legacy: [CombinedValue]? = nil) {
         self.defaults = defaults
-        let decoder = JSONDecoder()
-        let look = defaults.data(forKey: Self.lookKey).flatMap { try? decoder.decode(Look.self, from: $0) } ?? .standard
+        // Each stored value is read over its default (StoredSettings): a field added since it was
+        // stored, or one this version cannot read, takes the default and the rest is kept.
+        let look = StoredSettings.value(Self.lookKey, in: defaults, over: Look.standard)
         self.look = look
-        if let data = defaults.data(forKey: Self.combinedKey), let cells = try? decoder.decode([CellSpec].self, from: data),
+        if let cells = StoredSettings.list(Self.combinedKey, in: defaults, element: CellSpec(.cpu)),
            (1...Self.maxCells).contains(cells.count) {
             combined = cells.map(Self.valid)
         } else if let legacy, !legacy.isEmpty, legacy != [.cpu, .memory, .download] {
@@ -54,19 +55,19 @@ final class StyleSettings {
             combined = Self.defaultCombined
         }
         var modules: [Module: CellSpec] = [:]
-        if let data = defaults.data(forKey: Self.modulesKey),
-           let stored = try? decoder.decode([String: CellSpec].self, from: data) {
+        if let stored = StoredSettings.map(Self.modulesKey, in: defaults, element: CellSpec(.cpu)) {
             for (raw, spec) in stored {
                 guard let module = Module(rawValue: raw), module != .overview, module.itemMetrics.contains(spec.metric) else { continue }
                 modules[module] = Self.valid(spec)
             }
         }
         self.modules = modules
-        layout = (defaults.data(forKey: Self.layoutKey).flatMap { try? decoder.decode(MenuBarLayout.self, from: $0) } ?? .standard).clamped
+        layout = StoredSettings.value(Self.layoutKey, in: defaults, over: MenuBarLayout.standard).clamped
         // No saved layout (or one this version cannot read): today's Overview panel.
-        panelLayout = (defaults.data(forKey: Self.panelLayoutKey).flatMap { try? decoder.decode(PanelLayout.self, from: $0) } ?? .standard).valid
+        panelLayout = StoredSettings.value(Self.panelLayoutKey, in: defaults, over: PanelLayout.standard).valid
         var sections: [Module: PanelSections] = [:]
-        if let data = defaults.data(forKey: Self.sectionsKey), let stored = try? decoder.decode([String: PanelSections].self, from: data) {
+        // A section this version does not know is left out of its panel's list, not the whole list.
+        if let stored = StoredSettings.map(Self.sectionsKey, in: defaults, element: PanelSections(entries: []), repairs: true) {
             for (raw, value) in stored { if let module = Module(rawValue: raw) { sections[module] = value.merged(module) } }
         }
         self.sections = sections

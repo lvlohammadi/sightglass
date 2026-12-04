@@ -43,6 +43,9 @@ public final class LoadGenerator: @unchecked Sendable {
         return p
     }
 
+    /// Every child is still running.
+    public var allRunning: Bool { !children.isEmpty && children.allSatisfy(\.isRunning) }
+
     public func start(_ plan: Plan) throws {
         let limit = String(plan.maxSeconds)
         for _ in 0..<plan.cpuWorkers { cpuPids.append(try spawn(["_burn", limit]).processIdentifier) }

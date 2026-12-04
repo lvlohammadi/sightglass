@@ -293,7 +293,8 @@ final class DeveloperViewModel {
     private(set) var isActive = false
 
     @ObservationIgnored let feed: any DeveloperFeed
-    @ObservationIgnored private var task: Task<Void, Never>?
+    /// Reads the feed while active; tests await it when the feed ends.
+    @ObservationIgnored private(set) var task: Task<Void, Never>?
     /// After this long without an update the values are marked stale.
     @ObservationIgnored var staleAfter: TimeInterval = 10
     @ObservationIgnored private var lastUpdate: Date?

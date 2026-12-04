@@ -205,7 +205,8 @@ final class NetworkPanelModel {
         self.source = source
         self.interval = interval
         self.defaults = defaults
-        if let data = defaults.data(forKey: Self.privacyKey), let saved = try? JSONDecoder().decode(PrivacySettings.self, from: data) {
+        if defaults.data(forKey: Self.privacyKey) != nil {
+            let saved = StoredSettings.value(Self.privacyKey, in: defaults, over: PrivacySettings())
             privacy = saved
             Task { await source.setPrivacy(saved) }
         }

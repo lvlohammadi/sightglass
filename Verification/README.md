@@ -35,7 +35,7 @@ While the load rounds run:
 - **Network:** one child sends data over a loopback socket (`--loopback`, in MiB/s). It also listens
   on `127.0.0.1` and `::1` with the same port, as dual-stack servers do.
 
-Each child exits when its parent goes away, and after 30 minutes at most.
+Each child exits when its parent goes away, and after 30 minutes or 4 minutes per load round plus 10, whichever is longer. If a child stops early, the load phase ends there with a note instead of measuring rounds without their load.
 
 ## What it compares
 

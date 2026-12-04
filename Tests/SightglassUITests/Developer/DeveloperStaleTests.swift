@@ -3,15 +3,18 @@ import SightglassDeveloper
 import Testing
 @testable import SightglassUI
 
-/// Yields fixed events, then stays open like a live feed.
+/// Yields fixed events, then stays open like a live feed, or ends so a test can wait for the
+/// model to have handled every event.
 final class ScriptedDeveloperFeed: DeveloperFeed {
     let events: [DeveloperEvent]
-    init(_ events: [DeveloperEvent]) { self.events = events }
+    let ends: Bool
+    init(_ events: [DeveloperEvent], ends: Bool = false) { self.events = events; self.ends = ends }
 
     func snapshots() -> AsyncStream<DeveloperEvent> {
-        let events = events
+        let events = events, ends = ends
         return AsyncStream { continuation in
             for event in events { continuation.yield(event) }
+            if ends { continuation.finish() }
         }
     }
 
@@ -24,15 +27,13 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
     private let start = DeveloperPreviewData.now
 
     @Test func aFeedThatStopsUpdatingIsMarkedStaleFromItsOwnTick() async throws {
-        // One update, then the feed only reports, long after, that it has nothing new. Far ahead, not
-        // a minute on: on a busy runner the events can reach the model more than a minute after this line.
-        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(.distantFuture)]))
+        // One update, then the feed only reports, long after, that it has nothing new. The feed
+        // ends after that, so waiting for the model's reading task means both were handled: no
+        // polling, whatever the runner's load.
+        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(.distantFuture)], ends: true))
         vm.activate()
-        // The feed's events reach the model on the main actor, which other tests can hold for many
-        // seconds on a busy runner; the rule itself is checked without that wait below.
-        let deadline = Date().addingTimeInterval(60)
-        while vm.phase == .loading || vm.phase == .ready, Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
-        guard case .stale = vm.phase else { Issue.record("not stale"); return }
+        await vm.task?.value
+        guard case .stale = vm.phase else { Issue.record("not stale: \(vm.phase)"); return }
         // The values stay on screen, and the next update makes them current again.
         #expect(vm.update != nil)
         vm.receive(update)
@@ -51,13 +52,13 @@ final class ScriptedDeveloperFeed: DeveloperFeed {
         #expect(since == at)
     }
 
-    @Test func aTickSoonAfterAnUpdateLeavesTheValuesCurrent() async throws {
-        let vm = DeveloperViewModel(feed: ScriptedDeveloperFeed([.update(update), .idle(Date().addingTimeInterval(5))]))
-        vm.activate()
-        for _ in 0..<200 where vm.phase == .loading { try await Task.sleep(for: .milliseconds(5)) }
-        try await Task.sleep(for: .milliseconds(50))
+    @Test func aTickSoonAfterAnUpdateLeavesTheValuesCurrent() {
+        // Times given, not read from the clock: on a busy runner the test can resume a minute
+        // after the model handled an event.
+        let vm = DeveloperViewModel(feed: PreviewDeveloperFeed(nil))
+        vm.receive(update, at: start)
+        vm.feedIsIdle(at: start.addingTimeInterval(5))
         #expect(vm.phase == .ready)
-        vm.deactivate()
     }
 
     @Test func staleComesAfterTenSecondsWithoutAnUpdate() {

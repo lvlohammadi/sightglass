@@ -52,8 +52,9 @@ final class AppSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         var items = Self.defaultItems
-        if let data = defaults.data(forKey: Self.itemsKey),
-           let stored = try? JSONDecoder().decode([Item].self, from: data) {
+        // Element by element: an item for a module this version does not know is left out, and
+        // only it (StoredSettings keeps the stored list if anything was left out).
+        if let stored: [Item] = StoredSettings.list(Self.itemsKey, in: defaults) {
             // Keep the stored order and drop unknown modules.
             items = stored.filter { item in Module.allCases.contains(item.module) }
         }

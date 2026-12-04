@@ -27,6 +27,6 @@ struct SettingsTransferLocalKeysTests {
         // A file written before these keys were local is not applied over this Mac's own.
         let older: [String: Any] = ["format": SettingsTransfer.marker, "version": SettingsTransfer.formatVersion, "settings": domain]
         let applied = try SettingsTransfer.settings(from: older)
-        #expect(Set(applied.keys) == ["performanceMode", "updates.notify"])
+        #expect(Set(applied.keys) == ["performanceMode", "updates.notify", SettingsMigrations.versionKey])
     }
 }

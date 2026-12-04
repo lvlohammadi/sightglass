@@ -21,6 +21,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         Log.app.notice("Launched \(SightglassVersion.current, privacy: .public), build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "-", privacy: .public)")
+        // Before anything reads the settings: earlier stored forms become today's.
+        let migrated = SettingsMigrations.run()
+        if !migrated.isEmpty { Log.app.notice("Settings migrated to \(SettingsMigrations.latest, privacy: .public)") }
         let settings = AppSettings()
         model = AppModel(settings: settings, sampler: DemoMode.isOn ? DemoMode.sampler() : Sampler(sources: .withNetwork()))
         panels = PanelCoordinator(model: model)

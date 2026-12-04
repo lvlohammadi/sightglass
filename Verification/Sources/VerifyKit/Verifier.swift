@@ -76,11 +76,21 @@ public final class Verifier: @unchecked Sendable {
             do {
                 let generator = try LoadGenerator(executable: options.selfExecutable)
                 load = generator
-                try generator.start(options.load)
+                // The children stop themselves after `maxSeconds` in case this tool is killed; that
+                // must outlast the rounds asked for. A round under load took up to 80 s on a busy
+                // Mac: 30 rounds outlived a fixed 30 minutes, and the last rounds measured nothing.
+                var plan = options.load
+                plan.maxSeconds = max(plan.maxSeconds, options.loadRounds * 240 + 600)
+                try generator.start(plan)
                 recorder.setChildren(generator.cpuPids)
                 note("load: \(options.load.cpuWorkers) busy children, \(options.load.memoryMiB) MiB held, \(options.load.diskMiBPerSecond) MiB/s written in \(generator.folder.path), \(options.load.loopbackMiBPerSecond) MiB/s over loopback port \(generator.loopbackPort.map(String.init) ?? "?")")
                 onceChecks()
                 for i in 0..<options.loadRounds {
+                    // A round without its load compares nothing: stop and say so instead.
+                    guard generator.allRunning else {
+                        note("a load child stopped before load round \(i + 1); the load phase ends there")
+                        break
+                    }
                     options.log("load round \(i + 1)/\(options.loadRounds)")
                     round(index: i)
                 }

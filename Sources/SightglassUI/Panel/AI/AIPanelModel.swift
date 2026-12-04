@@ -336,7 +336,7 @@ final class AIPanelModel {
     func load(from defaults: UserDefaults) {
         self.defaults = defaults
         notifyIncidents = defaults.object(forKey: Self.notifyKey) as? Bool ?? true
-        endpoints = defaults.data(forKey: Self.endpointsKey).flatMap { try? JSONDecoder().decode([ModelServerEndpoint].self, from: $0) } ?? []
+        endpoints = StoredSettings.list(Self.endpointsKey, in: defaults) ?? []
     }
 
     /// The shared store's report with the user endpoints' servers merged in (one row per server).
