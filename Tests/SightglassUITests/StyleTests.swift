@@ -9,7 +9,7 @@ import Testing
 @Suite(.serialized) struct StyleSettingsTests {
     func defaults() -> UserDefaults {
         let name = "sightglass.tests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name) ?? .standard
+        let d = TestDefaults.suite(name) ?? .standard
         d.removePersistentDomain(forName: name)
         return d
     }
@@ -193,7 +193,7 @@ import Testing
     /// setting does not name it.
     @Test func styledCellsAddTheirFeedsToTheMenuBarDemand() {
         let name = "sightglass.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name) ?? .standard
+        let defaults = TestDefaults.suite(name) ?? .standard
         defaults.removePersistentDomain(forName: name)
         let settings = AppSettings(defaults: defaults)
         let styles = StyleSettings(defaults: defaults)

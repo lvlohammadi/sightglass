@@ -72,7 +72,7 @@ import Testing
 @MainActor
 @Suite struct MenuBarRefreshTests {
     @Test func efficientRefreshesEveryThreeSecondsAtLeast() {
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "refresh-\(UUID().uuidString)")!)
+        let settings = AppSettings(defaults: TestDefaults.suite("sightglass.test.refresh-\(UUID().uuidString)")!)
         settings.performanceMode = .efficient
         settings.menuBarRefresh = 2
         #expect(settings.effectiveMenuBarRefresh == 3)

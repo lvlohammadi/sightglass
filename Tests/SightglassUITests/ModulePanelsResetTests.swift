@@ -8,7 +8,7 @@ import Testing
 @Suite struct ModulePanelsResetTests {
     @Test func resettingTheModulePanelsKeepsTheCombinedPanelsLayout() {
         let name = "sightglass.tests.\(UUID().uuidString)"
-        let d = UserDefaults(suiteName: name) ?? .standard
+        let d = TestDefaults.suite(name) ?? .standard
         defer { d.removePersistentDomain(forName: name) }
         let styles = StyleSettings(defaults: d)
         let custom = PanelLayoutGallery.custom

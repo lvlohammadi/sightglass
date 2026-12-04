@@ -6,7 +6,7 @@ import Testing
 /// With only the menu bar shown, nothing records in the background unless the person turned it on.
 @MainActor @Suite struct BackgroundRecordingTests {
     @Test func bothRecordingsAreOffByDefault() {
-        let settings = HistorySettings(defaults: UserDefaults(suiteName: "sightglass.test.\(UUID().uuidString)")!)
+        let settings = HistorySettings(defaults: TestDefaults.suite("sightglass.test.\(UUID().uuidString)")!)
         #expect(settings.recordNetworkInBackground == false)
         #expect(settings.recordQualityInBackground == false)
     }

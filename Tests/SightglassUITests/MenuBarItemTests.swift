@@ -376,7 +376,7 @@ enum Options {
     }
 
     @Test func menuBarRefreshDefaultsToTwoSeconds() {
-        let defaults = UserDefaults(suiteName: "sightglass-tests-\(UUID().uuidString)")!
+        let defaults = TestDefaults.suite("sightglass-tests-\(UUID().uuidString)")!
         let settings = AppSettings(defaults: defaults)
         #expect(settings.menuBarRefresh == 2)
         #expect(AppSettings.defaultMenuBarRefresh == 2)

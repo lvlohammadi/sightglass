@@ -20,7 +20,7 @@ final class FakeRegistrar: HotKeyRegistrar {
 
 private func freshDefaults() -> UserDefaults {
     let name = "sightglass.test.gaps.\(UUID().uuidString)"
-    let d = UserDefaults(suiteName: name)!
+    let d = TestDefaults.suite(name)!
     d.removePersistentDomain(forName: name)
     return d
 }

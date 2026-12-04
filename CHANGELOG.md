@@ -7,6 +7,21 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Verifier: efficiency-cluster frequency.** The reference was one background child's cycles,
+  which matches the cluster's frequency only while that child keeps the cluster busy. On a busy
+  Mac the cluster also ran other work, at other frequencies, while the child waited, so the
+  cluster's average (what Sightglass shows) read 1–5% under it. One background child per
+  efficiency core now keeps the cluster busy, as four children do on the performance side.
+- **Test runs no longer pile up preferences.** Each run left about 70 domains in
+  `~/Library/Preferences` (over 13,000 on one Mac). Test domains are now emptied and their
+  files deleted when the test process exits, and each run deletes the test files earlier runs
+  left (a test prefix and a UUID in the name, untouched for 10 minutes): the files cfprefsd
+  writes again just after exit last until the next run.
+- **Verifier.** History checks with nothing recorded in the span are skipped with a note (run a
+  copy that records to `--history-db`), instead of failing as if the reading were wrong.
+
 ## [1.0.4] - 2026-12-04
 
 A settings release: every choice is kept across updates, downgrades and reinstalls, and

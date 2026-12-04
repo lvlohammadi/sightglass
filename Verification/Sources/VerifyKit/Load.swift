@@ -7,8 +7,17 @@ import Foundation
 public final class LoadGenerator: @unchecked Sendable {
     public struct Plan: Sendable {
         public var cpuWorkers = 4
-        /// Busy children at background priority, which macOS keeps on the efficiency cores.
-        public var efficiencyWorkers = 1
+        /// Busy children at background priority, which macOS keeps on the efficiency cores: one per
+        /// efficiency core. The cluster's frequency is compared with the cycles these children count,
+        /// which is the same number only while they keep every core of the cluster busy. With one
+        /// child on a busy Mac the cluster also ran other work, at other frequencies, while the child
+        /// waited, and the comparison failed by 1–5% (17 of 23 rounds at 1.0.3).
+        public var efficiencyWorkers = Plan.efficiencyCores
+        static var efficiencyCores: Int {
+            var n: Int32 = 0
+            var size = MemoryLayout<Int32>.size
+            return sysctlbyname("hw.perflevel1.logicalcpu", &n, &size, nil, 0) == 0 && n > 0 ? Int(n) : 1
+        }
         public var memoryMiB = 1024
         public var diskMiBPerSecond = 40
         public var loopbackMiBPerSecond = 50

@@ -8,7 +8,7 @@ import Testing
 @Suite struct PanelLayoutTests {
     func defaults() -> (UserDefaults, String) {
         let name = "sightglass.tests.\(UUID().uuidString)"
-        return (UserDefaults(suiteName: name) ?? .standard, name)
+        return (TestDefaults.suite(name) ?? .standard, name)
     }
 
     @Test func noSavedLayoutIsTodaysOverview() {

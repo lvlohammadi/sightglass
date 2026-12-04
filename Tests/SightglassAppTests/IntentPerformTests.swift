@@ -56,7 +56,7 @@ struct IntentPerformTests {
 
     /// Answers from a real sampler on this Mac, as the running app would.
     @Test func vitalsAndAppsAnswerFromTheModel() async throws {
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "sightglass.test.intents.\(UUID().uuidString)")!)
+        let settings = AppSettings(defaults: TestDefaults.suite("sightglass.test.intents.\(UUID().uuidString)")!)
         let model = AppModel(settings: settings, sampler: Sampler(sources: .system()))
         model.start()
         model.viewerAppeared()

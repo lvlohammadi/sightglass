@@ -131,7 +131,7 @@ import Testing
     /// The layout round-trips through the defaults and out-of-range values are clamped.
     @Test func layoutRoundTripsAndClamps() {
         let name = "sightglass.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name) ?? .standard
+        let defaults = TestDefaults.suite(name) ?? .standard
         defer { defaults.removePersistentDomain(forName: name) }
         let a = StyleSettings(defaults: defaults)
         #expect(a.layout == .standard)
@@ -147,7 +147,7 @@ import Testing
     @Test func defaultItemIsAMixOfStyles() {
         #expect(StyleSettings.defaultCombined.map(\.style) == [.level, .bars, .segments, .graph])
         let name = "sightglass.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name) ?? .standard
+        let defaults = TestDefaults.suite(name) ?? .standard
         defer { defaults.removePersistentDomain(forName: name) }
         #expect(StyleSettings(defaults: defaults, legacy: [.cpu, .memory, .download]).combined == StyleSettings.defaultCombined)
         #expect(StyleSettings(defaults: defaults, legacy: [.gpu, .memory, .upload]).combined.map(\.metric) == [.pressure, .gpu, .memory, .upload])

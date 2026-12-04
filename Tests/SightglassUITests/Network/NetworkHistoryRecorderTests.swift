@@ -44,7 +44,7 @@ import Testing
         let t0 = Date(timeIntervalSince1970: 1_800_000_030)
         for i in 0..<30 { await recorder.tick(now: t0.addingTimeInterval(Double(i) * 10), writer: writer) }
         #expect(source.calls.withLock { $0 } == 0)
-        #expect(HistorySettings(defaults: UserDefaults(suiteName: "sightglass.test.\(UUID().uuidString)")!).recordNetworkInBackground == false)
+        #expect(HistorySettings(defaults: TestDefaults.suite("sightglass.test.\(UUID().uuidString)")!).recordNetworkInBackground == false)
     }
 
     /// Only the menu bar shown: the saved per-site history is neither loaded nor overwritten.

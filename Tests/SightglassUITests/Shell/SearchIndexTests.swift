@@ -50,7 +50,7 @@ import Testing
     }
 
     @Test func storedComboRoundTrips() {
-        let defaults = UserDefaults(suiteName: "sightglass.test.combo.\(UUID().uuidString)")!
+        let defaults = TestDefaults.suite("sightglass.test.combo.\(UUID().uuidString)")!
         #expect(GlobalShortcut.combo(.lens, defaults: defaults) == GlobalShortcut.Name.lens.defaultCombo)
         let combo = KeyCombo(keyCode: 49, modifiers: 2048)
         GlobalShortcut.store(combo, for: .lens, defaults: defaults)

@@ -134,7 +134,7 @@ struct FindingPhrasingCacheTests {
 
     func make(enabled: Bool, http: FixtureHTTP) -> FindingPhrasing {
         let suite = "sightglass.test.phrasing.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
+        let defaults = TestDefaults.suite(suite)!
         defaults.set(enabled, forKey: FindingPhrasing.enabledKey)
         let endpoint = try! ModelServerEndpoint(kind: .ollama, port: 11434)
         return FindingPhrasing(defaults: defaults, find: { _ in (endpoint, "qwen3:0.6b") },
@@ -142,7 +142,7 @@ struct FindingPhrasingCacheTests {
     }
 
     @Test func offByDefaultAndSilentWhileOff() async {
-        #expect(UserDefaults(suiteName: "sightglass.test.phrasing.empty")!.object(forKey: FindingPhrasing.enabledKey) == nil)
+        #expect(TestDefaults.suite("sightglass.test.phrasing.empty")!.object(forKey: FindingPhrasing.enabledKey) == nil)
         #expect(!OutboundConnections.Connection.findingPhrasing.defaultOn)
         #expect(OutboundConnections.key(.findingPhrasing) == FindingPhrasing.enabledKey)
         let http = FixtureHTTP { _ in HTTPResponse(status: 200, body: PhrasingFixtures.ollamaReply(PhrasingFixtures.leakWorded)) }

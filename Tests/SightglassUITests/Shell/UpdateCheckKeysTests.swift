@@ -4,7 +4,7 @@ import Testing
 
 @MainActor
 struct UpdateCheckKeysTests {
-    let defaults = UserDefaults(suiteName: "sightglass.test.updatekeys.\(UUID().uuidString)")!
+    let defaults = TestDefaults.suite("sightglass.test.updatekeys.\(UUID().uuidString)")!
 
     @Test func theTwoChecksKeepSeparateKeys() {
         #expect(UpdateChecker.lastCheckKey != AppUpdatesStore.lastCheckKey)

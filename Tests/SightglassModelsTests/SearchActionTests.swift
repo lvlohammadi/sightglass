@@ -18,7 +18,7 @@ import Testing
     }
 
     static func model() -> AppModel {
-        let defaults = UserDefaults(suiteName: "search-\(UUID().uuidString)")!
+        let defaults = TestDefaults.suite("sightglass.test.search-\(UUID().uuidString)")!
         return AppModel(settings: AppSettings(defaults: defaults),
                         sampler: Sampler(sources: EngineSources(machine: MachineInfo.current())))
     }

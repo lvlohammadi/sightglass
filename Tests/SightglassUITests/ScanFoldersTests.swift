@@ -4,8 +4,8 @@ import Testing
 
 @Suite struct ScanFoldersTests {
     private func scratch() throws -> UserDefaults {
-        let name = "scan-folders-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let name = "sightglass.test.scan-folders-\(UUID().uuidString)"
+        let defaults = try #require(TestDefaults.suite(name))
         defaults.removePersistentDomain(forName: name)
         return defaults
     }

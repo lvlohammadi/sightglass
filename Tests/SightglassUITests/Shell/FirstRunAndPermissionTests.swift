@@ -4,7 +4,7 @@ import Testing
 
 private func freshDefaults() -> UserDefaults {
     let name = "sightglass.test.\(UUID().uuidString)"
-    let defaults = UserDefaults(suiteName: name)!
+    let defaults = TestDefaults.suite(name)!
     defaults.removePersistentDomain(forName: name)
     return defaults
 }

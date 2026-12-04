@@ -442,7 +442,7 @@ struct LocalFileConsentTests {
 
     @Test("The stored answer: absent means not allowed")
     func stored() throws {
-        let defaults = try #require(UserDefaults(suiteName: "consent-\(UUID().uuidString)"))
+        let defaults = try #require(TestDefaults.suite("sightglass.test.consent-\(UUID().uuidString)"))
         #expect(!AIUsageSettings.localFilesAllowed(.claudeCode, defaults: defaults))
         defaults.set(true, forKey: AIUsageSettings.localFilesKey(.claudeCode))
         #expect(AIUsageSettings.localFilesAllowed(.claudeCode, defaults: defaults))

@@ -6,7 +6,7 @@ import Testing
     /// With nothing stored yet, every module is in the list, so each can be turned on at once.
     @Test func everyModuleCanBeTurnedOnBeforeAnythingWasSaved() {
         let name = "sightglass.test.fresh-items.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
+        let defaults = TestDefaults.suite(name)!
         defaults.removePersistentDomain(forName: name)
         let settings = AppSettings(defaults: defaults)
         #expect(Set(settings.items.map(\.module)) == Set(Module.allCases))
