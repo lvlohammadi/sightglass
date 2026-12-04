@@ -77,8 +77,11 @@ public struct HistoryWindow: Sendable, Equatable {
 
     /// The bucket a time falls in, clamped to the window.
     public func bucket(at time: Date) -> Int {
-        let index = Int((time.timeIntervalSince(start) / step).rounded(.down))
-        return min(max(index, 0), max(buckets - 1, 0))
+        // A window with no step has no buckets to tell apart; dividing by it is not a number.
+        guard step > 0 else { return 0 }
+        // Clamped before converting: a time far outside the window does not fit an Int.
+        let position = (time.timeIntervalSince(start) / step).rounded(.down)
+        return Int(min(max(position, 0), Double(max(buckets - 1, 0))))
     }
 
     /// Each layer's value in one bucket, busiest first: who was using it then.
@@ -119,9 +122,10 @@ public struct OwnerHistory: Sendable {
             rest.energyWatts = (rest.energyWatts ?? 0) + (o.energyWatts.value ?? 0)
         }
         if let r = attribution.remainder {
-            rest.cpu = r.cpu.value.map { (rest.cpu ?? 0) + $0 }
+            // An unknown remainder leaves out only itself: the owners summed above were measured.
+            if let c = r.cpu.value { rest.cpu = (rest.cpu ?? 0) + c }
             if let m = r.memoryBytes.value { rest.memoryBytes += Double(m) }
-            rest.energyWatts = r.energyWatts.value.map { (rest.energyWatts ?? 0) + $0 }
+            if let e = r.energyWatts.value { rest.energyWatts = (rest.energyWatts ?? 0) + e }
         }
         // Times only move forward: a clock set back starts a fresh history rather than
         // interleaving two timelines.

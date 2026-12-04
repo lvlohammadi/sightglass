@@ -229,9 +229,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     private func showMenu(for module: Module, from button: NSStatusBarButton) {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Sightglass", action: #selector(openWindow), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Search…", action: #selector(search), keyEquivalent: "k").target = self
-        let pause = menu.addItem(withTitle: model.isPaused ? "Resume recording" : "Pause recording", action: #selector(togglePause), keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Open Sightglass"), action: #selector(openWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Search…"), action: #selector(search), keyEquivalent: "k").target = self
+        let pause = menu.addItem(withTitle: model.isPaused ? String(localized: "Resume recording") : String(localized: "Pause recording"), action: #selector(togglePause), keyEquivalent: "")
         pause.target = self
 
         let show = NSMenuItem(title: String(localized: "Show in menu bar"), action: nil, keyEquivalent: "")
@@ -245,7 +245,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         show.submenu = submenu
         menu.addItem(show)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ",").target = self
         // Open at Login, Restart and Quit (Shell/Lifecycle).
         for item in ShellMenuItems.make() { menu.addItem(item) }
 

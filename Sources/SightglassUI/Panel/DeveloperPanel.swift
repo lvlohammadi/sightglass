@@ -7,6 +7,7 @@ struct DeveloperPanel: View {
     var model: AppModel
     var coordinator: PanelCoordinator? = nil
     @State private var vm: DeveloperViewModel
+    @Environment(\.isSnapshot) private var isSnapshot
 
     init(model: AppModel, coordinator: PanelCoordinator? = nil, feed: (any DeveloperFeed)? = nil) {
         self.model = model
@@ -15,6 +16,10 @@ struct DeveloperPanel: View {
     }
 
     var body: some View {
+        let layout = model.settings.developer.panelLayout(base: model.settings.appearance.sections(.developer))
+        // Builds and tests stay where they always were, under everything else, while they are
+        // the last section; moved up in Settings › Developer, they sit among the other sections.
+        let trailing = layout.last == .workUnits
         VStack(alignment: .leading, spacing: 0) {
             DeveloperPanelContent(vm: vm, openArea: { area in
                 // Closes the panel unless pinned, then opens the area, as the other panels' window button does.
@@ -24,7 +29,8 @@ struct DeveloperPanel: View {
                     coordinator.actions?.openWindow(area)
                 }
             }, pin: coordinator.map { c in PanelPin(isPinned: c.isPinned(.developer), toggle: { c.setPinned(.developer, !c.isPinned(.developer)) }) },
-               order: model.settings.appearance.sections(.developer).visible(.developer))
+               layout: trailing ? Array(layout.dropLast()) : layout, appModel: model)
+                .onChange(of: model.settings.developer, initial: true) { _, settings in vm.settings = settings }
                 .onChange(of: model.developer.state, initial: true) { _, state in
                     // A store held stale (review renders, or a source that stopped) shows as stale here too.
                     switch state {
@@ -37,10 +43,16 @@ struct DeveloperPanel: View {
                              color: Tokens.Palette.cpu, model: model)
                 .padding(.horizontal, Look.current.panelPadding)
                 .padding(.bottom, 8)
-            RecentReceipts(model: model)
-                .padding([.horizontal, .bottom], Look.current.panelPadding)
+            if trailing {
+                DeveloperWorkUnits(vm: vm, appModel: model) { coordinator?.openInWindow(.developer) }
+                    .padding([.horizontal, .bottom], Look.current.panelPadding)
+            }
         }
-            .onAppear { vm.activate() }
+            .onAppear {
+                // A render's fixed data never updates; it is not stale for that.
+                vm.watchesForStale = !isSnapshot
+                vm.activate()
+            }
             .onDisappear { vm.deactivate() }
             // Disk use once per opening, after the first snapshot names the runtimes.
             .task(id: vm.update?.snapshot.runtimes.map(\.endpoint.resolvedPath) ?? []) { await vm.refreshDisk() }
@@ -50,9 +62,14 @@ struct DeveloperPanel: View {
 extension DeveloperViewModel {
     /// A view model over `feed`, or over the app's developer store, filled with what the store already has.
     static func make(model: AppModel, feed: (any DeveloperFeed)?) -> DeveloperViewModel {
-        if let feed { return DeveloperViewModel(feed: feed) }
+        if let feed {
+            let vm = DeveloperViewModel(feed: feed)
+            vm.settings = model.settings.developer
+            return vm
+        }
         let store = StoreDeveloperFeed(store: model.developer, ports: DemoMode.isOn ? DemoPortSource() : SystemPortSource())
         let vm = DeveloperViewModel(feed: DemoMode.isOn ? DemoDeveloperFeed(store) : store)
+        vm.settings = model.settings.developer
         if let current = store.current { vm.receive(current) }
         return vm
     }
@@ -72,6 +89,11 @@ struct DeveloperPanelContent: View {
     var width: CGFloat = 400
     /// The shown sections in order (Settings › Menu bar › Module panels).
     var order: [PanelSection] = PanelSection.sections(of: .developer)
+    /// The shown sections in order, builds and tests among them (Settings › Developer); nil
+    /// draws `order` with builds and tests last.
+    var layout: [DeveloperSection]? = nil
+    /// The app's model, for the receipts under builds and tests; nil in renders and tests.
+    var appModel: AppModel? = nil
 
     var body: some View {
         let rows = vm.rows
@@ -79,9 +101,10 @@ struct DeveloperPanelContent: View {
             header(rows)
             SearchField(text: $vm.query)
             if let confirmation = vm.pendingConfirmation {
-                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } })
+                ConfirmationCard(confirmation: confirmation, onCancel: { vm.cancelPending() }, onConfirm: { Task { await vm.confirm() } },
+                                 option: vm.pendingBranchOption)
             }
-            if let error = vm.lastError { Chip(text: error, style: .crit) }
+            if let error = vm.lastError { ActionResultLine(text: error) }
             switch vm.phase {
             case .loading:
                 SkeletonRows(count: 3)
@@ -109,6 +132,10 @@ struct DeveloperPanelContent: View {
                 .foregroundStyle(Module.developer.color)
                 .frame(width: 26, height: 26)
                 .background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous).strokeBorder(Tokens.Palette.line, lineWidth: 1))
+                // As every panel's header (`PanelHeader`): the module hue's soft glow behind the tile.
+                .background(RadialGradient(colors: [Module.developer.color.opacity(0.28), Module.developer.color.opacity(0)], center: .center,
+                                           startRadius: 2, endRadius: 26).frame(width: 52, height: 52))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Developer").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
@@ -116,10 +143,11 @@ struct DeveloperPanelContent: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            Spacer()
+            Spacer(minLength: 8)
             if let pin {
                 IconButton(symbol: pin.isPinned ? "pin.fill" : "pin",
-                           label: pin.isPinned ? "Unpin: close this floating panel when you click elsewhere" : "Keep this panel open as a floating window",
+                           label: pin.isPinned ? String(localized: "Unpin: close this floating panel when you click elsewhere")
+                                             : String(localized: "Keep this panel open as a floating window"),
                            action: pin.toggle)
             }
             IconButton(symbol: "macwindow", label: String(localized: "Open Developer in the main window")) { openArea(.developer) }
@@ -129,57 +157,101 @@ struct DeveloperPanelContent: View {
     /// Counts only once the first scan returned: an unknown count is never shown as zero.
     private func subtitle(_ rows: DeveloperRows) -> String {
         guard vm.update != nil else { return "—" }
-        return "\(rows.agents.count) agents · \(rows.worktrees.count) worktrees · \(rows.containers.filter(\.running).count) containers"
+        let agents = rows.agents.count, worktrees = rows.worktreeCount, containers = rows.containers.filter(\.running).count
+        return [DeveloperPanelContent.agents(agents), DeveloperPanelContent.worktrees(worktrees), DeveloperPanelContent.containers(containers)].joined(separator: " · ")
+    }
+
+    // One count per phrase, singular for one: "1 agent", not "1 agents".
+    static func agents(_ n: Int) -> String { n == 1 ? String(localized: "1 agent") : String(localized: "\(n) agents") }
+    static func worktrees(_ n: Int) -> String { n == 1 ? String(localized: "1 worktree") : String(localized: "\(n) worktrees") }
+    static func containers(_ n: Int) -> String { n == 1 ? String(localized: "1 container") : String(localized: "\(n) containers") }
+
+    /// The sections drawn here, in order.
+    private var shownSections: [DeveloperSection] {
+        layout ?? (order.compactMap { DeveloperSection(panel: $0) } + [.workUnits])
     }
 
     @ViewBuilder private func sections(_ rows: DeveloperRows) -> some View {
         if rows.isEmpty {
-            QuietNote(text: vm.query.isEmpty ? "No agents, worktrees or containers." : "Nothing matches “\(vm.query)”.")
+            QuietNote(text: vm.query.isEmpty ? String(localized: "No agents, worktrees or containers.") : String(localized: "Nothing matches “\(vm.query)”."))
         }
-        ForEach(order, id: \.self) { section in
+        if let finding = rows.agentFinding { DeveloperFindingLine(text: finding) }
+        ForEach(shownSections) { section in
             switch section {
-            case .agents:
-                if !rows.agents.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        SectionTitle("Agents")
-                        ForEach(rows.agents) { AgentLine(agent: $0) }
+            case .agents: agentsSection(rows)
+            case .worktrees: worktreesSection(rows)
+            case .containers: containersSection(rows)
+            case .ports: portsSection(rows)
+            case .workUnits: DeveloperWorkUnits(vm: vm, appModel: appModel) { openArea(.developer) }
+            }
+        }
+    }
+
+    @ViewBuilder private func agentsSection(_ rows: DeveloperRows) -> some View {
+        if !rows.agents.isEmpty {
+            let agents = DeveloperRows.limited(rows.agents, to: vm.settings.rowLimit(.agents))
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: DeveloperSection.agents.title) { SectionCount(shown: agents.shown.count, total: rows.agents.count) }
+                ForEach(agents.shown) { AgentLine(agent: $0) }
+                if agents.more > 0 { MoreLine(count: agents.more) { openArea(.developer) } }
+            }
+        }
+    }
+
+    @ViewBuilder private func worktreesSection(_ rows: DeveloperRows) -> some View {
+        if !rows.worktrees.isEmpty || rows.gitUnavailable != nil || rows.hiddenCleanWorktrees > 0 {
+            let worktrees = DeveloperRows.limited(rows.worktrees, to: vm.settings.rowLimit(.worktrees))
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: DeveloperSection.worktrees.title) {
+                    HStack(spacing: 8) {
+                        // Of every worktree found: the ones behind "N more" and the hidden clean ones count too.
+                        SectionCount(shown: worktrees.shown.count, total: rows.worktreeCount)
+                        Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                            .help("Open the whole list in the Developer window")
                     }
                 }
-            case .worktrees:
-                if !rows.worktrees.isEmpty || rows.gitUnavailable != nil {
-                    VStack(alignment: .leading, spacing: 4) {
-                        SectionTitle(title: String(localized: "Worktrees")) {
-                            Button("All ›") { openArea(.developer) }.buttonStyle(.plain).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                if let reason = rows.gitUnavailable { QuietNote(text: reason) }
+                ForEach(worktrees.shown) { w in
+                    WorktreeLine(row: w) {
+                        vm.pending = w.removal.action(path: w.id, branch: w.branch, repositoryRoot: w.repositoryRoot)
+                    }
+                        .contextMenu {
+                            WorktreeOpenButtons(path: w.id)
+                            WorktreeRemoveButtons(path: w.id, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: w.removal,
+                                                  branchToRemove: w.branchToRemove) { vm.pending = $0 }
                         }
-                        if let reason = rows.gitUnavailable { QuietNote(text: reason) }
-                        ForEach(rows.worktrees.prefix(6)) { w in
-                            WorktreeLine(row: w) { vm.pending = .removeWorktree(path: w.id, branch: w.title.components(separatedBy: " / ").last) }
-                                .contextMenu { WorktreeOpenButtons(path: w.id) }
+                }
+                if worktrees.more > 0 { MoreLine(count: worktrees.more) { openArea(.developer) } }
+                if rows.hiddenCleanWorktrees > 0 { QuietNote(text: DeveloperRows.hiddenCleanText(rows.hiddenCleanWorktrees)) }
+            }
+        }
+    }
+
+    @ViewBuilder private func containersSection(_ rows: DeveloperRows) -> some View {
+        if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
+            let containers = DeveloperRows.limited(rows.containers, to: vm.settings.rowLimit(.containers))
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: DeveloperSection.containers.title) { SectionCount(shown: containers.shown.count, total: rows.containers.count) }
+                ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
+                ForEach(containers.shown) { c in
+                    ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
+                        .contextMenu {
+                            ContainerActionButtons(id: c.id, name: c.name, running: c.running, runtime: c.runtime) { a in Task { await vm.request(a) } }
                         }
-                    }
                 }
-            case .containers:
-                if !rows.containers.isEmpty || !rows.runtimeErrors.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        SectionTitle("Containers")
-                        ForEach(rows.runtimeErrors, id: \.self) { QuietNote(text: $0) }
-                        ForEach(rows.containers.prefix(6)) { c in
-                            ContainerLine(row: c) { vm.pending = .restartContainer(id: c.id, name: c.name, runtime: c.runtime) }
-                                .contextMenu {
-                                    ContainerActionButtons(id: c.id, name: c.name, running: c.running, runtime: c.runtime) { a in Task { await vm.request(a) } }
-                                }
-                        }
-                    }
+                if containers.more > 0 { MoreLine(count: containers.more) { openArea(.developer) } }
+            }
+        }
+    }
+
+    @ViewBuilder private func portsSection(_ rows: DeveloperRows) -> some View {
+        if !rows.ports.isEmpty {
+            let limit = vm.settings.rowLimit(.ports)
+            VStack(alignment: .leading, spacing: 6) {
+                SectionTitle(title: DeveloperSection.ports.title) {
+                    SectionCount(shown: limit > 0 ? min(limit, rows.ports.count) : rows.ports.count, total: rows.ports.count)
                 }
-            case .ports:
-                if !rows.ports.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        SectionTitle("Listening ports")
-                        PortChips(ports: rows.ports) { a in Task { await vm.request(a) } }
-                    }
-                }
-            default:
-                EmptyView()
+                PortChips(ports: rows.ports, limit: limit > 0 ? limit : Int.max) { a in Task { await vm.request(a) } }
             }
         }
     }
@@ -227,6 +299,61 @@ struct DeveloperPanelContent: View {
     }
 }
 
+/// Builds and test runs in the panel: the recent list (outcome, duration, and the comparison
+/// with the run before) and, with the app's model, the receipts of the newest two.
+struct DeveloperWorkUnits: View {
+    var vm: DeveloperViewModel
+    /// Nil in renders and tests, which have no recorded history to read receipts from.
+    var appModel: AppModel? = nil
+    /// Opens the Developer area, where the whole list is.
+    var openArea: () -> Void = {}
+
+    var body: some View {
+        let recent = DeveloperRows.limited(vm.workUnitRows, to: vm.settings.rowLimit(.workUnits))
+        if !recent.shown.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: DeveloperSection.workUnits.title) {
+                    SectionCount(shown: recent.shown.count, total: recent.shown.count + recent.more)
+                }
+                ForEach(recent.shown) { WorkUnitLine(row: $0) }
+                if recent.more > 0 { MoreLine(count: recent.more, action: openArea) }
+            }
+        }
+        if let appModel {
+            // The view model keeps the units finished while the panel is open; one snapshot only
+            // carries those of its own two seconds.
+            RecentReceipts(model: appModel, finished: Array(vm.finishedUnits.reversed()))
+        }
+    }
+}
+
+/// A section's count beside its title, in the type the other panels give a title's note: "3",
+/// or "6 of 14" when the list is cut at its row limit.
+struct SectionCount: View {
+    var shown: Int
+    var total: Int
+    var body: some View {
+        Text(DeveloperRows.countText(shown: shown, total: total))
+            .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+            .fontDesign(Look.current.fontDesign)
+    }
+}
+
+/// "4 more ›" under a list cut at its row limit: the whole list is in the window.
+struct MoreLine: View {
+    var count: Int
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text("\(count) more ›").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                .padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open the whole list in the Developer window")
+    }
+}
+
 struct SearchField: View {
     @Binding var text: String
     @Environment(\.isSnapshot) private var snapshot
@@ -235,7 +362,7 @@ struct SearchField: View {
             Image(systemName: "magnifyingglass").foregroundStyle(Tokens.Palette.text3)
             // An AppKit text field cannot be drawn into an image; renders show the placeholder.
             if snapshot {
-                Text(text.isEmpty ? "Search" : text).foregroundStyle(text.isEmpty ? Tokens.Palette.text3 : Tokens.Palette.text1)
+                Text(text.isEmpty ? String(localized: "Search") : text).foregroundStyle(text.isEmpty ? Tokens.Palette.text3 : Tokens.Palette.text1)
                 Spacer()
             } else {
                 TextField("Search", text: $text).textFieldStyle(.plain)
@@ -261,16 +388,43 @@ struct AgentLine: View {
             .layoutPriority(1)
             Spacer(minLength: 6)
             if agent.stateKnown {
+                if agent.state?.needsAttention == true { AgentAttentionMark() }
                 // A status, not a figure: no ≈. The help says it is inferred.
-                Chip(text: agent.waiting ? "waiting" : "working", style: agent.waiting ? .warn : .plain).fixedSize()
-                    .help(agent.waiting ? "Waiting for you (inferred from the session and its CPU)" : "Working (inferred from the session and its CPU)")
+                Chip(text: agent.state?.text ?? (agent.waiting ? String(localized: "waiting") : String(localized: "working")),
+                     style: agent.waiting ? .warn : .plain).fixedSize()
+                    .help(agent.state?.help ?? "")
             }
             InlineValue(shown: agent.cpu).frame(width: 52, alignment: .trailing)
             InlineValue(shown: agent.memory).frame(width: 60, alignment: .trailing)
         }
         .font(Tokens.Typography.small)
+        // As tall as the rows of the other lists, which hold an icon button.
+        .frame(minHeight: 28)
         .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Beside an agent that has waited longer than the time set in Settings › Developer.
+struct AgentAttentionMark: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .foregroundStyle(Tokens.Palette.warn)
+            .help("Waiting longer than the time set in Settings › Developer")
+            .accessibilityLabel(String(localized: "Needs attention"))
+    }
+}
+
+/// The panel's one sentence (DESIGN 12): what needs the owner's attention.
+struct DeveloperFindingLine: View {
+    var text: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Tokens.Palette.warn).accessibilityHidden(true)
+            Text(Format.unbreakable(text)).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(Tokens.Typography.small)
+        .padding(.horizontal, 4)
     }
 }
 
@@ -285,7 +439,7 @@ struct WorktreeLine: View {
                 HStack(spacing: 8) {
                     WorktreeTitle(title: row.title, whole: true)
                     Spacer(minLength: 6)
-                    status
+                    status.fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     WorktreeTitle(title: row.title)
@@ -297,7 +451,8 @@ struct WorktreeLine: View {
             // A fixed slot keeps the columns aligned whether or not Remove is offered.
             // An icon, so the slot every row keeps is narrow and the names get the room.
             Group {
-                if row.removable {
+                // Offered for every worktree that can be removed; what it needs is listed before anything happens.
+                if row.removal.blockedReason == nil {
                     IconButton(symbol: "trash", label: String(localized: "Remove \(row.title)…"), action: onRemove)
                 } else {
                     Color.clear
@@ -311,8 +466,28 @@ struct WorktreeLine: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The state in words, ahead and behind, the last commit's age, and the stale mark.
     private var status: some View {
-        Text(row.status).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).lineLimit(1).fixedSize()
+        HStack(spacing: 5) {
+            Text(row.changes).foregroundStyle(Tokens.Palette.text2)
+            if let sync = row.sync {
+                separator
+                InlineValue(shown: sync, color: Tokens.Palette.text2)
+            }
+            if row.state != .missing {
+                separator
+                InlineValue(shown: row.age, color: Tokens.Palette.text2)
+            }
+            if row.stale {
+                Chip(text: String(localized: "stale"), style: .warn, height: 16)
+                    .help("Clean and idle, and its last commit is older than the age set in Settings › Developer")
+            }
+        }
+        .font(Tokens.Typography.small).lineLimit(1)
+    }
+
+    private var separator: some View {
+        Text(verbatim: "·").foregroundStyle(Tokens.Palette.text3).accessibilityHidden(true)
     }
 }
 
@@ -349,13 +524,25 @@ struct StateDot: View {
         case .active: Tokens.Palette.ok
         case .changed: Tokens.Palette.warn
         case .missing: Tokens.Palette.crit
-        case .clean, .merged: Tokens.Palette.text3
+        case .clean, .merged, .unknown: Tokens.Palette.text3
         }
         Group {
-            if state == .clean || state == .merged { Circle().strokeBorder(color, lineWidth: 1.5) } else { Circle().fill(color) }
+            if state == .clean || state == .merged || state == .unknown { Circle().strokeBorder(color, lineWidth: 1.5) } else { Circle().fill(color) }
         }
         .frame(width: 7, height: 7)
-        .accessibilityLabel(String(describing: state))
+        .accessibilityLabel(Self.label(state))
+    }
+
+    /// The state in words, for VoiceOver: the dot alone is colour and shape.
+    static func label(_ state: DeveloperRows.WorktreeRow.State) -> String {
+        switch state {
+        case .active: String(localized: "active")
+        case .changed: String(localized: "changed")
+        case .clean: String(localized: "clean")
+        case .merged: String(localized: "merged")
+        case .missing: String(localized: "missing")
+        case .unknown: String(localized: "not read yet")
+        }
     }
 }
 
@@ -401,10 +588,12 @@ struct PortChips: View {
         FlowRows(spacing: 6) {
             ForEach(ordered.prefix(limit)) { p in
                 Chip(text: "\(p.port) \(p.process)", style: p.reachable ? .warn : .outline)
-                    .help(p.reachable ? "Reachable from the network" : "This Mac only")
+                    .help(p.reachable ? String(localized: "Reachable from the network") : String(localized: "This Mac only"))
                     .contextMenu { if let port = p.source { PortActionButtons(port: port, request: request) } }
             }
-            if ordered.count > limit { Chip(text: "+\(ordered.count - limit)", style: .plain) }
+            if ordered.count > limit {
+                Chip(text: "+\(ordered.count - limit)", style: .plain).help("The other ports are listed in the Developer window")
+            }
         }
     }
 }

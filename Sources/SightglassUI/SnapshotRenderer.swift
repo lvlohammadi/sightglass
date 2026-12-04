@@ -57,6 +57,7 @@ public enum SnapshotRenderer {
             model.developer.seed(DeveloperPreviewData.update.snapshot)
             DeveloperPortCache.latest = DeveloperPreviewData.update.ports
             DeveloperRows.displayHome = DeveloperPreviewData.home
+            DeveloperRows.now = { DeveloperPreviewData.now }
         }
         // The status bar feeds owner trends in the app; here a timer does, at the same cadence.
         Task { @MainActor in

@@ -6,9 +6,30 @@ import SightglassNetwork
 /// The window's traffic explorer: one set of data, three views, a range.
 @MainActor @Observable
 final class NetworkExplorer {
-    enum View: String, CaseIterable { case apps = "Apps", sites = "Sites", connections = "Connections" }
+    enum View: String, CaseIterable {
+        case apps = "Apps", sites = "Sites", connections = "Connections"
+
+        /// The name the switch shows.
+        var label: String {
+            switch self {
+            case .apps: String(localized: "Apps")
+            case .sites: String(localized: "Sites")
+            case .connections: String(localized: "Connections")
+            }
+        }
+    }
     enum Range: String, CaseIterable {
         case live = "Live", today = "Today", week = "Week", month = "Month"
+
+        /// The name the range control shows.
+        var label: String {
+            switch self {
+            case .live: String(localized: "Live")
+            case .today: String(localized: "Today")
+            case .week: String(localized: "Week")
+            case .month: String(localized: "Month")
+            }
+        }
 
         func interval(now: Date) -> DateInterval? {
             switch self {
@@ -34,12 +55,12 @@ final class NetworkExplorer {
             outbound.set(.publicAddress, newValue.enabled)
             lookupURL = newValue.url
             defaults.set(newValue.url?.absoluteString, forKey: Self.urlKey)
-            if newValue != old { lastLookup = nil; publicAddress = .unavailable(newValue.enabled ? "Not looked up yet" : "Public address lookup is off") }
+            if newValue != old { lastLookup = nil; publicAddress = .unavailable(newValue.enabled ? String(localized: "Not looked up yet") : String(localized: "Public address lookup is off")) }
         }
     }
     private var lookupURL: URL?
     @ObservationIgnored private let outbound: OutboundConnections
-    private(set) var publicAddress: Reading<PublicAddressInfo> = .unavailable("Public address lookup is off")
+    private(set) var publicAddress: Reading<PublicAddressInfo> = .unavailable(String(localized: "Public address lookup is off"))
     @ObservationIgnored private var lastLookup: Date?
     @ObservationIgnored private let defaults: UserDefaults
     /// The key an earlier build kept its own switch under; adopted once, then removed.
@@ -68,7 +89,7 @@ final class NetworkExplorer {
             }
             defaults.removeObject(forKey: Self.legacyEnabledKey)
         }
-        if connections.isOn(.publicAddress) { publicAddress = .unavailable("Not looked up yet") }
+        if connections.isOn(.publicAddress) { publicAddress = .unavailable(String(localized: "Not looked up yet")) }
     }
 
     static let shared: NetworkExplorer = {

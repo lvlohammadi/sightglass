@@ -67,9 +67,9 @@ info · Idle cost · Ollama · open since 08:30:00
   id: idle-cost|owner:modelServer:test.ollama|1800001800
 
 Not judged:
-  battery-drain: battery.charge has no recorded samples in the range, so this rule cannot judge.
-  disk-filling: disk.available has no recorded samples in the range, so this rule cannot judge.
+  battery-drain: No battery charge recorded in the range, so this rule cannot judge.
+  disk-filling: No free disk space recorded in the range, so this rule cannot judge.
   network-dominance: No per-owner network traffic is recorded (this macOS does not report it without elevated access).
-  poor-internet: quality.loss has no recorded samples in the range, so this rule cannot judge.
+  poor-internet: No internet quality probe recorded in the range, so this rule cannot judge.
 
 Cost: 0 history queries (), 0.0 ms wall, 0.0 ms process CPU.

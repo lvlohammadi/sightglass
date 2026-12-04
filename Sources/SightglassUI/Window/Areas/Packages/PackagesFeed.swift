@@ -119,8 +119,13 @@ final class PackagesViewModel {
     func receive(_ update: PackagesUpdate) {
         self.update = update
         phase = .ready
+        // A ticked folder, cache or toolchain the new scan no longer lists is let go, so
+        // "Clean selected" is never left offering what is not on screen.
+        selectedFolders.formIntersection(update.folders.map(\.path))
+        selectedCaches.formIntersection(update.caches.map(\.id))
+        selectedToolchains.formIntersection(update.toolchains.map(\.id))
         // Only measured folders feed the insights; preview data never does.
-        if feed is LivePackagesFeed { DiskHoldingsFeed.record(update.folders) }
+        if feed is LivePackagesFeed { DiskHoldingsFeed.record(update.folders, caches: update.caches) }
     }
 
     func markUnavailable(_ reason: String) { phase = .unavailable(reason) }

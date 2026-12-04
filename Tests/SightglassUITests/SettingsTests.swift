@@ -160,7 +160,7 @@ private func freshDefaults() -> UserDefaults {
 @MainActor @Suite struct SettingsSectionTests {
     @Test func everySectionTheDesignNamesIsThereInOrder() {
         #expect(SettingsSection.allCases.map(\.rawValue) ==
-                ["general", "menuBar", "appearance", "performance", "privacy", "notifications", "history", "about"])
+                ["general", "menuBar", "appearance", "performance", "developer", "privacy", "notifications", "history", "about"])
     }
 
     @Test func everySectionIsInTheGalleryAtTwoSizes() {

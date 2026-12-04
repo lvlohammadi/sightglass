@@ -27,9 +27,17 @@ import Testing
 
     @Test func receivingAccumulatesFinishedUnits() {
         let vm = DeveloperViewModel(feed: PreviewDeveloperFeed())
+        // The same snapshot again (what the store held, then the stream's first delivery of it):
+        // a unit is one run, so it is kept once.
         vm.receive(DeveloperPreviewData.update)
         vm.receive(DeveloperPreviewData.update)
-        #expect(vm.finishedUnits.count == 8 && vm.finishedUnits.first?.id == "u4")
+        #expect(vm.finishedUnits.map(\.id) == ["u4", "u3", "u2", "u1"])
+        // Units that finish later are added in front.
+        var next = DeveloperPreviewData.update
+        next.snapshot.finishedWorkUnits = [DeveloperPreviewData.unit("u5", .test, ["swift", "test"], worktree: "/Users/dev/shop-wt/search",
+                                                                     start: -30, seconds: 12, processes: 4)]
+        vm.receive(next)
+        #expect(vm.finishedUnits.count == 5 && vm.finishedUnits.first?.id == "u5")
     }
 
     @Test func removalIsGuarded() throws {
@@ -38,7 +46,8 @@ import Testing
             WorktreeDetail(worktree: try #require(rows.worktrees.first { $0.path.hasSuffix(suffix) }), agents: rows.agents, onRemove: {}).removalBlocked
         }
         #expect(try blocked("/shop") == "The main worktree holds the repository")
-        #expect(try blocked("search") == "Has uncommitted changes")
+        // The search worktree has changes and an agent working in it: the agent is what blocks it.
+        #expect(try blocked("search") == "Something is running in it")
         #expect(try blocked("checkout") == nil)
         // An unread change count never reads as clean.
         var unread = try #require(rows.worktrees.first { $0.path.hasSuffix("checkout") })
@@ -62,5 +71,27 @@ import Testing
                                   name: "developer-area")
         try DeveloperRender.write(DeveloperAreaContent(vm: vm, selection: .container("shop-db" + String(repeating: "0", count: 52))).frame(width: 1180),
                                   name: "developer-area-container")
+    }
+}
+
+/// The detail beside the tables follows its row.
+@MainActor @Suite struct DeveloperSelectionTests {
+    @Test func aSelectionIsKeptOnlyWhileARowMatchesIt() throws {
+        let rows = DeveloperAreaRows(update: DeveloperPreviewData.update, finished: [], query: "")
+        let container = try #require(rows.groups.first?.containers.first)
+        #expect(rows.kept(.worktree("/Users/dev/shop-wt/checkout")) == .worktree("/Users/dev/shop-wt/checkout"))
+        #expect(rows.kept(.container(container.id)) == .container(container.id))
+        #expect(rows.kept(nil) == nil)
+        // The worktree was removed and the container is gone: nothing is selected any more,
+        // so the detail does not open by itself if they come back.
+        var update = DeveloperPreviewData.update
+        update.snapshot.worktrees = update.snapshot.worktrees.filter { !$0.path.hasSuffix("checkout") }
+        update.snapshot.runtimes = []
+        let later = DeveloperAreaRows(update: update, finished: [], query: "")
+        #expect(later.kept(.worktree("/Users/dev/shop-wt/checkout")) == nil)
+        #expect(later.kept(.container(container.id)) == nil)
+        // A row the search leaves out is not selected either; before the first scan nothing is.
+        #expect(DeveloperAreaRows(update: DeveloperPreviewData.update, finished: [], query: "infra").kept(.worktree("/Users/dev/shop-wt/checkout")) == nil)
+        #expect(DeveloperAreaRows(update: nil, finished: [], query: "").kept(.container(container.id)) == nil)
     }
 }

@@ -61,7 +61,7 @@ import Testing
         vm.pending = action
         #expect(feed.actions.isEmpty)
         let c = Confirmation.of(action)
-        #expect(c.lines.first == "git worktree remove /Users/dev/shop-wt/checkout" && c.irreversible && c.verb == "Remove")
+        #expect(c.lines.first == "git -C /Users/dev/shop-wt/checkout worktree remove /Users/dev/shop-wt/checkout" && c.irreversible && c.verb == "Remove")
         await vm.confirm()
         #expect(feed.actions == [action] && vm.pending == nil)
         // Restart names the exact request and runtime.

@@ -228,7 +228,8 @@ public final class KernelProcessEventWatcher: ProcessEventSource, @unchecked Sen
                 }
                 if e.fflags & UInt32(NOTE_EXIT) != 0 {
                     state.withLock { _ = $0.watched.remove(pid) }
-                    out.append(.exited(pid: pid, at: now, status: Int32(truncatingIfNeeded: e.data)))
+                    // With NOTE_EXITSTATUS the event carries a wait status word, not the exit code.
+                    out.append(.exited(pid: pid, at: now, status: WaitStatus.exitCode(Int32(truncatingIfNeeded: e.data))))
                 }
             }
             guard let handler, !out.isEmpty else { continue }

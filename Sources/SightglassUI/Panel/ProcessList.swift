@@ -69,6 +69,9 @@ struct ProcessRows: View {
         var hidden: Int
         var rest: Double
         var top: Double
+        /// False when no owner reports the measure (energy this Mac does not report, CPU before
+        /// the second sweep): what the hidden processes use is then unknown, not zero.
+        var restMeasured = true
     }
 
     static func layout(_ attribution: Attribution, _ all: [ProcessUsage], measure: ProcessMeasure, limit: Int, owner: OwnerID?) -> Layout {
@@ -80,8 +83,19 @@ struct ProcessRows: View {
             ?? attribution.owners.compactMap(measure.ownerValue).reduce(0, +)
         let count = owner.map { owners[$0]?.processCount ?? mine.count } ?? attribution.owners.map(\.processCount).reduce(0, +)
         let listed = rows.compactMap(measure.value).reduce(0, +)
+        let measured = owner.map { owners[$0].flatMap(measure.ownerValue) != nil }
+            ?? attribution.owners.contains { measure.ownerValue($0) != nil }
         return Layout(rows: rows, hidden: max(count - rows.count, 0), rest: max(total - listed, 0),
-                      top: max(rows.compactMap(measure.value).max() ?? 0, .leastNonzeroMagnitude))
+                      top: max(rows.compactMap(measure.value).max() ?? 0, .leastNonzeroMagnitude), restMeasured: measured)
+    }
+
+    /// What the "more processes" row shows: the rest in the list's own format, or, when the
+    /// measure is not reported, the dash the rows themselves show with its reason. Never a zero.
+    static func restShown(_ layout: Layout, measure: ProcessMeasure) -> Shown {
+        guard layout.restMeasured else {
+            return layout.rows.map(measure.shown).first(where: \.isUnavailable) ?? .dash("")
+        }
+        return measure.shown(OtherProcessesRow.carrier(layout.rest))
     }
 
     var body: some View {
@@ -95,8 +109,8 @@ struct ProcessRows: View {
                                trend: trend ? ProcessTrends.shared.trend(measure.resource, p.pid) : nil)
                 }
                 if layout.hidden > 0 {
-                    OtherProcessesRow(count: layout.hidden, value: layout.rest, fraction: min(layout.rest / layout.top, 1),
-                                      color: color, shown: measure.shown)
+                    OtherProcessesRow(count: layout.hidden, value: Self.restShown(layout, measure: measure),
+                                      fraction: min(layout.rest / layout.top, 1), color: color)
                 }
             }
         } else {
@@ -161,10 +175,9 @@ private struct PanelProcessRowContent: View, Equatable {
 /// The processes a list leaves out, as one row, so the list adds up.
 private struct OtherProcessesRow: View {
     var count: Int
-    var value: Double
+    var value: Shown
     var fraction: Double
     var color: Color
-    var shown: (ProcessUsage) -> Shown
 
     var body: some View {
         HStack(spacing: 9) {
@@ -174,7 +187,7 @@ private struct OtherProcessesRow: View {
                     Text(count == 1 ? "1 more process" : "\(count) more processes")
                         .font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text2).lineLimit(1)
                     Spacer(minLength: 6)
-                    InlineValue(shown: shown(Self.carrier(value))).font(Tokens.Typography.small).lineLimit(1).fixedSize()
+                    InlineValue(shown: value).font(Tokens.Typography.small).lineLimit(1).fixedSize()
                 }
                 ShareBar(fraction: fraction, color: color.opacity(0.5))
             }

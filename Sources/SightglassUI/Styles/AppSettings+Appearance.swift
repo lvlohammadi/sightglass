@@ -108,8 +108,9 @@ final class StyleSettings {
     /// A module panel's sections, or its default.
     func sections(_ module: Module) -> PanelSections { (sections[module] ?? .standard(module)).merged(module) }
 
+    /// The module panels' sections back to their defaults. The combined panel's layout is
+    /// composed in its own group, with its own reset.
     func resetPanelLayout() {
-        panelLayout = .standard
         sections = [:]
     }
 

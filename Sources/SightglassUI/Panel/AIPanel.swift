@@ -52,7 +52,7 @@ struct AIHeader: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "sparkles").font(.system(size: 15, weight: .semibold)).foregroundStyle(Tokens.Palette.accentText)
-                .frame(width: 30, height: 30).background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .frame(width: 30, height: 30).background(Tokens.Palette.card2, in: RoundedRectangle(cornerRadius: Tokens.Radius.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 0) {
                 Text("AI").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                 Text(subtitle).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
@@ -63,7 +63,7 @@ struct AIHeader: View {
 
     var subtitle: String {
         switch state {
-        case .idle, .loading: takenAt.map { "Read at \(AIRows.stamp($0, now: Date()))" } ?? "Reading"
+        case .idle, .loading: takenAt.map { String(localized: "Read at \(AIRows.stamp($0, now: Date()))") } ?? String(localized: "Reading")
         case .ready: String(localized: "Live")
         case .stale(let since): String(localized: "Stale since \(AIRows.stamp(since, now: Date()))")
         case .unavailable: String(localized: "Not available")
@@ -219,12 +219,12 @@ struct AIModelsSection: View {
             if report == nil {
                 QuietNote(text: String(localized: "Looking"))
             } else if servers.isEmpty {
-                QuietNote(text: report?.noneFoundReason ?? "No model server running")
+                QuietNote(text: report?.noneFoundReason ?? String(localized: "No model server running"))
             }
             ForEach(servers) { server in
                 ForEach(server.models) { m in row(server, m) }
                 if server.models.isEmpty {
-                    QuietNote(text: "\(server.name): no model")
+                    QuietNote(text: String(localized: "\(server.name): no model"))
                 }
             }
             if let note = feed.actionNote { QuietNote(text: note) }
@@ -236,7 +236,7 @@ struct AIModelsSection: View {
         let loaded = m.loaded.value == true
         return VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
-                Circle().fill(loaded ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
+                loadMark(ModelLoadMark.of(m.loaded))
                 Text(m.name).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
                 Text(server.name).foregroundStyle(Tokens.Palette.text3)
                 Spacer()
@@ -267,6 +267,43 @@ struct AIModelsSection: View {
         }
         .font(.system(size: 12))
         .padding(.horizontal, 4)
+    }
+
+    /// The row's state mark: a green dot when loaded, a grey one when not, and a dash with
+    /// the reason when the server does not say (never the "not loaded" dot).
+    private func loadMark(_ mark: ModelLoadMark) -> some View {
+        Group {
+            switch mark {
+            case .loaded: Circle().fill(Tokens.Palette.ok)
+            case .notLoaded: Circle().fill(Tokens.Palette.text3)
+            case .unknown(let reason): InlineValue(shown: .dash(reason)).fixedSize()
+            }
+        }
+        .frame(width: 7, height: 7)
+        .help(mark.label)
+        .accessibilityElement()
+        .accessibilityLabel(mark.label)
+    }
+}
+
+/// What a local model's row shows for "is it loaded": yes, no, or not reported by its server.
+enum ModelLoadMark: Equatable {
+    case loaded, notLoaded, unknown(String)
+
+    static func of(_ loaded: Reading<Bool>) -> ModelLoadMark {
+        switch loaded {
+        case .measured(let on), .estimated(let on): on ? .loaded : .notLoaded
+        case .unavailable(let reason): .unknown(reason)
+        }
+    }
+
+    /// The mark's tooltip and what VoiceOver says for it.
+    var label: String {
+        switch self {
+        case .loaded: String(localized: "Loaded")
+        case .notLoaded: String(localized: "Not loaded")
+        case .unknown(let reason): reason.isEmpty ? String(localized: "Not known whether it is loaded") : reason
+        }
     }
 }
 
@@ -325,7 +362,7 @@ struct AIProvidersSection: View {
                 }
                 .font(.system(size: 12))
                 .padding(.horizontal, 6).padding(.vertical, 3)
-                .background(p.needsAttention ? Tokens.Palette.warn.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(p.needsAttention ? Tokens.Palette.warn.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: Tokens.Radius.xs))
             }
         }
     }

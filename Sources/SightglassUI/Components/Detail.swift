@@ -91,6 +91,7 @@ struct GlassTank: View {
     var color: Color
     var tilt: Double = 0
     var height: CGFloat = 22
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
         let h = height * Look.current.graphScale
@@ -135,6 +136,10 @@ struct GlassTank: View {
             }
         }
         .frame(height: h)
+        // The liquid, the band and the meniscus are placed by x from the left edge, so the tank
+        // is laid out left to right and mirrored whole: right to left it fills from the right.
+        .environment(\.layoutDirection, .leftToRight)
+        .scaleEffect(x: layoutDirection == .rightToLeft ? -1 : 1, y: 1)
         .accessibilityHidden(true)
     }
 }
@@ -161,6 +166,7 @@ private struct Meniscus: Shape {
 /// reading (DESIGN.md 16.3). The track beyond the marker is dimmed; 60 °C and above fills the marker.
 struct HeatStrip: View {
     var celsius: Double?
+    @Environment(\.layoutDirection) private var layoutDirection
 
     static let low = 20.0, high = 100.0
 
@@ -189,6 +195,10 @@ struct HeatStrip: View {
             .frame(maxHeight: .infinity)
         }
         .frame(height: 12)
+        // The marker is placed by x from the left edge, so the strip is laid out left to right
+        // and mirrored whole: right to left it runs cool to hot from the right.
+        .environment(\.layoutDirection, .leftToRight)
+        .scaleEffect(x: layoutDirection == .rightToLeft ? -1 : 1, y: 1)
         .accessibilityHidden(true)
     }
 }

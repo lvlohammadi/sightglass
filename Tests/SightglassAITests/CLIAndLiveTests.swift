@@ -26,6 +26,34 @@ struct AICLITests {
         #expect(bare.providers.isEmpty)
     }
 
+    @Test("An option the subcommand would not read is a usage error, not passed over", arguments: [
+        ["usage", "--endpoint", "ollama@11500"], ["status", "--endpoint", "ollama@11500"],
+        ["usage", "--interval", "2"], ["status", "--interval", "2"],
+        ["models", "--now", "2026-11-29T12:00:00Z"], ["status", "--now", "2026-11-29T12:00:00Z"], ["--now", "2026-11-29T12:00:00Z"],
+        ["models", "--time-zone", "UTC"], ["--codex-cli"],
+        ["models", "--provider", "anthropic", "--online"], ["usage", "--provider", "anthropic", "--online"],
+        ["usage", "--online"],
+    ])
+    func misplacedOptions(argv: [String]) {
+        #expect(throws: AICLI.Options.Problem.self) { try AICLI.Options.parse(argv) }
+    }
+
+    @Test("Each option is taken where it is read")
+    func placedOptions() throws {
+        #expect(try AICLI.Options.parse(["--endpoint", "ollama@11500", "--interval", "2"]).interval == 2)
+        #expect(try AICLI.Options.parse(["models", "--interval", "0.5", "--speed-test", "m"]).speedTestModel == "m")
+        let usage = try AICLI.Options.parse(["usage", "--now", "2026-11-29T12:00:00Z", "--time-zone", "UTC", "--codex-cli", "--json"])
+        #expect(usage.now == utc("2026-11-29T12:00:00Z") && usage.codexCLI && usage.json)
+        #expect(try AICLI.Options.parse(["--provider", "anthropic", "--online"]).providers.map(\.id) == ["anthropic"])
+        #expect(try AICLI.Options.parse(["status", "--online"]).online)
+        do {
+            _ = try AICLI.Options.parse(["usage", "--endpoint", "ollama@11500"])
+            Issue.record("--endpoint was taken by ai usage")
+        } catch let problem as AICLI.Options.Problem {
+            #expect(problem.message == "--endpoint goes with ai and ai models")
+        }
+    }
+
     @Test("Text: not installed shows the reason; stale shows the time and the last value; estimates carry ≈")
     func text() throws {
         let now = utc("2026-11-29T12:00:00Z")

@@ -126,6 +126,19 @@ import SightglassHistory
         #expect(zip(times, times.dropFirst()).allSatisfy { $1.timeIntervalSince($0) >= r.minimumInterval })
     }
 
+    @Test func trafficRulesReadAsRates() async throws {
+        // 2.4 MB/s down for ten minutes: the level is a rate and is shown as one.
+        var s = Synth()
+        s.series(from: epoch, seconds: 1_200, every: 10) { _ in [Synth.counter(.networkIn, rate: 2_400_000, seconds: 10)] }
+        let r = AlertRule(id: "down", name: "Download above 1 MB/s", subject: .series(.networkIn), threshold: 1_000_000, duration: minutes(5))
+        let fired = try await AlertEvaluator.backtest(r, history: await s.build(), in: DateInterval(start: epoch, end: at(20)), timeZone: utc)
+        let facts = try #require(fired.firings.first?.facts)
+        #expect(facts.first?.unit == .transferRate)
+        #expect(facts.first?.text == "2.4 MB/s")
+        #expect(AlertEvaluator.unit(.owner(spotify.id, .diskWrite)) == .transferRate)
+        #expect(AlertEvaluator.unit(.series(.memoryUsed)) == .bytes)
+    }
+
     @Test func disabledRuleReadsNothing() async throws {
         var off = rule()
         off.enabled = false

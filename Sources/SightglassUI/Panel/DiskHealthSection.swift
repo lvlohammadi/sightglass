@@ -68,7 +68,7 @@ struct DiskHealthSection: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if drives.count > 1 {
                             Text(drive.isInternal ? String(localized: "\(drive.name) · internal") : String(localized: "\(drive.name) · external"))
-                                .font(Tokens.Typography.small).foregroundStyle(.secondary)
+                                .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                         }
                         DriveHealthRows(health: drive.health)
                     }

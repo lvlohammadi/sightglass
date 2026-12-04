@@ -124,6 +124,50 @@ struct RecorderTests {
         #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 35)
     }
 
+    @Test func pausingBeforeTheFirstSnapshotPauses() async throws {
+        let clock = FakeClock()
+        let memory = InMemoryHistory()
+        let recorder = HistoryRecorder(writer: memory, clock: clock)
+        await recorder.pause()
+        let pausedAt = clock.wallNow()
+        await tick(recorder, clock, count: 20)   // ignored while paused
+        #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 0)
+        #expect(await memory.gaps(in: everything).isEmpty)
+        await recorder.resume()
+        // Paused again before a snapshot arrived: still one pause, from the first instant.
+        await recorder.pause()
+        await tick(recorder, clock, count: 5)
+        await recorder.resume()
+        await tick(recorder, clock, count: 10)
+        await recorder.stop()
+
+        let gaps = await memory.gaps(in: everything)
+        #expect(gaps.map(\.reason) == [.paused])
+        #expect(gaps.first?.start == pausedAt)
+        #expect(try await memory.totals(.cpuTotal, in: everything).sampleCount == 10)
+    }
+
+    @Test func theQuietCadenceOfTenSecondsIsNotAStall() async throws {
+        // Efficient mode with nothing on screen: one snapshot every 10 s, up to 12.5 s with the
+        // timer's tolerance. Every second of it is recorded and nothing is a gap.
+        let clock = FakeClock()
+        let memory = InMemoryHistory()
+        let recorder = HistoryRecorder(writer: memory, clock: clock)
+        for index in 0..<30 {
+            clock.advance(index % 2 == 0 ? 10 : 12.5)
+            await recorder.ingest(snapshot(cpu: 0.25))
+        }
+        await recorder.stop()
+        #expect(await memory.gaps(in: everything).isEmpty)
+        let totals = try await memory.totals(.cpuTotal, in: everything)
+        #expect(totals.sampleCount == 30)
+        // The first sample has no window to measure (one nominal second); the other 29 cover
+        // 14 windows of 10 s and 15 of 12.5 s.
+        let expectedSeconds: Double = 1 + 14 * 10 + 15 * 12.5
+        #expect(totals.coveredSeconds == expectedSeconds)
+        #expect(totals.average == 2.75)
+    }
+
     @Test func thermalLaunchAndSpikeMarkers() async throws {
         let clock = FakeClock()
         let memory = InMemoryHistory()
@@ -272,5 +316,18 @@ struct RecorderTests {
             .values.map { ($0.descriptor.key, $0.value) })
         #expect(off["network.connected"] == 0)
         #expect(off["power.onBattery"] == 0)
+    }
+
+    @Test func aFanSpeedThatIsNotANumberIsNotRecorded() {
+        func fan(_ speeds: [Double]) -> Int64? {
+            var s = snapshot(cpu: 0.1)
+            s.thermal.fans = .measured(speeds.enumerated().map { Fan(index: $0.offset, rpm: $0.element, minimumRPM: nil, maximumRPM: nil) })
+            return SnapshotBridge.vitals(s, time: epoch, durationNanoseconds: 1_000_000_000).values
+                .first { $0.descriptor.key == "thermal.fan" }?.value
+        }
+        #expect(fan([.nan]) == nil)
+        #expect(fan([.infinity]) == nil)
+        #expect(fan([.nan, 1_800.4]) == 1_800)
+        #expect(fan([1_200, 2_450.6]) == 2_451)
     }
 }

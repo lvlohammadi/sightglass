@@ -54,6 +54,15 @@ import SightglassInsights
         #expect(none.phase == .unavailable("Recorded history could not be opened"))
     }
 
+    @Test func switchingOffTheRuleInTheEditorSurvivesSaving() async {
+        let vm = AlertsViewModel(history: { nil }, rules: [busy], persist: false)
+        vm.edit(busy)
+        vm.setEnabled("cpu", false)
+        #expect(vm.draft?.enabled == false)
+        await vm.save()
+        #expect(vm.rules.first?.enabled == false, "saving the open rule must not switch it back on")
+    }
+
     @Test func editSaveDeleteInTypedUnits() async throws {
         let h = await areaHistory()
         let vm = AlertsViewModel(history: { h }, rules: [], persist: false, now: { areaAt(60) })

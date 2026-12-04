@@ -167,22 +167,36 @@ enum NetworkText {
 
     static func quality(_ r: QualityReport) -> String {
         var table = Table(["TARGET", "SENT", "LOST", "MIN", "MEDIAN", "MEAN", "MAX", "JITTER", "RATING"], right: [1, 2, 3, 4, 5, 6, 7])
-        func add(_ label: String, _ s: QualityStats?) {
+        // Why a row has no figures or only losses: the probes could not be sent. Said below the table.
+        var reasons: [String] = []
+        func add(_ label: String, _ s: QualityStats?, _ error: String?) {
             guard let s else { return }
+            if let error { reasons.append("\(label.trimmingCharacters(in: .whitespaces)): \(dash) \(error)") }
+            guard s.sent > 0 else {
+                // Nothing could be probed: no count and no rating to show, only the reason.
+                table.add([label] + [String](repeating: dash, count: 8))
+                return
+            }
             table.add([label, String(s.sent), s.loss.map { String(format: "%.0f%%", $0 * 100) } ?? dash, ms(s.minimum), ms(s.median),
                        ms(s.mean), ms(s.maximum), ms(s.jitter), s.rating.rawValue])
         }
-        add("router \(r.router?.description ?? "")", r.routerStats)
-        add("\(r.publicTarget ?? "") \(r.publicAddress.map { "(\($0))" } ?? "")", r.publicStats)
+        add("router \(r.router?.description ?? "")", r.routerStats, r.routerProbeError)
+        add("\(r.publicTarget ?? "") \(r.publicAddress.map { "(\($0))" } ?? "")", r.publicStats, r.publicProbeError)
+        // A target whose name did not resolve keeps its row: a dash, and the reason below the table.
+        if r.publicStats == nil, let target = r.publicTarget, r.publicTargetError != nil {
+            table.add([target] + [String](repeating: dash, count: 8))
+        }
         var lines = [table.render()]
+        if let reason = r.publicTargetError { lines.append("\(dash) \(reason)") }
+        lines += reasons
         if r.publicStats != nil, let path = r.publicPathInterface {
             lines.append(r.publicPathIsTunnel
                 ? "The target is routed through the tunnel \(path): the tunnel app may answer itself, so this is not internet latency."
                 : "The target is routed through \(path).")
         }
         if !r.dnsSeconds.isEmpty {
-            let sorted = r.dnsSeconds.sorted()
-            lines.append(String(format: "DNS lookup: median %.2f ms over %d lookups (cached answers are fast).", sorted[sorted.count / 2] * 1000, sorted.count))
+            lines.append(String(format: "DNS lookup: median %.2f ms over %d lookups (cached answers are fast).",
+                                NetworkVerify.median(r.dnsSeconds) * 1000, r.dnsSeconds.count))
         }
         lines.append(r.drops.isEmpty ? "No drops." : "Drops: " + r.drops.map { d in
             let router = d.routerReachable.map { $0 ? "router answered" : "router silent too" } ?? "router not probed"

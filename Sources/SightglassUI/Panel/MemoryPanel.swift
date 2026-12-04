@@ -19,7 +19,7 @@ struct MemoryPanel: View {
     var body: some View {
         let s = model.snapshot
         let m = s?.memory
-        PanelFrame(module: .memory, subtitle: m.map { "\(Format.bytes($0.totalBytes).text) unified memory" } ?? "", coordinator: coordinator,
+        PanelFrame(module: .memory, subtitle: m.map { String(localized: "\(Format.bytes($0.totalBytes).text) unified memory") } ?? "", coordinator: coordinator,
                    condition: model.condition(for: .memory), retry: { model.retry() }) {
             hero(m)
             let sec_graph = Group {
@@ -62,9 +62,9 @@ struct MemoryPanel: View {
             }
             let sec_facts = Group {
                 KeyValueCard {
-                    KeyValueRow(key: "Swap used", value: swapText(m))
-                    KeyValueRow(key: "Compression", value: compressionText(m))
-                    KeyValueRow(key: "Page-ins · page-outs", value: pagingText(m), note: "per second")
+                    KeyValueRow(key: String(localized: "Swap used"), value: swapText(m))
+                    KeyValueRow(key: String(localized: "Compression"), value: compressionText(m))
+                    KeyValueRow(key: String(localized: "Page-ins · page-outs"), value: pagingText(m), note: String(localized: "per second"))
                 }
             }
             let sec_owners = Group {
@@ -138,11 +138,11 @@ struct MemoryPanel: View {
 
     /// The composition as parts of a ring, in the order the legend lists them.
     private func parts(_ m: MemoryVitals?) -> [(name: String, reading: Reading<UInt64>, color: Color)] {
-        [("App", m?.appBytes ?? .unavailable(""), Tokens.Palette.memory),
-         ("Wired", m?.wiredBytes ?? .unavailable(""), Tokens.Palette.cpu),
-         ("Compressed", m?.compressedBytes ?? .unavailable(""), Tokens.Palette.gpu),
-         ("Cached", m?.cachedBytes ?? .unavailable(""), Tokens.Palette.memory.opacity(0.32)),
-         ("Free", m?.freeBytes ?? .unavailable(""), Tokens.Palette.card2)]
+        [(String(localized: "App"), m?.appBytes ?? .unavailable(""), Tokens.Palette.memory),
+         (String(localized: "Wired"), m?.wiredBytes ?? .unavailable(""), Tokens.Palette.cpu),
+         (String(localized: "Compressed"), m?.compressedBytes ?? .unavailable(""), Tokens.Palette.gpu),
+         (String(localized: "Cached"), m?.cachedBytes ?? .unavailable(""), Tokens.Palette.memory.opacity(0.32)),
+         (String(localized: "Free"), m?.freeBytes ?? .unavailable(""), Tokens.Palette.card2)]
     }
 
     /// The memory ring (DESIGN.md 16.3): composition as segments, the used figure inside,
@@ -227,15 +227,16 @@ struct MemoryPanel: View {
         guard let m, let used = m.swapUsedBytes.value else { return .dash(m?.swapUsedBytes.reason ?? "") }
         var text = Format.bytes(used).text
         if let growth = m.swapGrowthBytesPerSecond.value, abs(growth) >= 1e5 {
-            text += growth > 0 ? " · growing \(Format.rate(bytesPerSecond: growth).text)" : " · shrinking"
+            let rate = Format.rate(bytesPerSecond: growth).text
+            text += growth > 0 ? String(localized: " · growing \(rate)") : String(localized: " · shrinking")
         }
         return Shown(text: text)
     }
 
     private func compressionText(_ m: MemoryVitals?) -> Shown {
         guard let m, let ratio = m.compressionRatio.value, let original = m.compressedOriginalBytes.value,
-              let packed = m.compressedBytes.value else { return .dash("Compression figures not reported") }
-        return Shown(text: String(format: "%.1f×", ratio) + " · \(Format.bytes(original).text) packed into \(Format.bytes(packed).text)")
+              let packed = m.compressedBytes.value else { return .dash(String(localized: "Compression figures not reported")) }
+        return Shown(text: String(format: "%.1f×", ratio) + String(localized: " · \(Format.bytes(original).text) packed into \(Format.bytes(packed).text)"))
     }
 
     private func pagingText(_ m: MemoryVitals?) -> Shown {
@@ -275,7 +276,7 @@ struct MemoryPanel: View {
                             .help(model.memoryGrowthMinutes > 0 ? "Change over the last \(model.memoryGrowthMinutes) minutes" : "")
                     }
                 }
-                let rest = model.memoryOwners.dropFirst(rows.count)
+                let rest = ownersNotListed(rows, in: model.snapshot?.attribution)
                 if !rest.isEmpty {
                     let bytes = rest.reduce(UInt64(0)) { $0 + $1.memoryBytes }
                     MoreOwnersRow(count: rest.count, value: .bytes(.measured(bytes)), share: Double(bytes) / Double(max(model.snapshot?.memory.usedBytes.value ?? 1, 1)), color: Tokens.Palette.memory)
@@ -301,7 +302,7 @@ struct MemoryPanel: View {
             RemainderRow(value: .bytes(r.memoryBytes),
                          share: Double(r.memoryBytes.value ?? 0) / Double(max(s.memory.usedBytes.value ?? 1, 1)),
                          color: Tokens.Palette.memory,
-                         help: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access.")
+                         help: String(localized: "Memory in use that no row above holds: the kernel, wired memory and processes Sightglass cannot read without elevated access."))
         }
     }
 

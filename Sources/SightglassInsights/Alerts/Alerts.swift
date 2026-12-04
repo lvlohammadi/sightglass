@@ -181,7 +181,8 @@ public enum AlertEvaluator {
             switch d.unit {
             case .coreNanoseconds: .cores
             case .nanojoules: .watts
-            case .bytes: d.kind == .counter ? .transferBytes : .bytes
+            // A counter's level is its rate per second, so traffic reads "2.4 MB/s", not "2.4 MB".
+            case .bytes: d.kind == .counter ? .transferRate : .bytes
             case .millidegreesCelsius: .celsius
             case .partsPerMillion: .fraction
             case .level: .level
@@ -192,7 +193,7 @@ public enum AlertEvaluator {
             case .cpuTime: .shareOfCore
             case .energy: .watts
             case .memory: .bytes
-            case .diskRead, .diskWrite, .networkIn, .networkOut: .transferBytes
+            case .diskRead, .diskWrite, .networkIn, .networkOut: .transferRate
             }
         }
     }

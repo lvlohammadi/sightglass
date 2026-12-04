@@ -25,32 +25,46 @@ struct EmptyLine: View {
 struct WorktreesTable: View {
     var worktrees: [Worktree]
     @Binding var selection: DeveloperSelection?
+    /// Running agent sessions: a worktree with one is in use and is not offered for removal.
+    var agents: [AgentSession] = []
+    /// Each repository's main worktree branch (`WorktreeRemoval.mainBranches`), which is never deleted.
+    var mainBranches: [String: String] = [:]
+    /// A clean, idle worktree whose last commit is older than this is marked stale (Settings › Developer).
+    var staleAge: TimeInterval = DeveloperSettings().staleWorktreeAge
+    /// Asks for an action from a row's menu (confirmed before it runs); nil leaves Remove out of the menu.
+    var request: ((DeveloperAction) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Worktrees")
+            SectionTitle(title: DeveloperSection.worktrees.title) { SectionCount(shown: worktrees.count, total: worktrees.count) }
             if worktrees.isEmpty { EmptyLine(text: String(localized: "No worktrees. Add a folder in Settings.")) } else {
                 // DerivedData is a column only when most worktrees have it; otherwise it is in the detail.
                 let derived = WorktreesTable.showsDerived(worktrees)
-                TableHeader(columns: [("WORKTREE", nil, .leading), ("CHANGED", 64, .trailing), ("↑ ↓", 64, .trailing),
-                                      ("LAST COMMIT", 84, .trailing), ("SIZE", 70, .trailing)]
-                            + (derived ? [("DERIVED", 70, .trailing)] : []) + [("PROCS", 44, .trailing)])
+                TableHeader(columns: Self.columns(derived: derived))
                 VStack(spacing: 0) {
                     ForEach(worktrees) { w in
                         let selected = selection == .worktree(w.path)
+                        let busy = !w.activity.processes.isEmpty || agents.contains { $0.worktree == w.path }
+                        let stale = DeveloperRows.isStale(w, busy: busy, now: DeveloperRows.now(), after: staleAge)
                         // A second click on the selected row closes the detail.
                         Button { selection = selected ? nil : .worktree(w.path) } label: {
                             HStack(spacing: 10) {
                                 // One line: Changed and ↑ ↓ have their own columns.
-                                Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
-                                    .truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(spacing: 6) {
+                                    Text(w.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1)
+                                        .truncationMode(.middle)
+                                    if stale { Chip(text: String(localized: "stale"), style: .warn, height: 16) }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 InlineValue(shown: Shown.from(w.changedFiles) { String($0) }).frame(width: 64, alignment: .trailing)
-                                Text(aheadBehind(w)).foregroundStyle(Tokens.Palette.text2).frame(width: 64, alignment: .trailing)
-                                InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, Date().timeIntervalSince($0))) })
+                                // An unread count is a dash that says why; level with the upstream reads "↑0 ↓0".
+                                InlineValue(shown: DeveloperRows.sync(w) ?? Shown(text: aheadBehind(w)), color: Tokens.Palette.text2)
+                                    .frame(width: 64, alignment: .trailing)
+                                InlineValue(shown: Shown.from(w.lastCommit) { Format.duration(seconds: max(0, DeveloperRows.now().timeIntervalSince($0))) })
                                     .frame(width: 84, alignment: .trailing)
-                                InlineValue(shown: .bytes(w.size)).frame(width: 70, alignment: .trailing)
+                                InlineValue(shown: .diskBytes(w.size)).frame(width: 70, alignment: .trailing)
                                 if derived {
-                                    InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .bytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
+                                    InlineValue(shown: w.derivedData.isEmpty ? Shown(text: "") : .diskBytes(w.derivedDataSize)).frame(width: 70, alignment: .trailing)
                                 }
                                 Text(String(w.activity.processes.count)).foregroundStyle(Tokens.Palette.text2).frame(width: 44, alignment: .trailing)
                             }
@@ -60,7 +74,15 @@ struct WorktreesTable: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { WorktreeOpenButtons(path: w.path) }
+                        .contextMenu {
+                            WorktreeOpenButtons(path: w.path)
+                            if let request {
+                                let removal = WorktreeRemoval.of(w, busy: busy)
+                                WorktreeRemoveButtons(path: w.path, branch: w.branch, repositoryRoot: w.repositoryRoot, removal: removal,
+                                                      branchToRemove: WorktreeRemoval.branchRemoved(with: w, removal: removal, mainBranch: mainBranches[w.repositoryRoot]),
+                                                      request: request)
+                            }
+                        }
                         Hairline()
                     }
                 }
@@ -74,6 +96,17 @@ struct WorktreesTable: View {
         !worktrees.isEmpty && worktrees.filter { !$0.derivedData.isEmpty }.count * 2 >= worktrees.count
     }
 
+    /// The table's columns; DerivedData has one only when enough worktrees have a folder there.
+    static func columns(derived: Bool) -> [(String, CGFloat?, Alignment)] {
+        var columns: [(String, CGFloat?, Alignment)] = [
+            (String(localized: "WORKTREE"), nil, .leading), (String(localized: "CHANGED"), 64, .trailing), ("↑ ↓", 64, .trailing),
+            (String(localized: "LAST COMMIT"), 84, .trailing), (String(localized: "SIZE"), 70, .trailing),
+        ]
+        if derived { columns.append((String(localized: "DERIVED"), 70, .trailing)) }
+        columns.append((String(localized: "PROCS"), 44, .trailing))
+        return columns
+    }
+
     static func aheadBehind(_ w: Worktree) -> String {
         guard let a = w.ahead.value, let b = w.behind.value else { return "—" }
         return "↑\(a) ↓\(b)"
@@ -84,9 +117,11 @@ struct WorktreesTable: View {
 
 struct AgentCards: View {
     var agents: [AgentSession]
+    /// Each session's state in words with the time in it (`DeveloperAreaRows.agentStates`).
+    var states: [String: DeveloperRows.AgentState] = [:]
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Agent sessions")
+            SectionTitle(title: String(localized: "Agent sessions")) { SectionCount(shown: agents.count, total: agents.count) }
             if agents.isEmpty { EmptyLine(text: String(localized: "No coding agents running.")) } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], spacing: 10) {
                     ForEach(agents) { a in
@@ -95,7 +130,9 @@ struct AgentCards: View {
                                 Text(a.tool).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                                 Spacer()
                                 if let state = a.activity.value {
-                                    Chip(text: state == .waiting ? "waiting" : "working", style: state == .waiting ? .warn : .plain)
+                                    if states[a.id]?.needsAttention == true { AgentAttentionMark() }
+                                    Chip(text: states[a.id]?.text ?? (state == .waiting ? String(localized: "waiting") : String(localized: "working")),
+                                         style: state == .waiting ? .warn : .plain)
                                         .help("Inferred: \(a.activityBasis)")
                                 }
                             }
@@ -150,7 +187,7 @@ struct ContainersTable: View {
                 }
             }
             if groups.isEmpty {
-                EmptyLine(text: runtimes.isEmpty ? "No container runtime found." : runtimes.compactMap(\.error).first ?? "No containers.")
+                EmptyLine(text: runtimes.isEmpty ? String(localized: "No container runtime found.") : runtimes.compactMap(\.error).first ?? String(localized: "No containers."))
             }
             ForEach(groups) { g in
                 Text(g.title).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4).padding(.top, 4)
@@ -159,7 +196,9 @@ struct ContainersTable: View {
                         let runtime = runtimes.first { $0.containers.contains { $0.id == c.id } }
                         HStack(spacing: 10) {
                             Circle().fill(c.state == "running" ? Tokens.Palette.ok : Tokens.Palette.text3).frame(width: 7, height: 7)
-                            Text(c.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
+                            // One line: the ports cell beside it keeps its width, so a long name shortens instead of wrapping.
+                            Text(c.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             InlineValue(shown: Shown.from(c.figures?.cpuPercent ?? .unavailable(c.figuresUnavailableReason ?? ""), unit: "%") { Format.fixed($0, decimals: 1) })
                                 .frame(width: 54, alignment: .trailing)
                             InlineValue(shown: .bytes(c.figures?.memoryUsedBytes ?? .unavailable(c.figuresUnavailableReason ?? ""))).frame(width: 70, alignment: .trailing)
@@ -176,6 +215,8 @@ struct ContainersTable: View {
                         .background(selection == .container(c.id) ? Tokens.Palette.accent.opacity(0.14) : .clear)
                         .contentShape(Rectangle())
                         .onTapGesture { selection = selection == .container(c.id) ? nil : .container(c.id) }
+                        // Tab reaches the row; Return or Space opens its detail, as a click does.
+                        .focusRing { selection = selection == .container(c.id) ? nil : .container(c.id) }
                         .contextMenu {
                             if let runtime { ContainerActionButtons(id: c.id, name: c.name, running: c.state == "running", runtime: runtime.endpoint, request: request) }
                         }
@@ -240,10 +281,15 @@ struct KubernetesSection: View {
         }
     }
 
+    static func podColumns() -> [(String, CGFloat?, Alignment)] {
+        [(String(localized: "POD"), nil, .leading), (String(localized: "NAMESPACE"), 100, .leading), (String(localized: "STATE"), 130, .leading),
+         (String(localized: "READY"), 50, .trailing), (String(localized: "RESTARTS"), 70, .trailing), (String(localized: "CPU"), 60, .trailing),
+         (String(localized: "MEMORY"), 70, .trailing)]
+    }
+
     private func table(_ pods: [KubernetesPod]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            TableHeader(columns: [("POD", nil, .leading), ("NAMESPACE", 100, .leading), ("STATE", 130, .leading), ("READY", 50, .trailing),
-                                  ("RESTARTS", 70, .trailing), ("CPU", 60, .trailing), ("MEMORY", 70, .trailing)])
+            TableHeader(columns: Self.podColumns())
             VStack(spacing: 0) {
                 ForEach(pods) { p in
                     HStack(spacing: 10) {
@@ -271,21 +317,25 @@ struct PortsTable: View {
     var onQuit: (ListeningPort) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Listening ports")
+            SectionTitle(title: DeveloperSection.ports.title) { SectionCount(shown: ports.count, total: ports.count) }
             if ports.isEmpty { EmptyLine(text: String(localized: "No listening ports visible. Other users' ports need elevated access.")) } else {
                 VStack(spacing: 0) {
                     ForEach(ports) { p in
                         HStack(spacing: 10) {
                             Text(String(p.port)).font(Tokens.Typography.bodyMedium).monospacedDigit().frame(width: 56, alignment: .leading)
-                            Text(p.processName).foregroundStyle(Tokens.Palette.text1).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).frame(width: 140, alignment: .trailing)
-                            Chip(text: p.isLocalOnly ? "this Mac" : "network", style: p.isLocalOnly ? .outline : .warn)
+                            Text(p.processName).foregroundStyle(Tokens.Palette.text1).lineLimit(1).truncationMode(.middle)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(p.addresses.joined(separator: ", ")).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
+                                .frame(width: 140, alignment: .trailing)
+                                .help(p.addresses.joined(separator: "\n"))
+                            Chip(text: p.isLocalOnly ? String(localized: "this Mac") : String(localized: "network"), style: p.isLocalOnly ? .outline : .warn)
                             IconButton(symbol: "safari", label: String(localized: "Open \(DeveloperOpener.url(for: p).absoluteString) in the browser")) { DeveloperOpener.run(.openInBrowser(port: p)) }
                             IconButton(symbol: "doc.on.doc", label: String(localized: "Copy \(DeveloperOpener.url(for: p).absoluteString)")) { DeveloperOpener.run(.copyURL(port: p)) }
                             IconButton(symbol: "xmark.circle", label: String(localized: "Quit \(p.processName)…")) { onQuit(p) }
                         }
                         .font(Tokens.Typography.small)
-                        .padding(.horizontal, 10).padding(.vertical, 2)
+                        // The same height as a container row, which holds the same icon button.
+                        .padding(.horizontal, 10).padding(.vertical, 3)
                         Hairline()
                     }
                 }
@@ -302,20 +352,28 @@ struct WorkUnitsSection: View {
     /// figures recorded in history (core time, memory, energy, bytes), as the panel's Recent work does.
     var finished: [WorkUnit] = []
     var appModel: AppModel? = nil
+    /// The finished units as the recent list shows them, newest first: outcome, duration, and
+    /// the comparison with the run of the same command before.
+    var recent: [WorkUnitRow] = []
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Builds, tests and installs")
+            SectionTitle(String(localized: "Builds, tests and installs"))
             ForEach(running) { u in
                 HStack {
                     PulseDot(color: Tokens.Palette.accent)
-                    Text(u.label).font(Tokens.Typography.bodyMedium)
-                    Text(DeveloperRows.folderName(u.worktree ?? u.workingDirectory)).foregroundStyle(Tokens.Palette.text3)
+                    Text(u.label).font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.middle)
+                    Text(DeveloperRows.folderName(u.worktree ?? u.workingDirectory)).foregroundStyle(Tokens.Palette.text3).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     Text(Format.duration(seconds: u.duration())).monospacedDigit().foregroundStyle(Tokens.Palette.text2)
                 }
                 .font(Tokens.Typography.small).padding(.horizontal, 10)
             }
             if running.isEmpty && receipts.isEmpty { EmptyLine(text: String(localized: "No builds, tests or installs since this view opened.")) }
+            if !recent.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(recent) { WorkUnitLine(row: $0).padding(.horizontal, 6) }
+                }
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 10)], spacing: 10) {
                 if let appModel {
                     ForEach(recordedUnits) { RecordedReceiptCard(unit: $0, model: appModel) }
@@ -353,7 +411,7 @@ struct ReceiptCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(receipt.label).font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
-                if receipt.failed { Chip(text: "failed", style: .crit) }
+                if receipt.failed { Chip(text: String(localized: "failed"), style: .crit) }
                 Spacer()
                 Text(receipt.place).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
             }
@@ -376,7 +434,7 @@ struct ReceiptCard: View {
         GridRow {
             Text(label).foregroundStyle(Tokens.Palette.text2)
             InlineValue(shown: now)
-            InlineValue(shown: before ?? .dash(receipt.previousDuration == nil ? "No earlier similar run" : Receipt.needsHistory), color: Tokens.Palette.text2)
+            InlineValue(shown: before ?? .dash(receipt.previousDuration == nil ? String(localized: "No earlier similar run") : Receipt.needsHistory), color: Tokens.Palette.text2)
         }
     }
 }
@@ -391,6 +449,16 @@ struct RuntimeDiskSection: View {
     /// Asks for a prune (it is confirmed first); nil offers none.
     var prune: ((PruneKind, ContainerRuntimeEndpoint, String?) -> Void)? = nil
 
+    /// The table's columns; the last one holds the Clean buttons when a prune is offered.
+    static func columns(offered: Bool) -> [(String, CGFloat?, Alignment)] {
+        var columns: [(String, CGFloat?, Alignment)] = [
+            ("", nil, .leading), (String(localized: "ITEMS"), 60, .trailing), (String(localized: "IN USE"), 60, .trailing),
+            (String(localized: "SIZE"), 90, .trailing), (String(localized: "RECLAIMABLE"), 100, .trailing),
+        ]
+        if offered { columns.append(("", 64, .trailing)) }
+        return columns
+    }
+
     /// The docker command line, when installed; prunes run through it.
     static func docker(exists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> String? {
         DeveloperOpener.dockerPaths.first(where: exists)
@@ -398,15 +466,14 @@ struct RuntimeDiskSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Runtime disk")
+            SectionTitle(String(localized: "Runtime disk"))
             if !loaded && rows.isEmpty { EmptyLine(text: String(localized: "Reading images, volumes and build cache…")) }
             else if rows.isEmpty { EmptyLine(text: String(localized: "No container runtime found.")) }
             ForEach(rows) { row in
                 Text(row.runtime.kind.displayName).font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2).padding(.horizontal, 4)
                 if let disk = row.disk.value {
                     let offered = prune != nil && row.runtime.kind != .appleContainer
-                    TableHeader(columns: [("", nil, .leading), ("ITEMS", 60, .trailing), ("IN USE", 60, .trailing), ("SIZE", 90, .trailing), ("RECLAIMABLE", 100, .trailing)]
-                                + (offered ? [("", 64, .trailing)] : []))
+                    TableHeader(columns: Self.columns(offered: offered))
                     VStack(spacing: 0) {
                         ForEach(disk.categories, id: \.name) { c in
                             HStack(spacing: 10) {
@@ -422,7 +489,7 @@ struct RuntimeDiskSection: View {
                                         .buttonStyle(.plain).foregroundStyle(Tokens.Palette.accentText)
                                         .disabled(kind == nil || free == 0 || running || Self.docker() == nil)
                                         .opacity(kind == nil || free == 0 ? 0.35 : 1)
-                                        .help(Self.docker() == nil ? "The docker command line is not installed" : "Shows the exact prune command first")
+                                        .help(Self.docker() == nil ? String(localized: "The docker command line is not installed") : String(localized: "Shows the exact prune command first"))
                                         .frame(width: 64, alignment: .trailing)
                                 }
                             }

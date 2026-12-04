@@ -64,8 +64,10 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
     private let subscribed: CFMutableDictionary?
     private let efficiencyTable: [UInt32]
     private let performanceTable: [UInt32]
-    private var previous: CFDictionary?
+    private var previous: (sample: CFDictionary, time: UInt64)?
     private let failure: String?
+    /// Seconds; the CPU feed's quiet interval is 10 s in Efficient.
+    static let longestWindow: Double = 15
 
     public init() {
         efficiencyTable = Self.table("voltage-states1-sram")
@@ -93,22 +95,28 @@ public final class SystemClusterFrequencySource: ClusterFrequencySource, @unchec
 
     public func readFrequencies() -> (performance: Reading<Double>, efficiency: Reading<Double>) {
         if let failure { return (.unavailable(failure), .unavailable(failure)) }
+        let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         guard let subscription, let subscribed, let current = IOReportCreateSamples(subscription, subscribed, nil) else {
             return (.unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)), .unavailable(String(localized: "IOReport did not return a sample", bundle: .sightglass)))
         }
-        let before: CFDictionary? = lock.withLock {
-            defer { previous = current }
+        let before: (sample: CFDictionary, time: UInt64)? = lock.withLock {
+            defer { previous = (current, now) }
             return previous
         }
-        guard let before, let delta = IOReportCreateSamplesDelta(before, current, nil) else {
+        // The frequency is read only while a view shows it. A window that reaches back to the
+        // last time one did spans time nobody looked at: start a new one instead of averaging over it.
+        guard let before, now > before.time, Double(now - before.time) / 1e9 <= Self.longestWindow,
+              let delta = IOReportCreateSamplesDelta(before.sample, current, nil) else {
             return (.unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)), .unavailable(String(localized: "Waiting for a second sample", bundle: .sightglass)))
         }
         var channels: [(name: String, states: [Int64])] = []
         IOReportIterate(delta) { channel in
             guard IOReportChannelGetFormat(channel) == 2 else { return 0 }
             let name = (IOReportChannelGetChannelName(channel) as String?) ?? ""
-            let count = IOReportStateGetCount(channel)
-            var states = [Int64](repeating: 0, count: Int(max(0, count)))
+            // A negative count (a channel that is not a state channel after all) has no states;
+            // a range down to it would trap.
+            let count = max(0, IOReportStateGetCount(channel))
+            var states = [Int64](repeating: 0, count: Int(count))
             for i in 0..<count { states[Int(i)] = IOReportStateGetResidency(channel, i) }
             channels.append((name, states))
             return 0

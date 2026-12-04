@@ -300,8 +300,13 @@ public actor HistoryReader: HistoryQuerying {
     /// See `HistoryQuerying.findOwners(matching:)`.
     public func findOwners(matching text: String) async throws -> [Owner] {
         try snapshot { source in
-            let s = try source.db.statement("SELECT id FROM owners WHERE (name LIKE ? OR key LIKE ?) ORDER BY last_seen DESC LIMIT 50")
-            let pattern = "%" + text.replacingOccurrences(of: "%", with: "") + "%"
+            // The text is matched as written: `%` and `_` in it are characters, not wildcards.
+            let s = try source.db.statement("""
+                SELECT id FROM owners WHERE (name LIKE ? ESCAPE '\\' OR key LIKE ? ESCAPE '\\') ORDER BY last_seen DESC LIMIT 50
+                """)
+            let escaped = text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%")
+                .replacingOccurrences(of: "_", with: "\\_")
+            let pattern = "%" + escaped + "%"
             s.bind(1, pattern).bind(2, pattern)
             var slots: [Int64] = []
             while try s.step() { slots.append(s.int64(0)) }

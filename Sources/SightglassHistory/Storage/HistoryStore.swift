@@ -99,7 +99,8 @@ public actor HistoryStore: HistoryWriting {
     private var pendingGaps: [Gap] = []
     private var pendingMarkers: [Marker] = []
     private var newestMs: Int64?
-    private var newestUsageMs: Int64?
+    /// Time of the usage sample recorded last; not the newest one ever after the clock is set back.
+    private var latestUsageMs: Int64?
     private var lastFlushMs: Int64?
     private var closed = false
     /// Tests set this to make the next write fail as if SQLite had returned the error.
@@ -386,6 +387,9 @@ public actor HistoryStore: HistoryWriting {
         let connection = try Connection(path: configuration.fileURL.path)
         try Self.configure(connection)
         try Schema.migrate(connection, migrations: configuration.migrations)
+        // As when opening: without it the fresh file has no index for the minute's look-up of
+        // stale process instances until the next launch.
+        try Schema.ensureIndexes(connection)
         _ = try Self.reconcileWidths(connection, configuration)
         db = connection
         runtimeRecoveries += 1
@@ -516,7 +520,7 @@ public actor HistoryStore: HistoryWriting {
                                             processSlot: { slot(for: SubjectInfo($0), at: time) }) else { return }
         let start = TimeMath.alignDown(resolved.timeMilliseconds, configuration.ownerTiers.baseWidthMilliseconds)
         pendingUsage[start, default: []].append(resolved)
-        newestUsageMs = max(newestUsageMs ?? .min, resolved.timeMilliseconds)
+        latestUsageMs = resolved.timeMilliseconds
         noteSample(resolved.timeMilliseconds)
     }
 
@@ -544,6 +548,9 @@ public actor HistoryStore: HistoryWriting {
         let interval = Int64(configuration.flushIntervalSeconds * 1_000)
         if time - last >= interval || time < last - interval {
             flushPending(force: false)
+            // Counted from this sample, not from the newest one ever stored: after the clock is
+            // set back, every sample lies before the newest and each would be written on its own.
+            lastFlushMs = time
         }
     }
 
@@ -598,40 +605,57 @@ public actor HistoryStore: HistoryWriting {
         }
         let db = try connection()
         let base = configuration.ownerTiers.baseWidthMilliseconds
-        let closedIntervals = pendingUsage.keys.filter { force || $0 + base <= (newestUsageMs ?? .min) }.sorted()
+        // Every interval is closed except the one the last sweep fell into. Judged by the newest
+        // sweep ever recorded, every interval after the clock was set back counted as closed while
+        // it was still filling, and was written, merged and trimmed again at each flush.
+        let open = latestUsageMs.map { TimeMath.alignDown($0, base) }
+        let closedIntervals = pendingUsage.keys.filter { force || $0 != open }.sorted()
         guard !pendingVitals.isEmpty || !closedIntervals.isEmpty || !pendingGaps.isEmpty || !pendingMarkers.isEmpty
             || !unsavedOwners.isEmpty || !unsavedSeries.isEmpty else { return }
-        try db.transaction {
-            try saveRegistry(db)
-            let upsert = try db.statement(Self.upsertVitals)
-            for (key, b) in pendingVitals {
-                try bindVitals(upsert, series: key.series, level: 0, t: key.t, b).run()
-            }
-            for t in closedIntervals {
-                for key in UsageKey.all {
-                    guard let slots = Rollup.close(pendingUsage[t] ?? [], key: key, topN: configuration.topOwners) else { continue }
-                    try replaceUsage(db, key: key, level: 0, t: t, adding: slots)
+        // `saveRegistry` forgets what it has written; when the transaction is rolled back those
+        // rows are not in the file, so they are marked unsaved again. Without this a write that
+        // failed once (a full disk) left its new series and owners without a row for good: the
+        // reader could not find the series or name the owner.
+        let registrySeries = unsavedSeries
+        var registryOwners = unsavedOwners
+        do {
+            try db.transaction {
+                try saveRegistry(db)
+                let upsert = try db.statement(Self.upsertVitals)
+                for (key, b) in pendingVitals {
+                    try bindVitals(upsert, series: key.series, level: 0, t: key.t, b).run()
+                }
+                for t in closedIntervals {
+                    for key in UsageKey.all {
+                        guard let slots = Rollup.close(pendingUsage[t] ?? [], key: key, topN: configuration.topOwners) else { continue }
+                        try replaceUsage(db, key: key, level: 0, t: t, adding: slots)
+                    }
+                }
+                let gap = try db.statement("INSERT OR IGNORE INTO gaps(start, \"end\", reason) VALUES (?, ?, ?)")
+                for g in pendingGaps {
+                    gap.bind(1, TimeMath.milliseconds(g.start)).bind(2, TimeMath.milliseconds(g.end)).bind(3, g.reason.rawValue)
+                    try gap.run()
+                }
+                let marker = try db.statement("INSERT INTO markers(t, kind, series, owner, value, detail) VALUES (?, ?, ?, ?, ?, ?)")
+                for m in pendingMarkers {
+                    let owner = m.owner.map { slot(for: $0, at: TimeMath.milliseconds(m.time)) }
+                    marker.bind(1, TimeMath.milliseconds(m.time)).bind(2, m.kind.rawValue).bind(3, m.series?.rawValue)
+                        .bind(4, owner).bind(5, m.value).bind(6, m.detail)
+                    try marker.run()
+                }
+                // Owners named only by markers are saved too.
+                registryOwners.formUnion(unsavedOwners)
+                try saveRegistry(db)
+                if let newestMs {
+                    let meta = try db.statement("INSERT INTO meta(key, value) VALUES ('newest', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+                    meta.bind(1, String(newestMs))
+                    try meta.run()
                 }
             }
-            let gap = try db.statement("INSERT OR IGNORE INTO gaps(start, \"end\", reason) VALUES (?, ?, ?)")
-            for g in pendingGaps {
-                gap.bind(1, TimeMath.milliseconds(g.start)).bind(2, TimeMath.milliseconds(g.end)).bind(3, g.reason.rawValue)
-                try gap.run()
-            }
-            let marker = try db.statement("INSERT INTO markers(t, kind, series, owner, value, detail) VALUES (?, ?, ?, ?, ?, ?)")
-            for m in pendingMarkers {
-                let owner = m.owner.map { slot(for: $0, at: TimeMath.milliseconds(m.time)) }
-                marker.bind(1, TimeMath.milliseconds(m.time)).bind(2, m.kind.rawValue).bind(3, m.series?.rawValue)
-                    .bind(4, owner).bind(5, m.value).bind(6, m.detail)
-                try marker.run()
-            }
-            // Owners named only by markers are saved too.
-            try saveRegistry(db)
-            if let newestMs {
-                let meta = try db.statement("INSERT INTO meta(key, value) VALUES ('newest', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-                meta.bind(1, String(newestMs))
-                try meta.run()
-            }
+        } catch {
+            unsavedSeries.formUnion(registrySeries)
+            unsavedOwners.formUnion(registryOwners)
+            throw error
         }
         pendingVitals.removeAll(keepingCapacity: true)
         for t in closedIntervals { pendingUsage[t] = nil }
@@ -777,8 +801,17 @@ public actor HistoryStore: HistoryWriting {
     /// Stores exact hour values for every hour completed since the last pass (at most 31 days
     /// back), before roll-up can trim owners out of coarse intervals; drops those past 31 days.
     private func updateHourly(_ db: Connection, newest: Int64) throws {
-        let complete = TimeMath.alignDown(newest, Hourly.width)
-        let keep = complete - Hourly.keep
+        let newestHour = TimeMath.alignDown(newest, Hourly.width)
+        // An hour is complete once nothing of it is still held in memory: the last usage interval
+        // of an hour stays open until the next sweep, a few seconds into the next hour, and an
+        // hour value written before that would miss it for good.
+        var oldestHeld = newest
+        if let usage = pendingUsage.keys.min() { oldestHeld = min(oldestHeld, usage) }
+        if let vitals = pendingVitals.keys.map(\.t).min() { oldestHeld = min(oldestHeld, vitals) }
+        // Held back by one hour at most: an interval left open for longer (no sweeps at all) does
+        // not stop the hours after it.
+        let complete = max(TimeMath.alignDown(oldestHeld, Hourly.width), newestHour - Hourly.width)
+        let keep = newestHour - Hourly.keep
         let done = Int64(try db.text("SELECT value FROM meta WHERE key = 'hourly_done'") ?? "") ?? keep
         let start = max(done, keep)
         if start < complete {

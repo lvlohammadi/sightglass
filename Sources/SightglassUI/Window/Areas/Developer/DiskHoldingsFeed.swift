@@ -11,10 +11,13 @@ enum DiskHoldingsFeed {
     /// The dependency folders the Packages area found last, and when.
     private(set) static var dependencyFolders: [DependencyFolder] = []
     private(set) static var dependenciesMeasuredAt: Date?
+    /// The shared caches of the same scan; nil until one has run. The Disk panel reads them.
+    private(set) static var sharedCaches: [SharedCache]?
 
     /// Called with each Packages scan.
-    static func record(_ folders: [DependencyFolder], at date: Date = Date()) {
+    static func record(_ folders: [DependencyFolder], caches: [SharedCache]? = nil, at date: Date = Date()) {
         dependencyFolders = folders
+        if let caches { sharedCaches = caches }
         dependenciesMeasuredAt = date
     }
 

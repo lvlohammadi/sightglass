@@ -25,6 +25,9 @@ final class AppSettings {
     var cpuScale: CPUScale { didSet { save() } }
     /// How much is read and recorded while nobody is looking (`PerformancePolicy`).
     var performanceMode: PerformanceMode { didSet { save() } }
+    /// The Developer module's choices (Settings › Developer): its panel's sections and rows,
+    /// the worktree order, and the stale and waiting thresholds.
+    var developer: DeveloperSettings { didSet { save() } }
 
     private let defaults: UserDefaults
     private static let itemsKey = "menuBarItems"
@@ -51,11 +54,14 @@ final class AppSettings {
         var items = Self.defaultItems
         if let data = defaults.data(forKey: Self.itemsKey),
            let stored = try? JSONDecoder().decode([Item].self, from: data) {
-            // Keep the stored order, drop unknown modules, append new ones off.
+            // Keep the stored order and drop unknown modules.
             items = stored.filter { item in Module.allCases.contains(item.module) }
-            for module in Module.allCases where !items.contains(where: { $0.module == module }) {
-                items.append(Item(module: module, enabled: false))
-            }
+        }
+        // Modules missing from the list are appended, off: ones added since the list was stored,
+        // and on a first launch the ones `defaultItems` does not name (Developer and AI), which
+        // could otherwise not be turned on until something else had been saved and the app restarted.
+        for module in Module.allCases where !items.contains(where: { $0.module == module }) {
+            items.append(Item(module: module, enabled: false))
         }
         self.items = items
         if let raw = defaults.stringArray(forKey: Self.combinedKey) {
@@ -70,6 +76,7 @@ final class AppSettings {
         glyphOnly = defaults.bool(forKey: Self.glyphKey)
         cpuScale = defaults.string(forKey: Self.scaleKey).flatMap(CPUScale.init(rawValue:)) ?? .oneCore
         performanceMode = defaults.string(forKey: Self.modeKey).flatMap(PerformanceMode.init(rawValue:)) ?? .efficient
+        developer = DeveloperSettings(defaults: defaults)
     }
 
     /// The refresh the menu bar items actually use: in Efficient mode at least 3 s (owner's
@@ -104,5 +111,6 @@ final class AppSettings {
         defaults.set(glyphOnly, forKey: Self.glyphKey)
         defaults.set(cpuScale.rawValue, forKey: Self.scaleKey)
         defaults.set(performanceMode.rawValue, forKey: Self.modeKey)
+        developer.save(to: defaults)
     }
 }

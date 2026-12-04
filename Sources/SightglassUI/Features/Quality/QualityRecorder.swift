@@ -80,7 +80,9 @@ final class QualityRecorder {
     static func sample(_ round: QualityRound, interval: Double) -> VitalsSample? {
         var values: [SeriesValue] = []
         if let rtt = round.router?.roundTrip { values.append(SeriesValue(.routerLatency, Int64((rtt * 1e6).rounded()))) }
-        if let target = round.publicTarget, target.error == nil {
+        // A request the network would not carry is a lost probe, as the report counts it; only a
+        // probe that could not be made at all is left out.
+        if let target = round.publicTarget, !target.wasNotProbed {
             if let rtt = target.roundTrip { values.append(SeriesValue(.internetLatency, Int64((rtt * 1e6).rounded()))) }
             values.append(SeriesValue(.internetLoss, target.roundTrip == nil ? 1_000_000 : 0))
         }

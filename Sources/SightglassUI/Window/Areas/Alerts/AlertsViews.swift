@@ -22,7 +22,6 @@ struct AlertsContent: View {
                 .frame(width: 440)
             }
         }
-        .padding(Tokens.Space.windowPad)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
@@ -41,7 +40,7 @@ struct AlertRuleList: View {
                         Text(rule.name).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
                         Text(AlertText.sentence(rule, target: vm.target(of: rule))).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
                             .fixedSize(horizontal: false, vertical: true)
-                        Text(rule.enabled ? AlertText.backtest(vm.backtests[rule.id]) : "off")
+                        Text(rule.enabled ? AlertText.backtest(vm.backtests[rule.id]) : String(localized: "off"))
                             .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                     }
                     Spacer()
@@ -78,7 +77,7 @@ struct AlertEditor: View {
                         .labelsHidden()
                     }
                     GridRow {
-                        word("is")
+                        word(String(localized: "is"))
                         HStack {
                             Picker("", selection: Binding(get: { draft.comparison }, set: { vm.draft?.comparison = $0 })) {
                                 Text("above").tag(AlertComparison.above); Text("below").tag(AlertComparison.below)
@@ -89,7 +88,7 @@ struct AlertEditor: View {
                         }
                     }
                     GridRow {
-                        word("for at least")
+                        word(String(localized: "for at least"))
                         Stepper(AlertText.duration(draft.duration), value: Binding(get: { draft.duration / 60 }, set: { vm.draft?.duration = max(1, $0) * 60 }), in: 1...240)
                     }
                     if AlertEditor.needsNetworkRecording(draft.subject), !HistorySettings.shared.recordNetworkInBackground {
@@ -164,7 +163,7 @@ struct NotificationPreview: View {
                     HStack {
                         Text("Sightglass").font(Tokens.Typography.smallSemibold).foregroundStyle(Tokens.Palette.text2)
                         Spacer()
-                        Text(firing.map { $0.time.areaClock } ?? "now").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
+                        Text(firing.map { $0.time.areaClock } ?? String(localized: "now")).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text3)
                     }
                     Text(text.title).font(Tokens.Typography.bodyMedium).foregroundStyle(Tokens.Palette.text1)
                     Text(text.body).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).fixedSize(horizontal: false, vertical: true)

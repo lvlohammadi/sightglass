@@ -20,7 +20,7 @@ import Testing
         let feed = PreviewDeveloperFeed()
         let vm = DeveloperViewModel(feed: feed)
         vm.pending = .removeWorktreeDiscardingChanges(path: "/Users/dev/shop-wt/old", branch: "feat/old", changedFiles: 3)
-        #expect(vm.pendingConfirmation?.lines.first == "git worktree remove --force /Users/dev/shop-wt/old")
+        #expect(vm.pendingConfirmation?.lines.first == "git -C /Users/dev/shop-wt/old worktree remove --force /Users/dev/shop-wt/old")
         await vm.confirm()
         #expect(feed.actions.isEmpty)                                  // the first card only leads to the second
         #expect(vm.pendingConfirmation?.title == "Delete 3 changed files for good?")

@@ -40,9 +40,10 @@ public enum Format {
     public static func bytes(_ bytes: UInt64) -> Quantity {
         let b = Double(bytes)
         let kb = 1024.0, mb = kb * 1024, gb = mb * 1024, tb = gb * 1024
-        if b >= tb { return Quantity(value: trimmed(b / tb), unit: "TB") }
-        if b >= gb { return Quantity(value: trimmed(b / gb), unit: "GB") }
-        if b >= mb { return Quantity(value: String(Int((b / mb).rounded())), unit: "MB") }
+        // Each unit starts where the one below would round up to 1024 of itself: never "1024 MB".
+        if b >= tb - gb / 2 { return Quantity(value: trimmed(b / tb), unit: "TB") }
+        if b >= gb - mb / 2 { return Quantity(value: trimmed(b / gb), unit: "GB") }
+        if b >= mb - kb / 2 { return Quantity(value: String(Int((b / mb).rounded())), unit: "MB") }
         if b >= kb { return Quantity(value: String(Int((b / kb).rounded())), unit: "KB") }
         return Quantity(value: String(bytes), unit: "B")
     }
@@ -50,9 +51,10 @@ public enum Format {
     /// Storage capacity, decimal units as Finder reports them (1 GB = 10⁹ bytes).
     public static func diskBytes(_ bytes: UInt64) -> Quantity {
         let b = Double(bytes)
-        if b >= 1e12 { return Quantity(value: trimmed(b / 1e12), unit: "TB") }
-        if b >= 1e9 { return Quantity(value: trimmed(b / 1e9), unit: "GB") }
-        if b >= 1e6 { return Quantity(value: String(Int((b / 1e6).rounded())), unit: "MB") }
+        // Each unit starts where the one below would round up to 1000 of itself: never "1000 MB".
+        if b >= 999.5e9 { return Quantity(value: trimmed(b / 1e12), unit: "TB") }
+        if b >= 999.5e6 { return Quantity(value: trimmed(b / 1e9), unit: "GB") }
+        if b >= 999.5e3 { return Quantity(value: String(Int((b / 1e6).rounded())), unit: "MB") }
         if b >= 1e3 { return Quantity(value: String(Int((b / 1e3).rounded())), unit: "KB") }
         return Quantity(value: String(bytes), unit: "B")
     }
@@ -61,8 +63,9 @@ public enum Format {
     /// decimal below, and "<0.1 KB/s" for a trickle, never "0 KB/s" for a non-zero rate.
     public static func rate(bytesPerSecond: Double) -> Quantity {
         guard bytesPerSecond.isFinite, bytesPerSecond >= 0 else { return Quantity(value: "—", unit: "") }
-        if bytesPerSecond >= 1e9 { return Quantity(value: trimmed(bytesPerSecond / 1e9), unit: "GB/s") }
-        if bytesPerSecond >= 1e6 { return Quantity(value: trimmed(bytesPerSecond / 1e6), unit: "MB/s") }
+        // Each unit starts where the one below would round up to 1000 of itself: never "1000 KB/s".
+        if bytesPerSecond >= 999.5e6 { return Quantity(value: trimmed(bytesPerSecond / 1e9), unit: "GB/s") }
+        if bytesPerSecond >= 999.5e3 { return Quantity(value: trimmed(bytesPerSecond / 1e6), unit: "MB/s") }
         let kb = bytesPerSecond / 1e3
         if kb >= 9.95 { return Quantity(value: String(Int(kb.rounded())), unit: "KB/s") }
         let text = fixed(kb, decimals: 1)
@@ -72,13 +75,16 @@ public enum Format {
     /// Megabytes per second with one decimal, for fixed-width places.
     public static func megabytesPerSecond(_ bytesPerSecond: Double) -> String {
         let v = bytesPerSecond / 1e6
-        return v >= 100 ? String(Int(v.rounded())) : String(format: "%.1f", v)
+        // From 99.95 one decimal would print "100.0", one character wider than the place allows.
+        return v >= 99.95 ? String(Int(v.rounded())) : String(format: "%.1f", v)
     }
 
     /// 18_600 -> "5 h 10 m". Two units at most.
     public static func duration(seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return "—" }
-        let total = Int(seconds.rounded())
+        // Clamped before converting: a finite value past Int's range would trap. 1e15 s is
+        // over 30 million years, and exact in a Double.
+        let total = Int(min(seconds, 1e15).rounded())
         let d = total / 86_400, h = (total % 86_400) / 3_600, m = (total % 3_600) / 60, s = total % 60
         // A zero second unit is left out: "5 h", not "5 h 0 m".
         if d > 0 { return h > 0 ? "\(d) d \(h) h" : "\(d) d" }
@@ -98,7 +104,7 @@ public enum Format {
     /// draws a few hundredths of a watt, which one decimal would round to a false 0.0 W).
     public static func power(_ watts: Double) -> Quantity {
         guard watts.isFinite, watts >= 0 else { return Quantity(value: "—", unit: "") }
-        if watts >= 100 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }
+        if watts >= 99.95 { return Quantity(value: String(Int(watts.rounded())), unit: "W") }   // never "100.0 W"
         if watts >= 0.9995 { return Quantity(value: String(format: "%.1f", watts), unit: "W") }
         return Quantity(value: fixed(watts * 1000, decimals: 0), unit: "mW")
     }

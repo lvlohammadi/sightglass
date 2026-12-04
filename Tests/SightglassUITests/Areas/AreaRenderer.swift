@@ -17,6 +17,7 @@ enum AreaRenderer {
         for dark in [true, false] {
             let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             let content = view()
+                .padding(Tokens.Space.windowPad)
                 .frame(width: width)
                 .background(Tokens.Palette.window)
                 .environment(\.colorScheme, dark ? .dark : .light)

@@ -23,11 +23,14 @@ enum DeveloperPreviewData {
         return w
     }
 
-    static func agent(_ id: String, tool: String, worktree: String, waiting: Bool, cpu: Double, memory: UInt64) -> AgentSession {
+    /// `since`: seconds ago the tool recorded that the state began; nil for a state inferred from CPU.
+    static func agent(_ id: String, tool: String, worktree: String, waiting: Bool, cpu: Double, memory: UInt64,
+                      since: TimeInterval? = nil) -> AgentSession {
         AgentSession(id: id, tool: tool, toolKey: tool.lowercased(), pid: 1000, startedAt: now.addingTimeInterval(-2_400),
                      elapsedSeconds: 2_400, workingDirectory: worktree, worktree: worktree, pids: [1000, 1001], cpu: .measured(cpu),
                      memoryBytes: memory, energyWatts: .measured(0.4), cpuTimeSeconds: 120,
-                     activity: .estimated(waiting ? .waiting : .working), activityBasis: "preview")
+                     activity: .estimated(waiting ? .waiting : .working), activityBasis: "preview",
+                     activitySince: since.map { now.addingTimeInterval(-$0) })
     }
 
     static func container(_ name: String, running: Bool, memory: UInt64, limit: UInt64, cpu: Double, project: String,
@@ -96,8 +99,8 @@ enum DeveloperPreviewData {
                 worktree("/Users/dev/shop-wt/infra", branch: "chore/infra", ahead: 1, behind: 4, size: 290 << 20),
             ],
             agents: [
-                agent("a", tool: "Claude Code", worktree: "/Users/dev/shop-wt/search", waiting: false, cpu: 0.18, memory: 410 << 20),
-                agent("b", tool: "Codex", worktree: "/Users/dev/shop", waiting: true, cpu: 0.004, memory: 180 << 20),
+                agent("a", tool: "Claude Code", worktree: "/Users/dev/shop-wt/search", waiting: false, cpu: 0.18, memory: 410 << 20, since: 240),
+                agent("b", tool: "Codex", worktree: "/Users/dev/shop", waiting: true, cpu: 0.004, memory: 180 << 20, since: 720),
             ],
             runtimes: [RuntimeState(endpoint: runtime, name: "Docker Desktop", version: "29.7.2", apiVersion: "1.55", machineCPUs: 4,
                                     machineMemoryBytes: 4_107_407_360, error: nil,

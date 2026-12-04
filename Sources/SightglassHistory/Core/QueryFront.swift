@@ -213,22 +213,25 @@ extension QueryFront {
                     }
                 } else if !i.named.isEmpty {
                     let level = QueryEngine.level(i.named.values.reduce(Int64(0)) { $0.saturatingAdd($1.sum) }, total: total, measure: measure)
-                    if peak.map({ level > $0.value }) ?? true { peak = (level, t) }
+                    // Intervals come out of a dictionary in no fixed order: a tie goes to the earlier
+                    // one, as for a single subject, so the same history always gives the same time.
+                    if peak.map({ level > $0.value || (level == $0.value && t < $0.at) }) ?? true { peak = (level, t) }
                 }
             }
-            if measure == .cpuTime {
-                covered = intervals.values.compactMap(\.total).reduce(0) { $0 + Double($1.durationNanoseconds) / 1e9 }
-            }
+            // The largest coverage of any measure: with CPU time unrecorded (unavailable) and energy
+            // or memory recorded, the span is not "nothing recorded".
+            covered = max(covered, intervals.values.compactMap(\.total).reduce(0) { $0 + Double($1.durationNanoseconds) / 1e9 })
             return ReceiptFigure(measure: measure, sum: sum, possiblyInOther: missing, available: !intervals.isEmpty)
         }
 
         let cpu = try figure(.cpuTime)
-        let receipt = Receipt(subject: subject, range: range, summed: nil, coveredSeconds: covered, cpuTime: cpu,
+        let receipt = Receipt(subject: subject, range: range, summed: nil, coveredSeconds: 0, cpuTime: cpu,
                               energy: try figure(.energy), diskRead: try figure(.diskRead), diskWrite: try figure(.diskWrite),
                               networkIn: try figure(.networkIn), networkOut: try figure(.networkOut),
                               peakMemoryBytes: nil, peakMemoryAt: nil, peakMemoryExact: wanted == 1)
         _ = try figure(.memory)
         var result = receipt
+        result.coveredSeconds = covered
         result.peakMemoryBytes = peak?.value
         result.peakMemoryAt = peak.map { TimeMath.date($0.at) }
         result.summed = first <= last ? DateInterval(start: TimeMath.date(first), end: TimeMath.date(last)) : nil

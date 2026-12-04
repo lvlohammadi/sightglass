@@ -14,7 +14,7 @@ struct PackagesArea: View {
     }
 
     var body: some View {
-        PackagesAreaContent(vm: vm)
+        PackagesAreaContent(vm: vm, padded: false)
             .onAppear { vm.activate() }
             .onDisappear { vm.deactivate() }
     }
@@ -27,6 +27,8 @@ struct PackagesArea: View {
 struct PackagesAreaContent: View {
     @Bindable var vm: PackagesViewModel
     var updates: AppUpdatesStore = .shared
+    /// The main window pads its content itself; a render of this view alone keeps the margin.
+    var padded = true
     @AppStorage("packages.suggest.unused") private var suggestUnused = true
     @AppStorage("packages.suggest.oldToolchains") private var suggestToolchains = true
 
@@ -56,7 +58,7 @@ struct PackagesAreaContent: View {
                 }
             }
         }
-        .padding(Tokens.Space.windowPad)
+        .padding(padded ? Tokens.Space.windowPad : 0)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
@@ -93,14 +95,14 @@ struct PackagesAreaContent: View {
                 }
             }
         }
-        .padding(14).card(radius: 14)
+        .padding(14).card(radius: Tokens.Radius.md)
     }
 
     // MARK: Caches
 
     private func caches(_ u: PackagesUpdate) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Package managers and shared caches")
+            SectionTitle(String(localized: "Package managers and shared caches"))
             if u.caches.isEmpty && u.tools.isEmpty { EmptyLine(text: String(localized: "No package managers found.")) }
             VStack(spacing: 0) {
                 ForEach(u.tools) { t in
@@ -110,6 +112,7 @@ struct PackagesAreaContent: View {
                         Text(t.ecosystem.displayName).foregroundStyle(Tokens.Palette.text3)
                         Spacer()
                         Text(DeveloperRows.shortPath(t.executablePath)).font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
+                            .lineLimit(1).truncationMode(.middle)
                     }
                     .font(Tokens.Typography.small).padding(.horizontal, 10).padding(.vertical, 5)
                     Hairline()
@@ -149,8 +152,10 @@ struct PackagesAreaContent: View {
             if u.folders.isEmpty { EmptyLine(text: String(localized: "No dependency folders under the scanned folders.")) } else {
                 // Linked is a column only when some folder shares files with a store outside it.
                 let linked = PackagesRows.anyLinked(u.folders)
-                TableHeader(columns: [("", 20, .leading), ("FOLDER", nil, .leading), ("OWN", 80, .trailing)] + (linked ? [("LINKED", 80, .trailing)] : [])
-                            + [("LAST USED", 90, .trailing), ("REBUILD", 110, .trailing)])
+                let head: [(String, CGFloat?, Alignment)] = [("", 20, .leading), (String(localized: "FOLDER"), nil, .leading), (String(localized: "OWN"), 80, .trailing)]
+                let link: [(String, CGFloat?, Alignment)] = linked ? [(String(localized: "LINKED"), 80, .trailing)] : []
+                let tail: [(String, CGFloat?, Alignment)] = [(String(localized: "LAST USED"), 90, .trailing), (String(localized: "REBUILD"), 110, .trailing)]
+                TableHeader(columns: head + link + tail)
                 VStack(spacing: 0) {
                     ForEach(u.folders) { f in
                         HStack(spacing: 10) {
@@ -199,7 +204,7 @@ struct PackagesAreaContent: View {
                         Text("\(t.runtime) \(t.version.version)").font(Tokens.Typography.bodyMedium).lineLimit(1).truncationMode(.tail)
                             .frame(width: 160, alignment: .leading)
                         Text(t.managerID).foregroundStyle(Tokens.Palette.text3).lineLimit(1)
-                        if t.isDefault { Chip(text: "default", style: .outline) }
+                        if t.isDefault { Chip(text: String(localized: "default"), style: .outline) }
                         Spacer()
                         Text(t.uninstallCommand.map { PackagesRows.tilde($0.displayString) } ?? "").font(Tokens.Typography.spec).foregroundStyle(Tokens.Palette.text3)
                             .lineLimit(1).truncationMode(.middle)
@@ -219,7 +224,7 @@ struct PackagesAreaContent: View {
     private func suggestions(_ u: PackagesUpdate) -> some View {
         let found = PackagesRows.suggestions(u, unusedDays: suggestUnused ? 90 : nil, oldToolchains: suggestToolchains)
         return VStack(alignment: .leading, spacing: 6) {
-            SectionTitle("Suggestions")
+            SectionTitle(String(localized: "Suggestions"))
             Toggle("Dependency folders unused for 90 days", isOn: $suggestUnused)
             Toggle("Toolchains unused for 90 days, not the default", isOn: $suggestToolchains)
             ForEach(found, id: \.self) { Text($0).font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2) }

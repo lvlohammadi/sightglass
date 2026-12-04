@@ -117,6 +117,10 @@ struct SearchPalette: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
+                        // Nothing found is said in one line, not left as an empty list.
+                        if results.isEmpty {
+                            Text("Nothing matches").foregroundStyle(.secondary).padding(.vertical, 12)
+                        }
                         ForEach(Array(results.enumerated()), id: \.element.id) { index, item in
                             row(item, selected: index == selection).id(index)
                                 .onTapGesture { selection = index; run(0) }

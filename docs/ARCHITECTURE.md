@@ -102,6 +102,7 @@ Defined in code in `FigureDefinition.all` (`Sources/SightglassEngine/Core/Defini
 - Unavailable is a dash with the reason on hover; estimates carry ≈. A sum with a missing or estimated part is an estimate.
 - The base of a percentage is part of its unit below. In JSON, shares are fractions (1.0 = 100%): `vitals` gives CPU as a share of all cores; `top` gives owners and the remainder as a share of one core and states it (`cpuConvention`, `busyCores`, `coreCount`), so rows plus remainder add up to `busyCores`.
 - JSON dates are ISO 8601 in UTC with microseconds.
+- `agents --json`: each entry of `agents` has `activity` (always an estimate) and `activityBasis` (what it rests on, in words). `activitySince` is the moment the tool itself recorded that the current state began (Claude Code writes it to its session file); it is left out, never null or zero, when the state is inferred from CPU, which has no such moment.
 
 | Figure | Unit and base | Window | Clock | Rounding shown | Source |
 |---|---|---|---|---|---|

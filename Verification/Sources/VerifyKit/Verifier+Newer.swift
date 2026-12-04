@@ -100,7 +100,8 @@ extension Verifier {
         let lo = placements.compactMap { p in recorder.interfaceRateRange("lo0", from: p.start, to: p.end, received: true) }
         guard let low = lo.map(\.lowerBound).min(), let high = lo.map(\.upperBound).max() else { return }
         // Rows carry the app (owner) name, not pids; the child's owner comes from this round's process sweep.
-        let owner = ownerOfPid[child]
+        // The child may be left out of that sweep (500 rows by CPU); it belongs to the same app as this tool.
+        let owner = ownerOfPid[child] ?? ownerOfPid[getpid()]
         let row = rows.first { owner != nil && $0["app"]["name"].string == owner }
         let down = row?["rate"]["rxBytesPerSecond"].double
         add(Observation("net apps: loopback receive rate of the app holding the load child", reference: "lo0 interface counter over the command's span (bracket)",
@@ -112,12 +113,15 @@ extension Verifier {
 
     /// The app's recorded history must show the load the tool is making, at the right time and size.
     /// Reads the database the owner's running app writes (read only). The span is 40 s of whole buckets
-    /// ending 10–15 s ago, inside the load phase, so the recorder has flushed it. It is right only while
+    /// ending 45–50 s ago, inside the load phase, so the recorder has written it. It is right only while
     /// one copy of the app records that database (see `RecorderLock` in SightglassHistory).
     func historyRound() {
-        // Whole 5-second buckets (the store's finest owner tier), ending at least 10 s ago so they are
+        // Whole 5-second buckets (the store's finest owner tier), ending at least 45 s ago so they are
         // written: the history sums exactly these buckets, and the reference covers the same span.
-        let end = ((Clock.wall() - 10) / 5).rounded(.down) * 5, start = end - 40
+        // A sample is written when its sweep ends, and with no window open the app sweeps processes
+        // every 30 s, so a span ending 10 s ago often lacked its newest buckets (the 1.0.2 audit's
+        // "about 84%"): 45 s is one sweep, one flush (5 s) and a margin.
+        let end = ((Clock.wall() - 45) / 5).rounded(.down) * 5, start = end - 40
         let iso = ISO8601DateFormatter()
         // `history --from/--to` accepts whole seconds only (its own JSON prints fractions).
         iso.formatOptions = [.withInternetDateTime]

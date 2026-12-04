@@ -6,7 +6,11 @@ public struct RecorderConfiguration: Sendable {
     /// The engine's vitals interval in seconds; used as a sample's window when the previous
     /// sample is too far back to measure one.
     public var vitalsInterval: Double
-    /// A silence longer than this (seconds of monotonic time) is recorded as a gap.
+    /// A silence longer than this (seconds of monotonic time) is recorded as a gap. It must stay
+    /// above the engine's slowest cadence: with nothing on screen the Efficient mode reads every
+    /// 10 s and lets each wake-up slip by a quarter (12.5 s), and a 5-second menu bar refresh
+    /// wakes every 5 to 6.25 s. At 5 s every one of those samples was a "stalled" gap whose
+    /// window was cut to `vitalsInterval`, so a quiet Mac recorded a tenth of its time.
     public var gapThreshold: Double
     /// A disagreement between the wall clock and the monotonic clock larger than this
     /// (seconds) is a clock change.
@@ -22,7 +26,7 @@ public struct RecorderConfiguration: Sendable {
     public var usageBucketMilliseconds: Int64 = TierLadder.owners.baseWidthMilliseconds
 
     /// Creates a configuration with defaults matching the engine's 1-second vitals tier.
-    public init(vitalsInterval: Double = 1, gapThreshold: Double = 5, clockChangeTolerance: Double = 2,
+    public init(vitalsInterval: Double = 1, gapThreshold: Double = 20, clockChangeTolerance: Double = 2,
                 maintenanceInterval: Double = 60, spikeLevel: Double = 0.8, spikeRise: Double = 0.4) {
         self.vitalsInterval = vitalsInterval; self.gapThreshold = gapThreshold
         self.clockChangeTolerance = clockChangeTolerance; self.maintenanceInterval = maintenanceInterval
@@ -50,6 +54,9 @@ public actor HistoryRecorder {
     private var last: (wall: Date, continuous: UInt64, awake: UInt64)?
     private var started = false
     private var pausedAt: Date?
+    /// True between `pause()` and `resume()`. `pausedAt` alone cannot say so: it stays set
+    /// after `resume()` until the next snapshot writes the gap.
+    private var paused = false
     private var lastAttribution: Attribution?
     private var lastAttributionSequence: UInt64 = 0
     private var knownOwners: Set<OwnerID>?
@@ -88,14 +95,17 @@ public actor HistoryRecorder {
 
     /// Stops recording until `resume()`; the stretch in between becomes a "paused" gap.
     public func pause() async {
-        guard pausedAt == nil else { return }
-        pausedAt = last?.wall ?? clock.wallNow()
+        guard !paused else { return }
+        paused = true
+        // Paused again before a snapshot arrived: the gap still starts at the first pause.
+        if pausedAt == nil { pausedAt = last?.wall ?? clock.wallNow() }
         await writer.flush()
     }
 
     /// Resumes after `pause()`.
     public func resume() {
-        guard pausedAt != nil else { return }
+        guard paused else { return }
+        paused = false
         // The gap is written with the next snapshot, which also starts a fresh window.
         last = nil
     }
@@ -107,7 +117,7 @@ public actor HistoryRecorder {
 
     /// Records one snapshot taken just now.
     public func ingest(_ snapshot: Snapshot) async {
-        if pausedAt != nil, last != nil { return }   // paused and not yet resumed
+        if paused { return }   // paused and not yet resumed
         let wall = clock.wallNow()
         let continuous = clock.continuousNanoseconds()
         let awake = clock.awakeNanoseconds()

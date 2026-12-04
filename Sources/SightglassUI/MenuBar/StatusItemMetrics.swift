@@ -14,13 +14,16 @@ public enum StatusItemMetrics {
     static func worstCases(_ metric: ItemMetric) -> [StatusContent.Cell] {
         switch metric {
         case .pressure: []
-        case .cpu, .gpu, .memory: [.init(label: "", value: "100%"), .init(label: "", value: "—")]
+        case .cpu, .memory: [.init(label: "", value: "100%"), .init(label: "", value: "—")]
+        // GPU use is an estimate on a chip Sightglass has not verified, and a busy GPU reads 100%.
+        case .gpu: [.init(label: "", value: "100%"), .init(label: "", value: "≈100%"), .init(label: "", value: "—")]
         case .battery: [.init(label: "", value: "100%"), .init(label: "", value: "≈100%")]
         case .download, .network: rateCases("↓")
         case .upload: rateCases("↑")
         case .temperature: [.init(label: "", value: "≈100°")]
         case .power: [.init(label: "", value: "≈999", unit: "W")]
-        case .disk: [.init(label: "", value: "999", unit: "GB"), .init(label: "", value: "9.9", unit: "TB")]
+        // Terabytes keep one decimal up to "99.9 TB" and are whole from 100 TB (`StatusContentBuilder.menuDisk`).
+        case .disk: [.init(label: "", value: "999", unit: "GB"), .init(label: "", value: "99.9", unit: "TB")]
         case .agents: [.init(label: "", value: "99!"), .init(label: "", value: "—")]
         case .aiUsage: [.init(label: "", value: "100%!"), .init(label: "", value: "99!"), .init(label: "", value: "—")]
         }
@@ -30,7 +33,9 @@ public enum StatusItemMetrics {
         ["KB/s", "MB/s", "GB/s"].flatMap { unit in
             [StatusContent.Cell(label: "", value: "\(arrow) 999", unit: unit),
              StatusContent.Cell(label: "", value: "\(arrow) ≈999", unit: unit),
-             StatusContent.Cell(label: "", value: "\(arrow) 99.9", unit: unit)]
+             StatusContent.Cell(label: "", value: "\(arrow) 99.9", unit: unit),
+             // An estimated rate with a decimal ("≈12.3") is a decimal point wider than "≈999".
+             StatusContent.Cell(label: "", value: "\(arrow) ≈99.9", unit: unit)]
         }
     }
 
@@ -67,6 +72,12 @@ public enum StatusItemMetrics {
     /// The label a cell draws: a module's own item uses the module's short label.
     static func label(_ spec: CellSpec, module: Module) -> String {
         module == .overview || spec.metric.keepsOwnLabel ? spec.metric.label : module.menuLabel
+    }
+
+    /// The label a cell draws inside a group: the metric's own, except the Developer figure,
+    /// which is the Developer item's label there too (DESIGN.md 6, "DEV 3"): one number, one name.
+    static func groupLabel(_ spec: CellSpec) -> String {
+        spec.metric == .agents ? Module.developer.menuLabel : spec.metric.label
     }
 
     /// Width of the graphic a style draws, without text.
@@ -216,8 +227,8 @@ struct StatusItemSpec: Equatable {
                 if layout.labels == .off { cell.options.showLabel = false }
                 cells.append(cell)
                 owners.append(part.module)
-                // In a group every module's cell carries the metric's own label.
-                labels.append(grouped ? cell.metric.label : StatusItemMetrics.label(cell, module: part.module))
+                // In a group every module's cell carries the metric's own label (`groupLabel`).
+                labels.append(grouped ? StatusItemMetrics.groupLabel(cell) : StatusItemMetrics.label(cell, module: part.module))
             }
         }
         let widths = zip(cells, labels).map {

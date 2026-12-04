@@ -173,5 +173,8 @@ import SightglassInsights
         #expect(PanelFindings.select(all, rules: PanelFindings.disk).map(\.rule) == [.diskFilling])
         #expect(PanelFindings.select(all, rules: PanelFindings.memory).map(\.rule) == [.leakSuspect], "resolved swap growth is not shown")
         #expect(PanelFindings.select([], rules: PanelFindings.memory).isEmpty)
+        // A rule switched off in Insights shows nothing in a panel or detail view either.
+        #expect(PanelFindings.select(all, rules: PanelFindings.memory, disabled: [.leakSuspect]).isEmpty)
+        #expect(PanelFindings.select(all, rules: PanelFindings.disk, disabled: [.leakSuspect]).map(\.rule) == [.diskFilling])
     }
 }

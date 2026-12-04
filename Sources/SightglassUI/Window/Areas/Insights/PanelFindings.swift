@@ -10,7 +10,8 @@ struct PanelFindings: View {
     var rules: Set<FindingRule>
 
     var body: some View {
-        let shown = PanelFindings.select(model.insights.report?.findings ?? [], rules: rules)
+        // A rule switched off in Insights shows no finding here either, as it posts no notification.
+        let shown = PanelFindings.select(model.insights.report?.findings ?? [], rules: rules, disabled: InsightsPreferences.disabledRules)
         Group {
             if !shown.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -32,9 +33,9 @@ struct PanelFindings: View {
         .onDisappear { model.insights.deactivate() }
     }
 
-    /// Open findings of these rules, most severe first, at most three.
-    static func select(_ findings: [Finding], rules: Set<FindingRule>) -> [Finding] {
-        Array(findings.filter { rules.contains($0.rule) && $0.status.isOpen }
+    /// Open findings of these rules, without those switched off in Insights, most severe first, at most three.
+    static func select(_ findings: [Finding], rules: Set<FindingRule>, disabled: Set<FindingRule> = []) -> [Finding] {
+        Array(findings.filter { rules.contains($0.rule) && !disabled.contains($0.rule) && $0.status.isOpen }
             .sorted { $0.severity != $1.severity ? $0.severity > $1.severity : $0.episode.end > $1.episode.end }
             .prefix(3))
     }

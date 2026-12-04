@@ -163,6 +163,17 @@ import Testing
         #expect(answer?.error?.contains("is not Sightglass") == true)
     }
 
+    /// The helper must outlive a connection that went away and a full descriptor table; only a
+    /// closed listener ends it.
+    @Test func onlyAClosedListenerEndsTheServer() {
+        #expect(HelperServer.acceptFailureIsFinal(EBADF))
+        #expect(HelperServer.acceptFailureIsFinal(EINVAL))
+        #expect(HelperServer.acceptFailureIsFinal(ENOTSOCK))
+        for code in [EMFILE, ENFILE, ECONNABORTED, ENOBUFS, ENOMEM] {
+            #expect(!HelperServer.acceptFailureIsFinal(code))
+        }
+    }
+
     @Test func noSocketMeansNoHelper() {
         #expect(HelperClient.send(HelperRequest(id: 1, operation: .hello), path: "/tmp/sg-missing-\(UUID().uuidString.prefix(6)).sock") == nil)
     }

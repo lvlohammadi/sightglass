@@ -295,6 +295,14 @@ struct PackagesCLITests {
         #expect(throws: PackagesUsageError.self) { try PackagesCLI.parse(["deps", "--root"]) }
         #expect(throws: PackagesUsageError.self) { try PackagesCLI.parse(["vitals"]) }
     }
+
+    @Test("Without measuring, the caches line names no total instead of 0 B")
+    func cachesSummaryWithoutSizes() {
+        let unmeasured = PackagesCLI.cachesSummaryLine(count: 7, total: nil)
+        #expect(unmeasured == "7 caches, sizes not measured. Clean-up commands are shown, never run, by this command.")
+        let measured = PackagesCLI.cachesSummaryLine(count: 7, total: 2_500_000_000)
+        #expect(measured == "7 caches, \(Format.diskBytes(2_500_000_000).text) in total. Clean-up commands are shown, never run, by this command.")
+    }
 }
 
 /// Counts how often the process table is read.

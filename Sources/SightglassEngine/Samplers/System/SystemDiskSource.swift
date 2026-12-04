@@ -87,8 +87,11 @@ public final class SystemDiskIOSource: DiskIOSource {
                 guard let stats = IOKitSupport.property(driver.handle, "Statistics") as? [String: Any] else { continue }
                 var id: UInt64 = 0
                 guard IORegistryEntryGetRegistryEntryID(driver.handle, &id) == KERN_SUCCESS else { continue }
-                disks[id] = DiskIOCounters(bytesRead: (stats["Bytes (Read)"] as? NSNumber)?.uint64Value ?? 0,
-                                           bytesWritten: (stats["Bytes (Write)"] as? NSNumber)?.uint64Value ?? 0)
+                // A driver that does not report both counters is left out: a missing counter is
+                // not zero bytes, and a 0 next to a later real value would read as a burst.
+                guard let read = (stats["Bytes (Read)"] as? NSNumber)?.uint64Value,
+                      let written = (stats["Bytes (Write)"] as? NSNumber)?.uint64Value else { continue }
+                disks[id] = DiskIOCounters(bytesRead: read, bytesWritten: written)
             }
             guard !disks.isEmpty else { throw SourceError("No disk reported read and write statistics") }
             return disks

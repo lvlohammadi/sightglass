@@ -42,9 +42,31 @@ import Testing
         #expect(throws: UsageError.self) { try Arguments.parse(["top", "--by", "luck"]) }
     }
 
+    /// An option another command takes is refused, never accepted and ignored.
+    @Test func optionsOfAnotherCommandAreRefused() throws {
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--count", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--worktrees"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["--by", "memory", "vitals"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["ports", "--interval", "2"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["ports", "--sample"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--worktrees", "--processes"]) }
+        #expect(try Arguments.parse(["ports", "--json"]).json)
+        #expect(try Arguments.parse(["top", "--worktrees", "--sample", "--interval", "1"]).worktrees)
+    }
+
     @Test func intervalIsBounded() throws {
-        #expect(try Arguments.parse(["vitals", "--interval", "2.5"]).interval == 2.5)
-        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "600"]) }
+        #expect(try Arguments.parse(["vitals", "--sample", "--interval", "2.5"]).interval == 2.5)
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--sample", "--interval", "600"]) }
+    }
+
+    /// Without --sample the running app's sample is read and an interval would be ignored: it is refused.
+    @Test func intervalNeedsSample() throws {
+        #expect(throws: UsageError.self) { try Arguments.parse(["vitals", "--interval", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--interval", "5"]) }
+        #expect(throws: UsageError.self) { try Arguments.parse(["top", "--worktrees", "--interval", "5"]) }
+        #expect(try Arguments.parse(["top", "--interval", "5", "--sample"]).interval == 5)
+        // `top --processes` always samples here, so its interval is always used.
+        #expect(try Arguments.parse(["top", "--processes", "--interval", "5"]).interval == 5)
     }
 }
 
@@ -65,6 +87,15 @@ import Testing
         var table = TextTable(columns: [.init("NAME", maxWidth: 8), .init("N", align: .right)])
         table.add(["A very long process name", "1"])
         #expect(table.render() == "NAME      N\nA very …  1")
+    }
+
+    /// A process may be named anything: a line break or an escape in a cell does not break the row.
+    @Test func controlCharactersInACellBecomeSpaces() {
+        var table = TextTable(columns: [.init("PROCESS"), .init("CPU", align: .right)])
+        table.add(["a\nb", "1%"])
+        table.add(["c\r\nd\te\u{1B}f", "22%"])
+        #expect(table.render() == "PROCESS  CPU\na b       1%\nc d e f  22%")
+        #expect(TextTable.oneLine("Xcode — beta é") == "Xcode — beta é")
     }
 
     @Test func noTrailingSpaces() {
@@ -97,6 +128,18 @@ import Testing
         let a = try Arguments.parse(["top", "--processes", "--json", "--interval", "5"])
         #expect(a.processes)
         #expect(a.interval == 5)
+    }
+
+    /// `top --processes --by memory` sorts by memory, as `top --by memory` does.
+    @Test func processRowsFollowTheSortKey() {
+        let rows = [
+            Commands.ProcessRow(pid: 1, name: "a", owner: "A", ownerKind: "app", cpu: 0.9, footprintBytes: 10, energyWatts: 0.2),
+            Commands.ProcessRow(pid: 2, name: "b", owner: "B", ownerKind: "app", cpu: 0.1, footprintBytes: 30, energyWatts: 0.1),
+            Commands.ProcessRow(pid: 3, name: "c", owner: "C", ownerKind: "app", cpu: 0.5, footprintBytes: 20, energyWatts: 0.3),
+        ]
+        #expect(Commands.sorted(rows, by: .cpu).map(\.pid) == [1, 3, 2])
+        #expect(Commands.sorted(rows, by: .memory).map(\.pid) == [2, 3, 1])
+        #expect(Commands.sorted(rows, by: .energy).map(\.pid) == [3, 1, 2])
     }
 }
 
@@ -199,6 +242,14 @@ import Testing
         #expect(DeveloperCLI.worktreeCell(NSHomeDirectory() + "/code/app") == "~/code/app")
         #expect(Format.power(0.0002).text == "<1 mW")
     }
+
+    /// `~` stands for the home folder itself, never for a folder whose name only starts like it.
+    @Test func homeIsShortenedOnAPathComponentBoundary() {
+        let home = NSHomeDirectory()
+        #expect(TopText.shortenHome(home) == "~")
+        #expect(TopText.shortenHome(home + "/code/app") == "~/code/app")
+        #expect(TopText.shortenHome(home + "2/code/app") == home + "2/code/app")
+    }
 }
 
 @Suite struct CaptureCommandTests {
@@ -209,5 +260,15 @@ import Testing
         #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "b.json"]) }
         #expect(throws: UsageError.self) { try CaptureCLI.parse(["a.json", "--interval", "0.1"]) }
         #expect(try CaptureCLI.parse(["--help"]) == nil)
+    }
+
+    /// A file that cannot be written is refused before sampling, with exit 64.
+    @Test func captureRefusesAFileItCannotWrite() async {
+        let missing = "/nonexistent-\(UUID().uuidString)/x.json"
+        #expect(CaptureCLI.fileProblem(missing)?.contains("no folder") == true)
+        #expect(CaptureCLI.fileProblem(NSTemporaryDirectory())?.contains("is a folder") == true)
+        #expect(CaptureCLI.fileProblem(NSTemporaryDirectory() + "capture-\(UUID().uuidString).json") == nil)
+        #expect(CaptureCLI.fileProblem("out.json") == nil)
+        #expect(await CaptureCLI.run([missing]) == 64)
     }
 }

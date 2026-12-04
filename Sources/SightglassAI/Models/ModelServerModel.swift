@@ -107,8 +107,12 @@ public struct ServerProcessCost: Sendable, Codable, Equatable {
 
 /// One local model server.
 public struct ModelServer: Sendable, Codable, Equatable, Identifiable {
-    /// Endpoint id.
-    public var id: String { endpoint.id }
+    /// The endpoint id. Port 0 stands for "no port seen", which two servers of one kind can share,
+    /// so the first process id is added there.
+    public var id: String {
+        if endpoint.port == 0, let pid = process?.pids.first { return "\(endpoint.id)#\(pid)" }
+        return endpoint.id
+    }
     /// Where it listens.
     public var endpoint: ModelServerEndpoint
     /// "Ollama 0.13.1", "LM Studio", "llama.cpp" …

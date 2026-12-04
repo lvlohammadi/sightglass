@@ -2,6 +2,302 @@
 
 An independent check of every number Sightglass reports, done apart from the people who write it, on 2026-11-29. Commits audited: `07a46eb` (when the audit started) and `112fc73` (newest `origin/main` at the end). Tool: [`Verification/`](../Verification/README.md).
 
+## State at 1.0.3 (2026-12-04, a Mac in use)
+
+One full run of `sightglass-verify` (default rounds), 09:42–10:57, the 1.0.3 build's test copy
+recording its own history file (read with `--history-db`). The Mac was in use (load 6.6 at the
+start, 2.4 at the end). **270 of 273 checks pass.**
+
+- Failing, all under load: `cpu.efficiencyFrequencyHz`, 17 of 23 rounds inside ±5%;
+  `process footprintBytes (memory child)`, 23 of 30; `net apps: loopback receive rate of the
+  app holding the load child`, 21 of 30. In the last two every compared round is inside the
+  tolerance (worst +0.1 MiB, +27 KB/s); the remaining rounds lack one of the two values. A
+  second load-only run (30 rounds) gave 22 and 20 of 30; a six-round run gave 6 of 6 and 5 of 6.
+  The verifier now notes which value is missing in such a round.
+- Fixed in the verifier for this run: the history span ends 45 s before the read (the
+  recorder writes when its 30-s sweep ends), and the memory child is counted once per round.
+- The checks failing at 1.0.2 (GPU utilisation over its window, recorded core-seconds) pass.
+
+<details><summary>1.0.3, every check</summary>
+
+| Number | Reference | Phase | Sightglass (median) | Reference (median) | Difference, median | Difference, worst | Tolerance | Rounds in tolerance | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| `presentation: disk free + purgeable, numbers shown in GB` | Finder: decimal GB of volumeAvailableCapacityForImportantUsage | presentation | 72.100 | 72.085 | +0.015 | +0.015 | ±0.5 GB | 1/1 | pass |
+| `presentation: disk total, number shown in GB` | Finder: decimal GB of volumeTotalCapacity | presentation | 494 | 494.385 | −0.385 | −0.385 | ±0.5 GB | 1/1 | pass |
+| `presentation: memory total, number shown in GB` | Activity Monitor: binary GB of hw.memsize | presentation | 18 | 18 | 0 | 0 | ±0.05 GB | 1/1 | pass |
+| `presentation: 0.03 W prints as` | a non-zero measured value is not shown as zero | presentation | 0.03 | 0.03 | — | — | exact | 1/1 | pass |
+| `presentation: 300 B/s prints as` | a non-zero measured value is not shown as zero | presentation | 0.3 KB/s | 0.3 KB/s | — | — | exact | 1/1 | pass |
+| `presentation: Other row = measured 0.5 + unavailable` | a partial sum is estimated or unavailable | presentation | estimated | estimated | — | — | exact | 1/1 | pass |
+| `presentation: CPU total with one core reset` | total over 3 of 4 cores is estimated | presentation | estimated | estimated | — | — | exact | 1/1 | pass |
+| `presentation: JSON timestamp resolution` | fractional seconds present | presentation | sub-second | sub-second | — | — | exact | 1/1 | pass |
+| `ports: this user's listeners (pid, port)` | lsof -nP -iTCP -sTCP:LISTEN | idle | 17 | 17 | 0 | 0 | ±0 | 1/1 | pass |
+| `ports: addresses of each listener` | lsof -nP -iTCP -sTCP:LISTEN, same (pid, port) | idle | 0 | 0 | 0 | 0 | none differ | 1/1 | pass |
+| `ports: rows per listening (pid, port)` | one row per listener; addresses listed in it | idle | 0 | 0 | 0 | 0 | no repeats | 1/1 | pass |
+| `owners: apps shown that are not running` | ps: the app's own executable is running | idle | 0 | 0 | 0 | 0 | none, or labelled as extensions | 1/1 | pass |
+| `machine.modelIdentifier` | sysctl hw.model | idle | Mac15,6 | Mac15,6 | — | — | exact | 1/1 | pass |
+| `machine.chip` | sysctl machdep.cpu.brand_string | idle | Apple M3 Pro | Apple M3 Pro | — | — | exact | 1/1 | pass |
+| `machine.performanceCores` | sysctl hw.perflevel0.logicalcpu | idle | 5 | 5 | 0 | 0 | ±0 | 1/1 | pass |
+| `machine.efficiencyCores` | sysctl hw.perflevel1.logicalcpu | idle | 6 | 6 | 0 | 0 | ±0 | 1/1 | pass |
+| `machine.memoryBytes` | sysctl hw.memsize | idle | 18432.0 MiB | 18432.0 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 1/1 | pass |
+| `machine.osVersion` | sw_vers ProductVersion | idle | 27.2.1 | 27.2.1 | — | — | exact | 1/1 | pass |
+| `machine.bootTime` | sysctl kern.boottime (µs) | idle | 1796247213.2 s | 1796247213.2 s | +0.0 s | +0.0 s | ±1 ms | 1/1 | pass |
+| `uptime (timestamp − bootTime)` | now − kern.boottime | idle | 117514.4 s | 117514.8 s | −0.4 s | −0.4 s | ±2 s | 1/1 | pass |
+| `battery.healthFraction` | system_profiler Maximum Capacity (System Settings) | idle | 93.00 pp | 93.00 pp | 0.00 pp | 0.00 pp | ±1.00 pp | 1/1 | pass |
+| `battery.cycleCount` | system_profiler Cycle Count | idle | 213 | 213 | 0 | 0 | ±0 | 1/1 | pass |
+| `battery.chargeFraction` | system_profiler State of Charge (%) | idle | 100.00 pp | 100.00 pp | 0.00 pp | 0.00 pp | ±0.50 pp | 1/1 | pass |
+| `cpu.total` | host_processor_info, same window | idle | 15.13 pp | 15.12 pp | 0.00 pp | 0.00 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.user` | host_processor_info, same window | idle | 6.57 pp | 6.56 pp | 0.00 pp | +0.06 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.system` | host_processor_info, same window | idle | 8.66 pp | 8.74 pp | 0.00 pp | +0.02 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.idle (1 − total)` | host_processor_info, same window | idle | 84.87 pp | 84.88 pp | 0.00 pp | +0.00 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.cores[].usage (each core)` | host_processor_info, same window | idle | 10.93 pp | 10.93 pp | 0.00 pp | +0.52 pp | ±5 pp outside bracket | 330/330 | pass |
+| `cpu.efficiencyAverage` | host_processor_info, same window, cores 0–5 | idle | 19.53 pp | 19.57 pp | 0.00 pp | +0.12 pp | ±3 pp outside bracket | 30/30 | pass |
+| `cpu.performanceAverage` | host_processor_info, same window, cores 6–10 | idle | 9.81 pp | 9.80 pp | 0.00 pp | 0.00 pp | ±3 pp outside bracket | 30/30 | pass |
+| `cpu.cores[].kind (layout)` | sysctl hw.perflevel1.logicalcpu | idle | efficiency ×6, performance ×5 | efficiency ×6, performance ×5 | — | — | exact | 30/30 | pass |
+| `cpu.total` | top -l 2, second sample (own window) | idle | 15.13 pp | 12.25 pp | +2.66 pp | +5.69 pp | ±5.00 pp | 29/30 | info |
+| `cpu.user` | top -l 2, second sample (own window) | idle | 6.57 pp | 5.75 pp | +0.84 pp | −3.51 pp | ±5.00 pp | 30/30 | info |
+| `cpu.system` | top -l 2, second sample (own window) | idle | 8.66 pp | 6.63 pp | +2.08 pp | +2.78 pp | ±5.00 pp | 30/30 | info |
+| `cpu.loadAverage[1 min]` | sysctl vm.loadavg, before and after | idle | 2.844 | 2.800 | +0.000 | +0.004 | ±0.01 outside bracket | 30/30 | pass |
+| `cpu.loadAverage[5 min]` | sysctl vm.loadavg, before and after | idle | 3.477 | 3.475 | 0 | −0.004 | ±0.01 outside bracket | 30/30 | pass |
+| `cpu.loadAverage[15 min]` | sysctl vm.loadavg, before and after | idle | 4.325 | 4.310 | 0 | −0.006 | ±0.01 outside bracket | 30/30 | pass |
+| `memory.usedBytes` | vm_stat before and after, Activity Monitor definition | idle | 14085.4 MiB | 14075.7 MiB | +12.8 MiB | −109.9 MiB | ±64 MiB outside bracket | 27/30 | pass |
+| `memory.appBytes` | vm_stat before and after, Activity Monitor definition | idle | 5353.9 MiB | 5340.3 MiB | +9.0 MiB | +16.8 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.wiredBytes` | vm_stat before and after, Activity Monitor definition | idle | 3499.9 MiB | 3499.5 MiB | +0.2 MiB | +104.1 MiB | ±64 MiB outside bracket | 28/30 | pass |
+| `memory.compressedBytes` | vm_stat before and after, Activity Monitor definition | idle | 5174.3 MiB | 5174.3 MiB | 0.0 MiB | +0.2 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.cachedBytes` | vm_stat before and after, Activity Monitor definition | idle | 3471.0 MiB | 3471.0 MiB | +0.2 MiB | −59.8 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.freeBytes` | vm_stat free + speculative pages | idle | 325.8 MiB | 340.6 MiB | −11.7 MiB | +107.0 MiB | ±64 MiB outside bracket | 29/30 | pass |
+| `memory.compressedOriginalBytes` | vm_stat pages stored in compressor | idle | 10633.9 MiB | 10633.3 MiB | 0.0 MiB | +0.3 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.usedFraction` | vm_stat used ÷ hw.memsize | idle | 76.42 pp | 76.37 pp | +0.07 pp | −0.60 pp | ±0.40 pp | 27/30 | pass |
+| `memory.totalBytes` | sysctl hw.memsize | idle | 18432.0 MiB | 18432.0 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 30/30 | pass |
+| `memory.swapUsedBytes` | sysctl vm.swapusage, before and after | idle | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | ±1.0 MiB | 30/30 | pass |
+| `memory.swapTotalBytes` | sysctl vm.swapusage | idle | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | ±1.0 MiB | 30/30 | pass |
+| `memory.swapGrowthBytesPerSecond` | Δ vm.swapusage ÷ Δt over the whole command | idle | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | ±2097.2 KB/s | 30/30 | info |
+| `memory.swapGrowthBytesPerSecond` | vm.swapusage read every 10 ms, bracket over the stated window | idle | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | ±1 MiB/s outside bracket | 30/30 | pass |
+| `memory.pressure` | sysctl kern.memorystatus_vm_pressure_level, before or after | idle | normal | normal | — | — | exact | 30/30 | pass |
+| `memory.pageinsPerSecond` | Δ vm_stat Pageins ÷ Δt (longer window) | idle | 12.310 | 63.556 | −51.272 | +4681.587 | ±(50% + 50/s) | 22/30 | info |
+| `memory.pageoutsPerSecond` | Δ vm_stat Pageouts ÷ Δt (longer window) | idle | 0 | 0 | 0 | +1.551 | ±(50% + 50/s) | 30/30 | info |
+| `memory.swapinsPerSecond` | Δ vm_stat Swapins ÷ Δt (longer window) | idle | 0 | 0 | 0 | 0 | ±(50% + 50/s) | 30/30 | info |
+| `memory.swapoutsPerSecond` | Δ vm_stat Swapouts ÷ Δt (longer window) | idle | 0 | 0 | 0 | 0 | ±(50% + 50/s) | 30/30 | info |
+| `network.interfaces[].totalReceivedBytes (each)` | netstat -ib before and after | idle | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | inside bracket | 630/630 | pass |
+| `network.interfaces[].totalSentBytes (each)` | netstat -ib before and after | idle | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | inside bracket | 630/630 | pass |
+| `network.interfaces[lo0].downBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | idle | 1.1 KB/s | 4.7 KB/s | −4.1 KB/s | −167.2 KB/s | ±max(15%, 4 KB/s) | 15/30 | info |
+| `network.interfaces[lo0].upBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | idle | 1.1 KB/s | 4.7 KB/s | −4.1 KB/s | −167.2 KB/s | ±max(15%, 4 KB/s) | 15/30 | info |
+| `network.interfaces[en0].downBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | idle | 2.7 KB/s | 4.9 KB/s | −4.7 KB/s | −170.4 KB/s | ±max(15%, 4 KB/s) | 14/30 | info |
+| `network.interfaces[en0].upBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | idle | 2.0 KB/s | 5.3 KB/s | −4.3 KB/s | −138.7 KB/s | ±max(15%, 4 KB/s) | 13/30 | info |
+| `network.downBytesPerSecond` | Δ netstat -ib en* ÷ Δt | idle | 2.7 KB/s | 4.9 KB/s | −4.7 KB/s | −170.4 KB/s | ±max(15%, 4 KB/s) | 14/30 | info |
+| `network.upBytesPerSecond` | Δ netstat -ib en* ÷ Δt | idle | 2.0 KB/s | 5.3 KB/s | −4.3 KB/s | −138.7 KB/s | ±max(15%, 4 KB/s) | 13/30 | info |
+| `network.primaryName` | route -n get default | idle | en0 | en0 | — | — | exact | 30/30 | pass |
+| `network.router` | route -n get default | idle | 192.168.50.1 | 192.168.50.1 | — | — | exact | 30/30 | pass |
+| `network.dnsServers` | scutil --dns, default resolver | idle | 127.0.0.1 | 127.0.0.1 | — | — | exact | 30/30 | pass |
+| `network.tunnelActive` | scutil --nwi tunnel interface or tunnel routes ≥ half of IPv4 | idle | true | true | — | — | exact | 30/30 | pass |
+| `network.interfaces[lo0].downBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 1.1 KB/s | 1.1 KB/s | +0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.interfaces[lo0].upBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 1.1 KB/s | 1.1 KB/s | +0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.interfaces[].downBytesPerSecond (each other)` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 690/690 | pass |
+| `network.interfaces[].upBytesPerSecond (each other)` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 690/690 | pass |
+| `network.interfaces[en0].downBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 2.7 KB/s | 2.9 KB/s | +0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.interfaces[en0].upBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 2.0 KB/s | 2.1 KB/s | +0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.downBytesPerSecond` | Σ en* IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 2.7 KB/s | 2.9 KB/s | +0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.upBytesPerSecond` | Σ en* IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | idle | 2.0 KB/s | 2.1 KB/s | +0.0 KB/s | +0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `disk.readBytesPerSecond` | IOBlockStorageDriver, same counter, read every 10 ms, exact bracket over the stated window | idle | 3531.9 KB/s | 3531.8 KB/s | +0.0 KB/s | +0.5 KB/s | ±max(2%, 50 KB/s) outside bracket | 30/30 | pass |
+| `disk.writeBytesPerSecond` | IOBlockStorageDriver, same counter, read every 10 ms, exact bracket over the stated window | idle | 28.6 KB/s | 28.6 KB/s | +0.0 KB/s | +0.1 KB/s | ±max(2%, 50 KB/s) outside bracket | 30/30 | pass |
+| `disk.volumes[boot].totalBytes` | df -k / | idle | 471482.1 MiB | 471482.1 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 30/30 | pass |
+| `disk.volumes[boot].availableBytes` | Foundation volumeAvailableCapacityForImportantUsage (Finder) | idle | 68741.3 MiB | 68741.3 MiB | +1.3 MiB | +67.2 MiB | ±512.0 MiB | 30/30 | pass |
+| `disk.volumes[boot].available − purgeable` | df -k / Available, before and after | idle | 63006.4 MiB | 63006.4 MiB | 0.0 MiB | −13.9 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `disk.volumes[boot].purgeableBytes` | Foundation important − available (same API) | idle | 5735.4 MiB | 5735.4 MiB | 0.0 MiB | −5.3 MiB | ±512.0 MiB | 30/30 | pass |
+| `disk.read + write BytesPerSecond` | iostat -d -K, second report (own window) | idle | 4003.8 KB/s | 4624.2 KB/s | −1121.7 KB/s | +27449.7 KB/s | ±max(25%, 1 MB/s) | 19/30 | info |
+| `disk.readBytesPerSecond` | Δ ioreg IOBlockStorageDriver ÷ Δt (longer window) | idle | 3531.9 KB/s | 3747.6 KB/s | +1490.2 KB/s | +37824.0 KB/s | ±max(25%, 1 MB/s) | 12/30 | info |
+| `disk.writeBytesPerSecond` | Δ ioreg IOBlockStorageDriver ÷ Δt (longer window) | idle | 28.6 KB/s | 506.4 KB/s | −427.6 KB/s | −9134.5 KB/s | ±max(25%, 1 MB/s) | 22/30 | info |
+| `gpu.utilization` | ioreg IOAccelerator Device Utilization % (read after) | idle | 0.00 pp | 0.00 pp | 0.00 pp | +10.00 pp | ±15.00 pp | 30/30 | info |
+| `gpu.memoryInUseBytes` | ioreg IOAccelerator In use system memory (read after) | idle | 1207.3 MiB | 1207.3 MiB | 0.0 MiB | +118.8 MiB | ±max(10%, 32 MiB) | 29/30 | info |
+| `gpu.utilization (instant at the read)` | same counter every 10 ms, range within ±20 ms of the stated read | idle | 0.00 pp | 0.00 pp | 0.00 pp | +10.00 pp | ±1 pp outside range | 28/30 | pass |
+| `gpu.utilization (over the stated window)` | mean of the counter read every 10 ms across the window the output states | idle | 0.00 pp | 1.31 pp | −1.32 pp | +8.86 pp | ±5 pp | 28/30 | pass |
+| `gpu.memoryInUseBytes` | same counter, every 10 ms, range while the sample can be taken | idle | 1207.3 MiB | 1207.3 MiB | 0.0 MiB | 0.0 MiB | ±1 MiB outside range | 30/30 | pass |
+| `battery.chargeFraction` | pmset -g batt | idle | 100.00 pp | 100.00 pp | 0.00 pp | 0.00 pp | ±0.50 pp | 30/30 | pass |
+| `battery.isCharging` | pmset -g batt state (charging or finishing charge) | idle | false | false | — | — | exact | 30/30 | pass |
+| `battery.isCharging` | ioreg AppleSmartBattery IsCharging (read after) | idle | false | false | — | — | exact | 30/30 | pass |
+| `battery.isOnACPower` | pmset -g batt source | idle | true | true | — | — | exact | 30/30 | pass |
+| `battery.adapterWatts` | pmset -g ac Wattage | idle | 68.00 W | 68.00 W | 0.00 W | 0.00 W | ±0.00 W | 30/30 | pass |
+| `battery.cycleCount` | ioreg AppleSmartBattery CycleCount | idle | 213 | 213 | 0 | 0 | ±0 | 30/30 | pass |
+| `battery.systemPowerWatts` | ioreg SystemPowerIn (battery gauge, ~60 s average; not independent) | idle | 7.26 W | 7.14 W | −0.77 W | −4.71 W | ±max(35%, 1.5 W) | 22/30 | info |
+| `battery.timeRemainingSeconds state on AC` | pmset: on AC, no discharge | idle | unavailable | unavailable | — | — | exact | 30/30 | pass |
+| `thermal.cpuTemperatureCelsius` | internal: between its P and E cluster averages | idle | 54.6 °C | 53.2 °C | 0.0 °C | 0.0 °C | inside bracket | 30/30 | pass |
+| `thermal.sensors[Hottest core sensor]` | internal: ≥ CPU average | idle | 74.3 °C | 54.6 °C | 0.0 °C | 0.0 °C | ≥ CPU figure | 30/30 | pass |
+| `thermal.gpuTemperatureCelsius` | internal: equals its GPU sensor row | idle | 44.7 °C | 44.7 °C | 0.0 °C | 0.0 °C | ±0.0 °C | 30/30 | pass |
+| `thermal.sensors[].celsius (plausible)` | plausibility: 15–115 °C (no reference exists) | idle | 49.4 °C | 60.0 °C | 0.0 °C | 0.0 °C | 15–115 °C | 180/180 | pass |
+| `thermal.fans[].rpm (inside its range)` | internal: 0 (stopped) or SMC min −10% … max +2% | idle | 0.0 rpm | 0.0 rpm | 0.0 rpm | 0.0 rpm | inside range | 60/60 | pass |
+| `text: cpu.total` | same value in --json, formatted with the engine's Format | idle | 15 | 15 | 0 | −1 | ±5 printed point(s) | 30/30 | pass |
+| `text: memory.percent` | same value in --json, formatted with the engine's Format | idle | 76.500 | 76.500 | 0 | −1 | ±1 printed point(s) | 30/30 | pass |
+| `text: battery.percent` | same value in --json, formatted with the engine's Format | idle | 100 | 100 | 0 | 0 | ±0 printed point(s) | 30/30 | pass |
+| `text: battery.health` | same value in --json, formatted with the engine's Format | idle | 93 | 93 | 0 | 0 | ±0 printed point(s) | 30/30 | pass |
+| `text: memory.total` | same value in --json, formatted with the engine's Format | idle | 18 GB | 18 GB | — | — | exact | 30/30 | pass |
+| `text: memory.pressure` | same value in --json, formatted with the engine's Format | idle | normal | normal | — | — | exact | 30/30 | pass |
+| `text: battery.cycles` | same value in --json, formatted with the engine's Format | idle | 213 | 213 | — | — | exact | 30/30 | pass |
+| `text: battery.adapter` | same value in --json, formatted with the engine's Format | idle | 68.0 | 68.0 | — | — | exact | 30/30 | pass |
+| `text: disk.total` | same value in --json, formatted with the engine's Format | idle | 494 GB | 494 GB | — | — | exact | 30/30 | pass |
+| `text: memory.used` | same value in --json, formatted with the engine's Format | idle | 14080.0 MiB | 14085.4 MiB | −24.0 MiB | +44.1 MiB | ±160 MiB (rounding + window) | 30/30 | pass |
+| `text: memory.swap` | same value in --json, formatted with the engine's Format | idle | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | ±80 MiB (rounding + window) | 30/30 | pass |
+| `text: disk.free` | same value in --json, formatted with the engine's Format | idle | 63037.9 MiB | 63006.4 MiB | +30.6 MiB | +46.4 MiB | ±160 MiB (rounding + window) | 30/30 | pass |
+| `gpu.utilization` | same counter, alone, read once before and once after (two instants) | idle | 11.00 pp | 11.00 pp | 0.00 pp | −11.00 pp | ±15 pp outside range | 30/30 | info |
+| `process cpu (each process ≥ 1%)` | proc_pid_rusage every 10 ms, Sightglass's window | idle | 8.00 % of one core | 7.90 % of one core | 0.00 % of one core | −2.12 % of one core | ±2 points outside bracket (PRD §9) | 182/183 | pass |
+| `process cpu (each process ≥ 1%, longer window)` | ps TIME before and after (longer window) | idle | 1.71 % of one core | 1.69 % of one core | +0.23 % of one core | −2.49 % of one core | ±2 points (PRD §9) | 82/83 | pass |
+| `process footprintBytes (3 largest)` | footprint -p (read after) | idle | 850.5 MiB | 853.0 MiB | +0.3 MiB | −103.8 MiB | ±5% (PRD §9) | 89/90 | pass |
+| `process footprintBytes (vmmap)` | vmmap --summary Physical footprint | idle | 907.6 MiB | 906.3 MiB | +1.3 MiB | +1.3 MiB | ±5% (PRD §9) | 1/1 | pass |
+| `owners: Σ cpu of all rows + remainder` | host_processor_info busy cores, same window | idle | 142.71 % of one core | 142.62 % of one core | −0.30 % of one core | +1.16 % of one core | ±10 points | 30/30 | pass |
+| `owners: attributedCPUFraction` | Σ rows ÷ host busy cores (same window) | idle | 40.05 pp | 40.16 pp | +0.08 pp | −0.36 pp | ±5.00 pp | 30/30 | pass |
+| `owners: rows + remainder = total` | a remainder row or field for unreadable processes | idle | present | present | — | — | exact | 30/30 | pass |
+| `reference sanity: Σ top per-process %CPU` | host busy cores (top is privileged and sees every process) | idle | 118.05 % of one core | 142.62 % of one core | −24.37 % of one core | −107.28 % of one core | ±(15% + 10 points) | 24/30 | info |
+| `presentation: largest owner CPU vs busy cores, same base` | an owner never shows more than the whole Mac | idle | 31.02 % of one core | 142.62 % of one core | 0.00 % of one core | 0.00 % of one core | owner ≤ busy cores + 10 points | 30/30 | pass |
+| `presentation: owner CPU base stated with the busy total` | cpuConvention, busyCores and coreCount in the JSON | idle | stated | stated | — | — | exact | 30/30 | pass |
+| `owners: energy rank vs top POWER` | top -stats power summed per owner (relative) | idle | 0.934 | 1 | −0.066 | −0.169 | Spearman ρ ≥ 0.7 | 30/30 | pass |
+| `owners: printed 0.0 W while top POWER ≥ 5` | a consumer top ranks is not shown as zero | idle | 0 | 0 | 0 | 0 | none | 30/30 | pass |
+| `attribution.processesOmitted` | every readable process listed when the limit allows | idle | 0 | 0 | 0 | 0 | ±0 | 10/10 | pass |
+| `attribution: Σ processes cpu = owner cpu (each owner)` | the same window's process rows | idle | 0.00 % of one core | 0.00 % of one core | 0.00 % of one core | 0.00 % of one core | ±0.00 % of one core | 611/611 | pass |
+| `attribution: Σ processes memory = owner memory (each owner)` | the same window's process rows | idle | 21.5 MiB | 21.5 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 611/611 | pass |
+| `attribution: Σ processes energy = owner energy (each owner)` | the same window's process rows | idle | 0.00 W | 0.00 W | 0.00 W | +0.00 W | ±0.00 W | 611/611 | pass |
+| `attribution: process count = owner processCount (each owner)` | the same window's process rows | idle | 2 | 2 | 0 | 0 | ±0 | 611/611 | pass |
+| `attribution: process rows whose owner is not listed` | every row belongs to one listed owner | idle | 0 | 0 | 0 | 0 | ±0 | 10/10 | pass |
+| `ports: this user's listeners (pid, port)` | lsof -nP -iTCP -sTCP:LISTEN | load | 18 | 18 | 0 | 0 | ±0 | 1/1 | pass |
+| `ports: addresses of each listener` | lsof -nP -iTCP -sTCP:LISTEN, same (pid, port) | load | 0 | 0 | 0 | 0 | none differ | 1/1 | pass |
+| `ports: rows per listening (pid, port)` | one row per listener; addresses listed in it | load | 0 | 0 | 0 | 0 | no repeats | 1/1 | pass |
+| `ports: load child on 127.0.0.1 and ::1, same port` | lsof: one process, one port | load | 1 | 1 | 0 | 0 | 1 row | 1/1 | pass |
+| `owners: apps shown that are not running` | ps: the app's own executable is running | load | 0 | 0 | 0 | 0 | none, or labelled as extensions | 1/1 | pass |
+| `machine.modelIdentifier` | sysctl hw.model | load | Mac15,6 | Mac15,6 | — | — | exact | 1/1 | pass |
+| `machine.chip` | sysctl machdep.cpu.brand_string | load | Apple M3 Pro | Apple M3 Pro | — | — | exact | 1/1 | pass |
+| `machine.performanceCores` | sysctl hw.perflevel0.logicalcpu | load | 5 | 5 | 0 | 0 | ±0 | 1/1 | pass |
+| `machine.efficiencyCores` | sysctl hw.perflevel1.logicalcpu | load | 6 | 6 | 0 | 0 | ±0 | 1/1 | pass |
+| `machine.memoryBytes` | sysctl hw.memsize | load | 18432.0 MiB | 18432.0 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 1/1 | pass |
+| `machine.osVersion` | sw_vers ProductVersion | load | 27.2.1 | 27.2.1 | — | — | exact | 1/1 | pass |
+| `machine.bootTime` | sysctl kern.boottime (µs) | load | 1796247213.2 s | 1796247213.2 s | +0.0 s | +0.0 s | ±1 ms | 1/1 | pass |
+| `uptime (timestamp − bootTime)` | now − kern.boottime | load | 119729.8 s | 119730.1 s | −0.3 s | −0.3 s | ±2 s | 1/1 | pass |
+| `battery.healthFraction` | system_profiler Maximum Capacity (System Settings) | load | 93.00 pp | 93.00 pp | 0.00 pp | 0.00 pp | ±1.00 pp | 1/1 | pass |
+| `battery.cycleCount` | system_profiler Cycle Count | load | 213 | 213 | 0 | 0 | ±0 | 1/1 | pass |
+| `battery.chargeFraction` | system_profiler State of Charge (%) | load | 100.00 pp | 100.00 pp | 0.00 pp | 0.00 pp | ±0.50 pp | 1/1 | pass |
+| `cpu.total` | host_processor_info, same window | load | 58.95 pp | 58.89 pp | 0.00 pp | −0.02 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.user` | host_processor_info, same window | load | 51.27 pp | 51.28 pp | 0.00 pp | −0.22 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.system` | host_processor_info, same window | load | 8.19 pp | 8.15 pp | 0.00 pp | +0.13 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.idle (1 − total)` | host_processor_info, same window | load | 41.05 pp | 41.11 pp | 0.00 pp | +0.02 pp | ±2 pp outside bracket | 30/30 | pass |
+| `cpu.cores[].usage (each core)` | host_processor_info, same window | load | 50.21 pp | 50.42 pp | 0.00 pp | +0.45 pp | ±5 pp outside bracket | 330/330 | pass |
+| `cpu.efficiencyAverage` | host_processor_info, same window, cores 0–5 | load | 35.68 pp | 35.70 pp | 0.00 pp | −0.14 pp | ±3 pp outside bracket | 30/30 | pass |
+| `cpu.performanceAverage` | host_processor_info, same window, cores 6–10 | load | 86.69 pp | 86.73 pp | 0.00 pp | −0.01 pp | ±3 pp outside bracket | 30/30 | pass |
+| `cpu.cores[].kind (layout)` | sysctl hw.perflevel1.logicalcpu | load | efficiency ×6, performance ×5 | efficiency ×6, performance ×5 | — | — | exact | 30/30 | pass |
+| `cpu.total` | top -l 2, second sample (own window) | load | 58.95 pp | 56.33 pp | +2.59 pp | +7.83 pp | ±5.00 pp | 29/30 | info |
+| `cpu.user` | top -l 2, second sample (own window) | load | 51.27 pp | 51.30 pp | +0.29 pp | +4.95 pp | ±5.00 pp | 30/30 | info |
+| `cpu.system` | top -l 2, second sample (own window) | load | 8.19 pp | 5.68 pp | +2.73 pp | +3.45 pp | ±5.00 pp | 30/30 | info |
+| `cpu.loadAverage[1 min]` | sysctl vm.loadavg, before and after | load | 7.157 | 7.160 | 0 | +0.005 | ±0.01 outside bracket | 30/30 | pass |
+| `cpu.loadAverage[5 min]` | sysctl vm.loadavg, before and after | load | 7.322 | 7.325 | 0 | −0.005 | ±0.01 outside bracket | 30/30 | pass |
+| `cpu.loadAverage[15 min]` | sysctl vm.loadavg, before and after | load | 6.570 | 6.570 | +0.000 | +0.005 | ±0.01 outside bracket | 30/30 | pass |
+| `memory.usedBytes` | vm_stat before and after, Activity Monitor definition | load | 14411.6 MiB | 14396.6 MiB | +6.7 MiB | +33.6 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.appBytes` | vm_stat before and after, Activity Monitor definition | load | 5447.4 MiB | 5431.7 MiB | +10.3 MiB | +17.4 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.wiredBytes` | vm_stat before and after, Activity Monitor definition | load | 3506.3 MiB | 3503.3 MiB | +0.3 MiB | +3.7 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.compressedBytes` | vm_stat before and after, Activity Monitor definition | load | 5423.1 MiB | 5423.0 MiB | 0.0 MiB | +0.3 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.cachedBytes` | vm_stat before and after, Activity Monitor definition | load | 2918.5 MiB | 2917.9 MiB | 0.0 MiB | −25.7 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.freeBytes` | vm_stat free + speculative pages | load | 473.4 MiB | 479.3 MiB | −5.4 MiB | −31.4 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.compressedOriginalBytes` | vm_stat pages stored in compressor | load | 11169.7 MiB | 11169.7 MiB | 0.0 MiB | +1.0 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `memory.usedFraction` | vm_stat used ÷ hw.memsize | load | 78.19 pp | 78.11 pp | +0.04 pp | +0.18 pp | ±0.40 pp | 30/30 | pass |
+| `memory.totalBytes` | sysctl hw.memsize | load | 18432.0 MiB | 18432.0 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 30/30 | pass |
+| `memory.swapUsedBytes` | sysctl vm.swapusage, before and after | load | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | ±1.0 MiB | 30/30 | pass |
+| `memory.swapTotalBytes` | sysctl vm.swapusage | load | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | ±1.0 MiB | 30/30 | pass |
+| `memory.swapGrowthBytesPerSecond` | Δ vm.swapusage ÷ Δt over the whole command | load | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | ±2097.2 KB/s | 30/30 | info |
+| `memory.swapGrowthBytesPerSecond` | vm.swapusage read every 10 ms, bracket over the stated window | load | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | ±1 MiB/s outside bracket | 30/30 | pass |
+| `memory.pressure` | sysctl kern.memorystatus_vm_pressure_level, before or after | load | normal | normal | — | — | exact | 30/30 | pass |
+| `memory.pageinsPerSecond` | Δ vm_stat Pageins ÷ Δt (longer window) | load | 8.569 | 36.584 | −24.624 | +2333.335 | ±(50% + 50/s) | 26/30 | info |
+| `memory.pageoutsPerSecond` | Δ vm_stat Pageouts ÷ Δt (longer window) | load | 0 | 0 | 0 | −2.793 | ±(50% + 50/s) | 30/30 | info |
+| `memory.swapinsPerSecond` | Δ vm_stat Swapins ÷ Δt (longer window) | load | 0 | 0 | 0 | 0 | ±(50% + 50/s) | 30/30 | info |
+| `memory.swapoutsPerSecond` | Δ vm_stat Swapouts ÷ Δt (longer window) | load | 0 | 0 | 0 | 0 | ±(50% + 50/s) | 30/30 | info |
+| `network.interfaces[].totalReceivedBytes (each)` | netstat -ib before and after | load | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | inside bracket | 630/630 | pass |
+| `network.interfaces[].totalSentBytes (each)` | netstat -ib before and after | load | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | inside bracket | 630/630 | pass |
+| `network.interfaces[lo0].downBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | load | 46721.5 KB/s | 47545.6 KB/s | −824.8 KB/s | −31660.1 KB/s | ±max(15%, 4 KB/s) | 28/30 | info |
+| `network.interfaces[lo0].upBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | load | 46721.5 KB/s | 47545.6 KB/s | −824.8 KB/s | −31660.1 KB/s | ±max(15%, 4 KB/s) | 28/30 | info |
+| `network.interfaces[en0].downBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | load | 0.9 KB/s | 3.3 KB/s | −2.6 KB/s | +22.0 KB/s | ±max(15%, 4 KB/s) | 21/30 | info |
+| `network.interfaces[en0].upBytesPerSecond` | Δ netstat -ib ÷ Δt (longer window) | load | 0.4 KB/s | 1.8 KB/s | −1.9 KB/s | −20.0 KB/s | ±max(15%, 4 KB/s) | 26/30 | info |
+| `network.downBytesPerSecond` | Δ netstat -ib en* ÷ Δt | load | 0.9 KB/s | 3.3 KB/s | −2.6 KB/s | +22.0 KB/s | ±max(15%, 4 KB/s) | 21/30 | info |
+| `network.upBytesPerSecond` | Δ netstat -ib en* ÷ Δt | load | 0.4 KB/s | 1.8 KB/s | −1.9 KB/s | −20.0 KB/s | ±max(15%, 4 KB/s) | 26/30 | info |
+| `network.primaryName` | route -n get default | load | en0 | en0 | — | — | exact | 30/30 | pass |
+| `network.router` | route -n get default | load | 192.168.50.1 | 192.168.50.1 | — | — | exact | 30/30 | pass |
+| `network.dnsServers` | scutil --dns, default resolver | load | 127.0.0.1 | 127.0.0.1 | — | — | exact | 30/30 | pass |
+| `network.tunnelActive` | scutil --nwi tunnel interface or tunnel routes ≥ half of IPv4 | load | true | true | — | — | exact | 30/30 | pass |
+| `network.interfaces[lo0].downBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 46721.5 KB/s | 46723.7 KB/s | +0.3 KB/s | −4.7 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.interfaces[lo0].upBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 46721.5 KB/s | 46723.7 KB/s | +0.3 KB/s | −4.7 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.interfaces[].downBytesPerSecond (each other)` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 690/690 | pass |
+| `network.interfaces[].upBytesPerSecond (each other)` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | 0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 690/690 | pass |
+| `network.interfaces[en0].downBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 0.9 KB/s | 0.9 KB/s | +0.0 KB/s | 0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.interfaces[en0].upBytesPerSecond` | IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 0.4 KB/s | 0.4 KB/s | +0.0 KB/s | 0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.downBytesPerSecond` | Σ en* IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 0.9 KB/s | 0.9 KB/s | +0.0 KB/s | 0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `network.upBytesPerSecond` | Σ en* IFMIB_IFDATA, same counter, read every 10 ms, exact bracket over the stated window | load | 0.4 KB/s | 0.4 KB/s | +0.0 KB/s | 0.0 KB/s | ±max(1%, 200 B/s) outside bracket | 30/30 | pass |
+| `disk.readBytesPerSecond` | IOBlockStorageDriver, same counter, read every 10 ms, exact bracket over the stated window | load | 3545.5 KB/s | 3538.0 KB/s | +0.0 KB/s | −0.7 KB/s | ±max(2%, 50 KB/s) outside bracket | 30/30 | pass |
+| `disk.writeBytesPerSecond` | IOBlockStorageDriver, same counter, read every 10 ms, exact bracket over the stated window | load | 37707.5 KB/s | 37224.0 KB/s | +0.2 KB/s | −5.4 KB/s | ±max(2%, 50 KB/s) outside bracket | 30/30 | pass |
+| `disk.volumes[boot].totalBytes` | df -k / | load | 471482.1 MiB | 471482.1 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 30/30 | pass |
+| `disk.volumes[boot].availableBytes` | Foundation volumeAvailableCapacityForImportantUsage (Finder) | load | 68431.2 MiB | 68446.1 MiB | −19.5 MiB | −57.0 MiB | ±512.0 MiB | 30/30 | pass |
+| `disk.volumes[boot].available − purgeable` | df -k / Available, before and after | load | 62705.8 MiB | 62710.6 MiB | +1.8 MiB | −48.7 MiB | ±64 MiB outside bracket | 30/30 | pass |
+| `disk.volumes[boot].purgeableBytes` | Foundation important − available (same API) | load | 5733.5 MiB | 5735.5 MiB | −2.0 MiB | −60.1 MiB | ±512.0 MiB | 30/30 | pass |
+| `disk.read + write BytesPerSecond` | iostat -d -K, second report (own window) | load | 41248.6 KB/s | 41555.1 KB/s | −1710.0 KB/s | −8052.1 KB/s | ±max(25%, 1 MB/s) | 27/30 | info |
+| `disk.readBytesPerSecond` | Δ ioreg IOBlockStorageDriver ÷ Δt (longer window) | load | 3545.5 KB/s | 3954.4 KB/s | +1227.8 KB/s | +35182.5 KB/s | ±max(25%, 1 MB/s) | 16/30 | info |
+| `disk.writeBytesPerSecond` | Δ ioreg IOBlockStorageDriver ÷ Δt (longer window) | load | 37707.5 KB/s | 38974.9 KB/s | −1028.2 KB/s | +5410.2 KB/s | ±max(25%, 1 MB/s) | 30/30 | info |
+| `gpu.utilization` | ioreg IOAccelerator Device Utilization % (read after) | load | 0.00 pp | 0.00 pp | 0.00 pp | −15.00 pp | ±15.00 pp | 30/30 | info |
+| `gpu.memoryInUseBytes` | ioreg IOAccelerator In use system memory (read after) | load | 1207.3 MiB | 1207.3 MiB | +2.5 MiB | +132.5 MiB | ±max(10%, 32 MiB) | 28/30 | info |
+| `gpu.utilization (instant at the read)` | same counter every 10 ms, range within ±20 ms of the stated read | load | 0.00 pp | 0.00 pp | 0.00 pp | +12.00 pp | ±1 pp outside range | 29/30 | pass |
+| `gpu.utilization (over the stated window)` | mean of the counter read every 10 ms across the window the output states | load | 0.00 pp | 1.07 pp | −1.08 pp | +10.94 pp | ±5 pp | 29/30 | pass |
+| `gpu.memoryInUseBytes` | same counter, every 10 ms, range while the sample can be taken | load | 1207.3 MiB | 1207.3 MiB | 0.0 MiB | 0.0 MiB | ±1 MiB outside range | 30/30 | pass |
+| `battery.chargeFraction` | pmset -g batt | load | 100.00 pp | 100.00 pp | 0.00 pp | 0.00 pp | ±0.50 pp | 30/30 | pass |
+| `battery.isCharging` | pmset -g batt state (charging or finishing charge) | load | false | false | — | — | exact | 30/30 | pass |
+| `battery.isCharging` | ioreg AppleSmartBattery IsCharging (read after) | load | false | false | — | — | exact | 30/30 | pass |
+| `battery.isOnACPower` | pmset -g batt source | load | true | true | — | — | exact | 30/30 | pass |
+| `battery.adapterWatts` | pmset -g ac Wattage | load | 68.00 W | 68.00 W | 0.00 W | 0.00 W | ±0.00 W | 30/30 | pass |
+| `battery.cycleCount` | ioreg AppleSmartBattery CycleCount | load | 213 | 213 | 0 | 0 | ±0 | 30/30 | pass |
+| `battery.systemPowerWatts` | ioreg SystemPowerIn (battery gauge, ~60 s average; not independent) | load | 15.01 W | 14.85 W | +0.50 W | −8.26 W | ±max(35%, 1.5 W) | 29/30 | info |
+| `battery.timeRemainingSeconds state on AC` | pmset: on AC, no discharge | load | unavailable | unavailable | — | — | exact | 30/30 | pass |
+| `thermal.cpuTemperatureCelsius` | internal: between its P and E cluster averages | load | 69.7 °C | 67.8 °C | 0.0 °C | 0.0 °C | inside bracket | 30/30 | pass |
+| `thermal.sensors[Hottest core sensor]` | internal: ≥ CPU average | load | 87.4 °C | 69.7 °C | 0.0 °C | 0.0 °C | ≥ CPU figure | 30/30 | pass |
+| `thermal.gpuTemperatureCelsius` | internal: equals its GPU sensor row | load | 56.3 °C | 56.3 °C | 0.0 °C | 0.0 °C | ±0.0 °C | 30/30 | pass |
+| `thermal.sensors[].celsius (plausible)` | plausibility: 15–115 °C (no reference exists) | load | 56.6 °C | 60.0 °C | 0.0 °C | 0.0 °C | 15–115 °C | 180/180 | pass |
+| `thermal.fans[].rpm (inside its range)` | internal: 0 (stopped) or SMC min −10% … max +2% | load | 2331.8 rpm | 2331.8 rpm | 0.0 rpm | 0.0 rpm | inside range | 60/60 | pass |
+| `cpu.performanceFrequencyHz` | Δ cycles ÷ Δ time on that core type of this tool's busy children (kernel counters) | load | 3606.365 | 3599.903 | +6.571 | +8.772 | ±5% (MHz) | 23/23 | pass |
+| `cpu.efficiencyFrequencyHz` | Δ cycles ÷ Δ time on that core type of this tool's busy children (kernel counters), background-priority child | load | 1422.176 | 1504.441 | −65.529 | +186.893 | ±5% (MHz) | 17/23 | **FAIL** |
+| `text: cpu.total` | same value in --json, formatted with the engine's Format | load | 59 | 59 | 0 | −1 | ±5 printed point(s) | 30/30 | pass |
+| `text: memory.percent` | same value in --json, formatted with the engine's Format | load | 78 | 78 | 0 | −1 | ±1 printed point(s) | 30/30 | pass |
+| `text: battery.percent` | same value in --json, formatted with the engine's Format | load | 100 | 100 | 0 | 0 | ±0 printed point(s) | 30/30 | pass |
+| `text: battery.health` | same value in --json, formatted with the engine's Format | load | 93 | 93 | 0 | 0 | ±0 printed point(s) | 30/30 | pass |
+| `text: memory.total` | same value in --json, formatted with the engine's Format | load | 18 GB | 18 GB | — | — | exact | 30/30 | pass |
+| `text: memory.pressure` | same value in --json, formatted with the engine's Format | load | normal | normal | — | — | exact | 30/30 | pass |
+| `text: battery.cycles` | same value in --json, formatted with the engine's Format | load | 213 | 213 | — | — | exact | 30/30 | pass |
+| `text: battery.adapter` | same value in --json, formatted with the engine's Format | load | 68.0 | 68.0 | — | — | exact | 30/30 | pass |
+| `text: disk.total` | same value in --json, formatted with the engine's Format | load | 494 GB | 494 GB | — | — | exact | 30/30 | pass |
+| `text: memory.used` | same value in --json, formatted with the engine's Format | load | 14438.4 MiB | 14411.6 MiB | −21.4 MiB | −55.9 MiB | ±160 MiB (rounding + window) | 30/30 | pass |
+| `text: memory.swap` | same value in --json, formatted with the engine's Format | load | 0.0 MiB | 0.0 MiB | 0.0 MiB | 0.0 MiB | ±80 MiB (rounding + window) | 30/30 | pass |
+| `text: disk.free` | same value in --json, formatted with the engine's Format | load | 62751.8 MiB | 62705.8 MiB | +37.2 MiB | +63.6 MiB | ±160 MiB (rounding + window) | 30/30 | pass |
+| `gpu.utilization` | same counter, alone, read once before and once after (two instants) | load | 10.50 pp | 11.00 pp | 0.00 pp | −11.00 pp | ±15 pp outside range | 30/30 | info |
+| `process cpu (each process ≥ 1%, longer window)` | ps TIME before and after (longer window) | load | 9.76 % of one core | 9.65 % of one core | +0.29 % of one core | −7.24 % of one core | ±2 points (PRD §9) | 335/342 | pass |
+| `process cpu (load child)` | proc_pid_rusage of own child every 10 ms, same window | load | 100.34 % of one core | 99.99 % of one core | +0.29 % of one core | +0.47 % of one core | ±2 points outside bracket | 92/92 | pass |
+| `process footprintBytes (3 largest)` | footprint -p (read after) | load | 848.6 MiB | 849.0 MiB | +0.3 MiB | +2.0 MiB | ±5% (PRD §9) | 90/90 | pass |
+| `process footprintBytes (memory child)` | footprint -p (read after) | load | 1026.1 MiB | 1026.0 MiB | +0.1 MiB | +0.1 MiB | ±5% (PRD §9) | 23/30 | **FAIL** |
+| `process footprintBytes (vmmap)` | vmmap --summary Physical footprint | load | 1026.1 MiB | 1024.0 MiB | +2.1 MiB | +2.1 MiB | ±5% (PRD §9) | 1/1 | pass |
+| `owners: Σ cpu of all rows + remainder` | host_processor_info busy cores, same window | load | 632.63 % of one core | 632.58 % of one core | +0.18 % of one core | +1.29 % of one core | ±10 points | 30/30 | pass |
+| `owners: attributedCPUFraction` | Σ rows ÷ host busy cores (same window) | load | 84.89 pp | 84.91 pp | −0.03 pp | −0.38 pp | ±5.00 pp | 30/30 | pass |
+| `owners: rows + remainder = total` | a remainder row or field for unreadable processes | load | present | present | — | — | exact | 30/30 | pass |
+| `reference sanity: Σ top per-process %CPU` | host busy cores (top is privileged and sees every process) | load | 528.85 % of one core | 632.58 % of one core | −104.89 % of one core | −357.91 % of one core | ±(15% + 10 points) | 17/30 | info |
+| `presentation: largest owner CPU vs busy cores, same base` | an owner never shows more than the whole Mac | load | 505.10 % of one core | 632.58 % of one core | 0.00 % of one core | 0.00 % of one core | owner ≤ busy cores + 10 points | 30/30 | pass |
+| `presentation: owner CPU base stated with the busy total` | cpuConvention, busyCores and coreCount in the JSON | load | stated | stated | — | — | exact | 30/30 | pass |
+| `owners: energy rank vs top POWER` | top -stats power summed per owner (relative) | load | 0.877 | 1 | −0.123 | −0.221 | Spearman ρ ≥ 0.7 | 30/30 | pass |
+| `owners: printed 0.0 W while top POWER ≥ 5` | a consumer top ranks is not shown as zero | load | 0 | 0 | 0 | 0 | none | 30/30 | pass |
+| `owners: cpu of owner holding load children` | Σ proc_pid_rusage of the children (lower bound) | load | 505.18 % of one core | 399.86 % of one core | 0.00 % of one core | 0.00 % of one core | ≥ children − 5 points | 23/23 | pass |
+| `owners: energy of owner holding load children` | Σ ri_energy_nj of the children (lower bound) | load | 7.65 W | 7.37 W | 0.00 W | 0.00 W | ≥ children − 10% | 23/23 | pass |
+| `attribution.processesOmitted` | every readable process listed when the limit allows | load | 0 | 0 | 0 | 0 | ±0 | 10/10 | pass |
+| `attribution: Σ processes cpu = owner cpu (each owner)` | the same window's process rows | load | 0.00 % of one core | 0.00 % of one core | 0.00 % of one core | +0.00 % of one core | ±0.00 % of one core | 612/612 | pass |
+| `attribution: Σ processes memory = owner memory (each owner)` | the same window's process rows | load | 21.5 MiB | 21.5 MiB | 0.0 MiB | 0.0 MiB | ±0.0 MiB | 612/612 | pass |
+| `attribution: Σ processes energy = owner energy (each owner)` | the same window's process rows | load | 0.00 W | 0.00 W | 0.00 W | +0.00 W | ±0.00 W | 612/612 | pass |
+| `attribution: process count = owner processCount (each owner)` | the same window's process rows | load | 2 | 2 | 0 | 0 | ±0 | 612/612 | pass |
+| `attribution: process rows whose owner is not listed` | every row belongs to one listed owner | load | 0 | 0 | 0 | 0 | ±0 | 10/10 | pass |
+| `attribution.processes[].cpu (load child)` | proc_pid_rusage of own child every 10 ms, between the sweeps | load | 100.39 % of one core | 99.98 % of one core | +0.35 % of one core | +0.53 % of one core | ±2 points outside bracket | 32/32 | pass |
+| `attribution.processes[].memoryBytes (memory child)` | footprint -p (read after) | load | 1026.1 MiB | 1026.0 MiB | +0.1 MiB | +0.1 MiB | ±5% | 8/8 | pass |
+| `net apps: loopback receive rate of the app holding the load child` | lo0 interface counter over the command's span (bracket) | load | 47666.4 KB/s | 47690.2 KB/s | 0.0 KB/s | +27.3 KB/s | 90%–100% of lo0 | 21/30 | **FAIL** |
+| `history: cpu.total average over a load span` | host_processor_info busy cores, same span | load | 6.257 | 6.247 | +0.009 | +0.013 | ±0.3 cores | 2/2 | pass |
+| `history: load child core-seconds` | proc_pid_rusage of the child over the same span | load | 40.0 s | 40.0 s | 0.0 s | 0.0 s | ±max(10%, 0.5 s) | 8/8 | pass |
+| `battery.systemPowerWatts drop when the load children pause` | Σ ri_energy_nj of the children while running (same minute) | load | 0.06 W | 0.00 W | 0.00 W | 0.00 W | drop ≥ 70% of children | 1/1 | pass |
+| `thermal.cpuTemperatureCelsius rises under load` | plausibility: load median − idle median ≥ 3 °C (idle is not controlled) | across phases | 15.0 °C | 3.0 °C | 0.0 °C | 0.0 °C | ≥ 3 °C | 1/1 | info |
+| `thermal.cpuTemperatureCelsius idle stability` | standard deviation over idle rounds | across phases | 2.4 °C | 0.0 °C | +2.4 °C | +2.4 °C | ≤ 4 °C | 1/1 | pass |
+| `battery.systemPowerWatts rise vs load children energy` | Σ ri_energy_nj of load children (per-process counter) | across phases | 7.75 W | 7.37 W | 0.00 W | 0.00 W | rise ≥ 80% of children | 1/1 | info |
+
+</details>
+
 ## State at 1.0.2 (2026-11-30, a Mac in use)
 
 One full run of `sightglass-verify` (default rounds), 18:56–19:21, with the 1.0.2 measurement
@@ -1319,9 +1615,9 @@ A fresh clone of `origin/main` in a temporary folder: `swift build`, `swift test
 
 `Verification/` is a separate Swift package that depends on the root package by path (so the product's `Package.swift` is untouched). The tool runs the release `sightglass` binary with `--json`, and in the same seconds reads the reference for each number. One round is:
 
-1. **Vitals.** `vm_stat`, `sysctl`, `netstat -ib`, `ioreg IOBlockStorageDriver` and `df -k` are read just before. Then `sightglass vitals --json --interval 1`, `sightglass vitals --interval 1` (text), `top -l 2 -s 1` and `iostat -w 1 -c 2` start together. As soon as the JSON command exits, the same tools are read again, followed by `ioreg` (GPU, battery), `pmset`, `route`, `scutil` and `netstat -rn`.
-2. **Per process.** `ps -A -o pid,time,rss`, then `sightglass top --processes --json --interval 2`, then `ps` again, `footprint -p` for the three largest processes (and the memory load child), and `vmmap --summary` once per phase.
-3. **Per owner.** `sightglass top --json --interval 2` beside `top -l 2 -s 2 -stats pid,cpu,power`.
+1. **Vitals.** `vm_stat`, `sysctl`, `netstat -ib`, `ioreg IOBlockStorageDriver` and `df -k` are read just before. Then `sightglass vitals --sample --json --interval 1`, `sightglass vitals --sample --interval 1` (text), `top -l 2 -s 1` and `iostat -w 1 -c 2` start together. As soon as the JSON command exits, the same tools are read again, followed by `ioreg` (GPU, battery), `pmset`, `route`, `scutil` and `netstat -rn`.
+2. **Per process.** `ps -A -o pid,time,rss`, then `sightglass top --sample --processes --json --interval 2`, then `ps` again, `footprint -p` for the three largest processes (and the memory load child), and `vmmap --summary` once per phase.
+3. **Per owner.** `sightglass top --sample --json --interval 2` beside `top -l 2 -s 2 -stats pid,cpu,power`.
 
 Throughout, a thread in the tool reads `host_processor_info` every 10 ms and keeps the readings with their wall-clock time, so the CPU reference can be interpolated to the edges of Sightglass's window.
 

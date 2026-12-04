@@ -32,7 +32,9 @@ struct DiskPanel: View {
                     SectionTitle(title: String(localized: "Activity")) {
                         HStack(spacing: 4) {
                             Text("Read \(Shown.rate(d?.readBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.disk)
-                            Text("· Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
+                            // The dot is its own text, so a right-to-left layout keeps it between the two.
+                            Text(verbatim: "·").foregroundStyle(Tokens.Palette.text2)
+                            Text("Write \(Shown.rate(d?.writeBytesPerSecond ?? .unavailable("")).inline)").foregroundStyle(Tokens.Palette.text2)
                         }
                         .font(Tokens.Typography.small).monospacedDigit()
                     }
@@ -107,8 +109,8 @@ struct DiskPanel: View {
 
     private func subtitle(_ d: DiskVitals?) -> String {
         guard let d, !d.volumes.isEmpty else { return "" }
-        let count = d.volumes.count == 1 ? "1 volume" : "\(d.volumes.count) volumes"
-        return d.bootVolume.map { "\(count) · startup disk \(Format.diskBytes($0.totalBytes).text)" } ?? count
+        let count = d.volumes.count == 1 ? String(localized: "1 volume") : String(localized: "\(d.volumes.count) volumes")
+        return d.bootVolume.map { String(localized: "\(count) · startup disk \(Format.diskBytes($0.totalBytes).text)") } ?? count
     }
 }
 
@@ -129,13 +131,16 @@ struct VolumeCard: View, Equatable {
                 Image(systemName: volume.isBoot ? "internaldrive" : "externaldrive")
                     .symbolRenderingMode(.hierarchical).foregroundStyle(Tokens.Palette.disk)
                     .font(.system(size: 12, weight: .medium))
-                Text(volume.name).font(Tokens.Typography.h3).lineLimit(1)
-                if !volume.isBoot { Chip(text: "external", style: .outline, height: 18) }
-                Spacer()
+                // A long name gives way: it truncates, and the figures beside it stay whole on one line.
+                Text(volume.name).font(Tokens.Typography.h3).lineLimit(1).truncationMode(.tail)
+                if !volume.isBoot { Chip(text: String(localized: "external"), style: .outline, height: 18) }
+                Spacer(minLength: 6)
                 // Free now, as `df` reports it; the purgeable estimate is its own legend entry below.
                 Text(Format.diskBytes(volume.shownFreeBytes).text).font(Tokens.Typography.h3).monospacedDigit()
                     .fontDesign(Look.current.fontDesign)
+                    .lineLimit(1).fixedSize()
                 Text("free of \(Format.diskBytes(volume.totalBytes).text)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                    .lineLimit(1).fixedSize()
             }
             // The meniscus leans a little differently each time the level changes (space is read
             // every 30 s), so it moves with the liquid and the card does not redraw every second.

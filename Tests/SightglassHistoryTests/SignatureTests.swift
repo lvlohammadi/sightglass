@@ -247,6 +247,25 @@ struct SignatureTests {
         #expect(try await store.verify().isEmpty)
     }
 
+    @Test func aSetOfOwnersHoldingSteadyMemoryPeaksAtTheFirstInterval() async throws {
+        // Two owners whose memory never changes: every interval ties for the peak, and the
+        // receipt names the earliest, whatever order the intervals are visited in.
+        let memory = InMemoryHistory()
+        for index in 0..<40 {
+            await memory.record(UsageSample(time: epoch.addingTimeInterval(Double(index) * 5 + 4), durationNanoseconds: 5_000_000_000,
+                                            owners: [OwnerReading(owner: owner(1), values: [.memory: OwnerValue(300 << 20)]),
+                                                     OwnerReading(owner: owner(2), values: [.memory: OwnerValue(200 << 20)])]))
+        }
+        await memory.flush()
+        let ids: Set<OwnerID> = [owner(1).id, owner(2).id]
+        let receipt = try await memory.receipt(.owners(ids), in: everything)
+        #expect(receipt.peakMemoryBytes == Double(500 << 20))
+        #expect(receipt.peakMemoryAt == epoch)
+        // CPU time was not recorded, memory was: the span still counts as recorded.
+        #expect(receipt.cpuTime.available == false)
+        #expect(receipt.coveredSeconds == 200)
+    }
+
     @Test func receiptBoundsWhenOwnersWereFoldedIntoOther() async throws {
         let memory = InMemoryHistory(topOwners: 2)
         let samples = randomUsage(seed: 72, seconds: 900, pool: 12, owners: 9)

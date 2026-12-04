@@ -121,13 +121,7 @@ public struct SystemCommandRunner: CommandRunning {
         if timedOut { kill(-pid, SIGKILL); kill(pid, SIGKILL) }
         var status: Int32 = 0
         while waitpid(pid, &status, 0) < 0 && errno == EINTR {}
-        let exit: Int32
-        if status & 0x7f == 0 {
-            exit = (status >> 8) & 0xff
-        } else {
-            exit = -(status & 0x7f)
-        }
-        return CommandResult(status: exit, stdout: out, stderr: err, timedOut: timedOut)
+        return CommandResult(status: WaitStatus.exitCode(status), stdout: out, stderr: err, timedOut: timedOut)
     }
 }
 
@@ -136,4 +130,13 @@ final class CStringArray {
     let pointers: [UnsafeMutablePointer<CChar>?]
     init(_ strings: [String]) { pointers = strings.map { strdup($0) } + [nil] }
     deinit { for p in pointers { free(p) } }
+}
+
+/// The status word `waitpid` and the kernel's exit notification report for a process.
+enum WaitStatus {
+    /// The exit code (0 to 255) for a process that exited by itself, or the negated signal
+    /// number for one a signal ended (-9 for SIGKILL).
+    static func exitCode(_ status: Int32) -> Int32 {
+        status & 0x7f == 0 ? (status >> 8) & 0xff : -(status & 0x7f)
+    }
 }

@@ -95,6 +95,7 @@ struct DiskDetailView: View {
                                 if row.boot { Chip(text: String(localized: "Startup"), style: .outline) }
                                 Spacer()
                                 Text("\(row.free) free of \(row.capacity)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
+                                    .lineLimit(1).layoutPriority(1)
                             }
                             UsageBar(fraction: row.usedFraction, color: Tokens.Palette.disk)
                             HStack {
@@ -166,7 +167,7 @@ struct PowerDetailView: View {
                     }
                 }
                 DetailCard(title: String(localized: "Heat")) {
-                    FactRow(key: String(localized: "Thermal state"), value: Shown.from(t?.pressure ?? .unavailable(String(localized: "Not read yet"))) { $0.rawValue.capitalized })
+                    FactRow(key: String(localized: "Thermal state"), value: CPUDetailView.pressureShown(t?.pressure))
                     FactRow(key: String(localized: "Fans"), value: Shown.from(t?.fans ?? .unavailable(String(localized: "Not read yet"))) { fans in
                         fans.isEmpty ? String(localized: "None") : fans.map { Format.grouped(Int($0.rpm.rounded())) }.joined(separator: " · ") + " rpm"
                     })

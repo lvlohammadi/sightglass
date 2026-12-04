@@ -32,6 +32,14 @@ import Testing
 
     @Test func vitalsText() throws { try check("vitals.txt", VitalsText.render(try snapshot(), interval: 2)) }
 
+    /// The app's sample carries the app's own cost: the line must not call it this command's.
+    @Test func vitalsFromTheAppNamesTheAppAsItself() throws {
+        let own = VitalsText.render(try snapshot(), interval: 2)
+        let app = VitalsText.render(try snapshot(), interval: 2, fromApp: true)
+        #expect(own.contains("(this command, not the app)"))
+        #expect(app.contains("(the running Sightglass app, not this command)") && !app.contains("(this command, not the app)"))
+    }
+
     @Test func vitalsJSON() throws {
         let s = try snapshot()
         try check("vitals.json", try Commands.jsonText(s, source: "own-sample", sampledAt: s.timestamp))

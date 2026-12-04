@@ -64,7 +64,7 @@ import SightglassInsights
         let vm = InsightsViewModel(report: { (r, .ready) }, history: { h }, persist: false)
         vm.sync()
         #expect(vm.note(for: .networkDominance) != nil)
-        #expect(vm.note(for: .diskFilling)?.contains("disk.available") == true)
+        #expect(vm.note(for: .diskFilling)?.contains("free disk space") == true)
     }
 
     @Test func whyChainsAndNoHistory() async throws {

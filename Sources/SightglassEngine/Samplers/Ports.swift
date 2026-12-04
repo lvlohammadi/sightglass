@@ -16,11 +16,13 @@ public struct ListeningPort: Sendable, Codable, Hashable, Identifiable {
 
     public var id: String { "\(proto):\(port):\(pid)" }
 
-    /// True when only this Mac can reach it: every address is a loopback address.
-    public var isLocalOnly: Bool { addresses.allSatisfy(Self.isLoopback) }
+    /// True when only this Mac can reach it: every address is a loopback address. A row with
+    /// no address is not known to be local.
+    public var isLocalOnly: Bool { !addresses.isEmpty && addresses.allSatisfy(Self.isLoopback) }
 
+    /// 127.0.0.0/8, ::1, and the IPv4 loopback as a dual-stack socket reports it ("::ffff:127.0.0.1").
     static func isLoopback(_ address: String) -> Bool {
-        address == "::1" || address.hasPrefix("127.")
+        address == "::1" || address.hasPrefix("127.") || address.hasPrefix("::ffff:127.")
     }
 
     public init(port: UInt16, proto: String, addresses: [String], pid: Int32, processName: String, owner: Owner? = nil) {

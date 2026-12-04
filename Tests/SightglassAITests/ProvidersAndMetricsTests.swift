@@ -37,6 +37,33 @@ struct OpenCodeTests {
         let missing = OpenCodeAdapter(home: home.path, runner: runner, locate: { nil })
         #expect(try await !missing.read(now: t0, timeZone: zone("UTC")).installed)
     }
+
+    @Test("A count OpenCode did not print is unknown: no totals, never 0")
+    func missingFields() throws {
+        let noCache = Data(#"{"sessions":2,"steps":9,"tokens":{"input":100,"output":20,"reasoning":5}}"#.utf8)
+        #expect(OpenCodeStatsParser.totals(noCache) == nil)
+        let noOutput = Data(#"{"sessions":2,"steps":9,"tokens":{"input":100,"reasoning":5,"cache":{"read":1,"write":2}}}"#.utf8)
+        #expect(OpenCodeStatsParser.totals(noOutput) == nil)
+        let noSteps = Data(#"{"sessions":2,"tokens":{"input":100,"output":20,"reasoning":5,"cache":{"read":1,"write":2}}}"#.utf8)
+        #expect(OpenCodeStatsParser.totals(noSteps) == nil)
+        #expect(OpenCodeStatsParser.totals(Data(#"{"sessions":2,"steps":9}"#.utf8)) == nil)
+    }
+
+    @Test("A run that ends with an error gives no figures and is asked again on the next read")
+    func failedRun() async throws {
+        let home = try TempHome()
+        defer { home.cleanup() }
+        // The output would parse; the status says it is not to be trusted.
+        let runner = FakeRunner(try Fixture.data("opencode-stats.json"), status: 1)
+        let adapter = OpenCodeAdapter(home: home.path, runner: runner, locate: { "/x/opencode" }, interval: 300)
+        let t0 = utc("2026-11-30T12:00:00Z")
+        let u = try await adapter.read(now: t0, timeZone: zone("UTC"))
+        #expect(u.estimates.isEmpty)
+        #expect(u.estimatesUnavailableReason?.contains("status 1") == true)
+        #expect(runner.count == 2)
+        _ = try await adapter.read(now: t0.addingTimeInterval(60), timeZone: zone("UTC"))
+        #expect(runner.count == 4)                                   // not cached
+    }
 }
 
 @Suite("Model server metrics")

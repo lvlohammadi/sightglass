@@ -70,7 +70,8 @@ struct ReceiptView: View {
     @ViewBuilder private var comparison: some View {
         if let change = ReceiptModel.change(model.current?.coreSeconds ?? .unavailable(""), model.previous?.coreSeconds) {
             let percent = Int((change * 100).rounded())
-            Chip(text: (percent >= 0 ? "+" : "−") + "\(abs(percent))% core time vs previous",
+            let sign = percent >= 0 ? "+" : "−"
+            Chip(text: String(localized: "\(sign)\(abs(percent))% core time vs previous"),
                  style: percent > 15 ? .warn : (percent < -15 ? .ok : .plain))
         } else {
             Chip(text: String(localized: "No previous run"), style: .plain)
@@ -91,7 +92,7 @@ struct ReceiptView: View {
                 GridRow {
                     Text(row.label).font(Tokens.Typography.body).foregroundStyle(Tokens.Palette.text2)
                     ValueText(shown: row.shown, font: Tokens.Typography.figure(15), size: 15, tracking: 0)
-                    ValueText(shown: model.previous == nil ? .dash("No previous run recorded") : before[index].shown,
+                    ValueText(shown: model.previous == nil ? .dash(String(localized: "No previous run recorded")) : before[index].shown,
                               font: Tokens.Typography.figure(15), size: 15, tracking: 0)
                 }
             }

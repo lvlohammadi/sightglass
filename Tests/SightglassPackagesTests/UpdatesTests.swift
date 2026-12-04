@@ -25,6 +25,12 @@ struct AppVersionTests {
         ("1.0.1", "1.0", .orderedDescending),
         ("1.0", "1.0b2", .orderedDescending),
         ("1.0b3", "1.0b2", .orderedDescending),
+        ("1.2b", "1.2", .orderedDescending),
+        ("1.2a", "1.2", .orderedDescending),
+        ("1.2b", "1.2a", .orderedDescending),
+        ("1.2b", "1.2b3", .orderedDescending),
+        ("1.2a1", "1.2", .orderedAscending),
+        ("1.2 b 3", "1.2", .orderedAscending),
         ("1.0rc1", "1.0beta9", .orderedDescending),
         ("1.0-beta.2", "1.0", .orderedAscending),
         ("v2.1", "2.1", .orderedSame),
@@ -114,6 +120,30 @@ struct UpdateParserTests {
         // The beta is on a channel and 4.0 needs a newer macOS: 3.7.9 is what Sparkle would offer.
         #expect(UpdateParsers.newestOffered(items, systemVersion: "27.2.1")?.version == "3.7.9")
         #expect(UpdateParsers.appcast(Data("<rss><channel><item>".utf8)) == nil)
+    }
+
+    @Test("Sparkle appcast: the size is the full download's, not a delta patch's")
+    func appcastDeltas() throws {
+        let xml = """
+        <?xml version="1.0" encoding="utf-8"?>
+        <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+          <channel>
+            <item><title>2.1</title>
+              <enclosure url="https://example.com/full.zip" length="50000000" sparkle:version="210" sparkle:shortVersionString="2.1"/>
+              <sparkle:deltas>
+                <enclosure url="https://example.com/200-210.delta" length="3000000" sparkle:version="210" sparkle:deltaFrom="200"/>
+                <enclosure url="https://example.com/190-210.delta" length="7000000" sparkle:version="210" sparkle:deltaFrom="190"/>
+              </sparkle:deltas>
+            </item>
+            <item><title>2.0</title>
+              <enclosure url="https://example.com/old.zip" length="48000000" sparkle:version="200" sparkle:shortVersionString="2.0"/>
+            </item>
+          </channel>
+        </rss>
+        """
+        let items = try #require(UpdateParsers.appcast(Data(xml.utf8)))
+        #expect(items.map(\.length) == [50_000_000, 48_000_000])
+        #expect(items.map(\.version) == ["210", "200"])
     }
 
     @Test("softwareupdate --list")
@@ -325,6 +355,84 @@ struct AppUpdatesCheckerTests {
         let xcode = apps.first { $0.name == "Xcode" }
         #expect(xcode?.fromAppStore == true && xcode?.shortVersion == "27.1" && xcode?.feedURL == nil)
         #expect(apps.first { $0.name == "iTerm" }?.feedURL == URL(string: "https://iterm.example/appcast.xml"))
+    }
+}
+
+@Suite("Command output as lines")
+struct CommandStreamTests {
+    @Test("A character cut in two by a read is decoded whole; the unfinished last line waits")
+    func linesAcrossReads() {
+        let bytes = Array("==> Pouring café\n🍺 done\nrest".utf8)
+        // Every possible place a read can end, including inside the two-byte é and the four-byte 🍺.
+        for cut in 0...bytes.count {
+            var buffer = Data()
+            var lines: [String] = []
+            buffer.append(Data(bytes[..<cut]))
+            lines += CommandStream.takeLines(&buffer)
+            buffer.append(Data(bytes[cut...]))
+            lines += CommandStream.takeLines(&buffer)
+            #expect(lines == ["==> Pouring café", "🍺 done"], "cut at \(cut)")
+            #expect(String(decoding: buffer, as: UTF8.self) == "rest")
+        }
+        var blank = Data("a\n\nb\n".utf8)
+        #expect(CommandStream.takeLines(&blank) == ["a", "", "b"])
+        #expect(blank.isEmpty)
+    }
+}
+
+@Suite("A command a person watches")
+struct CommandStreamRunTests {
+    @Test("Every line arrives in order before the status, the unfinished last line too")
+    func linesThenStatus() async {
+        let lines = Mutex<[String]>([])
+        let command = ToolCommand(executable: "/bin/sh", arguments: ["-c", "echo one; echo two 1>&2; printf three; exit 3"], effect: "Prints three lines")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        #expect(status == 3)
+        #expect(lines.withLock { $0 } == ["one", "two", "three"])
+    }
+
+    @Test("The status does not wait for a process the command left behind with the output open")
+    func outputHeldOpen() async {
+        let lines = Mutex<[String]>([])
+        let clock = ContinuousClock()
+        let start = clock.now
+        let command = ToolCommand(executable: "/bin/sh", arguments: ["-c", "/bin/sleep 20 & echo started"], effect: "Leaves a sleep behind")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        let seconds = (clock.now - start) / .seconds(1)
+        #expect(status == 0)
+        #expect(lines.withLock { $0 } == ["started"])
+        #expect(seconds < 10)
+    }
+
+    @Test("A command that cannot start says so and returns -1")
+    func cannotStart() async {
+        let lines = Mutex<[String]>([])
+        let command = ToolCommand(executable: "/definitely/not/here", arguments: [], effect: "Nothing")
+        let status = await CommandStream.run(command) { line in lines.withLock { $0.append(line) } }
+        #expect(status == -1)
+        #expect(lines.withLock { $0 }.count == 1)
+    }
+}
+
+@Suite("Running tools")
+struct CommandRunnerTests {
+    @Test("A timeout returns even when a process the tool left behind keeps the output open")
+    func timeoutWithOutputHeldOpen() {
+        let clock = ContinuousClock()
+        let start = clock.now
+        // The shell is stopped by the timeout; the sleep it started keeps both pipes open for 20 seconds.
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "/bin/sleep 20 & echo started; wait"], searchPath: [], timeout: 2)
+        let seconds = (clock.now - start) / .seconds(1)
+        #expect(result.timedOut)
+        #expect(result.status == -1)
+        #expect(result.output == "started\n")
+        #expect(seconds < 10)
+    }
+
+    @Test("Output and status of a tool that ends by itself")
+    func plainRun() {
+        let result = SystemCommandRunner().run("/bin/sh", ["-c", "echo out; echo err 1>&2; exit 3"], searchPath: [], timeout: 10)
+        #expect(result == CommandResult(status: 3, output: "out\n", errorOutput: "err\n"))
     }
 }
 

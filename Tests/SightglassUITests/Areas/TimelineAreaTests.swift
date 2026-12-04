@@ -92,6 +92,23 @@ func areaHistory() async -> InMemoryHistory {
         #expect(vm.playhead == nil && !vm.pinned)
     }
 
+    @Test func aPlayheadOutsideANewRangeGoesBackToNow() async throws {
+        let vm = model(await areaHistory())
+        vm.range = .sixHours
+        await vm.load()
+        // Three hours back: inside six hours, outside the last hour.
+        vm.pin(at: 0.5)
+        #expect(vm.playhead == areaAt(60 - 180))
+        vm.range = .hour
+        await vm.load()
+        #expect(vm.playhead == nil && !vm.pinned, "not drawn clamped to the left edge")
+        // A playhead the new range still holds stays where it was pinned.
+        vm.pin(at: 0.5)
+        vm.range = .sixHours
+        await vm.load()
+        #expect(vm.playhead == areaAt(30) && vm.pinned)
+    }
+
     @Test func arrowsStepOneBucket() async throws {
         let vm = model(await areaHistory())
         await vm.load()

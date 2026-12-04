@@ -18,7 +18,7 @@ Sightglass shows CPU, GPU, memory, disk, network, power and temperatures in the 
 and attributes them to apps, container runtimes, coding-agent sessions, local model servers
 and git worktrees. A reading it cannot trust is a dash with the reason, never a zero.
 
-**Version 1.0.2.** Apple silicon, macOS 27 or later.
+**Version 1.0.3.** Apple silicon, macOS 27 or later.
 
 ### Known limitations in 1.0
 
@@ -56,9 +56,10 @@ and git worktrees. A reading it cannot trust is a dash with the reason, never a 
   rendering of its per-second sections; the window's is the Overview's per-second update and
   a floor of about 4.3% that remains with its content hidden and is not yet broken down. The cost with background network recording on is not measured
   ([docs/overhead.md](docs/overhead.md)).
-- **Accuracy**: 270 of 273 verifier checks pass at 1.0.2, on a Mac in use. Failing: GPU
-  utilisation over its stated window (idle and load, 26 of 30 rounds each) and the recorded
-  core-seconds of a busy short-lived process (34.4 s against 39.4 s, 4 of 8 rounds)
+- **Accuracy**: 270 of 273 verifier checks pass at 1.0.3, on a Mac in use. Failing, under
+  load: the efficiency cores' frequency (17 of 23 rounds inside ±5%), and two checks whose
+  compared rounds are all inside tolerance but some rounds lack a value (the memory child's
+  footprint, 23 of 30; loopback per app, 21 of 30)
   ([docs/accuracy-audit.md](docs/accuracy-audit.md)).
 
 ## Install
@@ -222,9 +223,9 @@ while another copy of the app recorded the same history file and were replaced i
 Method and every run: [docs/overhead.md](docs/overhead.md).
 
 Accuracy: the independent verifier (`sightglass-verify`) compares the figures with the
-system's own tools. At 1.0.2, on a Mac in use, it passed 270 of 273 checks; the failing ones
-are GPU utilisation over its stated window (idle and load) and the recorded core-seconds of a
-busy short-lived process.
+system's own tools. At 1.0.3, on a Mac in use, it passed 270 of 273 checks; the failing ones,
+all under load, are the efficiency cores' frequency and two checks with rounds that lack a
+value (the memory child's footprint, loopback per app).
 [docs/accuracy-audit.md](docs/accuracy-audit.md) has every check.
 
 ## Documentation

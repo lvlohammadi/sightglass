@@ -21,7 +21,7 @@ struct HistoryShareSource: ShareSource {
         let owners = try await reader.ownerTotals(.cpuTime, in: range, limit: 5)
         var lines = owners.owners.map { ShareMoment.OwnerLine(name: $0.owner?.name, share: $0.share, coreSeconds: Double($0.sum) / 1e9) }
         if let other = owners.other, other.sum > 0 {
-            lines.append(ShareMoment.OwnerLine(name: "Other", share: other.share, coreSeconds: Double(other.sum) / 1e9))
+            lines.append(ShareMoment.OwnerLine(name: String(localized: "Other"), share: other.share, coreSeconds: Double(other.sum) / 1e9))
         }
         let cpu = try await reader.totals(.cpuTotal, in: range)
         let energy = try await reader.totals(.systemEnergy, in: range)
@@ -59,7 +59,7 @@ extension ShareMomentModel {
         model.historyStore.open()
         let cores = model.snapshot?.machine.coreCount ?? ProcessInfo.processInfo.activeProcessorCount
         guard let reader = model.historyStore.reader else {
-            return ShareMomentModel(range: range, source: UnavailableShareSource(reason: "No recorded history yet"))
+            return ShareMomentModel(range: range, source: UnavailableShareSource(reason: String(localized: "No recorded history yet")))
         }
         return ShareMomentModel(range: range, source: HistoryShareSource(reader: reader, cores: cores))
     }

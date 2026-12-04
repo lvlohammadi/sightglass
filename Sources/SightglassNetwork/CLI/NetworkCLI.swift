@@ -106,7 +106,13 @@ public enum NetworkCLI {
                 }
             case "--target": o.target = try value(a)
             case "--dns": o.dns = try value(a)
-            case "--interface": o.interface = try value(a)
+            case "--interface":
+                let t = try value(a)
+                // Like --scope: it must be an interface of this Mac, or the test fails after its start.
+                guard if_nametoindex(t) != 0 else {
+                    throw UsageFailure(message: "--interface must be an interface name (en0…), got \"\(t)\"")
+                }
+                o.interface = t
             default:
                 if a.hasPrefix("-") { throw UsageFailure(message: "Unknown option \(a)") }
                 guard !sawCommand, subcommands.contains(a) else {
@@ -116,6 +122,10 @@ public enum NetworkCLI {
                 sawCommand = true
             }
             i += 1
+        }
+        // Checked here, with the other bad values, so it exits 64 with one line like them.
+        if o.command == "quality", !o.probeRouter, o.target == nil, o.dns == nil {
+            throw UsageFailure(message: "Nothing to probe: give --target or --dns, or drop --no-router")
         }
         return o
     }
@@ -202,9 +212,6 @@ public enum NetworkCLI {
     static func quality(_ o: Options) async throws {
         let settings = QualitySettings(probeRouter: o.probeRouter, publicTarget: o.target, dnsTestHost: o.dns,
                                        interval: o.every, pauseInLowPowerMode: false)
-        guard settings.probeRouter || settings.publicTarget != nil || settings.dnsTestHost != nil else {
-            throw UsageFailure(message: "Nothing to probe: give --target or --dns, or drop --no-router")
-        }
         let monitor = QualityMonitor(settings: settings)
         var rounds: [QualityRound] = []
         let total = o.rounds ?? 10

@@ -38,14 +38,14 @@ struct NetworkArea: View {
     private var explorerSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Segmented(options: NetworkExplorer.View.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.view, label: String(localized: "View"))
+                Segmented(options: NetworkExplorer.View.allCases.map { ($0, $0.label, true) }, selection: $explorer.view, label: String(localized: "View"))
                 Spacer()
                 if explorer.view == .sites {
                     Toggle("Group by domain", isOn: Binding(get: { explorer.grouping == .registrableDomain },
                                                             set: { explorer.grouping = $0 ? .registrableDomain : .fullName }))
                         .toggleStyle(.visibleCheckbox).controlSize(.small)
                 }
-                Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.rawValue, true) }, selection: $explorer.range, label: String(localized: "Range"))
+                Segmented(options: NetworkExplorer.Range.allCases.map { ($0, $0.label, true) }, selection: $explorer.range, label: String(localized: "Range"))
             }
             if let note = feed.tunnelNote, explorer.view != .apps {
                 Text("≈ \(note)").font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2)
@@ -55,7 +55,7 @@ struct NetworkArea: View {
             } else {
                 let rows = explorer.rows(sample: feed.sample)
                 if rows.isEmpty {
-                    QuietNote(text: feed.listState(explorer.view == .apps ? .apps : .sites) ?? "Nothing recorded in this range")
+                    QuietNote(text: feed.listState(explorer.view == .apps ? .apps : .sites) ?? String(localized: "Nothing recorded in this range"))
                 } else {
                     VStack(spacing: 2) {
                         ForEach(rows) { row in
@@ -68,16 +68,16 @@ struct NetworkArea: View {
             }
         }
         .padding(12)
-        .card(radius: 14)
+        .card(radius: Tokens.Radius.md)
     }
 
     private var interfacesCard: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionTitle("Interfaces")
+            SectionTitle(String(localized: "Interfaces"))
             let rows = feed.sample?.reconciliation ?? []
             // The last sample's window as rates: these are per second, not totals beside Usage.
             let seconds = max(feed.sample?.windowSeconds ?? 1, 0.001)
-            if rows.isEmpty { QuietNote(text: feed.isActive ? "Starting" : "Open to start") }
+            if rows.isEmpty { QuietNote(text: feed.isActive ? String(localized: "Starting") : String(localized: "Open to start")) }
             ForEach(rows) { r in
                 HStack {
                     Text(r.displayName == r.interface ? r.interface : "\(r.displayName) (\(r.interface))").foregroundStyle(Tokens.Palette.text1)
@@ -111,6 +111,7 @@ struct NetworkExplorerRow: View {
                     Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 9, weight: .semibold)).frame(width: 10)
                 }
                 .buttonStyle(.plain).foregroundStyle(Tokens.Palette.text3)
+                .accessibilityLabel(open ? String(localized: "Hide what \(row.name) is made of") : String(localized: "Show what \(row.name) is made of"))
                 if let kind = row.kind {
                     OwnerIcon(owner: Owner(id: OwnerID(kind: kind, key: row.id), name: row.name, bundlePath: row.bundlePath), size: 18)
                 }
@@ -149,22 +150,26 @@ struct NetworkConnectionsTable: View {
     var body: some View {
         if let list = connections?.value {
             VStack(alignment: .leading, spacing: 2) {
+                if list.isEmpty { QuietNote(text: String(localized: "No connections right now")) }
                 ForEach(list.prefix(60)) { c in
                     HStack(spacing: 8) {
                         Text(c.app.name).foregroundStyle(Tokens.Palette.text1).frame(width: 150, alignment: .leading).lineLimit(1)
                         Text(c.transport.rawValue).foregroundStyle(Tokens.Palette.text3).frame(width: 30, alignment: .leading)
+                        // The site gives way first: at the narrowest window the fixed columns left the
+                        // totals too little room and they wrapped onto a second line.
                         Text((c.site.isEstimated ? "≈ " : "") + c.site.label).lineLimit(1).truncationMode(.middle)
-                            .frame(width: 240, alignment: .leading)
+                            .frame(minWidth: 150, maxWidth: 240, alignment: .leading)
                         Text(c.interface ?? "—").foregroundStyle(Tokens.Palette.text3).frame(width: 50, alignment: .leading)
-                        Text(c.isClosed ? "closed" : (c.tcpState ?? "")).foregroundStyle(Tokens.Palette.text3).frame(width: 80, alignment: .leading)
+                        Text(c.isClosed ? String(localized: "closed") : (c.tcpState ?? "")).foregroundStyle(Tokens.Palette.text3).frame(width: 80, alignment: .leading)
                         Spacer()
                         Text("↓ \(Format.bytes(c.total.rxBytes).text)  ↑ \(Format.bytes(c.total.txBytes).text)").monospacedDigit()
+                            .lineLimit(1).frame(width: 150, alignment: .trailing)
                     }
-                    .font(.system(size: 11.5))
+                    .font(Tokens.Typography.small)
                 }
             }
         } else {
-            QuietNote(text: connections?.reason ?? "Starting")
+            QuietNote(text: connections?.reason ?? String(localized: "Starting"))
         }
     }
 }
@@ -176,22 +181,22 @@ struct NetworkLinkCard: View {
 
     var body: some View {
         KeyValueCard {
-            SectionTitle("Link")
+            SectionTitle(String(localized: "Link"))
             if let w = link?.wifi {
-                KeyValueRow(key: "Network", value: Shown.from(w.networkName) { $0 })
-                KeyValueRow(key: "Signal", value: Shown.from(w.rssi, unit: "dBm") { String($0) }, note: w.noise.value.map { "noise \($0)" })
-                KeyValueRow(key: "Channel", value: Shown.from(w.channel) { String($0) }, note: [w.band.value, w.widthMHz.value.map { "\($0) MHz" }].compactMap { $0 }.joined(separator: " · "))
-                KeyValueRow(key: "Security", value: Shown.from(w.security) { $0 })
+                KeyValueRow(key: String(localized: "Network"), value: Shown.from(w.networkName) { $0 })
+                KeyValueRow(key: String(localized: "Signal"), value: Shown.from(w.rssi, unit: "dBm") { String($0) }, note: w.noise.value.map { String(localized: "noise \($0)") })
+                KeyValueRow(key: String(localized: "Channel"), value: Shown.from(w.channel) { String($0) }, note: [w.band.value, w.widthMHz.value.map { "\($0) MHz" }].compactMap { $0 }.joined(separator: " · "))
+                KeyValueRow(key: String(localized: "Security"), value: Shown.from(w.security) { $0 })
             }
             ForEach((link?.ethernetSpeeds ?? [:]).sorted(by: { $0.key < $1.key }), id: \.key) { name, speed in
                 KeyValueRow(key: name, value: Shown(text: Format.trimmed(Double(speed) / 1e6), unit: "Mb/s"))
             }
-            KeyValueRow(key: "Link rate", value: link.map { l in Shown.from(l.primaryLinkRate, unit: "Mb/s") { Format.trimmed(Double($0) / 1e6) } } ?? .dash("Not read yet"))
+            KeyValueRow(key: String(localized: "Link rate"), value: link.map { l in Shown.from(l.primaryLinkRate, unit: "Mb/s") { Format.trimmed(Double($0) / 1e6) } } ?? .dash(String(localized: "Not read yet")))
             let addresses = (link?.addresses ?? []).filter { $0.interface == link?.primaryInterface && $0.address.scope != .linkLocal }
-            KeyValueRow(key: "Address", value: addresses.isEmpty ? .dash("No address") : Shown(text: addresses.map { "\($0.address)/\($0.prefixLength)" }.joined(separator: ", ")))
-            KeyValueRow(key: "Router", value: link?.routerIPv4.map { Shown(text: $0.description) } ?? .dash("No router"))
-            KeyValueRow(key: "DNS", value: (link?.dnsServers.isEmpty ?? true) ? .dash("No DNS servers") : Shown(text: link!.dnsServers.map(\.description).joined(separator: ", ")))
-            KeyValueRow(key: "Tunnel", value: tunnelShown(tunnel))
+            KeyValueRow(key: String(localized: "Address"), value: addresses.isEmpty ? .dash(String(localized: "No address")) : Shown(text: addresses.map { "\($0.address)/\($0.prefixLength)" }.joined(separator: ", ")))
+            KeyValueRow(key: String(localized: "Router"), value: link?.routerIPv4.map { Shown(text: $0.description) } ?? .dash(String(localized: "No router")))
+            KeyValueRow(key: "DNS", value: (link?.dnsServers.isEmpty ?? true) ? .dash(String(localized: "No DNS servers")) : Shown(text: link!.dnsServers.map(\.description).joined(separator: ", ")))
+            KeyValueRow(key: String(localized: "Tunnel"), value: tunnelShown(tunnel))
         }
     }
 }
@@ -228,9 +233,11 @@ struct NetworkPublicAddressCard: View {
                         }
                 }
                 if let info = explorer.publicAddress.value {
-                    KeyValueRow(key: "Address", value: Shown(text: info.address.description, state: .estimated))
-                    KeyValueRow(key: "Place", value: Shown(text: [info.city, info.country].compactMap { $0 }.joined(separator: ", "), state: .estimated))
-                    KeyValueRow(key: "Operator", value: info.network.map { Shown(text: $0, state: .estimated) } ?? .dash("Not given"))
+                    KeyValueRow(key: String(localized: "Address"), value: Shown(text: info.address.description, state: .estimated))
+                    // A service that names no place leaves a dash with the reason, not an empty value.
+                    let place = [info.city, info.country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+                    KeyValueRow(key: String(localized: "Place"), value: place.isEmpty ? .dash(String(localized: "Not given")) : Shown(text: place, state: .estimated))
+                    KeyValueRow(key: String(localized: "Operator"), value: info.network.map { Shown(text: $0, state: .estimated) } ?? .dash(String(localized: "Not given")))
                 } else {
                     QuietNote(text: explorer.publicAddress.reason ?? "")
                 }

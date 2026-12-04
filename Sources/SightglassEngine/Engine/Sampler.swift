@@ -389,6 +389,10 @@ public actor Sampler: HistoryReading {
             window = processWindowStart.map { ($0, readAt) }
             processWindowTicks = ticks
             processWindowStart = readAt
+        } else {
+            // Without this read the kept baseline would be a window older than the rows': the
+            // next sweep's busy cores would cover two windows and its rows one.
+            processWindowTicks = nil; processWindowStart = nil
         }
 
         // Thread counts cost a call per process; while a view shows them they are refreshed

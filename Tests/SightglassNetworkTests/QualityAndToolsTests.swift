@@ -28,9 +28,42 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(QualityStats([probe(nil), probe(nil)]).rating == .down)
         #expect(QualityStats([probe(0.004), probe(0.005), probe(0.0045)]).rating == .good)
         #expect(QualityStats([probe(0.080), probe(0.081)]).rating == .fair)
-        // A probe that could not be sent is not counted as lost.
-        let unsent = ProbeResult(target: IPAddress("1.1.1.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil, error: "no socket")
+        // A probe that could not be made at all (no echo socket) is not counted as lost.
+        let unsent = ProbeResult(target: IPAddress("192.0.2.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil,
+                                 error: "\(ICMPProbe.notAvailable) (Operation not permitted)")
+        #expect(unsent.wasNotProbed)
         #expect(QualityStats([unsent, probe(0.01)]).sent == 1)
+        #expect(QualityStats([unsent, unsent]).rating == .unknown)
+        // A request the network would not carry is: the link is down, and that is a loss.
+        let refused = ProbeResult(target: IPAddress("192.0.2.1")!, sentAt: Date(), sequence: 0, roundTrip: nil, ttl: nil,
+                                  error: "The echo request could not be sent (Network is unreachable)")
+        #expect(!refused.wasNotProbed)
+        let offline = QualityStats([probe(0.01), refused, refused, refused])
+        #expect(offline.sent == 4 && offline.received == 1 && offline.loss == 0.75)
+        #expect(QualityStats([refused, refused]).rating == .down)
+    }
+
+    @Test func aLinkThatGoesDownIsADrop() async {
+        // With the link down every request fails to send; that is a drop with the router silent.
+        let monitor = QualityMonitor(settings: QualitySettings(probeRouter: true, publicTarget: "192.0.2.1"),
+                                     router: { nil }, route: { _ in nil }, lowPower: { false })
+        let t = Date(timeIntervalSince1970: 0)
+        func result(_ rtt: Double?, _ error: String?) -> ProbeResult {
+            ProbeResult(target: IPAddress("192.0.2.1")!, sentAt: t, sequence: 0, roundTrip: rtt, ttl: nil, error: error)
+        }
+        let refused = result(nil, "The echo request could not be sent (Network is unreachable)")
+        await monitor.feedDetector(QualityRound(at: t, router: result(0.002, nil), publicTarget: result(0.02, nil), dns: nil))
+        await monitor.feedDetector(QualityRound(at: t.addingTimeInterval(5), router: refused, publicTarget: refused, dns: nil))
+        await monitor.feedDetector(QualityRound(at: t.addingTimeInterval(10), router: refused, publicTarget: refused, dns: nil))
+        let drops = await monitor.report().drops
+        #expect(drops == [DropEvent(start: t.addingTimeInterval(5), end: nil, routerReachable: false)])
+
+        // No echo socket at all: nothing is known, so nothing is called a drop.
+        let blind = QualityMonitor(settings: QualitySettings(publicTarget: "192.0.2.1"), router: { nil }, route: { _ in nil }, lowPower: { false })
+        let unsent = result(nil, "\(ICMPProbe.notAvailable) (Operation not permitted)")
+        await blind.feedDetector(QualityRound(at: t, router: nil, publicTarget: unsent, dns: nil))
+        await blind.feedDetector(QualityRound(at: t.addingTimeInterval(5), router: nil, publicTarget: unsent, dns: nil))
+        #expect(await blind.report().drops.isEmpty)
     }
 
     @Test func dropDetectorRecordsWhetherTheRouterStayedReachable() {
@@ -60,6 +93,25 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(d.events[2].routerReachable == nil)
     }
 
+    @Test func aNewPublicTargetDoesNotEndTheOldTargetsDrop() async {
+        let monitor = QualityMonitor(settings: QualitySettings(publicTarget: "192.0.2.1"), router: { nil }, route: { _ in nil }, lowPower: { false })
+        let t = Date(timeIntervalSince1970: 0)
+        func round(_ seconds: Double, _ target: String, _ rtt: Double?) -> QualityRound {
+            QualityRound(at: t.addingTimeInterval(seconds), router: nil,
+                         publicTarget: ProbeResult(target: IPAddress(target)!, sentAt: t, sequence: 0, roundTrip: rtt, ttl: nil, error: nil), dns: nil)
+        }
+        await monitor.feedDetector(round(0, "192.0.2.1", nil))
+        await monitor.feedDetector(round(5, "192.0.2.1", nil))
+        #expect(await monitor.report().drops.count == 1)
+        // The same settings again (the app sends them before every round) keep the open drop.
+        await monitor.update(QualitySettings(publicTarget: "192.0.2.1"))
+        #expect(await monitor.report().drops == [DropEvent(start: t, end: nil, routerReachable: nil)])
+        // Another target: its first reply says nothing about the old one.
+        await monitor.update(QualitySettings(publicTarget: "198.51.100.7"))
+        await monitor.feedDetector(round(10, "198.51.100.7", 0.020))
+        #expect(await monitor.report().drops.isEmpty)
+    }
+
     @Test func echoRequestChecksumAndReplyMatching() {
         let packet = ICMPProbe.echoRequest(identifier: 0x1234, sequence: 7, v6: false)
         #expect(packet.count == 64)
@@ -81,6 +133,76 @@ private func probe(_ rtt: Double?, _ seq: Int = 0) -> ProbeResult {
         #expect(v6[0] == 128)
         v6[0] = 129
         #expect(ICMPProbe.matchReply(v6, identifier: 1, sequence: 3, v6: true).matched)
+        // ICMPv6 has no identifier to compare: a reply with the same sequence from another host is not ours.
+        #expect(ICMPProbe.matchReply(v6, identifier: 2, sequence: 3, v6: true).matched)
+        let target = IPAddress("2001:db8::1")!
+        #expect(ICMPProbe.isFromTarget(source: target, target: target, v6: true))
+        #expect(!ICMPProbe.isFromTarget(source: IPAddress("2001:db8::2"), target: target, v6: true))
+        #expect(ICMPProbe.isFromTarget(source: nil, target: target, v6: true))
+        #expect(ICMPProbe.isFromTarget(source: IPAddress("192.0.2.9"), target: IPAddress("192.0.2.1")!, v6: false))
+    }
+
+    @Test func statisticsCoverOnlyTheTargetProbedLast() {
+        // An hour of rounds to a near target, then the user names a far one.
+        func to(_ address: String, _ rtt: Double?) -> ProbeResult {
+            ProbeResult(target: IPAddress(address)!, sentAt: Date(), sequence: 0, roundTrip: rtt, ttl: 64, error: nil)
+        }
+        let kept = [to("192.0.2.1", 0.010), to("192.0.2.1", 0.011), to("192.0.2.1", nil), to("198.51.100.7", 0.200), to("198.51.100.7", 0.210)]
+        let current = QualityMonitor.toLatestTarget(kept)
+        #expect(current.count == 2)
+        #expect(current.allSatisfy { $0.target == IPAddress("198.51.100.7")! })
+        let stats = QualityStats(current)
+        #expect(stats.sent == 2 && stats.loss == 0)
+        #expect(stats.minimum == 0.200)
+        #expect(QualityMonitor.toLatestTarget([]).isEmpty)
+    }
+
+    @Test func dnsMedianOverAnEvenNumberOfLookupsIsTheMiddleOfTheTwo() {
+        // One uncached lookup and one cached: the median is between them, not the slower one.
+        let report = QualityReport(router: nil, routerStats: nil, publicTarget: nil, publicAddress: nil, publicStats: nil,
+                                   publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [0.040, 0.0004], drops: [],
+                                   paused: nil, rounds: 2)
+        let text = NetworkText.quality(report)
+        #expect(text.contains("DNS lookup: median 20.20 ms over 2 lookups"))
+        #expect(NetworkVerify.median([0.003, 0.001, 0.002]) == 0.002)
+    }
+
+    @Test func aTargetThatDoesNotResolveKeepsItsRowWithTheReason() {
+        let failed = DNSTiming(host: "nowhere.example.com", seconds: nil, addresses: [], error: "nodename nor servname provided, or not known")
+        let reason = QualityMonitor.lookupFailure("nowhere.example.com", failed)
+        #expect(reason == "nowhere.example.com could not be looked up (nodename nor servname provided, or not known)")
+        let router = ProbeResult(target: IPAddress("192.168.1.1")!, sentAt: Date(), sequence: 1, roundTrip: 0.004, ttl: 64, error: nil)
+        let report = QualityReport(router: router.target, routerStats: QualityStats([router]), publicTarget: "nowhere.example.com",
+                                   publicAddress: nil, publicStats: nil, publicPathInterface: nil, publicPathIsTunnel: false,
+                                   dnsSeconds: [], drops: [], paused: nil, rounds: 1, publicTargetError: reason)
+        let lines = NetworkText.quality(report).split(separator: "\n").map(String.init)
+        #expect(lines.count == 5)                                   // header, router, target, reason, drops
+        #expect(lines[2].hasPrefix("nowhere.example.com"))
+        #expect(lines[2].contains(NetworkText.dash) && !lines[2].contains("0"))
+        #expect(lines[3] == "\(NetworkText.dash) \(reason)")
+    }
+
+    @Test func probesThatCouldNotBeSentShowTheReason() {
+        let address = IPAddress("192.168.1.1")!
+        func unsent(_ error: String) -> ProbeResult {
+            ProbeResult(target: address, sentAt: Date(), sequence: 1, roundTrip: nil, ttl: nil, error: error)
+        }
+        func report(_ probes: [ProbeResult]) -> QualityReport {
+            QualityReport(router: address, routerStats: QualityStats(probes), publicTarget: nil, publicAddress: nil, publicStats: nil,
+                          publicPathInterface: nil, publicPathIsTunnel: false, dnsSeconds: [], drops: [], paused: nil, rounds: probes.count,
+                          routerProbeError: probes.last?.error)
+        }
+        // No echo socket: nothing was probed, so no count of 0 and no rating, only why.
+        let blocked = "\(ICMPProbe.notAvailable) (Operation not permitted)"
+        var lines = NetworkText.quality(report([unsent(blocked), unsent(blocked)])).split(separator: "\n").map(String.init)
+        #expect(lines[1].hasPrefix("router 192.168.1.1"))
+        #expect(!lines[1].contains("unknown") && !lines[1].dropFirst("router 192.168.1.1".count).contains("0"))
+        #expect(lines[2] == "router 192.168.1.1: \(NetworkText.dash) \(blocked)")
+        // The link is down: every probe is lost, and the reason says why.
+        let refused = "The echo request could not be sent (Network is unreachable)"
+        lines = NetworkText.quality(report([unsent(refused), unsent(refused)])).split(separator: "\n").map(String.init)
+        #expect(lines[1].contains("100%") && lines[1].hasSuffix("down"))
+        #expect(lines[2] == "router 192.168.1.1: \(NetworkText.dash) \(refused)")
     }
 
     @Test func probeRoundsArePausedInLowPowerMode() async {

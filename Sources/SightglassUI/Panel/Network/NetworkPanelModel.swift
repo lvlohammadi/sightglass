@@ -107,6 +107,8 @@ enum NetworkRows {
 @MainActor @Observable final class OwnerNetworkFeed {
     static let shared = OwnerNetworkFeed()
     var latest: NetworkSample?
+    /// The privacy settings that sample was taken with: an owner they exclude has no rate of its own.
+    var privacy = PrivacySettings()
 }
 
 extension View {
@@ -124,7 +126,11 @@ final class NetworkPanelModel {
 
     private(set) var sample: NetworkSample? {
         // The shared model's samples also give every owner its network rate (`OwnerNetwork`).
-        didSet { if publishesOwnerNetwork { OwnerNetworkFeed.shared.latest = sample } }
+        didSet {
+            guard publishesOwnerNetwork else { return }
+            OwnerNetworkFeed.shared.privacy = privacy
+            OwnerNetworkFeed.shared.latest = sample
+        }
     }
     @ObservationIgnored var publishesOwnerNetwork = false
     private(set) var link: LinkDetails?

@@ -108,6 +108,40 @@ struct WorktreeOpenButtons: View {
     }
 }
 
+/// Remove, in the worktree rows' menus: the removal the worktree allows (confirmed first), with
+/// the removal that also deletes its branch when that is allowed, or the reason it is not offered.
+struct WorktreeRemoveButtons: View {
+    var path: String
+    var branch: String?
+    var repositoryRoot: String
+    var removal: WorktreeRemoval
+    /// The branch that may go with the worktree (`WorktreeRemoval.branchRemoved`); nil leaves that offer out.
+    var branchToRemove: String? = nil
+    var request: (DeveloperAction) -> Void
+    var body: some View {
+        Divider()
+        switch removal {
+        case .plain, .missing:
+            Button("Remove worktree…", role: .destructive, action: ask)
+            if branchToRemove != nil {
+                Button("Remove worktree and branch…", role: .destructive, action: askWithBranch)
+            }
+        case .discardingChanges:
+            Button("Remove with uncommitted changes…", role: .destructive, action: ask)
+        case .blocked(let reason):
+            Button(String(localized: "Cannot remove: \(reason)")) {}.disabled(true)
+        }
+    }
+
+    private func ask() {
+        if let action = removal.action(path: path, branch: branch, repositoryRoot: repositoryRoot) { request(action) }
+    }
+
+    private func askWithBranch() {
+        if let branchToRemove { request(.removeWorktreeAndBranch(path: path, branch: branchToRemove, repositoryRoot: repositoryRoot)) }
+    }
+}
+
 /// Start (stopped only), copy ID, open logs, restart and stop (running only, confirmed first).
 struct ContainerActionButtons: View {
     var id: String
@@ -118,7 +152,7 @@ struct ContainerActionButtons: View {
     var body: some View {
         if running {
             Button("Restart…") { request(.restartContainer(id: id, name: name, runtime: runtime)) }
-            Button("Stop…") { request(.stopContainer(id: id, name: name, runtime: runtime)) }
+            Button("Stop…", role: .destructive) { request(.stopContainer(id: id, name: name, runtime: runtime)) }
         } else {
             Button("Start") { request(.startContainer(id: id, name: name, runtime: runtime)) }
         }

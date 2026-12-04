@@ -134,7 +134,7 @@ final class AppModel {
         var snapshot = snapshot
         // Per-app network from the network monitor, while a view reads it (`OwnerNetwork`).
         if var attribution = snapshot.attribution {
-            attribution.owners = OwnerNetwork.merge(attribution.owners, sample: OwnerNetworkFeed.shared.latest)
+            attribution.owners = OwnerNetwork.merge(attribution.owners, sample: OwnerNetworkFeed.shared.latest, privacy: OwnerNetworkFeed.shared.privacy)
             snapshot.attribution = attribution
         }
         self.snapshot = snapshot

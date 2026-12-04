@@ -138,25 +138,29 @@ public actor CodexAdapter: CodingToolAdapter {
         case let m?: (slot, m.truncatingRemainder(dividingBy: 1440) == 0 ? "\(Int(m / 1440))-day" : "\(Int(m))-minute")
         case nil: (slot, slot == "primary" ? "Primary" : "Secondary")
         }
-        let reading: Reading<Double> = w.usedPercent.map { .measured($0 / 100) } ?? .unavailable(String(localized: "Codex wrote no percentage", bundle: .sightglass))
+        let reading: Reading<Double> = w.usedPercent.map { .measured(min(max($0 / 100, 0), 1)) } ?? .unavailable(String(localized: "Codex wrote no percentage", bundle: .sightglass))
         return LimitWindow(id: id, label: label, lengthSeconds: minutes.map { $0 * 60 },
                            used: .judge(reading, asOf: asOf, now: now, maxAge: maxAge, validUntil: w.resetsAt),
                            resetsAt: w.resetsAt, countdownSeconds: LimitArithmetic.countdown(to: w.resetsAt, now: now))
     }
 
-    /// Keeps every event newer than `horizon`, the last one before it (the baseline for the
-    /// first delta) and the newest event with limits.
+    /// Keeps every event newer than `horizon`, the last one before it that carries a total (the
+    /// baseline for the first delta) and the newest event with limits. Codex also writes
+    /// `token_count` events with limits and no total; one of those is not a baseline, and keeping
+    /// it as one would count the session's whole earlier total as the first turn inside the horizon.
     static func compact(_ list: [CodexEvent], horizon: Date) -> [CodexEvent] {
         guard let firstInside = list.firstIndex(where: { $0.time >= horizon }) else {
-            // Nothing recent: keep the newest event (a baseline) and the newest with limits.
+            // Nothing recent: keep the newest event with a total (a baseline) and the newest with limits.
             var kept: [CodexEvent] = []
             if let lim = list.last(where: { $0.limits != nil }) { kept.append(lim) }
-            if let last = list.last, last != kept.last { kept.append(last) }
+            if let base = list.last(where: { $0.total != nil }), base != kept.last { kept.append(base) }
             return kept.sorted { $0.time < $1.time }
         }
         var kept = Array(list[firstInside...])
-        if firstInside > 0 { kept.insert(list[firstInside - 1], at: 0) }
-        if let lim = list[..<firstInside].last(where: { $0.limits != nil }), lim != kept.first { kept.insert(lim, at: 0) }
+        let earlier = list[..<firstInside]
+        let base = earlier.last(where: { $0.total != nil })
+        if let base { kept.insert(base, at: 0) }
+        if let lim = earlier.last(where: { $0.limits != nil }), lim != base { kept.insert(lim, at: 0) }
         return kept
     }
 

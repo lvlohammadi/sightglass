@@ -29,9 +29,10 @@ enum Rules {
 
     static let minute: TimeInterval = 60
 
-    /// A note for a series that has no samples in the range.
-    static func missing(_ rule: FindingRule, _ key: SeriesKey) -> RuleNote {
-        RuleNote(rule: rule, text: "\(key.rawValue) has no recorded samples in the range, so this rule cannot judge.")
+    /// A note for a series that has no samples in the range. `what` is the reading in plain
+    /// words ("free disk space"), never the internal series key: notes are shown to people.
+    static func missing(_ rule: FindingRule, _ what: String) -> RuleNote {
+        RuleNote(rule: rule, text: "No \(what) recorded in the range, so this rule cannot judge.")
     }
 
     // MARK: Sustained CPU
@@ -78,7 +79,7 @@ enum Rules {
         let series = try await c.history.series(.memoryPressure, in: c.lookback, step: minute)
         var out = RuleResult()
         guard !series.points.isEmpty else {
-            out.notes.append(missing(.memoryPressure, SeriesDescriptor.memoryPressure.key)); return out
+            out.notes.append(missing(.memoryPressure, "memory pressure")); return out
         }
         let steps = c.steps(series.points)
         // Pressure that lets up for less than half the lead is one episode.
@@ -162,7 +163,7 @@ enum Rules {
         let series = try await c.history.series(.swapUsed, in: c.lookback, step: minute)
         var out = RuleResult()
         let steps = c.steps(series.points)
-        guard !steps.isEmpty else { out.notes.append(missing(.swapGrowth, SeriesDescriptor.swapUsed.key)); return out }
+        guard !steps.isEmpty else { out.notes.append(missing(.swapGrowth, "swap use")); return out }
         var lowest = 0
         var best: (low: Int, high: Int)?
         for i in steps.indices {
@@ -241,7 +242,7 @@ enum Rules {
         let series = try await c.history.series(.thermalPressure, in: c.lookback, step: minute)
         var out = RuleResult()
         guard !series.points.isEmpty else {
-            out.notes.append(missing(.thermalThrottling, SeriesDescriptor.thermalPressure.key)); return out
+            out.notes.append(missing(.thermalThrottling, "thermal state")); return out
         }
         let runs = Runs.find(c.steps(series.points), gaps: series.gaps, holds: { $0.peak >= t.throttleLevel })
         for run in Runs.merge(runs, within: 300, gaps: series.gaps) {
@@ -280,7 +281,7 @@ enum Rules {
         let series = try await c.history.series(.batteryCharge, in: c.lookback, step: minute)
         var out = RuleResult()
         let steps = c.steps(series.points)
-        guard !steps.isEmpty else { out.notes.append(missing(.batteryDrain, SeriesDescriptor.batteryCharge.key)); return out }
+        guard !steps.isEmpty else { out.notes.append(missing(.batteryDrain, "battery charge")); return out }
         // Episodes: contiguous steps where the charge never rose by more than half a point.
         var episodes: [[Step]] = []
         var current: [Step] = []
@@ -293,7 +294,12 @@ enum Rules {
             }
         }
         if current.count > 1 { episodes.append(current) }
-        for episode in episodes {
+        for whole in episodes {
+            // The stretch starts with the last step before the charge first falls: a flat lead-in
+            // (on power at full charge, say) is not time spent draining.
+            var flat = 0
+            while flat + 1 < whole.count, whole[flat + 1].level >= whole[flat].level - 1e-9 { flat += 1 }
+            let episode = Array(whole[flat...])
             guard let first = episode.first, let last = episode.last else { continue }
             let drop = first.level - last.level
             let range = TimeRange(start: first.start, end: last.end)
@@ -345,7 +351,7 @@ enum Rules {
         var out = RuleResult()
         let steps = c.steps(series.points)
         guard steps.count >= 2, let first = steps.first, let last = steps.last else {
-            out.notes.append(missing(.diskFilling, InsightSeries.diskAvailable.key)); return out
+            out.notes.append(missing(.diskFilling, "free disk space")); return out
         }
         let origin = first.start
         guard steps.count >= 4, let fit = LineFit(steps.map { (x: $0.start.timeIntervalSince(origin) + $0.width / 2, y: $0.level) }) else {
@@ -466,13 +472,19 @@ enum Rules {
             var facts = [Fact("disk held", holding.bytes, .diskBytes, at: holding.measuredAt)]
             if let path = holding.worktreePath {
                 let receipt = try await c.history.receipt(.worktree(path), in: window)
-                let share = Double(receipt.cpuTime.sum) / 1e9 / covered
-                // The most it could have used, counting CPU that may sit in "other".
-                let bound = share + Double(receipt.cpuTime.possiblyInOther) / 1e9 / covered
-                guard bound <= t.idleCPUShare else { continue }
-                facts.append(Fact("CPU of processes there", share, .shareOfCore, range: range))
-                if let peak = receipt.peakMemoryBytes, peak > 0 {
-                    facts.append(Fact("memory of processes there", peak, .bytes, at: receipt.peakMemoryAt))
+                if receipt.cpuTime.available {
+                    let share = Double(receipt.cpuTime.sum) / 1e9 / covered
+                    // The most it could have used, counting CPU that may sit in "other".
+                    let bound = share + Double(receipt.cpuTime.possiblyInOther) / 1e9 / covered
+                    guard bound <= t.idleCPUShare else { continue }
+                    facts.append(Fact("CPU of processes there", share, .shareOfCore, range: range))
+                    if let peak = receipt.peakMemoryBytes, peak > 0 {
+                        facts.append(Fact("memory of processes there", peak, .bytes, at: receipt.peakMemoryAt))
+                    }
+                } else if holding.lastActivity == nil {
+                    // No CPU was recorded per worktree in the window: what ran there is unknown,
+                    // not zero, and nothing else says the folder is idle.
+                    continue
                 }
             } else if holding.lastActivity == nil {
                 continue
@@ -496,7 +508,7 @@ enum Rules {
         let series = try await c.history.series(InsightSeries.networkConnected, in: c.lookback, step: 10)
         var out = RuleResult()
         guard !series.points.isEmpty else {
-            out.notes.append(missing(.connectivityDrops, InsightSeries.networkConnected.key)); return out
+            out.notes.append(missing(.connectivityDrops, "network connection state")); return out
         }
         let drops = Runs.find(c.steps(series.points), gaps: series.gaps) { $0.low < 0.5 }
             .filter { $0.duration >= t.dropDuration }
@@ -525,7 +537,7 @@ enum Rules {
         let latency = try await c.history.series(.internetLatency, in: c.lookback, step: step)
         var out = RuleResult()
         guard !loss.points.isEmpty else {
-            out.notes.append(missing(.poorInternet, SeriesDescriptor.internetLoss.key)); return out
+            out.notes.append(missing(.poorInternet, "internet quality probe")); return out
         }
         let latencyAt = Dictionary(latency.points.map { ($0.start, $0.average) }, uniquingKeysWith: { a, _ in a })
         let lossSteps = c.steps(loss.points)

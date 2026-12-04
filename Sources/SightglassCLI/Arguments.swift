@@ -47,7 +47,7 @@ public struct Arguments: Equatable, Sendable {
     /// Options shared by the core commands, as (flag, summary).
     static let optionTable: [(flag: String, summary: String)] = [
         ("--json", "Machine-readable output"),
-        ("--interval <s>", "Seconds between the two samples a rate needs (0.2 to 60)"),
+        ("--interval <s>", "Seconds between the two samples a rate needs (0.2 to 60); with --sample or top --processes"),
         ("--count <n>", "top: rows to show (default 12)"),
         ("--by <key>", "top: sort by cpu, memory or energy (default cpu)"),
         ("--worktrees", "top: slice by git worktree instead of by owner"),
@@ -113,6 +113,7 @@ public struct Arguments: Equatable, Sendable {
     public static func parse(_ argv: [String]) throws -> Arguments {
         var args = Arguments()
         var sawCommand = false
+        var given: [String] = []
         var i = 0
 
         func value(for flag: String) throws -> String {
@@ -123,6 +124,7 @@ public struct Arguments: Equatable, Sendable {
 
         while i < argv.count {
             let a = argv[i]
+            if a.hasPrefix("-") { given.append(a) }
             switch a {
             case "-h", "--help", "help":
                 if sawCommand { args.helpFor = args.command }
@@ -166,6 +168,23 @@ public struct Arguments: Equatable, Sendable {
                 sawCommand = true
             }
             i += 1
+        }
+        // An option another command takes is refused, never accepted and ignored.
+        let applicable: [String]
+        switch args.command {
+        case .vitals: applicable = ["--json", "--interval", "--sample"]
+        case .top: applicable = ["--json", "--interval", "--count", "--by", "--worktrees", "--processes", "--sample"]
+        case .ports: applicable = ["--json"]
+        case .help, .version: applicable = given
+        }
+        if let extra = given.first(where: { !applicable.contains($0) }) {
+            throw UsageError("\(extra) does not apply to \(args.command.rawValue)")
+        }
+        if args.worktrees, args.processes { throw UsageError("--worktrees and --processes cannot be combined") }
+        // Without --sample the running app's sample is read, and its window is the app's: an interval
+        // would be accepted and ignored. `top --processes` always samples here.
+        if args.interval != nil, !args.sample, !args.processes {
+            throw UsageError("--interval needs --sample: without it the running app's sample is read, over the app's own window")
         }
         return args
     }

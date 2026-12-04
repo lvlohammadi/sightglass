@@ -56,6 +56,25 @@ final class RewindCountingSource: RewindSource, @unchecked Sendable {
         #expect(model.frame?.owners.first?.name == "swift-build")
     }
 
+    @Test func seeksBackAcrossARecordedGap() async {
+        // Recorded for ten minutes, asleep for forty, recorded for the last ten.
+        let frames = RewindPreview.frames().filter {
+            let second = $0.time.timeIntervalSince(RewindPreview.range.start)
+            return second < 600 || second >= 3_000
+        }
+        let (model, _, _) = model(frames)
+        await model.prepare()
+        await model.seek(to: 0.875)
+        #expect(model.frame?.time == RewindPreview.range.start.addingTimeInterval(3_150))
+        // Into the gap: nothing was recorded there, and nothing is buffered.
+        await model.seek(to: 0.5)
+        #expect(model.frame == nil)
+        // Back before the gap: the frames recorded there are read again.
+        await model.seek(to: 0.125)
+        #expect(model.position == RewindPreview.range.start.addingTimeInterval(450))
+        #expect(model.frame?.time == RewindPreview.range.start.addingTimeInterval(450))
+    }
+
     @Test func stepsOneFrameAndPauses() async {
         let (model, _, _) = model()
         await model.prepare()
@@ -121,5 +140,7 @@ final class RewindCountingSource: RewindSource, @unchecked Sendable {
             return
         }
         #expect(reason.contains("No recorded history yet"))
+        // The reason as a person reads it, not the error's type and fields.
+        #expect(reason == "No recorded history yet")
     }
 }

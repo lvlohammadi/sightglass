@@ -45,8 +45,21 @@ public struct LiveSnapshotExchange: Sendable {
     public func write(_ answer: Answer) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try JSONEncoder().encode(answer)
-        try data.write(to: fileURL, options: [.atomic])
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        // Created with mode 0600 and then renamed into place: the answer is never on disk, even
+        // for a moment, with the default permissions.
+        let temporary = fileURL.path + ".\(getpid()).tmp"
+        unlink(temporary)
+        let fd = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+        let written = data.withUnsafeBytes { pwrite(fd, $0.baseAddress, $0.count, 0) }
+        // A short write that is not an error leaves no code of its own.
+        let writeCode = written < 0 ? errno : EIO
+        close(fd)
+        guard written == data.count, rename(temporary, fileURL.path) == 0 else {
+            let code = written == data.count ? errno : writeCode
+            unlink(temporary)
+            throw POSIXError(.init(rawValue: code) ?? .EIO)
+        }
     }
 
     /// The answer on disk, when it was written at or after `notBefore`.
@@ -89,11 +102,14 @@ public final class LiveSnapshotResponder: @unchecked Sendable {
     public func answer(now: Date) -> Bool {
         let allowed: Bool = lock.withLock {
             if let last = lastAnswer, now.timeIntervalSince(last) < minimumGap { return false }
-            lastAnswer = now
             return true
         }
         guard allowed, let snapshot = current() else { return false }
-        return (try? exchange.write(.init(writtenAt: now, appPid: getpid(), appVersion: version, snapshot: snapshot))) != nil
+        // Only an answer that was written counts against the limit: a request before the first
+        // sample, or a write that failed, must not make the next request go unanswered.
+        guard (try? exchange.write(.init(writtenAt: now, appPid: getpid(), appVersion: version, snapshot: snapshot))) != nil else { return false }
+        lock.withLock { lastAnswer = now }
+        return true
     }
 }
 

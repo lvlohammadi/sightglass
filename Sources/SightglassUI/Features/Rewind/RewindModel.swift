@@ -126,7 +126,7 @@ final class RewindModel {
             publish()
             phase = .paused
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
         }
     }
 
@@ -217,7 +217,9 @@ final class RewindModel {
     func seek(to fraction: Double) async {
         guard let range else { return }
         let target = range.start.addingTimeInterval(range.duration * min(1, max(0, fraction)))
-        if target < (buffer.first?.time ?? range.start) {
+        // An empty buffer does not mean nothing was read: after a recorded gap longer than a page
+        // (the Mac asleep) it is empty while reading has gone far ahead, so compare with that.
+        if target < (buffer.first?.time ?? loadedThrough ?? range.start) {
             buffer = []
             loadedThrough = target
         }
@@ -236,7 +238,7 @@ final class RewindModel {
         do {
             try await load(through: min(range.end, clamped.addingTimeInterval(page / 2)))
         } catch {
-            phase = .unavailable(String(describing: error))
+            phase = .unavailable((error as? LocalizedError)?.errorDescription ?? String(describing: error))
             pause()
             return
         }

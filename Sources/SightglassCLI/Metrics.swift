@@ -37,18 +37,34 @@ public enum PrometheusText {
         out.gauge("sightglass_self_cpu_cores", "The monitor's own CPU use, in cores", s.selfCost.cpu)
 
         if let owners = s.attribution?.owners, !owners.isEmpty {
-            let shown = owners.prefix(50)
+            let shown = Array(owners.prefix(50))
+            let labelled = Array(zip(shown, labels(shown)))
             out.family("sightglass_owner_cpu_cores", "CPU use per owner (app, agent, runtime), in cores")
-            for o in shown { out.sample("sightglass_owner_cpu_cores", labels(o), o.cpu) }
+            for (o, l) in labelled { out.sample("sightglass_owner_cpu_cores", l, o.cpu) }
             out.family("sightglass_owner_memory_bytes", "Memory per owner")
-            for o in shown { out.sample("sightglass_owner_memory_bytes", labels(o), Double(o.memoryBytes)) }
+            for (o, l) in labelled { out.sample("sightglass_owner_memory_bytes", l, Double(o.memoryBytes)) }
             out.family("sightglass_owner_energy_watts", "CPU energy per owner")
-            for o in shown { out.sample("sightglass_owner_energy_watts", labels(o), o.energyWatts) }
+            for (o, l) in labelled { out.sample("sightglass_owner_energy_watts", l, o.energyWatts) }
         }
         return out.text
     }
 
     static func labels(_ o: OwnerUsage) -> [String: String] { ["kind": o.owner.id.kind.rawValue, "owner": o.owner.name] }
+
+    /// The labels of each owner, in order. Two owners can share a kind and a name (two binaries
+    /// called python3 at different paths); those also carry their `key`, because a scrape must
+    /// not hold two samples of one family with the same labels.
+    static func labels(_ owners: [OwnerUsage]) -> [[String: String]] {
+        let plain = owners.map { labels($0) }
+        var count: [[String: String]: Int] = [:]
+        for l in plain { count[l, default: 0] += 1 }
+        return zip(owners, plain).map { o, l in
+            guard count[l, default: 0] > 1 else { return l }
+            var distinct = l
+            distinct["key"] = TopText.shortenHome(o.owner.id.key)
+            return distinct
+        }
+    }
 
     /// Escapes a label value: backslash, double quote and newline.
     static func escape(_ value: String) -> String {
@@ -117,21 +133,39 @@ public final class MetricsServer: @unchecked Sendable {
                 default: break
                 }
             }
-            listener.newConnectionHandler = { [weak self] connection in self?.handle(connection) }
+            // Not through self: a connection is answered for as long as the listener listens, whoever
+            // still holds the server.
+            listener.newConnectionHandler = { [queue, body] connection in
+                connection.start(queue: queue)
+                MetricsServer.receive(connection, Data(), body: body)
+            }
             listener.start(queue: queue)
         }
     }
 
     public func stop() { listener.cancel() }
 
-    private func handle(_ connection: NWConnection) {
-        connection.start(queue: queue)
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { [body] data, _, _, _ in
-            let request = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+    /// Whether a request line asks for the metrics: `GET /metrics`, with or without a query string
+    /// (a scraper may add parameters; they are ignored).
+    static func asksForMetrics(_ line: String) -> Bool {
+        line.hasPrefix("GET /metrics ") || line.hasPrefix("GET /metrics?") || line == "GET /metrics"
+    }
+
+    /// Reads until the request line is whole, then answers: a client may send the line in more
+    /// than one segment, and half of it is not another path. Stops at 8 KB or when the client does.
+    private static func receive(_ connection: NWConnection, _ earlier: Data, body: @escaping @Sendable () async -> String) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { data, _, isComplete, error in
+            var received = earlier
+            if let data { received.append(data) }
+            if !received.contains(UInt8(10)), !isComplete, error == nil, data != nil, received.count < 8_192 {
+                MetricsServer.receive(connection, received, body: body)
+                return
+            }
+            let request = String(decoding: received, as: UTF8.self)
             let line = request.split(separator: "\r\n", maxSplits: 1).first.map(String.init) ?? ""
             Task {
                 let response: String
-                if line.hasPrefix("GET /metrics ") || line == "GET /metrics" {
+                if MetricsServer.asksForMetrics(line) {
                     let text = await body()
                     response = "HTTP/1.1 200 OK\r\nContent-Type: text/plain; version=0.0.4; charset=utf-8\r\nContent-Length: \(text.utf8.count)\r\nConnection: close\r\n\r\n" + text
                 } else {
@@ -208,8 +242,10 @@ public enum MetricsCLI {
         let latest = LatestSnapshot()
         let plan = SamplingPlan(intervals: Dictionary(uniqueKeysWithValues: Feed.allCases.map { ($0, options.interval) }))
         let sampler = Sampler(sources: EngineSources.system(), plan: plan)
+        // Declared out here so it lives for the whole run, not only until it has started.
+        let server: MetricsServer
         do {
-            let server = try MetricsServer(port: options.port) { await latest.text() }
+            server = try MetricsServer(port: options.port) { await latest.text() }
             let port = try await server.start()
             print("Serving http://127.0.0.1:\(port)/metrics (loopback only). Ctrl-C stops.")
         } catch {
@@ -219,6 +255,8 @@ public enum MetricsCLI {
         while true {
             await latest.set(await sampler.sampleOnce(.all))
             try? await Task.sleep(for: .seconds(options.interval))
+            // A use in the loop: the listener the server owns lives as long as the loop runs.
+            withExtendedLifetime(server) {}
         }
     }
 }

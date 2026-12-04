@@ -170,8 +170,12 @@ struct CPUGPUContent: View, Equatable {
                     Text("GPU").font(Tokens.Typography.h3).foregroundStyle(Tokens.Palette.text1)
                     Spacer()
                     InlineValue(shown: use).font(Tokens.Typography.h3)
-                    Text("· \(memory)")
-                        .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
+                    // The dot is its own text, so a right-to-left layout keeps it between the two.
+                    HStack(spacing: 4) {
+                        Text(verbatim: "·")
+                        Text(verbatim: memory)
+                    }
+                    .font(Tokens.Typography.small).foregroundStyle(Tokens.Palette.text2).monospacedDigit()
                 }
                 Sparkline(values: series, color: Tokens.Palette.gpu, slots: slots, lineWidth: 1.4, fillOpacity: 0.3)
                     .frame(height: 26 * Look.current.graphScale)
