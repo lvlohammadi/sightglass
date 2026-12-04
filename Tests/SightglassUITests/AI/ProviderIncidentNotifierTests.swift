@@ -14,7 +14,7 @@ import Testing
     @Test func oncePerIncidentNoBacklogRememberedAcrossLaunches() throws {
         // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
         let suite = "sightglass.test.incidents.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(TestDefaults.suite(suite))
         var posted: [String] = []
         let post: AlertNotifier.Post = { title, _, id in posted.append(id + "|" + title) }
 
@@ -36,7 +36,7 @@ import Testing
     @Test func providerStatusIsRememberedAndOffByDefault() throws {
         // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
         let suite = "sightglass.test.providers.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(TestDefaults.suite(suite))
         let model = AIPanelModel(source: FakeAISource(), defaults: defaults)
         #expect(!model.providerStatusOn)
         #expect(model.notifyIncidents)

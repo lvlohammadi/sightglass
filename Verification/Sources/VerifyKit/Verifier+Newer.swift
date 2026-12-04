@@ -20,7 +20,7 @@ extension Verifier {
         add(Observation("cpu.performanceFrequencyHz", reference: ref, unit: .count,
                         sightglass: j["cpu"]["performanceFrequencyHz"].reading.map { $0 / 1e6 }, ref: p.map { $0 / 1e6 },
                         tolerance: (p ?? 0) / 1e6 * 0.05, toleranceText: "±5% (MHz)"))
-        add(Observation("cpu.efficiencyFrequencyHz", reference: ref + ", background-priority child", unit: .count,
+        add(Observation("cpu.efficiencyFrequencyHz", reference: ref + ", background-priority children", unit: .count,
                         sightglass: j["cpu"]["efficiencyFrequencyHz"].reading.map { $0 / 1e6 }, ref: e.map { $0 / 1e6 },
                         tolerance: (e ?? 0) / 1e6 * 0.05, toleranceText: "±5% (MHz)"))
     }
@@ -139,6 +139,12 @@ extension Verifier {
                                               + (options.historyDB.map { ["--db", $0] } ?? []))
         guard r.status == 0, let j = JSONValue.parse(r.output) else {
             note("history: nothing to check (\(r.error.prefix(160).trimmingCharacters(in: .whitespacesAndNewlines))); the app must be recording")
+            return
+        }
+        // Nothing recorded at all in the span (only its range comes back): no copy of the app is
+        // recording to this file, which is a setup to fix, not a reading to judge.
+        if j["totals"].isNull, j["processes"].isNull {
+            note("history: nothing was recorded in the span; run a copy of the app that records to \(options.historyDB ?? "the app's history file") (see --history-db)")
             return
         }
         let recorded = j["totals"]["cpu.total"]["average"].double

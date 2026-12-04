@@ -77,7 +77,7 @@ defect is fixed.
 ## Checks added on 2026-11-30
 
 - **Cluster frequency** against the kernel's cycle counters of the tool's own busy children, split by
-  core type (`proc_pid_rusage` v6); one child runs at background priority so the efficiency cluster
+  core type (`proc_pid_rusage` v6); one child per efficiency core runs at background priority, so the efficiency cluster is kept busy and
   has a reference. Load phase only.
 - **`Attribution.processes`**: the engine's aggregator with every process listed; each owner's processes
   must add up to the owner.

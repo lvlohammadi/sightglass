@@ -7,7 +7,7 @@ import Testing
 @MainActor @Suite struct NetworkRenderTests {
     @Test func renderLivePanel() async throws {
         guard NetworkRender.directory != nil else { return }
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "sightglass.render.network") ?? .standard)
+        let settings = AppSettings(defaults: TestDefaults.suite("sightglass.render.network") ?? .standard)
         let model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
         let coordinator = PanelCoordinator(model: model)
         model.start()

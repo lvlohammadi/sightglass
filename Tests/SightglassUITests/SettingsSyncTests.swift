@@ -6,7 +6,7 @@ import Testing
 struct SettingsSyncTests {
     private func setup(_ name: String) -> (UserDefaults, String, URL) {
         let domain = "sightglass.test.sync.\(name).\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: domain)!
+        let defaults = TestDefaults.suite(domain)!
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(domain, isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return (defaults, domain, folder)
@@ -62,7 +62,7 @@ struct SettingsSyncTwoMacTests {
 
     static func mac(_ name: String) -> Mac {
         let domain = "sightglass.test.twomac.\(name).\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: domain)!
+        let defaults = TestDefaults.suite(domain)!
         return Mac(defaults: defaults, domain: domain, sync: SettingsSync(defaults: defaults, domainName: domain))
     }
 

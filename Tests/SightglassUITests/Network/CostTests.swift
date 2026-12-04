@@ -21,7 +21,7 @@ import Testing
 
     @Test func feedCost() async {
         guard ProcessInfo.processInfo.environment["SG_COST"] != nil else { return }
-        let settings = AppSettings(defaults: UserDefaults(suiteName: "sightglass.cost") ?? .standard)
+        let settings = AppSettings(defaults: TestDefaults.suite("sightglass.cost") ?? .standard)
         let model = AppModel(settings: settings, sampler: Sampler(sources: .withNetwork()))
         model.start()
         model.viewerAppeared()

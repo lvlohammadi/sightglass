@@ -151,7 +151,7 @@ final class FakeNetworkSource: NetworkFeedSource {
     @Test func dnsLookupTimeIsOffUntilAHostIsSetAndRemembered() async throws {
         // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
         let suite = "sightglass.test.dns.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(TestDefaults.suite(suite))
         let source = FakeNetworkSource()
         let model = NetworkPanelModel(source: source, defaults: defaults)
         await model.refresh(tick: 0)
@@ -171,7 +171,7 @@ final class FakeNetworkSource: NetworkFeedSource {
 
     @Test func publicTargetIsOffByDefaultRememberedAndProbed() async throws {
         let name = "sightglass.test.target.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = try #require(TestDefaults.suite(name))
         let source = FakeNetworkSource()
         let model = NetworkPanelModel(source: source, defaults: defaults)
         #expect(model.publicTarget == nil)

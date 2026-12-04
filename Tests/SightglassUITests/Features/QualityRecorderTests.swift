@@ -31,7 +31,7 @@ import Testing
         #expect(QualityRecorder.interval(for: .efficient) == 60)
         #expect(QualityRecorder.interval(for: .balanced) == 30)
         #expect(QualityRecorder.interval(for: .detailed) == 15)
-        let defaults = UserDefaults(suiteName: "quality-\(UUID().uuidString)")!
+        let defaults = TestDefaults.suite("sightglass.test.quality-\(UUID().uuidString)")!
         let recorder = QualityRecorder(write: { _, _ in }, interval: { 30 }, defaults: defaults)
         #expect(recorder.settings.probeRouter && recorder.settings.publicTarget == nil && recorder.settings.dnsTestHost == nil)
         defaults.set("192.0.2.9", forKey: NetworkPanelModel.publicTargetKey)

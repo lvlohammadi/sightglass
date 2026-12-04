@@ -6,7 +6,7 @@ import Testing
 
 private func freshDefaults() -> UserDefaults {
     let name = "sightglass.test.developer.\(UUID().uuidString)"
-    let d = UserDefaults(suiteName: name)!
+    let d = TestDefaults.suite(name)!
     d.removePersistentDomain(forName: name)
     return d
 }
@@ -67,7 +67,7 @@ private func freshDefaults() -> UserDefaults {
 
     @Test func theChoicesTravelWithTheSettingsFile() throws {
         let name = "sightglass.test.developer.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = try #require(TestDefaults.suite(name))
         defer { defaults.removePersistentDomain(forName: name) }
         let settings = AppSettings(defaults: defaults)
         settings.developer.worktreeOrder = .changes

@@ -27,7 +27,7 @@ import Testing
     }
 
     @Test func pinnedModulesAndPlacesAreRemembered() {
-        let defaults = UserDefaults(suiteName: "sightglass.test.pins.\(UUID().uuidString)")!
+        let defaults = TestDefaults.suite("sightglass.test.pins.\(UUID().uuidString)")!
         let memory = PinnedPanelMemory(defaults: defaults)
         let panel = NSPanel(contentRect: NSRect(x: 100, y: 200, width: 400, height: 300), styleMask: [.borderless],
                             backing: .buffered, defer: true)

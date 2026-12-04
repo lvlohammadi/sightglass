@@ -25,7 +25,7 @@ import Testing
     @Test func publicAddressIsOffByDefaultAndMakesNoCall() async throws {
         // A fresh suite per run: removing a domain is asynchronous and can land after the first writes.
         let suite = "sightglass.test.public.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
+        let defaults = try #require(TestDefaults.suite(suite))
         let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults)
         #expect(!explorer.publicSettings.enabled)
         await explorer.lookUpPublicAddress()
@@ -58,7 +58,7 @@ import Testing
 @MainActor @Suite struct NetworkPrivacyPersistenceTests {
     @Test func privacyChoicesSurviveARelaunchAndTravelInExport() throws {
         let name = "sightglass.test.privacy.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = try #require(TestDefaults.suite(name))
         let model = NetworkPanelModel(source: FakeNetworkSource(), defaults: defaults)
         #expect(model.privacy.siteHistory == .hours(24))
         model.privacy.siteHistory = .off
@@ -77,7 +77,7 @@ import Testing
 @MainActor @Suite struct PublicAddressSwitchTests {
     @Test func oneStoredValueTwoPlacesToChangeIt() throws {
         let name = "sightglass.test.publicswitch.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = try #require(TestDefaults.suite(name))
         let outbound = OutboundConnections(defaults: defaults)
         let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults, outbound: outbound)
         #expect(!explorer.publicSettings.enabled)
@@ -91,7 +91,7 @@ import Testing
 
     @Test func anEarlierSwitchIsAdoptedOnce() throws {
         let name = "sightglass.test.publiclegacy.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: name))
+        let defaults = try #require(TestDefaults.suite(name))
         defaults.set(true, forKey: NetworkExplorer.legacyEnabledKey)
         let outbound = OutboundConnections(defaults: defaults)
         let explorer = NetworkExplorer(source: FakeNetworkSource(), defaults: defaults, outbound: outbound)

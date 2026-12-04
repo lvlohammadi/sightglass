@@ -35,7 +35,7 @@ private final class Harness {
     let host = "mock-\(UUID().uuidString.lowercased()).test"
     var enabled = true
     var clock = Date(timeIntervalSince1970: 1_800_000_000)
-    let defaults = UserDefaults(suiteName: "sightglass.test.updates.\(UUID().uuidString)")!
+    let defaults = TestDefaults.suite("sightglass.test.updates.\(UUID().uuidString)")!
     lazy var checker: UpdateChecker = make(current: "0.1.0")
 
     func make(current: String) -> UpdateChecker {
@@ -202,7 +202,7 @@ private final class Harness {
     /// Against the real GitHub API, only with `SG_LIVE_UPDATES=1` (no network in CI).
     @Test func liveAgainstGitHub() async throws {
         guard ProcessInfo.processInfo.environment["SG_LIVE_UPDATES"] != nil else { return }
-        let defaults = UserDefaults(suiteName: "sightglass.test.updates.live.\(UUID().uuidString)")!
+        let defaults = TestDefaults.suite("sightglass.test.updates.live.\(UUID().uuidString)")!
         let old = UpdateChecker(current: "0.1.0-beta.1", defaults: defaults, isEnabled: { true })
         await old.check()
         guard case .available(let offered) = old.state else { Issue.record("beta.1 build: \(old.state)"); return }

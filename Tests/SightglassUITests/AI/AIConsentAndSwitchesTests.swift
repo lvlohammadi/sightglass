@@ -6,7 +6,7 @@ import Testing
 
 private func scratchDefaults() throws -> UserDefaults {
     let name = "sightglass.test.\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: name))
+    let defaults = try #require(TestDefaults.suite(name))
     defaults.removePersistentDomain(forName: name)
     return defaults
 }

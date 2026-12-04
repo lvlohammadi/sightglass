@@ -8,7 +8,7 @@ import Testing
 @Suite(.serialized) struct SettingsDemandTests {
     private func settings() -> (AppSettings, StyleSettings, UserDefaults, String) {
         let name = "sightglass.tests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name) ?? .standard
+        let defaults = TestDefaults.suite(name) ?? .standard
         defaults.removePersistentDomain(forName: name)
         let settings = AppSettings(defaults: defaults)
         let styles = StyleSettings(defaults: defaults)
