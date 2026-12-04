@@ -7,6 +7,16 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-04
+
+A settings release: every choice is kept across updates, downgrades and reinstalls, and
+settings whose stored form changes are migrated once at launch. The verifier's load now lasts
+as long as its rounds.
+
+Built and checked on a Mac (M3 Pro, macOS 27.2.1): `swift build` with no warnings, the full
+test suite passing, and the String Catalog complete. Own cost was not re-measured; the 1.0.2
+figures stand.
+
 ### Fixed
 
 - **Settings are kept across updates, downgrades and reinstalls.** A stored setting was read
