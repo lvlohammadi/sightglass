@@ -7,6 +7,18 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-04
+
+A verification release: the last failing verifier check is fixed in the verifier, and the
+test suite no longer fills `~/Library/Preferences`. The app's readings are unchanged.
+
+### Measured
+
+- **Verifier, load phase** (10 rounds, 2026-12-04 15:41–15:54, a Mac in use, load 3.4 at the
+  start and 11.1 at the end): `cpu.efficiencyFrequencyHz` 10 of 10 inside ±5% (worst +2.7%),
+  `cpu.performanceFrequencyHz` 10 of 10. History checks were not run (no recording copy).
+  Own cost was not re-measured; the 1.0.2 figures stand.
+
 ### Fixed
 
 - **Verifier: efficiency-cluster frequency.** The reference was one background child's cycles,
