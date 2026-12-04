@@ -104,9 +104,18 @@ extension Verifier {
         let owner = ownerOfPid[child] ?? ownerOfPid[getpid()]
         let row = rows.first { owner != nil && $0["app"]["name"].string == owner }
         let down = row?["rate"]["rxBytesPerSecond"].double
+        // Up to 1% over the highest lo0 reading: Sightglass divides by its own measured interval,
+        // and a few milliseconds of timing in a 2-s window is about 0.3% (seen at 47 MB/s).
+        let accepted = (0.9 * low)...(1.01 * high)
+        if let down, !accepted.contains(down) || row == nil {
+            note(String(format: "loopback round outside: sightglass %.0f B/s, lo0 %.0f–%.0f B/s over %d placements, window %.2f–%.2f s",
+                        down, low, high, lo.count, r.started, r.ended))
+        } else if row == nil {
+            note("loopback round without a row for \(owner ?? "no owner") (child in sweep: \(ownerOfPid[child] != nil)); apps: \(rows.prefix(5).compactMap { $0["app"]["name"].string })")
+        }
         add(Observation("net apps: loopback receive rate of the app holding the load child", reference: "lo0 interface counter over the command's span (bracket)",
-                        unit: .bytesPerSecond, sightglass: down, ref: (low + high) / 2, tolerance: 0, toleranceText: "90%–100% of lo0",
-                        bracket: (0.9 * low)...high, note: row == nil ? "no row for the owner of pid \(child) (\(owner ?? "unknown")) in net apps" : "interface bytes include headers (about 0.4% here)"))
+                        unit: .bytesPerSecond, sightglass: down, ref: (low + high) / 2, tolerance: 0, toleranceText: "90%–101% of lo0",
+                        bracket: accepted, note: row == nil ? "no row for the owner of pid \(child) (\(owner ?? "unknown")) in net apps" : "interface bytes include headers (about 0.4% here)"))
     }
 
     // MARK: Recorded history

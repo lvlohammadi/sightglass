@@ -7,6 +7,23 @@ version being released into the release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings are kept across updates, downgrades and reinstalls.** A stored setting was read
+  whole: a field added in a later version, a renamed or removed option, or one module the
+  version did not know made all of it unreadable, the defaults were used, and the next change
+  saved them over the user's choice. Each setting is now read over its default, field by field
+  and element by element; only what cannot be read falls back, and the stored value is kept
+  aside (`<key>.unreadable`) for a later version. Settings that change form are converted by
+  ordered, one-time migrations at launch; an older copy opened after a newer one never undoes
+  them, and an imported or synced settings file is migrated from the version it was written at.
+- **Verifier.** The load children stopped after a fixed 30 minutes; 30 load rounds on a busy Mac
+  took about 40, so the last rounds were measured without their load and failed for missing
+  values (the memory child's footprint and loopback per app at 1.0.3). The limit now grows with
+  the rounds asked for, and a load child that stops ends the load phase with a note. The
+  loopback check accepts up to 1% over the interface's highest reading, for the timing of a
+  2-second window.
+
 ## [1.0.3] - 2026-12-04
 
 A Developer release: remove a worktree from the panel, Settings › Developer, richer worktree,
